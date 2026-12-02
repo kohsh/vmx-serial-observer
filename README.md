@@ -1,7 +1,7 @@
 # VMX Serial Observer
 
 This project contains the following:
-- Windows user-mode application that acts as a server for VMX interactions over a serial protocol
+- Host user-mode application (Windows and macOS) that acts as a server for VMX interactions over a serial protocol
 - STM32 embedded application that serves as a client to the serial protocol and acts as a "front-end" for the volume mixer
 
 ## Building

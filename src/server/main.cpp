@@ -3,15 +3,17 @@
 
 /* ==== Standard Library Includes ========================================== */
 #include <chrono>
+#include <cstdlib>
+#include <exception>
 #include <memory>
 
 /* ==== Open Source Includes =============================================== */
 #include <CLI/CLI.hpp>
 #include <fmt/core.h>
-#include <vmx/WindowsVolumeMixer.h>
+#include <vmx/VolumeMixer.h>
 
 /* ==== Functions ========================================================== */
-int
+static int
 throwableMain
 (
     int     argc,
@@ -19,7 +21,6 @@ throwableMain
 )
 {
     CLI::App        cli{"vmx serial observer host v1.0"};
-    auto            pMixer = std::make_unique<vmx::WindowsVolumeMixer>();
     unsigned int    peakSamplingPeriodMillis = 125u;
 
     // Command line options
@@ -27,6 +28,7 @@ throwableMain
     CLI11_PARSE(cli, argc, argv);
 
     // Mixer setup
+    auto            pMixer = vmx::createVolumeMixer();
     pMixer->setPeakSamplingPeriod(std::chrono::milliseconds(peakSamplingPeriodMillis));
 
     return EXIT_SUCCESS;
@@ -52,7 +54,7 @@ main
     {
         return throwableMain(argc, argv);
     }
-    catch(std::exception e)
+    catch(const std::exception &e)
     {
         fmt::print("{}\n", e.what());
     }
