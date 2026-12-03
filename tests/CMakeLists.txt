@@ -18,10 +18,12 @@ add_executable(vso_unit_tests
   unit/Crc16Test.cpp
   unit/FrameTest.cpp
   unit/CodecTest.cpp
+  unit/TransportTest.cpp
 )
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::protocol
+  PRIVATE vso::transport
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )
