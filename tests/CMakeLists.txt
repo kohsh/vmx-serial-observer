@@ -19,11 +19,12 @@ add_executable(vso_unit_tests
   unit/FrameTest.cpp
   unit/CodecTest.cpp
   unit/TransportTest.cpp
+  unit/FakeVmx.h
+  unit/ServerSessionTest.cpp
 )
 
 target_link_libraries(vso_unit_tests
-  PRIVATE vso::protocol
-  PRIVATE vso::transport
+  PRIVATE vso::server_core
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )

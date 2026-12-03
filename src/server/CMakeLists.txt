@@ -34,15 +34,48 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(vmx)
 # ------------------------------------------------------------------------------
 
+add_library(vso_server_core STATIC
+  VmxBridge.cpp
+  ServerSession.cpp
+  include/vso/server/VmxBridge.h
+  include/vso/server/ServerSession.h
+)
+
+add_library(vso::server_core ALIAS vso_server_core)
+
+target_include_directories(vso_server_core
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(vso_server_core
+  PUBLIC vmx::core
+  PUBLIC vso::protocol
+  PUBLIC vso::transport
+)
+
+target_compile_features(vso_server_core
+  PUBLIC cxx_std_20
+)
+
+if (MSVC)
+  target_compile_options(vso_server_core
+    PRIVATE /W4 /WX
+  )
+else()
+  target_compile_options(vso_server_core
+    PRIVATE -Wall -Wextra -Wpedantic -Werror -Wmissing-declarations -Wdeprecated -Wshadow
+  )
+endif()
+
 add_executable(server
   main.cpp
 )
 
 target_link_libraries(server
+  PRIVATE vso::server_core
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
-  PRIVATE vmx::core
-  PRIVATE vso::protocol
 )
 
 target_compile_features(server
