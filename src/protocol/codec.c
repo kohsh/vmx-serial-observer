@@ -31,6 +31,12 @@ writer_u8(vso_writer_t *w, uint8_t v)
 }
 
 static bool
+writer_bool_u8(vso_writer_t *w, uint8_t v)
+{
+    return writer_u8(w, (v != 0u) ? (uint8_t)1u : (uint8_t)0u);
+}
+
+static bool
 writer_u16(vso_writer_t *w, uint16_t v)
 {
     if (w->pos + 2u > w->cap)
@@ -300,9 +306,9 @@ vso_encode_packet(
         }
         ok = writer_u16(&w, d->device_handle) &&
              writer_u8(&w, d->state) &&
-             writer_u8(&w, d->is_default ? 1u : 0u) &&
+             writer_bool_u8(&w, d->is_default) &&
              writer_u16(&w, d->volume) &&
-             writer_u8(&w, d->is_muted ? 1u : 0u) &&
+             writer_bool_u8(&w, d->is_muted) &&
              writer_name(&w, d->name, d->name_len);
         break;
     }
@@ -329,7 +335,7 @@ vso_encode_packet(
         }
         if (ok && ((d->field_mask & VSO_DEV_FIELD_DEFAULT) != 0u))
         {
-            ok = writer_u8(&w, d->is_default ? 1u : 0u);
+            ok = writer_bool_u8(&w, d->is_default);
         }
         if (ok && ((d->field_mask & VSO_DEV_FIELD_VOLUME) != 0u))
         {
@@ -337,7 +343,7 @@ vso_encode_packet(
         }
         if (ok && ((d->field_mask & VSO_DEV_FIELD_MUTE) != 0u))
         {
-            ok = writer_u8(&w, d->is_muted ? 1u : 0u);
+            ok = writer_bool_u8(&w, d->is_muted);
         }
         break;
     }
@@ -356,9 +362,9 @@ vso_encode_packet(
              writer_u32(&w, s->process_id) &&
              writer_u8(&w, s->state) &&
              writer_u8(&w, s->control_capability) &&
-             writer_u8(&w, s->is_system_sounds ? 1u : 0u) &&
+             writer_bool_u8(&w, s->is_system_sounds) &&
              writer_u16(&w, s->volume) &&
-             writer_u8(&w, s->is_muted ? 1u : 0u) &&
+             writer_bool_u8(&w, s->is_muted) &&
              writer_name(&w, s->name, s->name_len);
         break;
     }
@@ -394,7 +400,7 @@ vso_encode_packet(
         }
         if (ok && ((s->field_mask & VSO_SESS_FIELD_MUTE) != 0u))
         {
-            ok = writer_u8(&w, s->is_muted ? 1u : 0u);
+            ok = writer_bool_u8(&w, s->is_muted);
         }
         break;
     }
@@ -434,7 +440,7 @@ vso_encode_packet(
     case VSO_MSG_SET_DEVICE_MUTE:
     case VSO_MSG_SET_SESSION_MUTE:
         ok = writer_u16(&w, msg->body.set_mute.handle) &&
-             writer_u8(&w, msg->body.set_mute.is_muted ? 1u : 0u);
+             writer_bool_u8(&w, msg->body.set_mute.is_muted);
         break;
 
     case VSO_MSG_SET_PEAK_PERIOD:

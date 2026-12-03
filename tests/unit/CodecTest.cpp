@@ -228,13 +228,13 @@ TEST(CodecTest, DeviceMessagesRoundTrip)
         vso_message_t tx{};
         tx.header.msg_type = VSO_MSG_DEVICE_UPDATED;
         tx.body.device_updated.device_handle = 5u;
-        tx.body.device_updated.field_mask    = VSO_DEV_FIELD_VOLUME | VSO_DEV_FIELD_MUTE;
+        tx.body.device_updated.field_mask    = static_cast<uint8_t>(VSO_DEV_FIELD_VOLUME | VSO_DEV_FIELD_MUTE);
         tx.body.device_updated.volume        = VSO_UQ1_15_ONE;
         tx.body.device_updated.is_muted      = 1u;
 
         auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.body.device_updated.device_handle, 5u);
-        EXPECT_EQ(rx.body.device_updated.field_mask, VSO_DEV_FIELD_VOLUME | VSO_DEV_FIELD_MUTE);
+        EXPECT_EQ(rx.body.device_updated.field_mask, static_cast<uint8_t>(VSO_DEV_FIELD_VOLUME | VSO_DEV_FIELD_MUTE));
         EXPECT_EQ(rx.body.device_updated.volume, VSO_UQ1_15_ONE);
         EXPECT_EQ(rx.body.device_updated.is_muted, 1u);
         // Header payload_len should be compact: 2 (handle) + 1 (mask) + 2 (vol) + 1 (mute) = 6 bytes
@@ -303,13 +303,13 @@ TEST(CodecTest, SessionMessagesRoundTrip)
         vso_message_t tx{};
         tx.header.msg_type = VSO_MSG_SESSION_UPDATED;
         tx.body.session_updated.session_handle     = 100u;
-        tx.body.session_updated.field_mask         = VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE;
+        tx.body.session_updated.field_mask         = static_cast<uint8_t>(VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE);
         tx.body.session_updated.state              = VSO_SESSION_STATE_INACTIVE;
         tx.body.session_updated.control_capability = VSO_CONTROL_FULL;
 
         auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.body.session_updated.session_handle, 100u);
-        EXPECT_EQ(rx.body.session_updated.field_mask, VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE);
+        EXPECT_EQ(rx.body.session_updated.field_mask, static_cast<uint8_t>(VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE));
         EXPECT_EQ(rx.body.session_updated.state, VSO_SESSION_STATE_INACTIVE);
         EXPECT_EQ(rx.body.session_updated.control_capability, VSO_CONTROL_FULL);
     }
@@ -407,7 +407,7 @@ TEST(CodecTest, RejectsInvalidPackets)
     vso_message_t badVol{};
     badVol.header.msg_type       = VSO_MSG_SET_DEVICE_VOLUME;
     badVol.body.set_volume.handle = 1u;
-    badVol.body.set_volume.volume = VSO_UQ1_15_ONE + 1u;
+    badVol.body.set_volume.volume = static_cast<vso_uq1_15_t>(VSO_UQ1_15_ONE + 1u);
     EXPECT_EQ(vso_encode_packet(&badVol, buf.data(), buf.size(), &len), VSO_STATUS_ERR_BAD_PAYLOAD);
 
     const std::array<uint8_t, 10> badVolRaw = {
