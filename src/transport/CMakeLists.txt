@@ -62,4 +62,9 @@ else()
   target_compile_options(vso_transport
     PRIVATE -Wall -Wextra -Wpedantic -Werror -Wmissing-declarations -Wdeprecated -Wshadow
   )
+  if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    # Standalone Asio's internal std_fenced_block uses std::atomic_thread_fence,
+    # which triggers GCC's -Wtsan under -fsanitize=thread -Werror.
+    target_compile_options(vso_transport PRIVATE -Wno-tsan)
+  endif()
 endif()

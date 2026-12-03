@@ -182,7 +182,7 @@ TEST(CodecTest, LinkControlMessagesRoundTrip)
         tx.header.seq          = 7u;
         tx.body.ack.ref_seq      = 99u;
         tx.body.ack.ref_msg_type = VSO_MSG_SET_SESSION_VOLUME;
-        tx.body.ack.status       = (msgType == VSO_MSG_ACK) ? VSO_STATUS_OK : VSO_STATUS_ERR_NOT_FOUND;
+        tx.body.ack.status       = static_cast<uint8_t>((msgType == VSO_MSG_ACK) ? VSO_STATUS_OK : VSO_STATUS_ERR_NOT_FOUND);
 
         auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.header.msg_type, msgType);

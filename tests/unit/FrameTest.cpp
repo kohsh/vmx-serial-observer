@@ -79,6 +79,8 @@ TEST(FrameTest, BackToBackFramesAndIdleZeroDelimiters)
 
     ASSERT_TRUE(vso_frame_encode(pkt1.data(), pkt1.size(), f1.data(), f1.size(), &f1Len));
     ASSERT_TRUE(vso_frame_encode(pkt2.data(), pkt2.size(), f2.data(), f2.size(), &f2Len));
+    ASSERT_LE(f1Len, f1.size());
+    ASSERT_LE(f2Len, f2.size());
 
     std::vector<uint8_t> stream = {0x00, 0x00};
     stream.insert(stream.end(), f1.begin(), f1.begin() + static_cast<ptrdiff_t>(f1Len));
@@ -133,6 +135,7 @@ TEST(FrameTest, RecoversFromOversizeGarbageBurst)
     std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> goodFrame{};
     size_t frameLen = 0;
     ASSERT_TRUE(vso_frame_encode(pkt.data(), pkt.size(), goodFrame.data(), goodFrame.size(), &frameLen));
+    ASSERT_LE(frameLen, goodFrame.size());
 
     std::vector<uint8_t> stream(VSO_MAX_ENCODED_FRAME_SIZE + 100u, 0x55u);
     stream.push_back(VSO_FRAME_DELIMITER);
