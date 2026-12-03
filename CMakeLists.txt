@@ -1,11 +1,17 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
+
+set(VSO_TARGET "host" CACHE STRING "Build target toolchain (host or firmware)")
+set_property(CACHE VSO_TARGET PROPERTY STRINGS "host" "firmware")
+
+if(NOT VSO_TARGET STREQUAL "host" AND NOT VSO_TARGET STREQUAL "firmware")
+  message(FATAL_ERROR "VSO_TARGET must be either 'host' or 'firmware' (got '${VSO_TARGET}').")
+endif()
 
 #
-# If building the client application, we need to fetch stm32-cmake and set the
-# toolchain before declaring the project
+# If building firmware, fetch stm32-cmake and set the toolchain file
+# before declaring the project.
 #
-if(VSO_BUILD_CLIENT)
-  # Fetch stm32-cmake
+if(VSO_TARGET STREQUAL "firmware")
   include(FetchContent)
   FetchContent_Declare(
     stm32-cmake
@@ -15,18 +21,21 @@ if(VSO_BUILD_CLIENT)
   )
   FetchContent_MakeAvailable(stm32-cmake)
 
-  # Set the toolchain file
   set(CMAKE_TOOLCHAIN_FILE ${stm32-cmake_SOURCE_DIR}/cmake/stm32_gcc.cmake)
+  set(_vso_languages C ASM)
+else()
+  set(_vso_languages C CXX)
 endif()
 
 project(
   vmx-serial-observer
   VERSION 0.0.1
-  LANGUAGES CXX C ASM
+  LANGUAGES ${_vso_languages}
 )
 
-# TODO: Find a better way to represent what is really an enum option
-option(VSO_BUILD_SERVER "whether or not to generate server build environment" OFF)
-option(VSO_BUILD_CLIENT "whether or not to generate client build environment" OFF)
+if(VSO_TARGET STREQUAL "host")
+  option(VSO_BUILD_TEST_CLIENT "Build host test_client application" ON)
+  option(VSO_BUILD_TESTS       "Build host unit and integration tests" ON)
+endif()
 
 add_subdirectory(src)

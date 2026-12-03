@@ -1,0 +1,151 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "host-debug",
+      "displayName": "Host Debug (Server + Test Client + Tests)",
+      "binaryDir": "${sourceDir}/build/host-debug",
+      "cacheVariables": {
+        "VSO_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "host-release",
+      "displayName": "Host Release (Server + Test Client + Tests)",
+      "binaryDir": "${sourceDir}/build/host-release",
+      "cacheVariables": {
+        "VSO_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "Release",
+        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "host-asan",
+      "displayName": "Host ASan + UBSan (Server + Test Client + Tests)",
+      "binaryDir": "${sourceDir}/build/host-asan",
+      "cacheVariables": {
+        "VSO_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
+        "CMAKE_OBJCXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
+      }
+    },
+    {
+      "name": "host-tsan",
+      "displayName": "Host TSan (Server + Test Client + Tests)",
+      "binaryDir": "${sourceDir}/build/host-tsan",
+      "cacheVariables": {
+        "VSO_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_TESTS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
+        "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
+        "CMAKE_OBJCXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
+      }
+    },
+    {
+      "name": "firmware-debug",
+      "displayName": "Firmware Debug (STM32F411CE)",
+      "binaryDir": "${sourceDir}/build/firmware-debug",
+      "cacheVariables": {
+        "VSO_TARGET": "firmware",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "firmware-release",
+      "displayName": "Firmware Release (STM32F411CE)",
+      "binaryDir": "${sourceDir}/build/firmware-release",
+      "cacheVariables": {
+        "VSO_TARGET": "firmware",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "host-debug",
+      "configurePreset": "host-debug"
+    },
+    {
+      "name": "host-release",
+      "configurePreset": "host-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "host-asan",
+      "configurePreset": "host-asan"
+    },
+    {
+      "name": "host-tsan",
+      "configurePreset": "host-tsan"
+    },
+    {
+      "name": "firmware-debug",
+      "configurePreset": "firmware-debug"
+    },
+    {
+      "name": "firmware-release",
+      "configurePreset": "firmware-release",
+      "configuration": "Release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "host-debug",
+      "configurePreset": "host-debug",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    },
+    {
+      "name": "host-release",
+      "configurePreset": "host-release",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    },
+    {
+      "name": "host-asan",
+      "configurePreset": "host-asan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    },
+    {
+      "name": "host-tsan",
+      "configurePreset": "host-tsan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 0
+      }
+    }
+  ]
+}
