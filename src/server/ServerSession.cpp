@@ -4,10 +4,90 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <utility>
 
 namespace vso::server
 {
+
+namespace
+{
+
+const char *statusToString(vso_status_t status)
+{
+    switch (status)
+    {
+    case VSO_STATUS_OK:                   return "OK";
+    case VSO_STATUS_ERR_UNKNOWN_MSG:      return "ERR_UNKNOWN_MSG";
+    case VSO_STATUS_ERR_BAD_PAYLOAD:      return "ERR_BAD_PAYLOAD";
+    case VSO_STATUS_ERR_NOT_FOUND:        return "ERR_NOT_FOUND";
+    case VSO_STATUS_ERR_UNSUPPORTED:      return "ERR_UNSUPPORTED";
+    case VSO_STATUS_ERR_BACKEND_FAILED:   return "ERR_BACKEND_FAILED";
+    case VSO_STATUS_ERR_INVALID_STATE:    return "ERR_INVALID_STATE";
+    case VSO_STATUS_ERR_VERSION_MISMATCH: return "ERR_VERSION_MISMATCH";
+    default:                              return "ERR_UNKNOWN";
+    }
+}
+
+const char *msgTypeToString(uint8_t msgType)
+{
+    switch ((vso_msg_type_t)msgType)
+    {
+    case VSO_MSG_CLIENT_HELLO:       return "CLIENT_HELLO";
+    case VSO_MSG_SERVER_HELLO:       return "SERVER_HELLO";
+    case VSO_MSG_PING:               return "PING";
+    case VSO_MSG_PONG:               return "PONG";
+    case VSO_MSG_REQUEST_SNAPSHOT:   return "REQUEST_SNAPSHOT";
+    case VSO_MSG_SNAPSHOT_BEGIN:     return "SNAPSHOT_BEGIN";
+    case VSO_MSG_SNAPSHOT_END:       return "SNAPSHOT_END";
+    case VSO_MSG_ACK:                return "ACK";
+    case VSO_MSG_NACK:               return "NACK";
+    case VSO_MSG_DEVICE_ADDED:       return "DEVICE_ADDED";
+    case VSO_MSG_DEVICE_REMOVED:     return "DEVICE_REMOVED";
+    case VSO_MSG_DEVICE_UPDATED:     return "DEVICE_UPDATED";
+    case VSO_MSG_SESSION_ADDED:      return "SESSION_ADDED";
+    case VSO_MSG_SESSION_REMOVED:    return "SESSION_REMOVED";
+    case VSO_MSG_SESSION_UPDATED:    return "SESSION_UPDATED";
+    case VSO_MSG_PEAK_BATCH:         return "PEAK_BATCH";
+    case VSO_MSG_SET_DEVICE_VOLUME:  return "SET_DEVICE_VOLUME";
+    case VSO_MSG_SET_DEVICE_MUTE:    return "SET_DEVICE_MUTE";
+    case VSO_MSG_SET_SESSION_VOLUME: return "SET_SESSION_VOLUME";
+    case VSO_MSG_SET_SESSION_MUTE:   return "SET_SESSION_MUTE";
+    case VSO_MSG_SET_PEAK_PERIOD:    return "SET_PEAK_PERIOD";
+    default:                         return "UNKNOWN";
+    }
+}
+
+std::string formatCommandDetail(const vso_message_t &msg)
+{
+    char buf[128]{};
+    switch ((vso_msg_type_t)msg.header.msg_type)
+    {
+    case VSO_MSG_SET_DEVICE_VOLUME:
+    case VSO_MSG_SET_SESSION_VOLUME:
+    {
+        const float pct = vso_uq1_15_to_float(msg.body.set_volume.volume) * 100.0f;
+        std::snprintf(buf, sizeof(buf), "handle=%u volume=%.1f%% (uq1.15=%u)",
+                      msg.body.set_volume.handle,
+                      static_cast<double>(pct),
+                      msg.body.set_volume.volume);
+        return buf;
+    }
+    case VSO_MSG_SET_DEVICE_MUTE:
+    case VSO_MSG_SET_SESSION_MUTE:
+        std::snprintf(buf, sizeof(buf), "handle=%u muted=%s",
+                      msg.body.set_mute.handle,
+                      msg.body.set_mute.is_muted ? "true" : "false");
+        return buf;
+    case VSO_MSG_SET_PEAK_PERIOD:
+        std::snprintf(buf, sizeof(buf), "period=%ums", msg.body.set_peak_period.period_ms);
+        return buf;
+    default:
+        return "";
+    }
+}
+
+} // namespace
 
 ServerSession::ServerSession(
     std::shared_ptr<vso::transport::ITransport> transport,
@@ -215,6 +295,8 @@ ServerSession::onFrameDecoded(const uint8_t *packet, size_t packetLen)
     {
         const uint8_t refMsgType = (packetLen >= 2u) ? packet[1] : 0u;
         const uint8_t refSeq     = (packetLen >= 4u) ? packet[3] : 0u;
+        log(std::string("RX decode error (seq=") + std::to_string(refSeq) +
+            ", msg=" + msgTypeToString(refMsgType) + ") -> NACK(" + statusToString(decodeStatus) + ")");
         sendAckOrNack(refSeq, refMsgType, decodeStatus);
         return;
     }
@@ -233,6 +315,8 @@ ServerSession::onFrameDecoded(const uint8_t *packet, size_t packetLen)
 
     if (!isSessionConnected())
     {
+        log(std::string("RX ") + msgTypeToString(msg.header.msg_type) +
+            " while disconnected -> NACK(ERR_INVALID_STATE)");
         sendAckOrNack(msg.header.seq, msg.header.msg_type, VSO_STATUS_ERR_INVALID_STATE);
         return;
     }
@@ -258,6 +342,7 @@ ServerSession::onFrameDecoded(const uint8_t *packet, size_t packetLen)
             std::lock_guard<std::mutex> lock(m_stateMutex);
             snapshotId = ++m_nextSnapshotId;
         }
+        log("RX REQUEST_SNAPSHOT -> resyncing snapshot #" + std::to_string(snapshotId));
         sendSnapshot(snapshotId);
         break;
     }
@@ -277,11 +362,16 @@ ServerSession::onFrameDecoded(const uint8_t *packet, size_t packetLen)
                 m_activePeakPeriod = std::chrono::milliseconds(msg.body.set_peak_period.period_ms);
             }
         }
+        log(std::string("RX ") + msgTypeToString(msg.header.msg_type) + " (" +
+            formatCommandDetail(msg) + ") -> " +
+            (cmdStatus == VSO_STATUS_OK ? "ACK(OK)" : std::string("NACK(") + statusToString(cmdStatus) + ")"));
         sendAckOrNack(msg.header.seq, msg.header.msg_type, cmdStatus);
         break;
     }
 
     default:
+        log(std::string("RX unknown message type 0x") + std::to_string(msg.header.msg_type) +
+            " -> NACK(ERR_UNKNOWN_MSG)");
         sendAckOrNack(msg.header.seq, msg.header.msg_type, VSO_STATUS_ERR_UNKNOWN_MSG);
         break;
     }
@@ -290,7 +380,8 @@ ServerSession::onFrameDecoded(const uint8_t *packet, size_t packetLen)
 void
 ServerSession::handleClientHello(const vso_message_t &msg)
 {
-    const auto now = std::chrono::steady_clock::now();
+    const auto now        = std::chrono::steady_clock::now();
+    const bool wasConnected = isSessionConnected();
 
     std::chrono::milliseconds activePeriod = m_config.defaultPeakPeriod;
     if (msg.body.client_hello.requested_peak_period_ms > 0u)
@@ -313,22 +404,32 @@ ServerSession::handleClientHello(const vso_message_t &msg)
     m_bridge->setActivePeakSamplingPeriod(activePeriod);
 
     vso_message_t hello{};
-    hello.header.msg_type                       = VSO_MSG_SERVER_HELLO;
-    hello.body.server_hello.max_frame_size      = static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
-    hello.body.server_hello.active_peak_period_ms = static_cast<uint16_t>(activePeriod.count());
-    hello.body.server_hello.session_epoch       = epoch;
-    hello.body.server_hello.capabilities        = 0u;
+    hello.header.msg_type                         = VSO_MSG_SERVER_HELLO;
+    hello.body.server_hello.max_frame_size        = static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
+    hello.body.server_hello.active_peak_period_ms = static_cast<uint16_t>(std::min<long long>(activePeriod.count(), 65535LL));
+    hello.body.server_hello.session_epoch         = epoch;
+    hello.body.server_hello.capabilities          = 0u;
     sendMessage(hello);
 
+    log(std::string(wasConnected ? "RX unsolicited CLIENT_HELLO (client rebooted/resyncing)" : "RX CLIENT_HELLO") +
+        " -> TX SERVER_HELLO (epoch=" + std::to_string(epoch) +
+        ", peakPeriod=" + std::to_string(activePeriod.count()) + "ms)");
+
     sendSnapshot(snapshotId);
-    log("Client session established (epoch=" + std::to_string(epoch) +
-        ", peakPeriodMs=" + std::to_string(activePeriod.count()) + ")");
 }
 
 void
 ServerSession::sendSnapshot(uint32_t snapshotId)
 {
     const auto messages = m_bridge->buildSnapshot(snapshotId);
+    uint16_t devCount  = 0u;
+    uint16_t sessCount = 0u;
+    if (!messages.empty() && messages.front().header.msg_type == VSO_MSG_SNAPSHOT_BEGIN)
+    {
+        devCount  = messages.front().body.snapshot_begin.device_count;
+        sessCount = messages.front().body.snapshot_begin.session_count;
+    }
+
     for (const auto &m : messages)
     {
         if (!sendMessage(m))
@@ -337,8 +438,13 @@ ServerSession::sendSnapshot(uint32_t snapshotId)
         }
     }
 
-    std::lock_guard<std::mutex> lock(m_stateMutex);
-    m_snapshotsSent++;
+    {
+        std::lock_guard<std::mutex> lock(m_stateMutex);
+        m_snapshotsSent++;
+    }
+
+    log("TX SNAPSHOT #" + std::to_string(snapshotId) +
+        " (" + std::to_string(devCount) + " devices, " + std::to_string(sessCount) + " sessions)");
 }
 
 void
@@ -361,7 +467,10 @@ ServerSession::onBridgeEvent(const vso_message_t &msg)
     {
         return;
     }
-    sendMessage(msg);
+    if (sendMessage(msg))
+    {
+        log(std::string("TX ") + msgTypeToString(msg.header.msg_type));
+    }
 }
 
 bool
@@ -402,7 +511,13 @@ ServerSession::transitionToDisconnected(const std::string &reason)
         m_bridge->setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
         // Clear any stale dirty peaks so the next client starts clean.
         (void)m_bridge->drainPeakBatches();
-        log("Client session closed (" + reason + ")");
+        const auto st = stats();
+        log("Client session closed (" + reason +
+            "; tx=" + std::to_string(st.framesTx) +
+            " rx=" + std::to_string(st.framesRx) +
+            " cmds=" + std::to_string(st.commandsHandled) +
+            " crcErr=" + std::to_string(st.crcErrors) +
+            ") — waiting for next client");
     }
 }
 

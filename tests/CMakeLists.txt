@@ -13,7 +13,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(googletest)
 # ------------------------------------------------------------------------------
 
-add_executable(vso_unit_tests
+set(vso_unit_test_sources
   unit/CobsTest.cpp
   unit/Crc16Test.cpp
   unit/FrameTest.cpp
@@ -23,11 +23,23 @@ add_executable(vso_unit_tests
   unit/ServerSessionTest.cpp
 )
 
+if (VSO_BUILD_TEST_CLIENT)
+  list(APPEND vso_unit_test_sources unit/ClientModelTest.cpp)
+endif()
+
+add_executable(vso_unit_tests
+  ${vso_unit_test_sources}
+)
+
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )
+
+if (VSO_BUILD_TEST_CLIENT)
+  target_link_libraries(vso_unit_tests PRIVATE vso::test_client_core)
+endif()
 
 target_compile_features(vso_unit_tests
   PRIVATE cxx_std_20
@@ -44,3 +56,35 @@ gtest_discover_tests(vso_unit_tests
     LABELS "unit"
     TIMEOUT 15
 )
+
+# --- Two-Process Integration Tests --------------------------------------------
+if (VSO_BUILD_TEST_CLIENT)
+  find_package(Python3 COMPONENTS Interpreter)
+  if (Python3_FOUND)
+    add_test(
+      NAME Integration.TwoProcessTcpLifecycle
+      COMMAND ${Python3_EXECUTABLE}
+              ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_tcp_lifecycle.py
+              $<TARGET_FILE:server>
+              $<TARGET_FILE:test_client>
+    )
+    set_tests_properties(Integration.TwoProcessTcpLifecycle PROPERTIES
+      LABELS "integration"
+      TIMEOUT 30
+    )
+
+    if (APPLE)
+      add_test(
+        NAME Integration.TwoProcessSerialPty
+        COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_serial_pty.py
+                $<TARGET_FILE:server>
+                $<TARGET_FILE:test_client>
+      )
+      set_tests_properties(Integration.TwoProcessSerialPty PROPERTIES
+        LABELS "integration"
+        TIMEOUT 30
+      )
+    endif()
+  endif()
+endif()
