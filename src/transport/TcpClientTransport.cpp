@@ -30,8 +30,9 @@ struct TcpClientTransport::Impl
     std::optional<asio::executor_work_guard<asio::io_context::executor_type>> workGuard;
     asio::ip::tcp::resolver              resolver{io};
     asio::ip::tcp::socket                socket{io};
-    asio::steady_timer                   reconnectTimer{io};
-    std::array<uint8_t, kReadBufferSize> readBuf{};
+    asio::steady_timer                     reconnectTimer{io};
+    std::vector<asio::ip::tcp::endpoint>   pendingEndpoints;
+    std::array<uint8_t, kReadBufferSize>   readBuf{};
     std::deque<std::vector<uint8_t>>     writeQueue;
     bool                                 writeInFlight  = false;
     bool                                 manualPause    = false;
@@ -122,11 +123,12 @@ struct TcpClientTransport::Impl
         }
     }
 
-    void connectEndpoints(const std::vector<asio::ip::tcp::endpoint> &endpoints)
+    void connectEndpoints(std::vector<asio::ip::tcp::endpoint> endpoints)
     {
+        pendingEndpoints = std::move(endpoints);
         asio::async_connect(
             socket,
-            endpoints,
+            pendingEndpoints,
             [this](const asio::error_code &connEc, const asio::ip::tcp::endpoint & /*ep*/)
             {
                 if (stopping.load(std::memory_order_acquire) || manualPause)
