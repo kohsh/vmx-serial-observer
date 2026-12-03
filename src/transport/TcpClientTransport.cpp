@@ -30,9 +30,8 @@ struct TcpClientTransport::Impl
     std::optional<asio::executor_work_guard<asio::io_context::executor_type>> workGuard;
     asio::ip::tcp::resolver              resolver{io};
     asio::ip::tcp::socket                socket{io};
-    asio::steady_timer                     reconnectTimer{io};
-    std::vector<asio::ip::tcp::endpoint>   pendingEndpoints;
-    std::array<uint8_t, kReadBufferSize>   readBuf{};
+    asio::steady_timer                   reconnectTimer{io};
+    std::array<uint8_t, kReadBufferSize> readBuf{};
     std::deque<std::vector<uint8_t>>     writeQueue;
     bool                                 writeInFlight  = false;
     bool                                 manualPause    = false;
@@ -123,58 +122,51 @@ struct TcpClientTransport::Impl
         }
     }
 
-    void connectEndpoints(std::vector<asio::ip::tcp::endpoint> endpoints)
+    void onConnectComplete(const asio::error_code &connEc)
     {
-        pendingEndpoints = std::move(endpoints);
-        asio::async_connect(
-            socket,
-            pendingEndpoints,
-            [this](const asio::error_code &connEc, const asio::ip::tcp::endpoint & /*ep*/)
+        if (stopping.load(std::memory_order_acquire) || manualPause)
+        {
+            asio::error_code closeEc;
+            socket.close(closeEc);
+            return;
+        }
+
+        if (connEc)
+        {
+            asio::error_code closeEc;
+            socket.close(closeEc);
+            if (autoReconnect)
             {
-                if (stopping.load(std::memory_order_acquire) || manualPause)
-                {
-                    asio::error_code closeEc;
-                    socket.close(closeEc);
-                    return;
-                }
-
-                if (connEc)
-                {
-                    asio::error_code closeEc;
-                    socket.close(closeEc);
-                    if (autoReconnect)
-                    {
-                        scheduleReconnect();
-                    }
-                    else
-                    {
-                        auto cb = copyCallbacks();
-                        if (cb.onDisconnected)
-                        {
-                            cb.onDisconnected(connEc.message());
-                        }
-                    }
-                    return;
-                }
-
-                asio::error_code optEc;
-                socket.set_option(asio::ip::tcp::no_delay(true), optEc);
-
-                writeQueue.clear();
-                writeInFlight = false;
-                connected.store(true, std::memory_order_release);
-
+                scheduleReconnect();
+            }
+            else
+            {
                 auto cb = copyCallbacks();
-                if (cb.onConnected)
+                if (cb.onDisconnected)
                 {
-                    cb.onConnected();
+                    cb.onDisconnected(connEc.message());
                 }
+            }
+            return;
+        }
 
-                if (!stopping.load(std::memory_order_acquire) && connected.load(std::memory_order_acquire))
-                {
-                    doRead();
-                }
-            });
+        asio::error_code optEc;
+        socket.set_option(asio::ip::tcp::no_delay(true), optEc);
+
+        writeQueue.clear();
+        writeInFlight = false;
+        connected.store(true, std::memory_order_release);
+
+        auto cb = copyCallbacks();
+        if (cb.onConnected)
+        {
+            cb.onConnected();
+        }
+
+        if (!stopping.load(std::memory_order_acquire) && connected.load(std::memory_order_acquire))
+        {
+            doRead();
+        }
     }
 
     void doConnect()
@@ -184,12 +176,19 @@ struct TcpClientTransport::Impl
             return;
         }
 
-        // Fast path for IP literals (e.g. "127.0.0.1", "::1") — avoids DNS/mDNS lookup overhead.
+        // Fast path for IP literals (e.g. "127.0.0.1", "::1") — avoids DNS/mDNS lookup
+        // and calls socket.async_connect directly without building an endpoint vector.
         asio::error_code addrEc;
         const auto addr = asio::ip::make_address(host, addrEc);
         if (!addrEc)
         {
-            connectEndpoints({asio::ip::tcp::endpoint(addr, port)});
+            const asio::ip::tcp::endpoint ep(addr, port);
+            socket.async_connect(
+                ep,
+                [this](const asio::error_code &connEc)
+                {
+                    onConnectComplete(connEc);
+                });
             return;
         }
 
@@ -209,12 +208,13 @@ struct TcpClientTransport::Impl
                     return;
                 }
 
-                std::vector<asio::ip::tcp::endpoint> endpoints;
-                for (const auto &entry : results)
-                {
-                    endpoints.push_back(entry.endpoint());
-                }
-                connectEndpoints(endpoints);
+                asio::async_connect(
+                    socket,
+                    results,
+                    [this](const asio::error_code &connEc, const asio::ip::tcp::endpoint & /*ep*/)
+                    {
+                        onConnectComplete(connEc);
+                    });
             });
     }
 
