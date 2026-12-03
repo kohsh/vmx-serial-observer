@@ -83,9 +83,15 @@ TEST(FrameTest, BackToBackFramesAndIdleZeroDelimiters)
     ASSERT_LE(f2Len, f2.size());
 
     std::vector<uint8_t> stream = {0x00, 0x00};
-    stream.insert(stream.end(), f1.begin(), f1.begin() + static_cast<ptrdiff_t>(f1Len));
+    for (size_t i = 0; i < f1Len; ++i)
+    {
+        stream.push_back(f1[i]);
+    }
     stream.push_back(0x00);
-    stream.insert(stream.end(), f2.begin(), f2.begin() + static_cast<ptrdiff_t>(f2Len));
+    for (size_t i = 0; i < f2Len; ++i)
+    {
+        stream.push_back(f2[i]);
+    }
     stream.push_back(0x00);
 
     vso_frame_decoder_t dec{};
@@ -139,7 +145,10 @@ TEST(FrameTest, RecoversFromOversizeGarbageBurst)
 
     std::vector<uint8_t> stream(VSO_MAX_ENCODED_FRAME_SIZE + 100u, 0x55u);
     stream.push_back(VSO_FRAME_DELIMITER);
-    stream.insert(stream.end(), goodFrame.begin(), goodFrame.begin() + static_cast<ptrdiff_t>(frameLen));
+    for (size_t i = 0; i < frameLen; ++i)
+    {
+        stream.push_back(goodFrame[i]);
+    }
 
     vso_frame_decoder_t dec{};
     vso_frame_decoder_init(&dec);
