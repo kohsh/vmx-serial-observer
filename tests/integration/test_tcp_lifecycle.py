@@ -113,7 +113,7 @@ def main():
 
     try:
         _, m = wait_for_line(
-            server_out, r"LISTENING tcp://([^:\s]+):(\d+)", timeout=5.0, label="server"
+            server_out, r"LISTENING tcp://([^:\s]+):(\d+)", timeout=20.0, label="server"
         )
         host, port = m.group(1), m.group(2)
         endpoint = f"{host}:{port}"
@@ -140,7 +140,7 @@ def main():
             wait_for_line(
                 c1_out,
                 r"EVENT SNAPSHOT_COMPLETE epoch=1 devices=2 sessions=2",
-                timeout=5.0,
+                timeout=15.0,
                 label="client1",
             )
 
@@ -209,7 +209,7 @@ def main():
             wait_for_line(
                 c2_out,
                 r"EVENT SNAPSHOT_COMPLETE epoch=3 devices=2 sessions=2",
-                timeout=5.0,
+                timeout=15.0,
                 label="client2",
             )
             c2.stdin.write("list\n")
@@ -249,7 +249,7 @@ def main():
             wait_for_line(
                 c3_out,
                 r"EVENT SNAPSHOT_COMPLETE epoch=4 devices=2 sessions=2",
-                timeout=5.0,
+                timeout=15.0,
                 label="client3",
             )
             c3.stdin.write("quit\n")

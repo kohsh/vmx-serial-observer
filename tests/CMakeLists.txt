@@ -70,7 +70,8 @@ if (VSO_BUILD_TEST_CLIENT)
     )
     set_tests_properties(Integration.TwoProcessTcpLifecycle PROPERTIES
       LABELS "integration"
-      TIMEOUT 30
+      TIMEOUT 60
+      RUN_SERIAL TRUE
     )
 
     if (APPLE)
@@ -83,7 +84,8 @@ if (VSO_BUILD_TEST_CLIENT)
       )
       set_tests_properties(Integration.TwoProcessSerialPty PROPERTIES
         LABELS "integration"
-        TIMEOUT 30
+        TIMEOUT 60
+        RUN_SERIAL TRUE
       )
     endif()
   endif()

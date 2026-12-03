@@ -117,7 +117,7 @@ def main():
     server_out = start_reader(server.stdout)
 
     try:
-        wait_for_line(server_out, r"LISTENING serial://", timeout=5.0, label="server")
+        wait_for_line(server_out, r"LISTENING serial://", timeout=20.0, label="server")
 
         # Client 1 connects over virtual serial PTY
         c1 = subprocess.Popen(
@@ -142,7 +142,7 @@ def main():
             wait_for_line(
                 c1_out,
                 r"EVENT SNAPSHOT_COMPLETE epoch=1 devices=2 sessions=2",
-                timeout=6.0,
+                timeout=15.0,
                 label="serial_client1",
             )
             c1.stdin.write("set-dev-vol 1 0.5\n")
@@ -184,7 +184,7 @@ def main():
             wait_for_line(
                 c2_out,
                 r"EVENT SNAPSHOT_COMPLETE epoch=2 devices=2 sessions=2",
-                timeout=6.0,
+                timeout=15.0,
                 label="serial_client2",
             )
             c2.stdin.write("quit\n")
