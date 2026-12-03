@@ -39,3 +39,8 @@ if(VSO_TARGET STREQUAL "host")
 endif()
 
 add_subdirectory(src)
+
+if(VSO_TARGET STREQUAL "host" AND VSO_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()

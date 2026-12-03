@@ -1,5 +1,5 @@
 /* ==== Application Includes =============================================== */
-#include "serial_interface/vmx_serial_if.h"
+#include <vso/protocol/vmx_serial_if.h>
 #include <stm32f4xx_hal.h>
 #include <stdio.h>
 

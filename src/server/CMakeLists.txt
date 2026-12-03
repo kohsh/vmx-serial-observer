@@ -1,5 +1,3 @@
-get_filename_component(root_include_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../include ABSOLUTE)
-
 include(FetchContent)
 
 # --- Fetch CLI11 --------------------------------------------------------------
@@ -44,6 +42,7 @@ target_link_libraries(server
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
   PRIVATE vmx::core
+  PRIVATE vso::protocol
 )
 
 target_compile_features(server
@@ -59,10 +58,6 @@ else()
     PRIVATE -Wall -Wextra -Wpedantic -Werror -Wmissing-declarations -Wdeprecated -Wshadow
   )
 endif()
-
-target_include_directories(server
-  PRIVATE ${root_include_dir}
-)
 
 if (APPLE)
   target_link_options(server PRIVATE

@@ -40,15 +40,12 @@ flowchart LR
 Keeping the protocol and framing strictly **C11** ensures `src/client` (bare-metal STM32F411CE) can reuse the exact same header and codec later with zero duplication.
 
 ```text
-include/
-  serial_interface/
-    vmx_serial_if.h          # C11 wire ABI: message types, enums, UQ1.15 helpers, payload structs
 src/
-  protocol/                  # Pure C11 static lib (vso_protocol): COBS, CRC-16, frame RX/TX, LE codec
-  transport/                 # C++20 static lib (vso_transport): ITransport + Standalone Asio TCP/Serial + InMemory
+  protocol/                  # Pure C11 static lib (vso::protocol): public ABI (vmx_serial_if.h), COBS, CRC-16, frame RX/TX, LE codec
+  transport/                 # C++20 static lib (vso::transport): ITransport + Standalone Asio TCP/Serial + InMemory
   server/                    # Host server executable (server): VmxBridge, ServerSession, CLI
   test_client/               # Host mock client executable (test_client): ClientModel, FTXUI TUI, Headless CLI
-  client/                    # Existing STM32F411CE firmware (unchanged by host builds)
+  client/                    # Existing STM32F411CE firmware (links vso::protocol)
 tests/                       # GoogleTest unit tests + two-process CTest integration tests
 ```
 
@@ -124,7 +121,7 @@ The build is split by **toolchain** via `VSO_TARGET` (`host` | `firmware`, defau
 > **Workflow:** Execute one phase at a time, running build + tests and pausing after each phase for review, feedback, or pivots before moving on.
 
 ### Phase 1 — Protocol ABI & C11 Framing Library (`vso_protocol`)
-1. Define wire constants, enums (`vso_device_state_t`, `vso_session_state_t`, `vso_control_capability_t`, `vso_msg_type_t`, `vso_status_t`), `vso_uq1_15_t` conversion helpers, and payload structs in `include/serial_interface/vmx_serial_if.h`.
+1. Define wire constants, enums (`vso_device_state_t`, `vso_session_state_t`, `vso_control_capability_t`, `vso_msg_type_t`, `vso_status_t`), `vso_uq1_15_t` conversion helpers, and payload structs in `src/protocol/include/vso/protocol/vmx_serial_if.h`.
 2. Implement pure C11 modules in `src/protocol/`:
    - `cobs.c` / `cobs.h` (encode/decode with bounds checks)
    - `crc16.c` / `crc16.h` (CRC-16/CCITT-FALSE)

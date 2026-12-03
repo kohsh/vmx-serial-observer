@@ -1,5 +1,3 @@
-get_filename_component(root_include_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../include ABSOLUTE)
-
 stm32_fetch_cmsis(F4)
 stm32_fetch_hal(F4)
 
@@ -16,6 +14,7 @@ add_executable(client
 )
 
 target_link_libraries(client
+  vso::protocol
   HAL::STM32::F4::CORTEX
   HAL::STM32::F4::DMA
   HAL::STM32::F4::EXTI
@@ -30,7 +29,6 @@ target_link_libraries(client
 )
 
 target_include_directories(client
-  PRIVATE ${root_include_dir}
   PRIVATE include/stm32_hal_conf
 )
 
