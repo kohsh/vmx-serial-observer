@@ -32,12 +32,21 @@ jobs:
       - name: Generate HTML documentation
         run: |
           mkdir -p build/docs
+          python3 -c '
+          with open("docs/testing_strategy.md", encoding="utf-8") as f:
+              lines = f.readlines()
+          body = "".join(lines[1:] if lines and lines[0].startswith("# ") else lines).lstrip()
+          with open("build/docs/testing_strategy.dox", "w", encoding="utf-8") as out:
+              out.write("/**\n@defgroup testing_strategy Testing Strategy\n@brief Layered verification strategy covering wire protocol, transports, state machines, and two-process integration tests.\n\n")
+              out.write(body)
+              out.write("\n*/\n")
+          '
           doxygen Doxyfile
 
       - name: Verify generated site layout
         run: |
           test -f build/docs/html/index.html
-          test -f build/docs/html/testing_strategy.html
+          test -f build/docs/html/group__testing__strategy.html
           test -f build/docs/html/group__vso__protocol.html
           test -f build/docs/html/group__vso__transport.html
           test -f build/docs/html/group__vso__server.html

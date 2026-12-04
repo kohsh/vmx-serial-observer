@@ -122,7 +122,7 @@ For automated testing or scripting, pass `--headless` to `test_client` to emit s
 | `l` | Pause / resume live protocol log tail |
 | `q` / `Esc` / `Ctrl-C` | Quit |
 
-## Testing Strategy
+## Running Tests
 
 Verification is structured in four layers so every layer can be tested deterministically across Linux, macOS, and Windows (including AddressSanitizer and ThreadSanitizer) without physical STM32 hardware:
 
@@ -138,4 +138,4 @@ ctest --preset host-asan
 ctest --preset host-tsan
 ```
 
-See the full **[Testing Strategy & Architecture Diagrams](docs/testing_strategy.md)** (also rendered with interactive SVG diagrams in the [hosted HTML docs](https://kohsh.github.io/vmx-serial-observer/testing_strategy.html)).
+See the **[Testing Strategy](https://kohsh.github.io/vmx-serial-observer/group__testing__strategy.html)** topic in the hosted HTML docs (source: [`docs/testing_strategy.md`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/testing_strategy.md)) for architecture diagrams and the full test inventory.

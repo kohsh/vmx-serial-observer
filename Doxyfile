@@ -7,16 +7,18 @@ CREATE_SUBDIRS         = NO
 ALLOW_UNICODE_NAMES    = YES
 
 # Input sources
+# Note: build/docs/testing_strategy.dox is generated from docs/testing_strategy.md
+# so that Testing Strategy appears under Topics alongside the module groups.
 INPUT                  = README.md \
-                         docs/testing_strategy.md \
+                         build/docs/testing_strategy.dox \
                          src/protocol \
                          src/transport \
                          src/server \
                          src/test_client \
                          src/client/main.c
-FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md
+FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */build/* */_deps/*
+EXCLUDE_PATTERNS       = */_deps/*
 USE_MDFILE_AS_MAINPAGE = README.md
 IMAGE_PATH             = . docs
 STRIP_FROM_PATH        = .

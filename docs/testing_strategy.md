@@ -1,9 +1,9 @@
-# Testing Strategy {#testing_strategy}
+# Testing Strategy
 
 Layered verification strategy covering the C11 wire protocol, Asio transports,
 protocol state machines, and two-process TCP & serial PTY integration tests.
 
-## Overview & Testing Pyramid {#test_overview}
+## Overview & Testing Pyramid
 
 VMX Serial Observer is designed so that every layer — from bit-level COBS/CRC framing up
 to two independent OS processes communicating over TCP sockets or POSIX serial PTYs — can
@@ -63,7 +63,7 @@ digraph testing_pyramid {
 
 ---
 
-## In-Process Deterministic Harness (Layers 1–3) {#test_inprocess}
+## In-Process Deterministic Harness (Layers 1–3)
 
 Host audio backends (`CoreAudio` on macOS, `WASAPI` on Windows) depend on hardware devices,
 OS permissions (TCC), and active media playback, and are unavailable on headless Linux CI
@@ -103,7 +103,7 @@ Key fault-injection capabilities exercised by this harness:
 
 ---
 
-## Two-Process Black-Box Integration Tests (Layer 4) {#test_twoprocess}
+## Two-Process Black-Box Integration Tests (Layer 4)
 
 Layer 4 spawns the actual compiled `server` and `test_client` executables as independent OS
 processes to verify CLI parsing, OS socket/PTY I/O, process termination (`SIGKILL`), and
@@ -148,7 +148,7 @@ digraph twoprocess_topologies {
 
 ---
 
-## Detailed Test Suite Inventory {#test_inventory}
+## Detailed Test Suite Inventory
 
 | Suite & Source File | Target Layer | Purpose & Key Scenarios Verified |
 | :--- | :--- | :--- |
@@ -164,7 +164,7 @@ digraph twoprocess_topologies {
 
 ---
 
-## Continuous Integration & Sanitizers {#test_ci}
+## Continuous Integration & Sanitizers
 
 Every push and pull request runs 12 CI matrix jobs in `.github/workflows/ci.yml` plus the
 automated Doxygen documentation check in `.github/workflows/docs.yml`:
