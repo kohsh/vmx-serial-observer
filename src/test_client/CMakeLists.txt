@@ -1,3 +1,18 @@
+include(FetchContent)
+
+# --- Fetch FTXUI --------------------------------------------------------------
+set(FTXUI_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(FTXUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(FTXUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+  ftxui
+  GIT_REPOSITORY https://github.com/ArthurSonzogni/ftxui
+  GIT_TAG        v6.1.9
+)
+FetchContent_MakeAvailable(ftxui)
+# ------------------------------------------------------------------------------
+
 add_library(vso_test_client_core STATIC
   ClientModel.cpp
   include/vso/test_client/ClientModel.h
@@ -33,12 +48,15 @@ add_executable(test_client
   main.cpp
   HeadlessRunner.cpp
   HeadlessRunner.h
+  InteractiveRunner.cpp
+  InteractiveRunner.h
 )
 
 target_link_libraries(test_client
   PRIVATE vso::test_client_core
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
+  PRIVATE ftxui::component
 )
 
 target_compile_features(test_client

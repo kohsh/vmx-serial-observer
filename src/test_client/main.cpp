@@ -1,5 +1,6 @@
 /* ==== Application Includes =============================================== */
 #include "HeadlessRunner.h"
+#include "InteractiveRunner.h"
 
 #include <vso/test_client/ClientModel.h>
 #include <vso/transport/SerialTransport.h>
@@ -117,9 +118,12 @@ throwableMain(int argc, char *argv[])
 
     vso::test_client::ClientModel model(transport, modelCfg);
 
-    // Phase 4: headless CLI is available; interactive FTXUI will be added in Phase 5.
-    (void)headless;
-    return vso::test_client::runHeadless(model, tcpTransport);
+    if (headless)
+    {
+        return vso::test_client::runHeadless(model, tcpTransport);
+    }
+
+    return vso::test_client::runInteractive(model, tcpTransport);
 }
 
 int
