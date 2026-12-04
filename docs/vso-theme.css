@@ -1,0 +1,74 @@
+/* Shared theme-aware styling matching kohsh/vmx (light + dark mode) */
+
+html {
+    --primary-color: #0b5cad;
+    --primary-dark-color: #08427c;
+    --primary-light-color: #4a90d9;
+    --note-color: #eef6ff;
+    --note-color-dark: #0b5cad;
+    --note-color-darker: #0f2942;
+    --page-foreground-color: #1f2937;
+    --page-secondary-foreground-color: #4b5563;
+    --code-background: #f3f5f8;
+    --code-foreground: #1f2937;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not(.light-mode) {
+        --primary-color: #6cb4ff;
+        --primary-dark-color: #93c8ff;
+        --primary-light-color: #3b7cc4;
+        --note-color: #162d42;
+        --note-color-dark: #6cb4ff;
+        --note-color-darker: #e2f0ff;
+        --page-foreground-color: #e2e8f0;
+        --page-secondary-foreground-color: #94a3b8;
+        --code-background: #272b33;
+        --code-foreground: #e2e8f0;
+    }
+}
+
+html.dark-mode {
+    --primary-color: #6cb4ff;
+    --primary-dark-color: #93c8ff;
+    --primary-light-color: #3b7cc4;
+    --note-color: #162d42;
+    --note-color-dark: #6cb4ff;
+    --note-color-darker: #e2f0ff;
+    --page-foreground-color: #e2e8f0;
+    --page-secondary-foreground-color: #94a3b8;
+    --code-background: #272b33;
+    --code-foreground: #e2e8f0;
+}
+
+/* Fix Doxygen 1.15 hardcoded light-mode colors on @name member group headers */
+div.groupHeader {
+    box-shadow: none !important;
+    border-bottom: 1px solid var(--separator-color);
+    color: var(--page-foreground-color) !important;
+    font-weight: 600;
+    margin-top: var(--spacing-large);
+    margin-bottom: var(--spacing-small);
+    padding: 6px 0 4px 0;
+}
+
+div.groupText {
+    margin-left: 0;
+    color: var(--page-secondary-foreground-color);
+    font-style: normal;
+}
+
+td.ititle,
+tr.heading + tr td.ititle,
+tr.groupHeader + tr td.ititle {
+    border: none !important;
+    padding-left: 0;
+    padding-bottom: var(--spacing-small);
+}
+
+/* Ensure embedded demo GIF and diagrams scale cleanly */
+div.image img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--border-radius-medium);
+}

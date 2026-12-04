@@ -34,6 +34,19 @@ jobs:
           mkdir -p build/docs
           doxygen Doxyfile
 
+      - name: Verify generated site layout
+        run: |
+          test -f build/docs/html/index.html
+          test -f build/docs/html/testing_strategy.html
+          test -f build/docs/html/group__vso__protocol.html
+          test -f build/docs/html/group__vso__transport.html
+          test -f build/docs/html/group__vso__server.html
+          test -f build/docs/html/group__vso__test__client.html
+          test -f build/docs/html/doxygen-awesome.css
+          test -f build/docs/html/vso-theme.css
+          test -f build/docs/html/doxygen-awesome-darkmode-toggle.js
+          touch build/docs/html/.nojekyll
+
       - name: Upload downloadable HTML artifact
         uses: actions/upload-artifact@v4
         with:
