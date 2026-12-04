@@ -30,7 +30,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends doxygen graphviz
 
       - name: Generate HTML documentation
-        run: doxygen Doxyfile
+        run: |
+          mkdir -p build/docs
+          doxygen Doxyfile
 
       - name: Upload downloadable HTML artifact
         uses: actions/upload-artifact@v4
