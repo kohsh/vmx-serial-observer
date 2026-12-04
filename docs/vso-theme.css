@@ -1,4 +1,4 @@
-/* Shared theme-aware styling matching kohsh/vmx (light + dark mode) */
+/* Shared theme-aware styling matching kohsh/vmx commit 9c53f06 (light + dark mode) */
 
 html {
     --primary-color: #0b5cad;
@@ -66,9 +66,18 @@ tr.groupHeader + tr td.ititle {
     padding-bottom: var(--spacing-small);
 }
 
-/* Ensure embedded demo GIF and diagrams scale cleanly */
+/* Ensure embedded demo GIF and Graphviz SVG diagrams scale cleanly */
 div.image img {
     max-width: 100%;
     height: auto;
     border-radius: var(--border-radius-medium);
+}
+
+div.dotgraph {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+div.dotgraph iframe {
+    max-width: 100%;
 }
