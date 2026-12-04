@@ -1,6 +1,6 @@
 /**
  * @file HeadlessRunner.cpp
- * @brief Line-oriented headless CLI runner for scripted and CI testing of `test_client`.
+ * @brief Implementation of `vso::test_client::runHeadless()` for scripted and CI testing.
  */
 #include "HeadlessRunner.h"
 

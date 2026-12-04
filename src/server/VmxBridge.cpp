@@ -1,6 +1,6 @@
 /**
  * @file VmxBridge.cpp
- * @brief `VmxBridge` observer adapters, handle registry, delta generation, and command dispatch.
+ * @brief `vso::server::VmxBridge` observer adapters, handle registry, delta generation, and command dispatch.
  */
 #include <vso/server/VmxBridge.h>
 

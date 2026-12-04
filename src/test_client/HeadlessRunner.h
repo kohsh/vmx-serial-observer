@@ -1,7 +1,7 @@
 /**
  * @file HeadlessRunner.h
  * @ingroup vso_test_client
- * @brief Scripted stdin/stdout runner for `test_client --headless` and automated CI tests.
+ * @brief Scripted stdin/stdout runner (`vso::test_client::runHeadless()`) for `test_client/main.cpp`.
  */
 #pragma once
 
@@ -14,14 +14,16 @@ namespace vso::test_client
 {
 
 /**
- * @brief Runs `test_client` in headless/scripted mode.
+ * @brief Runs `test_client/main.cpp` in headless/scripted mode.
  *
- * Emits structured `EVENT ...` lines on `stdout` and processes line-based commands
- * on `stdin` until EOF or `quit`.
+ * Emits structured `EVENT` lines on stdout and processes line-based commands
+ * on stdin until EOF or quit.
  *
  * @param model        `ClientModel` state machine to start and drive.
- * @param tcpTransport Optional `vso::transport::TcpClientTransport` handle enabling `disconnect`/`reconnect` commands (nullptr in serial mode).
- * @return Process exit status (`EXIT_SUCCESS` or `EXIT_FAILURE`).
+ * @param tcpTransport Optional `vso::transport::TcpClientTransport` handle enabling
+ *                     `vso::transport::TcpClientTransport::disconnect()` and
+ *                     `vso::transport::TcpClientTransport::reconnect()` commands (nullptr in serial mode).
+ * @return Process exit status (`0` on success, non-zero on startup failure).
  */
 int runHeadless(
     ClientModel                                          &model,

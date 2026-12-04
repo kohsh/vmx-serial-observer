@@ -1,9 +1,10 @@
 /**
  * @file VmxBridge.h
- * @brief Thread-safe adapter bridging `vmx::VolumeMixer` observers and commands to VSO wire messages.
+ * @brief Thread-safe adapter bridging [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
+ *        observers and commands to @ref vso_protocol messages.
  *
  * @defgroup vso_server VSO Host Server
- * @brief Host-side VMX bridge, protocol session state machine, and CLI daemon.
+ * @brief Host-side `vso::server::VmxBridge`, `vso::server::ServerSession`, and CLI daemon (`server/main.cpp`).
  * @{
  */
 #pragma once
@@ -26,25 +27,26 @@ namespace vso::server
 {
 
 /**
- * @brief Bridges a `vmx::VolumeMixer` instance to compact @ref vso_protocol messages.
+ * @brief Bridges a [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
+ *        instance to compact @ref vso_protocol messages.
  *
  * Maintains a thread-safe bidirectional registry mapping OS string IDs to compact
- * monotonic `uint16_t` handles, caches current audio state for atomic snapshots,
+ * monotonic 16-bit handles, caches current audio state for atomic snapshots,
  * emits incremental delta messages, coalesces dirty peak samples into `VSO_MSG_PEAK_BATCH`
- * frames, and dispatches incoming client control commands back into `vmx`.
+ * frames, and dispatches incoming client control commands back into [`vmx`](https://kohsh.github.io/vmx/).
  *
- * @note Observer callbacks are never invoked while holding `m_mutex`, preventing
+ * @note Observer callbacks are never invoked while holding the internal mutex, preventing
  *       lock-order inversions with `vso::server::ServerSession` or OS audio threads.
  */
 class VmxBridge
 {
 public:
-    /** @brief Callback invoked with each live device/session delta message. */
+    /** @brief Callback invoked with each live device/session delta message (`vso_message_t`). */
     using EventCallback = std::function<void(const vso_message_t &msg)>;
 
     /**
      * @brief Constructs a bridge bound to @p mixer (does not attach observers until start()).
-     * @param mixer Underlying `vmx::VolumeMixer` implementation (OS or mock).
+     * @param mixer Underlying [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html) implementation (OS or mock).
      */
     explicit VmxBridge(std::shared_ptr<vmx::VolumeMixer> mixer);
     ~VmxBridge();
@@ -59,17 +61,18 @@ public:
     void setEventCallback(EventCallback callback);
 
     /**
-     * @brief Attaches observers to the VolumeMixer and seeds currently known devices/sessions.
+     * @brief Attaches observers to [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
+     *        and seeds currently known devices/sessions.
      */
     void start();
 
     /**
-     * @brief Detaches all observers and pauses peak sampling on the VolumeMixer.
+     * @brief Detaches all observers and pauses peak sampling on [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html).
      */
     void stop();
 
     /**
-     * @brief Enables or disables peak sampling on the underlying `VolumeMixer`.
+     * @brief Enables or disables peak sampling on the underlying [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html).
      * @param period Peak sampling interval; passing `0ms` pauses peak sampling
      *               (e.g. while no client is connected).
      */

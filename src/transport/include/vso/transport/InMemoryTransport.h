@@ -51,12 +51,12 @@ public:
     void disconnect(const std::string &reason = "simulated disconnect");
 
     /**
-     * @brief Limits each onBytesReceived delivery to at most @p maxChunkBytes (0 = unchunked).
+     * @brief Limits each `TransportCallbacks::onBytesReceived` delivery to at most @p maxChunkBytes (0 = unchunked).
      */
     void setMaxReceiveChunkSize(size_t maxChunkBytes);
 
     /**
-     * @brief Delivers arbitrary raw bytes directly into this endpoint's onBytesReceived callback.
+     * @brief Delivers arbitrary raw bytes directly into this endpoint's `TransportCallbacks::onBytesReceived` callback.
      */
     void injectIncomingBytes(std::span<const uint8_t> data);
 

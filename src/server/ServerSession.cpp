@@ -1,6 +1,6 @@
 /**
  * @file ServerSession.cpp
- * @brief Implementation of the host protocol session state machine and live client logging.
+ * @brief Implementation of `vso::server::ServerSession` state machine and live client logging.
  */
 #include <vso/server/ServerSession.h>
 

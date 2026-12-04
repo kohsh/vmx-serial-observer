@@ -1,7 +1,8 @@
 /**
  * @file test_client/main.cpp
  * @ingroup vso_test_client
- * @brief Host `test_client` CLI entry point dispatching interactive FTXUI or `--headless` mode.
+ * @brief Host mock client CLI entry point wiring `vso::test_client::ClientModel` to
+ *        `vso::test_client::runInteractive()` or `vso::test_client::runHeadless()`.
  */
 /* ==== Application Includes =============================================== */
 #include "HeadlessRunner.h"

@@ -3,8 +3,8 @@
  * @brief Public C11 wire ABI, enumerations, fixed-point helpers, and message structures
  *        for the VMX Serial Observer binary protocol.
  *
- * Shared verbatim between the C++20 host applications (`server`, `test_client`) and the
- * bare-metal STM32F4 firmware (`client`), requiring zero dynamic allocation.
+ * Shared verbatim between the C++20 host applications (`server/main.cpp`, `test_client/main.cpp`)
+ * and the bare-metal STM32F4 firmware (`client/main.c`), requiring zero dynamic allocation.
  *
  * @defgroup vso_protocol VSO Wire Protocol (C11)
  * @brief COBS-framed, CRC-16-verified, little-endian serial protocol for VMX audio state.
@@ -133,9 +133,9 @@ typedef enum vso_msg_type
     VSO_MSG_PEAK_BATCH         = 0x28u, /**< Packed batch of live device/session peak meter samples. */
 
     /* Client -> Server Commands (0x30 - 0x3F) */
-    VSO_MSG_SET_DEVICE_VOLUME  = 0x30u, /**< Set target audio device volume (`UQ1.15`). */
+    VSO_MSG_SET_DEVICE_VOLUME  = 0x30u, /**< Set target audio device volume (`vso_uq1_15_t`). */
     VSO_MSG_SET_DEVICE_MUTE    = 0x31u, /**< Set target audio device mute state. */
-    VSO_MSG_SET_SESSION_VOLUME = 0x32u, /**< Set target audio session volume (`UQ1.15`). */
+    VSO_MSG_SET_SESSION_VOLUME = 0x32u, /**< Set target audio session volume (`vso_uq1_15_t`). */
     VSO_MSG_SET_SESSION_MUTE   = 0x33u, /**< Set target audio session mute state. */
     VSO_MSG_SET_PEAK_PERIOD    = 0x34u  /**< Update peak sampling interval in ms (0 disables). */
 } vso_msg_type_t;
@@ -153,7 +153,7 @@ typedef enum vso_status
     VSO_STATUS_ERR_VERSION_MISMATCH = 7u  /**< Unsupported protocol version in packet header. */
 } vso_status_t;
 
-/** @brief Wire representation of `vmx::AudioDevice::State`. */
+/** @brief Wire representation of [`vmx::AudioDevice::State`](https://kohsh.github.io/vmx/classvmx_1_1AudioDevice.html). */
 typedef enum vso_device_state
 {
     VSO_DEVICE_STATE_UNKNOWN     = 0u,
@@ -163,7 +163,7 @@ typedef enum vso_device_state
     VSO_DEVICE_STATE_UNPLUGGED   = 4u
 } vso_device_state_t;
 
-/** @brief Wire representation of `vmx::AudioSession::State`. */
+/** @brief Wire representation of [`vmx::AudioSession::State`](https://kohsh.github.io/vmx/classvmx_1_1AudioSession.html). */
 typedef enum vso_session_state
 {
     VSO_SESSION_STATE_UNKNOWN  = 0u,
@@ -172,7 +172,7 @@ typedef enum vso_session_state
     VSO_SESSION_STATE_EXPIRED  = 3u
 } vso_session_state_t;
 
-/** @brief Wire representation of `vmx::AudioSession::ControlCapability`. */
+/** @brief Wire representation of [`vmx::AudioSession::ControlCapability`](https://kohsh.github.io/vmx/classvmx_1_1AudioSession.html). */
 typedef enum vso_control_capability
 {
     VSO_CONTROL_UNSUPPORTED  = 0u, /**< Read-only / control unavailable on this OS or session. */
@@ -222,7 +222,7 @@ typedef struct vso_header
 {
     uint8_t  version;     /**< Protocol version (`VSO_PROTOCOL_VERSION`). */
     uint8_t  msg_type;    /**< Message discriminator (`vso_msg_type_t`). */
-    uint8_t  flags;       /**< Bitmask of `VSO_FLAG_*` bits. */
+    uint8_t  flags;       /**< Bitmask of `VSO_FLAG_NONE` / `VSO_FLAG_ACK_REQUESTED`. */
     uint8_t  seq;         /**< Sender-monotonic sequence number for correlating ACK/NACK. */
     uint16_t payload_len; /**< Byte length of the serialized payload following the header. */
 } vso_header_t;
@@ -299,7 +299,7 @@ typedef struct vso_device_removed
 typedef struct vso_device_updated
 {
     uint16_t     device_handle;
-    uint8_t      field_mask;               /**< Non-zero bitmask of `VSO_DEV_FIELD_*` flags. */
+    uint8_t      field_mask;               /**< Non-zero subset of `VSO_DEV_FIELD_ALL_VALID` (`VSO_DEV_FIELD_NAME` .. `VSO_DEV_FIELD_MUTE`). */
     uint8_t      state;                    /**< Valid when `VSO_DEV_FIELD_STATE` is set. */
     uint8_t      is_default;               /**< Valid when `VSO_DEV_FIELD_DEFAULT` is set. */
     vso_uq1_15_t volume;                   /**< Valid when `VSO_DEV_FIELD_VOLUME` is set. */
@@ -338,7 +338,7 @@ typedef struct vso_session_removed
 typedef struct vso_session_updated
 {
     uint16_t     session_handle;
-    uint8_t      field_mask;               /**< Non-zero bitmask of `VSO_SESS_FIELD_*` flags. */
+    uint8_t      field_mask;               /**< Non-zero subset of `VSO_SESS_FIELD_ALL_VALID` (`VSO_SESS_FIELD_NAME` .. `VSO_SESS_FIELD_MUTE`). */
     uint8_t      state;                    /**< Valid when `VSO_SESS_FIELD_STATE` is set. */
     uint8_t      control_capability;       /**< Valid when `VSO_SESS_FIELD_CONTROL_CAPABILITY` is set. */
     vso_uq1_15_t volume;                   /**< Valid when `VSO_SESS_FIELD_VOLUME` is set. */

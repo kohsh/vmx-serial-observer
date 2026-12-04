@@ -1,7 +1,9 @@
 /**
  * @file server/main.cpp
  * @ingroup vso_server
- * @brief Host `server` CLI entry point, signal handling, live log sink, and `--mock-mixer` backend.
+ * @brief Host daemon CLI entry point wiring `vso::server::VmxBridge` and
+ *        `vso::server::ServerSession` to `vso::transport::TcpServerTransport` or
+ *        `vso::transport::SerialTransport` (plus `--mock-mixer`).
  */
 /* ==== Application Includes =============================================== */
 #include <vso/server/ServerSession.h>

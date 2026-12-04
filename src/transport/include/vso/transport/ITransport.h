@@ -17,11 +17,11 @@ namespace vso::transport
 {
 
 /**
- * @brief Event callbacks invoked by an ITransport implementation.
+ * @brief Event callbacks invoked by an `ITransport` implementation.
  *
  * Callbacks are invoked serially on the transport's internal I/O context
- * (or caller thread for InMemoryTransport). Callbacks may safely invoke
- * send(), isConnected(), or stop().
+ * (or caller thread for `InMemoryTransport`). Callbacks may safely invoke
+ * `ITransport::send()`, `ITransport::isConnected()`, or `ITransport::stop()`.
  */
 struct TransportCallbacks
 {

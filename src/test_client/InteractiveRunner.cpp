@@ -1,6 +1,6 @@
 /**
  * @file InteractiveRunner.cpp
- * @brief Interactive FTXUI terminal UI rendering live mixer state and protocol traffic.
+ * @brief Implementation of `vso::test_client::runInteractive()` rendering live `vso::test_client::ClientSnapshot` state.
  */
 #include "InteractiveRunner.h"
 

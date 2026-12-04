@@ -56,11 +56,12 @@ WARN_IF_INCOMPLETE_DOC = YES
 WARN_NO_PARAMDOC       = NO
 WARN_AS_ERROR          = FAIL_ON_WARNINGS
 
-# Source browsing
+# Source browsing & cross-references
 SOURCE_BROWSER         = YES
 INLINE_SOURCES         = NO
-REFERENCED_BY_RELATION = NO
-REFERENCES_RELATION    = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+REFERENCES_LINK_SOURCE = YES
 
 # HTML output & navigation (styled with doxygen-awesome-css v2.5.0 matching kohsh/vmx)
 GENERATE_HTML          = YES

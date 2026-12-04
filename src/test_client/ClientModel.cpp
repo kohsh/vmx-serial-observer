@@ -1,6 +1,6 @@
 /**
  * @file ClientModel.cpp
- * @brief Implementation of the client-side VSO protocol state machine and audio mirror.
+ * @brief Implementation of `vso::test_client::ClientModel` protocol state machine and audio mirror.
  */
 #include <vso/test_client/ClientModel.h>
 

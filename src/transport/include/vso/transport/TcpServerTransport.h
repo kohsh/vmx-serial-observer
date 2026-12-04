@@ -18,8 +18,8 @@ namespace vso::transport
  * @brief Single-client TCP listener transport mimicking a point-to-point serial link.
  *
  * Accepts one active client at a time on bindHost:port (port 0 selects an ephemeral port).
- * When the active client disconnects, notifies onDisconnected() and continues listening
- * for subsequent client connections.
+ * When the active client disconnects, notifies `TransportCallbacks::onDisconnected` and
+ * continues listening for subsequent client connections.
  */
 class TcpServerTransport final : public ITransport
 {
