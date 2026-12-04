@@ -264,10 +264,13 @@ struct TcpClientTransport::Impl
         }
 
         writeInFlight = true;
+        auto activeBuf = std::make_shared<std::vector<uint8_t>>(std::move(writeQueue.front()));
+        writeQueue.pop_front();
+
         asio::async_write(
             socket,
-            asio::buffer(writeQueue.front()),
-            [this](const asio::error_code &ec, size_t /*bytesTransferred*/)
+            asio::buffer(*activeBuf),
+            [this, activeBuf](const asio::error_code &ec, size_t /*bytesTransferred*/)
             {
                 writeInFlight = false;
 
@@ -280,11 +283,6 @@ struct TcpClientTransport::Impl
                 {
                     handleDisconnect(ec.message(), !manualPause);
                     return;
-                }
-
-                if (!writeQueue.empty())
-                {
-                    writeQueue.pop_front();
                 }
 
                 doWrite();
