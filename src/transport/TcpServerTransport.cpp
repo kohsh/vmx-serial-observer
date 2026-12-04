@@ -1,3 +1,7 @@
+/**
+ * @file TcpServerTransport.cpp
+ * @brief Single-client Standalone Asio TCP server transport implementation.
+ */
 #include <vso/transport/TcpServerTransport.h>
 
 #include <asio.hpp>

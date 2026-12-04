@@ -1,3 +1,11 @@
+/**
+ * @file VmxBridge.h
+ * @brief Thread-safe adapter bridging `vmx::VolumeMixer` observers and commands to VSO wire messages.
+ *
+ * @defgroup vso_server VSO Host Server
+ * @brief Host-side VMX bridge, protocol session state machine, and CLI daemon.
+ * @{
+ */
 #pragma once
 
 #include <vso/protocol/vmx_serial_if.h>
@@ -18,18 +26,26 @@ namespace vso::server
 {
 
 /**
- * @brief Bridges a vmx::VolumeMixer instance to compact vso_protocol messages.
+ * @brief Bridges a `vmx::VolumeMixer` instance to compact `vso_protocol` messages.
  *
  * Maintains a thread-safe bidirectional registry mapping OS string IDs to compact
- * monotonic uint16_t handles, caches current audio state for atomic snapshots,
- * emits incremental delta messages, coalesces dirty peak samples into PEAK_BATCH
- * frames, and dispatches incoming client control commands back into vmx.
+ * monotonic `uint16_t` handles, caches current audio state for atomic snapshots,
+ * emits incremental delta messages, coalesces dirty peak samples into `PEAK_BATCH`
+ * frames, and dispatches incoming client control commands back into `vmx`.
+ *
+ * @note Observer callbacks are never invoked while holding `m_mutex`, preventing
+ *       lock-order inversions with `ServerSession` or OS audio threads.
  */
 class VmxBridge
 {
 public:
+    /** @brief Callback invoked with each live device/session delta message. */
     using EventCallback = std::function<void(const vso_message_t &msg)>;
 
+    /**
+     * @brief Constructs a bridge bound to @p mixer (does not attach observers until start()).
+     * @param mixer Underlying `vmx::VolumeMixer` implementation (OS or mock).
+     */
     explicit VmxBridge(std::shared_ptr<vmx::VolumeMixer> mixer);
     ~VmxBridge();
 
@@ -38,6 +54,7 @@ public:
 
     /**
      * @brief Registers a callback invoked whenever live device/session deltas occur.
+     * @param callback Delta listener (pass empty `EventCallback` to clear).
      */
     void setEventCallback(EventCallback callback);
 
@@ -52,25 +69,39 @@ public:
     void stop();
 
     /**
-     * @brief Enables/disables peak sampling on the underlying VolumeMixer.
-     *
-     * Passing 0ms pauses peak sampling (e.g. while no client is connected).
+     * @brief Enables or disables peak sampling on the underlying `VolumeMixer`.
+     * @param period Peak sampling interval; passing `0ms` pauses peak sampling
+     *               (e.g. while no client is connected).
      */
     void setActivePeakSamplingPeriod(std::chrono::milliseconds period);
 
     /**
-     * @brief Builds an atomic snapshot sequence:
-     *        SNAPSHOT_BEGIN -> DEVICE_ADDED* -> SESSION_ADDED* -> SNAPSHOT_END.
+     * @brief Builds an atomic snapshot sequence of all currently tracked devices and sessions.
+     *
+     * Emits `SNAPSHOT_BEGIN`, one `DEVICE_ADDED` per device, one `SESSION_ADDED` per
+     * session, and a closing `SNAPSHOT_END`.
+     *
+     * @param snapshotId Monotonic snapshot identifier matched between begin and end frames.
+     * @return Ordered vector of wire messages ready to serialize.
      */
     std::vector<vso_message_t> buildSnapshot(uint32_t snapshotId) const;
 
     /**
-     * @brief Drains accumulated dirty peak samples into one or more PEAK_BATCH messages.
+     * @brief Drains accumulated dirty peak samples into one or more `PEAK_BATCH` messages.
+     * @return Zero or more packed `VSO_MSG_PEAK_BATCH` frames (at most `VSO_MAX_PEAK_BATCH_ENTRIES` each).
      */
     std::vector<vso_message_t> drainPeakBatches();
 
     /**
-     * @brief Executes a client control command (SET_*_VOLUME, SET_*_MUTE, SET_PEAK_PERIOD).
+     * @brief Executes a client control command against the tracked `vmx` objects.
+     *
+     * Supports `SET_DEVICE_VOLUME`, `SET_DEVICE_MUTE`, `SET_SESSION_VOLUME`,
+     * `SET_SESSION_MUTE`, and `SET_PEAK_PERIOD`.
+     *
+     * @param cmd Decoded client command message.
+     * @return `VSO_STATUS_OK` on success, `VSO_STATUS_ERR_NOT_FOUND` for stale handles,
+     *         `VSO_STATUS_ERR_UNSUPPORTED` / `VSO_STATUS_ERR_BACKEND_FAILED`, or
+     *         `VSO_STATUS_ERR_UNKNOWN_MSG`.
      */
     vso_status_t executeCommand(const vso_message_t &cmd);
 
@@ -163,3 +194,5 @@ private:
 };
 
 } // namespace vso::server
+
+/** @} */ /* end of vso_server */

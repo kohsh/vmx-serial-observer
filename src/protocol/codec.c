@@ -1,3 +1,7 @@
+/**
+ * @file codec.c
+ * @brief Little-endian packet serialization, validation, and deserialization for `vso_message_t`.
+ */
 #include <vso/protocol/codec.h>
 #include <vso/protocol/frame.h>
 
@@ -5,6 +9,7 @@
 
 /* ==== Internal Little-Endian Writer / Reader Helpers ===================== */
 
+/** @brief Bounds-checked cursor for little-endian packet serialization. */
 typedef struct vso_writer
 {
     uint8_t *buf;
@@ -12,6 +17,7 @@ typedef struct vso_writer
     size_t   pos;
 } vso_writer_t;
 
+/** @brief Bounds-checked cursor for little-endian packet deserialization. */
 typedef struct vso_reader
 {
     const uint8_t *buf;

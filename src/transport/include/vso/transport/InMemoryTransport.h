@@ -1,3 +1,8 @@
+/**
+ * @file InMemoryTransport.h
+ * @ingroup vso_transport
+ * @brief Deterministic in-memory bidirectional byte pipe for unit tests.
+ */
 #pragma once
 
 #include <vso/transport/ITransport.h>

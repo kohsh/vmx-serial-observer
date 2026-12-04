@@ -1,3 +1,7 @@
+/**
+ * @file InteractiveRunner.cpp
+ * @brief Interactive FTXUI terminal UI rendering live mixer state and protocol traffic.
+ */
 #include "InteractiveRunner.h"
 
 #include <vso/protocol/vmx_serial_if.h>

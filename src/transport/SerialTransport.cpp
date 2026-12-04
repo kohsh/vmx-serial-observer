@@ -1,3 +1,7 @@
+/**
+ * @file SerialTransport.cpp
+ * @brief Cross-platform Standalone Asio serial/UART and POSIX PTY transport implementation.
+ */
 #include <vso/transport/SerialTransport.h>
 
 #include <asio.hpp>
@@ -24,6 +28,9 @@ namespace
 constexpr size_t kReadBufferSize  = 1024u;
 constexpr size_t kMaxQueuedWrites = 512u;
 
+/**
+ * @brief Prefixes Windows COM port names (including COM10+) with `\\.\` for Win32 CreateFile.
+ */
 std::string normalizeSerialPortPath(const std::string &port)
 {
 #if defined(_WIN32)
@@ -39,6 +46,9 @@ std::string normalizeSerialPortPath(const std::string &port)
     return port;
 }
 
+/**
+ * @brief Returns true when a serial option error is expected on virtual PTYs (ENOTTY/EINVAL/ENOTSUP).
+ */
 bool isIgnorableSerialOptionError(const asio::error_code &ec)
 {
     if (!ec)

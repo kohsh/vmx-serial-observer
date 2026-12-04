@@ -1,0 +1,182 @@
+/**
+@page testing_strategy Testing Strategy
+
+@brief Layered verification strategy covering the C11 wire protocol, Asio transports,
+       protocol state machines, and two-process TCP & serial PTY integration tests.
+
+@tableofcontents
+
+@section test_overview Overview & Testing Pyramid
+
+VMX Serial Observer is designed so that every layer — from bit-level COBS/CRC framing up
+to two independent OS processes communicating over TCP sockets or POSIX serial PTYs — can
+be verified deterministically without physical STM32 hardware or active OS audio playback.
+
+@dot "Layered Testing Architecture"
+digraph testing_pyramid {
+    rankdir=TB;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", margin="0.18,0.10"];
+    edge [fontname="Helvetica", fontsize=10, color="#6272a4"];
+
+    subgraph cluster_l4 {
+        label="Layer 4: Two-Process Black-Box Integration (CTest + Python)";
+        style="rounded,dashed";
+        color="#bd93f9";
+        fontcolor="#6272a4";
+        int_tcp [label="Integration.TwoProcessTcpLifecycle\nserver --mock-mixer <-> test_client --headless\n(connect, commands, SIGKILL, relaunch)", fillcolor="#f3e8ff", color="#9333ea"];
+        int_pty [label="Integration.TwoProcessSerialPty (macOS)\nserver --serial <-> bridged POSIX PTY <-> test_client --serial\n(verifies real SerialTransport end-to-end)", fillcolor="#f3e8ff", color="#9333ea"];
+    }
+
+    subgraph cluster_l3 {
+        label="Layer 3: In-Process Protocol & State-Machine Tests (GoogleTest)";
+        style="rounded,dashed";
+        color="#3b82f6";
+        fontcolor="#6272a4";
+        srv_test [label="ServerSessionTest\nFakeVmx -> VmxBridge -> ServerSession\n(snapshots, deltas, ACK/NACK, peak coalescing, heartbeat, reboot)", fillcolor="#dbeafe", color="#2563eb"];
+        cli_test [label="ClientModelTest\nServerSession <-> InMemoryTransport <-> ClientModel\n(full mirror sync, commands, peaks, link drop & reconnect)", fillcolor="#dbeafe", color="#2563eb"];
+    }
+
+    subgraph cluster_l2 {
+        label="Layer 2: Transport Abstraction & OS I/O Tests (GoogleTest)";
+        style="rounded,dashed";
+        color="#10b981";
+        fontcolor="#6272a4";
+        tr_test [label="TransportTest\nInMemoryTransport (chunking) | TcpServer/Client (come-and-go, auto-reconnect)\nSerialTransport (macOS PTY bidirectional stream)", fillcolor="#d1fae5", color="#059669"];
+    }
+
+    subgraph cluster_l1 {
+        label="Layer 1: Pure C11 Wire Protocol & Framing Unit Tests (GoogleTest)";
+        style="rounded,dashed";
+        color="#f59e0b";
+        fontcolor="#6272a4";
+        cobs_test  [label="CobsTest\n0x00 stuffing, 254B runs,\ncapacity & invalid inputs", fillcolor="#fef3c7", color="#d97706"];
+        crc_test   [label="Crc16Test\nCCITT-FALSE check vector,\nincremental, 1-bit flip", fillcolor="#fef3c7", color="#d97706"];
+        frame_test [label="FrameTest\n1-byte RX streaming,\nCRC error & oversize recovery", fillcolor="#fef3c7", color="#d97706"];
+        codec_test [label="CodecTest\nUQ1.15 clamping, UTF-8 names,\nall message round-trips", fillcolor="#fef3c7", color="#d97706"];
+    }
+
+    int_tcp -> srv_test [style=dotted, arrowhead=none];
+    int_pty -> tr_test  [style=dotted, arrowhead=none];
+    cli_test -> srv_test [style=dotted, arrowhead=none];
+    srv_test -> tr_test [style=dotted, arrowhead=none];
+    tr_test -> frame_test [style=dotted, arrowhead=none];
+}
+@enddot
+
+---
+
+@section test_inprocess In-Process Deterministic Harness (Layers 1–3)
+
+Host audio backends (`CoreAudio` on macOS, `WASAPI` on Windows) depend on hardware devices,
+OS permissions (TCC), and active media playback, and are unavailable on headless Linux CI
+runners. To test every edge case deterministically and cleanly under **AddressSanitizer**
+and **ThreadSanitizer**, Layer 3 tests wire the real production `VmxBridge`, `ServerSession`,
+and `ClientModel` over `InMemoryTransport` and a controllable `FakeVmx` mixer:
+
+@dot "In-Process Deterministic Test Harness"
+digraph inprocess_harness {
+    rankdir=LR;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", margin="0.16,0.10"];
+    edge [fontname="Helvetica", fontsize=10, color="#475569"];
+
+    fake [label="FakeVmx\n(Deterministic AudioDevice\n& AudioSession triggers)", fillcolor="#fef3c7", color="#d97706"];
+    bridge [label="VmxBridge\n(Real handle map,\nobservers, peak batching)", fillcolor="#dbeafe", color="#2563eb"];
+    session [label="ServerSession\n(Real handshake, snapshots,\nheartbeats, ACK/NACK)", fillcolor="#dbeafe", color="#2563eb"];
+    mem [label="InMemoryTransport\n(Linked pair + 1-byte chunking\n+ raw fault injection)", fillcolor="#d1fae5", color="#059669"];
+    client [label="ClientModel\n(or raw frame driver\nin ServerSessionTest)", fillcolor="#f3e8ff", color="#9333ea"];
+
+    fake -> bridge [label="vmx callbacks", dir=both];
+    bridge -> session [label="vso_message_t", dir=both];
+    session -> mem [label="COBS frames", dir=both];
+    mem -> client [label="chunked bytes", dir=both];
+}
+@enddot
+
+Key fault-injection capabilities exercised by this harness:
+- **1-byte RX fragmentation:** `InMemoryTransport::setMaxReceiveChunkSize(1)` delivers
+  every wire byte individually to verify streaming COBS + CRC-16 reassembly.
+- **Corrupted wire bytes & oversize bursts:** `InMemoryTransport::injectIncomingBytes()`
+  feeds flipped CRC bits and garbage streams to verify `vso_frame_decoder_t` self-synchronizes
+  at the next `0x00` delimiter.
+- **Simulated link drops & client reboots:** `InMemoryTransport::disconnect()` / `connect()`
+  and unsolicited `VSO_MSG_CLIENT_HELLO` frames exercise epoch increments, peak-sampling
+  gating, and atomic snapshot resynchronization.
+
+---
+
+@section test_twoprocess Two-Process Black-Box Integration Tests (Layer 4)
+
+Layer 4 spawns the actual compiled `server` and `test_client` executables as independent OS
+processes to verify CLI parsing, OS socket/PTY I/O, process termination (`SIGKILL`), and
+cross-process protocol handshakes end-to-end.
+
+@dot "Two-Process Integration Topologies"
+digraph twoprocess_topologies {
+    rankdir=LR;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", margin="0.16,0.10"];
+    edge [fontname="Helvetica", fontsize=10, color="#475569"];
+
+    subgraph cluster_tcp {
+        label="Integration.TwoProcessTcpLifecycle (Linux, macOS, Windows)";
+        style="rounded";
+        color="#3b82f6";
+        fontcolor="#1d4ed8";
+
+        srv_tcp [label="server process\n--mock-mixer --tcp 0\n(stays alive across client restarts)", fillcolor="#dbeafe", color="#2563eb"];
+        sock [label="OS Loopback TCP\n127.0.0.1:<ephemeral>", shape=ellipse, fillcolor="#e2e8f0", color="#64748b"];
+        cli_tcp [label="test_client --headless\n(Run 1 -> SIGKILL -> Run 2)\nstdin cmds / stdout EVENTs", fillcolor="#f3e8ff", color="#9333ea"];
+
+        srv_tcp -> sock [dir=both];
+        sock -> cli_tcp [dir=both];
+    }
+
+    subgraph cluster_pty {
+        label="Integration.TwoProcessSerialPty (macOS)";
+        style="rounded";
+        color="#10b981";
+        fontcolor="#047857";
+
+        srv_pty [label="server process\n--mock-mixer --serial /dev/ttysA", fillcolor="#dbeafe", color="#2563eb"];
+        pty_bridge [label="Python PTY Bridge\nos.openpty() A <-> B\n(raw byte pump)", shape=ellipse, fillcolor="#d1fae5", color="#059669"];
+        cli_pty [label="test_client --headless\n--serial /dev/ttysB", fillcolor="#f3e8ff", color="#9333ea"];
+
+        srv_pty -> pty_bridge [dir=both];
+        pty_bridge -> cli_pty [dir=both];
+    }
+}
+@enddot
+
+---
+
+@section test_inventory Detailed Test Suite Inventory
+
+| Suite & Source File | Target Layer | Purpose & Key Scenarios Verified |
+| :--- | :--- | :--- |
+| **CobsTest** (`tests/unit/CobsTest.cpp`) | `vso::protocol` | Empty input, single/consecutive `0x00` bytes, mixed payloads, exact 254-byte and >254-byte non-zero runs, malformed decode rejection, and tight output capacity bounds. |
+| **Crc16Test** (`tests/unit/Crc16Test.cpp`) | `vso::protocol` | Standard `"123456789"` → `0x29B1` check vector, empty input seed (`0xFFFF`), incremental vs. one-shot equivalence, and single-bit flip detection. |
+| **FrameTest** (`tests/unit/FrameTest.cpp`) | `vso::protocol` | Single-byte streaming encode/decode round-trip, back-to-back frames with idle `0x00` delimiters, CRC corruption rejection + next-frame recovery, oversize garbage burst recovery, and short-packet rejection. |
+| **CodecTest** (`tests/unit/CodecTest.cpp`) | `vso::protocol` | `UQ1.15` float conversion/rounding/clamping (including NaN and out-of-range), UTF-8 multi-byte-safe name truncation, round-trip encode/decode of every link-control, device, session, peak-batch (max 50 entries), and command message, plus strict rejection of invalid versions, trailing bytes, invalid enums, and bad bitmasks. |
+| **TransportTest** (`tests/unit/TransportTest.cpp`) | `vso::transport` | `InMemoryTransport` bidirectional delivery and 1-byte chunking; `TcpServerTransport` / `TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect when server starts late; `SerialTransport` bidirectional streaming over macOS POSIX PTYs. |
+| **ServerSessionTest** (`tests/unit/ServerSessionTest.cpp`) | `vso::server_core` | Handshake (`CLIENT_HELLO` → `SERVER_HELLO` + full snapshot) under 1-byte chunking; live `vmx` device/session deltas; client volume/mute commands with `ACK`/`NACK` (including stale handles and unsupported targets); `PEAK_BATCH` coalescing and pause-on-disconnect gating; `PING`/`PONG`, heartbeat timeout disconnect, and unsolicited `CLIENT_HELLO` reboot resync. |
+| **ClientModelTest** (`tests/unit/ClientModelTest.cpp`) | `vso::test_client_core` | Full `ServerSession` ↔ `ClientModel` end-to-end mirror synchronization, command round-trips, live peak meter updates, `rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
+| **Integration.TwoProcessTcpLifecycle** (`tests/integration/test_tcp_lifecycle.py`) | `server` + `test_client` | Real OS two-process lifecycle over ephemeral localhost TCP: handshake, snapshot sync, device/session volume & mute commands, `rehandshake`, abrupt client `SIGKILL`, server survival, and clean second client launch (`epoch=2`). |
+| **Integration.TwoProcessSerialPty** (`tests/integration/test_serial_pty.py`) | `server` + `test_client` | macOS end-to-end serial transport verification across two bridged POSIX PTYs (`server --serial` ↔ `test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
+
+---
+
+@section test_ci Continuous Integration & Sanitizers
+
+Every push and pull request runs 12 CI matrix jobs in `.github/workflows/ci.yml` plus the
+automated Doxygen documentation check in `.github/workflows/docs.yml`:
+
+| CI Job Group | Platforms / Presets | What It Enforces |
+| :--- | :--- | :--- |
+| **Host Build & Test** | Ubuntu (GCC), macOS (AppleClang), Windows (MSVC) × `host-debug` & `host-release` | Zero warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow` / `/W4 /WX`) and all unit + two-process integration tests passing. |
+| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across Asio I/O, `VmxBridge` observers, `ServerSession`, and `ClientModel` (including two-process integration tests under sanitizers). |
+| **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures shared `vso::protocol` C11 code and STM32F411CE firmware (`client.elf`) cross-compile cleanly with zero regressions. |
+| **Documentation** | Ubuntu (`doxygen` + `graphviz`) | Strict `WARN_AS_ERROR = FAIL_ON_WARNINGS` HTML build and automatic deployment to GitHub Pages. |
+
+*/

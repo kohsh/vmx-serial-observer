@@ -1,3 +1,8 @@
+/**
+ * @file ServerSession.h
+ * @ingroup vso_server
+ * @brief Protocol session state machine linking an `ITransport` to `VmxBridge`.
+ */
 #pragma once
 
 #include <vso/protocol/frame.h>
@@ -18,41 +23,50 @@
 namespace vso::server
 {
 
+/** @brief High-level protocol session state from the server's perspective. */
 enum class SessionState
 {
-    Disconnected,
-    Connected,
+    Disconnected, /**< No active handshaked client; peak sampling is paused. */
+    Connected,    /**< Client completed `CLIENT_HELLO` handshake and receives live deltas/peaks. */
 };
 
+/** @brief Tuning and diagnostic callback options for ServerSession. */
 struct ServerSessionConfig
 {
-    std::chrono::milliseconds                 defaultPeakPeriod = std::chrono::milliseconds(125);
-    std::chrono::milliseconds                 heartbeatTimeout  = std::chrono::milliseconds(3000);
-    std::chrono::milliseconds                 housekeepingTick  = std::chrono::milliseconds(20);
-    std::function<void(const std::string &)>  logCallback;
+    std::chrono::milliseconds                 defaultPeakPeriod = std::chrono::milliseconds(125);  /**< Default peak sampling interval when client requests 0. */
+    std::chrono::milliseconds                 heartbeatTimeout  = std::chrono::milliseconds(3000); /**< Client inactivity timeout in ms (`0ms` disables timeout). */
+    std::chrono::milliseconds                 housekeepingTick  = std::chrono::milliseconds(20);   /**< Internal poll cadence for peak flushing and timeout checks. */
+    std::function<void(const std::string &)>  logCallback;                                         /**< Optional sink for live server client-impression log lines. */
 };
 
+/** @brief Snapshot of cumulative frame and command telemetry for ServerSession. */
 struct ServerSessionStats
 {
-    uint32_t framesRx        = 0u;
-    uint32_t framesTx        = 0u;
-    uint32_t crcErrors       = 0u;
-    uint32_t cobsErrors      = 0u;
-    uint32_t snapshotsSent   = 0u;
-    uint32_t commandsHandled = 0u;
+    uint32_t framesRx        = 0u; /**< Total CRC-verified frames decoded from clients. */
+    uint32_t framesTx        = 0u; /**< Total frames transmitted to clients. */
+    uint32_t crcErrors       = 0u; /**< Incoming frames rejected for CRC mismatch. */
+    uint32_t cobsErrors      = 0u; /**< Incoming frames rejected for invalid COBS encoding. */
+    uint32_t snapshotsSent   = 0u; /**< Full device/session snapshots sent. */
+    uint32_t commandsHandled = 0u; /**< Client control commands processed. */
 };
 
 /**
- * @brief Protocol session state machine connecting an ITransport to VmxBridge.
+ * @brief Protocol session state machine connecting an `ITransport` to `VmxBridge`.
  *
- * Manages CLIENT_HELLO/SERVER_HELLO handshake, atomic snapshot resyncs,
- * heartbeat liveness timeouts, periodic PEAK_BATCH flushing, and client command
- * dispatch with ACK/NACK replies. Survives client disconnects and restarts
- * continuously while keeping the underlying VmxBridge warm.
+ * Manages `CLIENT_HELLO`/`SERVER_HELLO` handshake, atomic snapshot resyncs,
+ * heartbeat liveness timeouts, periodic `PEAK_BATCH` flushing, and client command
+ * dispatch with `ACK`/`NACK` replies. Survives client disconnects and restarts
+ * continuously while keeping the underlying `VmxBridge` warm.
  */
 class ServerSession
 {
 public:
+    /**
+     * @brief Constructs a session binding @p transport to @p bridge.
+     * @param transport Underlying byte transport (`TcpServerTransport`, `SerialTransport`, or `InMemoryTransport`).
+     * @param bridge    Shared `VmxBridge` managing OS audio observers.
+     * @param config    Peak period, heartbeat timeout, and logging configuration.
+     */
     ServerSession(
         std::shared_ptr<vso::transport::ITransport> transport,
         std::shared_ptr<VmxBridge>                  bridge,
@@ -62,12 +76,27 @@ public:
     ServerSession(const ServerSession &)            = delete;
     ServerSession &operator=(const ServerSession &) = delete;
 
+    /**
+     * @brief Starts the bridge, transport, and background housekeeping thread.
+     * @return true if the transport started successfully, false otherwise.
+     */
     bool start();
+
+    /**
+     * @brief Stops housekeeping, transport, and bridge cleanly. Idempotent.
+     */
     void stop();
 
+    /** @brief Returns the current protocol session state. Thread-safe. */
     SessionState       state() const;
+
+    /** @brief Convenience check equivalent to `state() == SessionState::Connected`. */
     bool               isSessionConnected() const;
+
+    /** @brief Returns the monotonic session epoch incremented on each `CLIENT_HELLO`. */
     uint32_t           sessionEpoch() const;
+
+    /** @brief Returns a thread-safe snapshot of cumulative frame and command counters. */
     ServerSessionStats stats() const;
 
 private:

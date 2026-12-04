@@ -1,6 +1,7 @@
 # VMX Serial Observer
 
 [![CI](https://github.com/kohsh/vmx-serial-observer/actions/workflows/ci.yml/badge.svg)](https://github.com/kohsh/vmx-serial-observer/actions/workflows/ci.yml)
+[![Docs](https://github.com/kohsh/vmx-serial-observer/actions/workflows/docs.yml/badge.svg)](https://kohsh.github.io/vmx-serial-observer/)
 
 Cross-platform host audio-mixer server and serial client suite built on [`vmx`](https://github.com/kohsh/vmx) and a shared, zero-allocation **C11** binary wire protocol (COBS + CRC-16/CCITT-FALSE + `UQ1.15` fixed-point volume/peak encoding).
 
@@ -121,9 +122,14 @@ For automated testing or scripting, pass `--headless` to `test_client` to emit s
 | `l` | Pause / resume live protocol log tail |
 | `q` / `Esc` / `Ctrl-C` | Quit |
 
-## Running Tests
+## Testing Strategy
 
-The host test suite includes GoogleTest unit tests (`vso::protocol`, `vso::transport`, `ServerSession` + `VmxBridge`, `ClientModel`) and two-process CTest integration tests (`Integration.TwoProcessTcpLifecycle` and macOS `Integration.TwoProcessSerialPty`):
+Verification is structured in four layers so every layer can be tested deterministically across Linux, macOS, and Windows (including AddressSanitizer and ThreadSanitizer) without physical STM32 hardware:
+
+1. **Wire Protocol Unit Tests (`vso::protocol`):** `CobsTest`, `Crc16Test`, `FrameTest` (1-byte RX streaming, CRC corruption & oversize recovery), and `CodecTest` (`UQ1.15` rounding/clamping, UTF-8 name truncation, all message round-trips).
+2. **Transport Unit Tests (`vso::transport`):** `TransportTest` covering `InMemoryTransport` chunking, loopback TCP come-and-go / auto-reconnect, and macOS POSIX PTY serial streaming.
+3. **In-Process Protocol & State-Machine Tests (`vso::server_core`, `vso::test_client_core`):** `ServerSessionTest` and `ClientModelTest` wiring `FakeVmx` → `VmxBridge` → `ServerSession` ↔ `InMemoryTransport` ↔ `ClientModel` (snapshots, deltas, commands + `ACK`/`NACK`, peak coalescing, heartbeat timeout, reboot resync).
+4. **Two-Process Black-Box Integration Tests (`tests/integration/`):** `Integration.TwoProcessTcpLifecycle` (spawning real `server --mock-mixer` + `test_client --headless` across `SIGKILL` and relaunch) and macOS `Integration.TwoProcessSerialPty` (bridged POSIX PTYs exercising `SerialTransport` end-to-end).
 
 ```console
 ctest --preset host-debug
@@ -132,4 +138,4 @@ ctest --preset host-asan
 ctest --preset host-tsan
 ```
 
-For full protocol and architecture details, see [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md).
+See the full **[Testing Strategy & Architecture Diagrams](https://kohsh.github.io/vmx-serial-observer/testing_strategy.html)** in the generated HTML documentation, and [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) for protocol design details.

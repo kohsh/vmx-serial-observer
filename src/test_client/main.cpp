@@ -1,3 +1,8 @@
+/**
+ * @file test_client/main.cpp
+ * @ingroup vso_test_client
+ * @brief Host `test_client` CLI entry point dispatching interactive FTXUI or `--headless` mode.
+ */
 /* ==== Application Includes =============================================== */
 #include "HeadlessRunner.h"
 #include "InteractiveRunner.h"

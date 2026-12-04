@@ -1,3 +1,8 @@
+/**
+ * @file codec.h
+ * @ingroup vso_protocol
+ * @brief Endian-safe little-endian packet serializer, deserializer, and UTF-8 name helper.
+ */
 #pragma once
 
 #include <vso/protocol/vmx_serial_if.h>
@@ -11,9 +16,15 @@ extern "C" {
 #endif
 
 /**
- * @brief Safely copies and truncates a UTF-8 string into a fixed VSO name buffer
- *        (size VSO_MAX_NAME_LEN + 1), avoiding splitting multi-byte UTF-8 sequences
- *        and guaranteeing null termination.
+ * @brief Safely copies and truncates a UTF-8 string into a fixed VSO name buffer.
+ *
+ * Guarantees NUL termination inside a `VSO_MAX_NAME_LEN + 1` buffer and backs up
+ * before any trailing UTF-8 continuation bytes so multi-byte code points are never split.
+ *
+ * @param dst     Destination buffer of at least `VSO_MAX_NAME_LEN + 1` bytes.
+ * @param out_len Receives the copied byte length (excluding NUL).
+ * @param src     Source UTF-8 byte sequence (may be NULL if @p src_len is 0).
+ * @param src_len Byte length of @p src.
  */
 void vso_copy_name(
     char       *dst,
@@ -22,10 +33,17 @@ void vso_copy_name(
     size_t      src_len);
 
 /**
- * @brief Serializes @p msg into an unframed little-endian packet ([header][payload]).
+ * @brief Serializes @p msg into an unframed little-endian packet (`[header][payload]`).
  *
- * If msg->header.version == 0, VSO_PROTOCOL_VERSION is written automatically.
- * Header payload_len is computed and written automatically.
+ * If `msg->header.version` is 0, `VSO_PROTOCOL_VERSION` is substituted automatically.
+ * `header.payload_len` is computed from the serialized payload size.
+ *
+ * @param msg     Message to serialize.
+ * @param out_buf Destination packet buffer.
+ * @param out_cap Capacity of @p out_buf in bytes.
+ * @param out_len Receives total written packet length (header + payload).
+ * @return `VSO_STATUS_OK` on success, `VSO_STATUS_ERR_UNKNOWN_MSG` for an unrecognized
+ *         message type, or `VSO_STATUS_ERR_BAD_PAYLOAD` on invalid fields or capacity.
  */
 vso_status_t vso_encode_packet(
     const vso_message_t *msg,
@@ -34,7 +52,16 @@ vso_status_t vso_encode_packet(
     size_t              *out_len);
 
 /**
- * @brief Deserializes a verified unframed packet ([header][payload]) into @p out_msg.
+ * @brief Deserializes and validates an unframed packet (`[header][payload]`) into @p out_msg.
+ *
+ * Validates protocol version, exact payload byte length (no trailing garbage), enum
+ * ranges, boolean fields (0/1), `UQ1.15` bounds, and `field_mask` bits.
+ *
+ * @param packet     CRC-verified packet bytes.
+ * @param packet_len Length of @p packet in bytes.
+ * @param out_msg    Destination message structure (zero-initialized before decoding).
+ * @return `VSO_STATUS_OK` on success, `VSO_STATUS_ERR_VERSION_MISMATCH`,
+ *         `VSO_STATUS_ERR_UNKNOWN_MSG`, or `VSO_STATUS_ERR_BAD_PAYLOAD`.
  */
 vso_status_t vso_decode_packet(
     const uint8_t *packet,
@@ -42,7 +69,13 @@ vso_status_t vso_decode_packet(
     vso_message_t *out_msg);
 
 /**
- * @brief Convenience helper: serializes @p msg and frames it (CRC-16 + COBS + 0x00).
+ * @brief Convenience helper that serializes @p msg and frames it (CRC-16 + COBS + `0x00`).
+ *
+ * @param msg       Message to encode and frame.
+ * @param out_frame Destination wire frame buffer (at least `VSO_MAX_ENCODED_FRAME_SIZE` bytes).
+ * @param out_cap   Capacity of @p out_frame in bytes.
+ * @param out_len   Receives total wire frame length including trailing `0x00` delimiter.
+ * @return `VSO_STATUS_OK` on success or an error `vso_status_t`.
  */
 vso_status_t vso_encode_message(
     const vso_message_t *msg,

@@ -1,3 +1,7 @@
+/**
+ * @file HeadlessRunner.cpp
+ * @brief Line-oriented headless CLI runner for scripted and CI testing of `test_client`.
+ */
 #include "HeadlessRunner.h"
 
 #include <fmt/core.h>

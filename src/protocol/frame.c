@@ -1,3 +1,7 @@
+/**
+ * @file frame.c
+ * @brief Wire frame encoder and streaming COBS + CRC-16 frame decoder implementation.
+ */
 #include <vso/protocol/frame.h>
 #include <vso/protocol/cobs.h>
 #include <vso/protocol/crc16.h>
@@ -69,6 +73,9 @@ vso_frame_decoder_reset(vso_frame_decoder_t *dec)
     dec->overflow = false;
 }
 
+/**
+ * @brief COBS-decodes and CRC-verifies the buffered frame, dispatching @p cb on success.
+ */
 static void
 vso_frame_process_buffer(
     vso_frame_decoder_t *dec,

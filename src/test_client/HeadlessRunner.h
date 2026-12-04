@@ -1,3 +1,8 @@
+/**
+ * @file HeadlessRunner.h
+ * @ingroup vso_test_client
+ * @brief Scripted stdin/stdout runner for `test_client --headless` and automated CI tests.
+ */
 #pragma once
 
 #include <vso/test_client/ClientModel.h>
@@ -9,8 +14,14 @@ namespace vso::test_client
 {
 
 /**
- * @brief Runs test_client in headless/scripted mode: prints structured EVENT lines
- *        to stdout and reads line-based commands from stdin until EOF or 'quit'.
+ * @brief Runs `test_client` in headless/scripted mode.
+ *
+ * Emits structured `EVENT ...` lines on `stdout` and processes line-based commands
+ * on `stdin` until EOF or `quit`.
+ *
+ * @param model        Client state machine to start and drive.
+ * @param tcpTransport Optional TCP client handle enabling `disconnect`/`reconnect` commands (nullptr in serial mode).
+ * @return Process exit status (`EXIT_SUCCESS` or `EXIT_FAILURE`).
  */
 int runHeadless(
     ClientModel                                          &model,

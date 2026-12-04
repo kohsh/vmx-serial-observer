@@ -1,3 +1,8 @@
+/**
+ * @file TcpServerTransport.h
+ * @ingroup vso_transport
+ * @brief Single-client TCP server transport mimicking a point-to-point serial link.
+ */
 #pragma once
 
 #include <vso/transport/ITransport.h>
@@ -19,6 +24,11 @@ namespace vso::transport
 class TcpServerTransport final : public ITransport
 {
 public:
+    /**
+     * @brief Constructs a TCP server transport bound to @p bindHost and @p port.
+     * @param bindHost Local bind IPv4/IPv6 address (e.g. `"127.0.0.1"`).
+     * @param port     TCP listen port, or `0` to let the OS assign an ephemeral port.
+     */
     TcpServerTransport(std::string bindHost, uint16_t port);
     ~TcpServerTransport() override;
 

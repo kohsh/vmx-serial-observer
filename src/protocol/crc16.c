@@ -1,3 +1,7 @@
+/**
+ * @file crc16.c
+ * @brief Bitwise CRC-16/CCITT-FALSE implementation (zero ROM lookup table overhead).
+ */
 #include <vso/protocol/crc16.h>
 
 uint16_t

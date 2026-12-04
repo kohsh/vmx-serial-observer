@@ -1,3 +1,8 @@
+/**
+ * @file TcpClientTransport.h
+ * @ingroup vso_transport
+ * @brief TCP client transport with optional auto-reconnect and interactive drop/reconnect.
+ */
 #pragma once
 
 #include <vso/transport/ITransport.h>
@@ -19,6 +24,13 @@ namespace vso::transport
 class TcpClientTransport final : public ITransport
 {
 public:
+    /**
+     * @brief Constructs a TCP client targeting @p host and @p port.
+     * @param host              Target IP address or hostname.
+     * @param port              Target TCP port.
+     * @param autoReconnect     When true, retries connecting on failure or peer disconnect.
+     * @param reconnectInterval Delay between automatic reconnect attempts.
+     */
     TcpClientTransport(
         std::string               host,
         uint16_t                  port,

@@ -1,3 +1,8 @@
+/**
+ * @file SerialTransport.h
+ * @ingroup vso_transport
+ * @brief Cross-platform serial/UART and virtual PTY transport backed by Standalone Asio.
+ */
 #pragma once
 
 #include <vso/transport/ITransport.h>
@@ -10,24 +15,26 @@
 namespace vso::transport
 {
 
+/** @brief Configuration options for SerialTransport. */
 struct SerialConfig
 {
-    std::string               port;
-    uint32_t                  baudRate          = 115200u;
-    bool                      autoReconnect     = true;
-    std::chrono::milliseconds reconnectInterval = std::chrono::milliseconds(500);
+    std::string               port;                                               /**< Device path (e.g. `COM3`, `/dev/cu.usbmodem*`, `/dev/ttys*`). */
+    uint32_t                  baudRate          = 115200u;                        /**< Serial baud rate in bps (ignored gracefully on POSIX PTYs). */
+    bool                      autoReconnect     = true;                           /**< Reopen port automatically if missing or unplugged. */
+    std::chrono::milliseconds reconnectInterval = std::chrono::milliseconds(500); /**< Delay between reopen attempts when `autoReconnect` is true. */
 };
 
 /**
  * @brief Cross-platform (Windows & macOS) serial/UART transport backed by Standalone Asio.
  *
- * Supports real serial ports (COM*, /dev/cu.*) as well as macOS virtual PTYs (/dev/ttys*).
+ * Supports real serial ports (`COM*`, `/dev/cu.*`) as well as macOS virtual PTYs (`/dev/ttys*`).
  * Automatically retries opening the port on startup failure or physical unplug when
- * autoReconnect is enabled.
+ * `SerialConfig::autoReconnect` is enabled.
  */
 class SerialTransport final : public ITransport
 {
 public:
+    /** @brief Constructs a serial transport with the given port and reconnect configuration. */
     explicit SerialTransport(SerialConfig config);
     ~SerialTransport() override;
 

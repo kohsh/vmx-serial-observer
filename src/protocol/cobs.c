@@ -1,3 +1,7 @@
+/**
+ * @file cobs.c
+ * @brief Implementation of Consistent Overhead Byte Stuffing (COBS) encode/decode.
+ */
 #include <vso/protocol/cobs.h>
 
 bool

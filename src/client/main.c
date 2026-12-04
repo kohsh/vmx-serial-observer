@@ -1,3 +1,7 @@
+/**
+ * @file client/main.c
+ * @brief STM32F411CE bare-metal client firmware entry point and UART bring-up.
+ */
 /* ==== Application Includes =============================================== */
 #include <vso/protocol/vmx_serial_if.h>
 #include <stm32f4xx_hal.h>

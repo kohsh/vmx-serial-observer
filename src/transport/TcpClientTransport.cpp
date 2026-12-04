@@ -1,3 +1,7 @@
+/**
+ * @file TcpClientTransport.cpp
+ * @brief Standalone Asio TCP client transport with auto-reconnect and manual drop/reconnect.
+ */
 #include <vso/transport/TcpClientTransport.h>
 
 #include <asio.hpp>

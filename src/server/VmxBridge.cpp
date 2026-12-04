@@ -1,3 +1,7 @@
+/**
+ * @file VmxBridge.cpp
+ * @brief `VmxBridge` observer adapters, handle registry, delta generation, and command dispatch.
+ */
 #include <vso/server/VmxBridge.h>
 
 #include <vso/protocol/codec.h>

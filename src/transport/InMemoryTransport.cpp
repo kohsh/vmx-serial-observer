@@ -1,3 +1,7 @@
+/**
+ * @file InMemoryTransport.cpp
+ * @brief Deterministic in-memory byte-pipe transport implementation.
+ */
 #include <vso/transport/InMemoryTransport.h>
 
 #include <algorithm>

@@ -1,3 +1,7 @@
+/**
+ * @file ServerSession.cpp
+ * @brief Implementation of the host protocol session state machine and live client logging.
+ */
 #include <vso/server/ServerSession.h>
 
 #include <vso/protocol/codec.h>
