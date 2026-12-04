@@ -33,7 +33,7 @@ typedef void (*vso_frame_callback_t)(
 typedef struct vso_frame_decoder
 {
     uint8_t  buf[VSO_MAX_ENCODED_FRAME_SIZE]; /**< Accumulation buffer for the current wire frame. */
-    size_t   len;                             /**< Current byte count accumulated in `buf`. */
+    size_t   len;                             /**< Current byte count accumulated in `vso_frame_decoder_t::buf`. */
     bool     overflow;                        /**< True while discarding an oversize frame until next 0x00. */
     uint32_t frames_ok;                       /**< Total CRC-verified frames dispatched. */
     uint32_t crc_errors;                      /**< Frames rejected due to CRC-16 mismatch. */

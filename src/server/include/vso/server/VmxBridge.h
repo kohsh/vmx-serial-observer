@@ -26,15 +26,15 @@ namespace vso::server
 {
 
 /**
- * @brief Bridges a `vmx::VolumeMixer` instance to compact `vso_protocol` messages.
+ * @brief Bridges a `vmx::VolumeMixer` instance to compact @ref vso_protocol messages.
  *
  * Maintains a thread-safe bidirectional registry mapping OS string IDs to compact
  * monotonic `uint16_t` handles, caches current audio state for atomic snapshots,
- * emits incremental delta messages, coalesces dirty peak samples into `PEAK_BATCH`
+ * emits incremental delta messages, coalesces dirty peak samples into `VSO_MSG_PEAK_BATCH`
  * frames, and dispatches incoming client control commands back into `vmx`.
  *
  * @note Observer callbacks are never invoked while holding `m_mutex`, preventing
- *       lock-order inversions with `ServerSession` or OS audio threads.
+ *       lock-order inversions with `vso::server::ServerSession` or OS audio threads.
  */
 class VmxBridge
 {
@@ -78,16 +78,16 @@ public:
     /**
      * @brief Builds an atomic snapshot sequence of all currently tracked devices and sessions.
      *
-     * Emits `SNAPSHOT_BEGIN`, one `DEVICE_ADDED` per device, one `SESSION_ADDED` per
-     * session, and a closing `SNAPSHOT_END`.
+     * Emits `VSO_MSG_SNAPSHOT_BEGIN`, one `VSO_MSG_DEVICE_ADDED` per device, one
+     * `VSO_MSG_SESSION_ADDED` per session, and a closing `VSO_MSG_SNAPSHOT_END`.
      *
      * @param snapshotId Monotonic snapshot identifier matched between begin and end frames.
-     * @return Ordered vector of wire messages ready to serialize.
+     * @return Ordered vector of `vso_message_t` frames ready to serialize.
      */
     std::vector<vso_message_t> buildSnapshot(uint32_t snapshotId) const;
 
     /**
-     * @brief Drains accumulated dirty peak samples into one or more `PEAK_BATCH` messages.
+     * @brief Drains accumulated dirty peak samples into one or more `VSO_MSG_PEAK_BATCH` messages.
      * @return Zero or more packed `VSO_MSG_PEAK_BATCH` frames (at most `VSO_MAX_PEAK_BATCH_ENTRIES` each).
      */
     std::vector<vso_message_t> drainPeakBatches();
@@ -95,8 +95,8 @@ public:
     /**
      * @brief Executes a client control command against the tracked `vmx` objects.
      *
-     * Supports `SET_DEVICE_VOLUME`, `SET_DEVICE_MUTE`, `SET_SESSION_VOLUME`,
-     * `SET_SESSION_MUTE`, and `SET_PEAK_PERIOD`.
+     * Supports `VSO_MSG_SET_DEVICE_VOLUME`, `VSO_MSG_SET_DEVICE_MUTE`,
+     * `VSO_MSG_SET_SESSION_VOLUME`, `VSO_MSG_SET_SESSION_MUTE`, and `VSO_MSG_SET_PEAK_PERIOD`.
      *
      * @param cmd Decoded client command message.
      * @return `VSO_STATUS_OK` on success, `VSO_STATUS_ERR_NOT_FOUND` for stale handles,

@@ -3,7 +3,7 @@
  * @brief Client-side VSO protocol state machine, audio state mirror, and command API.
  *
  * @defgroup vso_test_client VSO Test Client
- * @brief Host mock client core (`ClientModel`), headless scripted CLI, and interactive FTXUI front-end.
+ * @brief Host mock client core (`vso::test_client::ClientModel`), headless scripted CLI, and interactive FTXUI front-end.
  * @{
  */
 #pragma once
@@ -32,7 +32,7 @@ namespace vso::test_client
 enum class ClientState
 {
     Disconnected, /**< Underlying transport is closed or heartbeat timed out. */
-    Handshaking,  /**< Transport link is up; waiting for `SERVER_HELLO`. */
+    Handshaking,  /**< Transport link is up; waiting for `VSO_MSG_SERVER_HELLO`. */
     Syncing,      /**< Handshake succeeded; receiving initial snapshot frames. */
     Connected,    /**< Snapshot synchronized; live deltas, peaks, and commands active. */
 };
@@ -81,13 +81,13 @@ struct ClientStats
     uint32_t framesTx           = 0u; /**< Total frames sent to server. */
     uint32_t crcErrors          = 0u; /**< Incoming frames rejected for CRC mismatch. */
     uint32_t cobsErrors         = 0u; /**< Incoming frames rejected for invalid COBS encoding. */
-    uint32_t snapshotsCompleted = 0u; /**< Completed `SNAPSHOT_BEGIN..SNAPSHOT_END` cycles. */
+    uint32_t snapshotsCompleted = 0u; /**< Completed `VSO_MSG_SNAPSHOT_BEGIN` .. `VSO_MSG_SNAPSHOT_END` cycles. */
     uint32_t acksReceived       = 0u; /**< `VSO_MSG_ACK` replies received. */
     uint32_t nacksReceived      = 0u; /**< `VSO_MSG_NACK` replies received. */
     uint32_t peakBatchesRx      = 0u; /**< `VSO_MSG_PEAK_BATCH` frames processed. */
-    uint32_t sessionEpoch       = 0u; /**< Active session epoch reported by `SERVER_HELLO`. */
+    uint32_t sessionEpoch       = 0u; /**< Active session epoch reported by `VSO_MSG_SERVER_HELLO`. */
     uint16_t activePeakPeriodMs = 0u; /**< Active peak sampling period in ms reported by server. */
-    int64_t  lastRttMs          = -1; /**< Most recent PING/PONG round-trip time in ms (`-1` if none). */
+    int64_t  lastRttMs          = -1; /**< Most recent `VSO_MSG_PING` / `VSO_MSG_PONG` round-trip time in ms (`-1` if none). */
 };
 
 /** @brief Single human-readable entry in the rolling live serial protocol feed. */
@@ -115,12 +115,12 @@ struct ClientSnapshot
 /** @brief Configuration parameters for ClientModel handshaking, heartbeats, and log buffering. */
 struct ClientModelConfig
 {
-    uint16_t                  requestedPeakPeriodMs = 125u;                          /**< Peak period requested in `CLIENT_HELLO` (ms). */
-    std::chrono::milliseconds pingInterval          = std::chrono::milliseconds(1000); /**< Periodic heartbeat `PING` cadence. */
+    uint16_t                  requestedPeakPeriodMs = 125u;                          /**< Peak period requested in `VSO_MSG_CLIENT_HELLO` (ms). */
+    std::chrono::milliseconds pingInterval          = std::chrono::milliseconds(1000); /**< Periodic heartbeat `VSO_MSG_PING` cadence. */
     std::chrono::milliseconds heartbeatTimeout      = std::chrono::milliseconds(3500); /**< Server inactivity timeout (`0ms` disables). */
     std::chrono::milliseconds housekeepingTick      = std::chrono::milliseconds(50);   /**< Background housekeeping loop period. */
     size_t                    maxProtocolEvents     = 200u;                          /**< Rolling capacity of `ClientSnapshot::recentEvents`. */
-    bool                      logPeakBatches        = false;                         /**< When true, logs every `PEAK_BATCH` frame in the event feed. */
+    bool                      logPeakBatches        = false;                         /**< When true, logs every `VSO_MSG_PEAK_BATCH` frame in the event feed. */
 };
 
 /**
@@ -133,16 +133,17 @@ struct ClientCallbacks
 {
     std::function<void(ClientState)>                                onStateChanged;     /**< Fired on `ClientState` transitions. */
     std::function<void()>                                           onModelUpdated;     /**< Fired whenever devices, sessions, peaks, or stats change. */
-    std::function<void(uint32_t epoch, size_t devs, size_t sess)>   onSnapshotComplete; /**< Fired when `SNAPSHOT_END` finishes syncing. */
+    std::function<void(uint32_t epoch, size_t devs, size_t sess)>   onSnapshotComplete; /**< Fired when `VSO_MSG_SNAPSHOT_END` finishes syncing. */
     std::function<void(const ProtocolEvent &)>                      onProtocolEvent;    /**< Fired for each recorded `TX`/`RX`/`SYS` protocol event. */
 };
 
 /**
  * @brief Protocol client state machine and live audio-state mirror for `test_client`.
  *
- * Speaks the `vso_protocol` framing and message layer over any `ITransport` (TCP,
- * serial/PTY, or `InMemoryTransport`), exposing thread-safe state snapshots and
- * control commands for both headless CLI and interactive FTXUI front-ends.
+ * Speaks the @ref vso_protocol framing and message layer over any `vso::transport::ITransport`
+ * (TCP, serial/PTY, or `vso::transport::InMemoryTransport`), exposing thread-safe state snapshots
+ * (`ClientSnapshot`) and control commands for both headless CLI (`runHeadless()`) and
+ * interactive FTXUI (`runInteractive()`) front-ends.
  */
 class ClientModel
 {

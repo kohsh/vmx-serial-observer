@@ -19,8 +19,8 @@ namespace vso::test_client
  * Emits structured `EVENT ...` lines on `stdout` and processes line-based commands
  * on `stdin` until EOF or `quit`.
  *
- * @param model        Client state machine to start and drive.
- * @param tcpTransport Optional TCP client handle enabling `disconnect`/`reconnect` commands (nullptr in serial mode).
+ * @param model        `ClientModel` state machine to start and drive.
+ * @param tcpTransport Optional `vso::transport::TcpClientTransport` handle enabling `disconnect`/`reconnect` commands (nullptr in serial mode).
  * @return Process exit status (`EXIT_SUCCESS` or `EXIT_FAILURE`).
  */
 int runHeadless(

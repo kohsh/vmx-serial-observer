@@ -126,10 +126,10 @@ typedef enum vso_msg_type
     /* Server -> Client VMX State Notifications (0x10 - 0x2F) */
     VSO_MSG_DEVICE_ADDED       = 0x10u, /**< Audio endpoint discovered or enumerated in snapshot. */
     VSO_MSG_DEVICE_REMOVED     = 0x11u, /**< Audio endpoint removed from mixer. */
-    VSO_MSG_DEVICE_UPDATED     = 0x12u, /**< Incremental device property delta (masked by `field_mask`). */
+    VSO_MSG_DEVICE_UPDATED     = 0x12u, /**< Incremental device property delta (masked by `vso_device_updated_t::field_mask`). */
     VSO_MSG_SESSION_ADDED      = 0x20u, /**< Audio session discovered or enumerated in snapshot. */
     VSO_MSG_SESSION_REMOVED    = 0x21u, /**< Audio session expired or removed. */
-    VSO_MSG_SESSION_UPDATED    = 0x22u, /**< Incremental session property delta (masked by `field_mask`). */
+    VSO_MSG_SESSION_UPDATED    = 0x22u, /**< Incremental session property delta (masked by `vso_session_updated_t::field_mask`). */
     VSO_MSG_PEAK_BATCH         = 0x28u, /**< Packed batch of live device/session peak meter samples. */
 
     /* Client -> Server Commands (0x30 - 0x3F) */
@@ -193,7 +193,8 @@ typedef enum vso_peak_target_kind
 #define VSO_FLAG_ACK_REQUESTED      ((uint8_t)(1u << 0))  /**< Sender expects an explicit ACK/NACK reply. */
 /** @} */
 
-/** @name Device Update Field Mask Bits (`vso_device_updated_t::field_mask`)
+/** @name Device Update Field Mask Bits
+ * Bitmask values for `vso_device_updated_t::field_mask`.
  * @{ */
 #define VSO_DEV_FIELD_NAME          ((uint8_t)(1u << 0))
 #define VSO_DEV_FIELD_STATE         ((uint8_t)(1u << 1))
@@ -203,7 +204,8 @@ typedef enum vso_peak_target_kind
 #define VSO_DEV_FIELD_ALL_VALID     ((uint8_t)0x1Fu)      /**< Union of all valid device update bits. */
 /** @} */
 
-/** @name Session Update Field Mask Bits (`vso_session_updated_t::field_mask`)
+/** @name Session Update Field Mask Bits
+ * Bitmask values for `vso_session_updated_t::field_mask`.
  * @{ */
 #define VSO_SESS_FIELD_NAME               ((uint8_t)(1u << 0))
 #define VSO_SESS_FIELD_STATE              ((uint8_t)(1u << 1))
@@ -278,7 +280,7 @@ typedef struct vso_device_added
     uint8_t      is_default;               /**< Non-zero if this is the OS default output device. */
     vso_uq1_15_t volume;                   /**< Master volume in UQ1.15. */
     uint8_t      is_muted;                 /**< Non-zero if muted. */
-    uint8_t      name_len;                 /**< Valid UTF-8 byte length in `name`. */
+    uint8_t      name_len;                 /**< Valid UTF-8 byte length in `vso_device_added_t::name`. */
     char         name[VSO_MAX_NAME_LEN + 1u]; /**< NUL-terminated UTF-8 display name. */
 } vso_device_added_t;
 
@@ -291,8 +293,8 @@ typedef struct vso_device_removed
 /**
  * @brief Payload for `VSO_MSG_DEVICE_UPDATED`.
  *
- * Only members whose corresponding bit is set in `field_mask` are serialized on the wire
- * and valid after decoding.
+ * Only members whose corresponding bit is set in `vso_device_updated_t::field_mask`
+ * are serialized on the wire and valid after decoding.
  */
 typedef struct vso_device_updated
 {
@@ -317,7 +319,7 @@ typedef struct vso_session_added
     uint8_t      is_system_sounds;         /**< Non-zero for the OS system-sounds session. */
     vso_uq1_15_t volume;                   /**< Session volume in UQ1.15. */
     uint8_t      is_muted;                 /**< Non-zero if muted. */
-    uint8_t      name_len;                 /**< Valid UTF-8 byte length in `name`. */
+    uint8_t      name_len;                 /**< Valid UTF-8 byte length in `vso_session_added_t::name`. */
     char         name[VSO_MAX_NAME_LEN + 1u]; /**< NUL-terminated UTF-8 display name. */
 } vso_session_added_t;
 
@@ -330,8 +332,8 @@ typedef struct vso_session_removed
 /**
  * @brief Payload for `VSO_MSG_SESSION_UPDATED`.
  *
- * Only members whose corresponding bit is set in `field_mask` are serialized on the wire
- * and valid after decoding.
+ * Only members whose corresponding bit is set in `vso_session_updated_t::field_mask`
+ * are serialized on the wire and valid after decoding.
  */
 typedef struct vso_session_updated
 {
@@ -356,7 +358,7 @@ typedef struct vso_peak_entry
 /** @brief Payload for `VSO_MSG_PEAK_BATCH`. */
 typedef struct vso_peak_batch
 {
-    uint8_t          count;                             /**< Number of valid entries in `entries`. */
+    uint8_t          count;                             /**< Number of valid entries in `vso_peak_batch_t::entries`. */
     vso_peak_entry_t entries[VSO_MAX_PEAK_BATCH_ENTRIES]; /**< Packed peak samples. */
 } vso_peak_batch_t;
 
@@ -383,11 +385,11 @@ typedef struct vso_set_peak_period
 /**
  * @brief Tagged union representing any decoded or outbound VSO protocol message.
  *
- * The active member of `body` is selected by `header.msg_type`.
+ * The active member of `vso_message_t::body` is selected by `vso_header_t::msg_type`.
  */
 typedef struct vso_message
 {
-    vso_header_t header; /**< Packet header; `header.msg_type` selects the active union arm. */
+    vso_header_t header; /**< Packet header; `vso_header_t::msg_type` selects the active union arm. */
     union
     {
         vso_client_hello_t    client_hello;

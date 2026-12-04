@@ -1,7 +1,7 @@
 /**
  * @file ServerSession.h
  * @ingroup vso_server
- * @brief Protocol session state machine linking an `ITransport` to `VmxBridge`.
+ * @brief Protocol session state machine linking a `vso::transport::ITransport` to `vso::server::VmxBridge`.
  */
 #pragma once
 
@@ -27,7 +27,7 @@ namespace vso::server
 enum class SessionState
 {
     Disconnected, /**< No active handshaked client; peak sampling is paused. */
-    Connected,    /**< Client completed `CLIENT_HELLO` handshake and receives live deltas/peaks. */
+    Connected,    /**< Client completed `VSO_MSG_CLIENT_HELLO` handshake and receives live deltas/peaks. */
 };
 
 /** @brief Tuning and diagnostic callback options for ServerSession. */
@@ -51,20 +51,21 @@ struct ServerSessionStats
 };
 
 /**
- * @brief Protocol session state machine connecting an `ITransport` to `VmxBridge`.
+ * @brief Protocol session state machine connecting a `vso::transport::ITransport` to `vso::server::VmxBridge`.
  *
- * Manages `CLIENT_HELLO`/`SERVER_HELLO` handshake, atomic snapshot resyncs,
- * heartbeat liveness timeouts, periodic `PEAK_BATCH` flushing, and client command
- * dispatch with `ACK`/`NACK` replies. Survives client disconnects and restarts
- * continuously while keeping the underlying `VmxBridge` warm.
+ * Manages `VSO_MSG_CLIENT_HELLO` / `VSO_MSG_SERVER_HELLO` handshake, atomic snapshot resyncs,
+ * heartbeat liveness timeouts, periodic `VSO_MSG_PEAK_BATCH` flushing, and client command
+ * dispatch with `VSO_MSG_ACK` / `VSO_MSG_NACK` replies. Survives client disconnects and restarts
+ * continuously while keeping the underlying `vso::server::VmxBridge` warm.
  */
 class ServerSession
 {
 public:
     /**
      * @brief Constructs a session binding @p transport to @p bridge.
-     * @param transport Underlying byte transport (`TcpServerTransport`, `SerialTransport`, or `InMemoryTransport`).
-     * @param bridge    Shared `VmxBridge` managing OS audio observers.
+     * @param transport Underlying byte transport (`vso::transport::TcpServerTransport`,
+     *                  `vso::transport::SerialTransport`, or `vso::transport::InMemoryTransport`).
+     * @param bridge    Shared `vso::server::VmxBridge` managing OS audio observers.
      * @param config    Peak period, heartbeat timeout, and logging configuration.
      */
     ServerSession(
@@ -93,7 +94,7 @@ public:
     /** @brief Convenience check equivalent to `state() == SessionState::Connected`. */
     bool               isSessionConnected() const;
 
-    /** @brief Returns the monotonic session epoch incremented on each `CLIENT_HELLO`. */
+    /** @brief Returns the monotonic session epoch incremented on each `VSO_MSG_CLIENT_HELLO`. */
     uint32_t           sessionEpoch() const;
 
     /** @brief Returns a thread-safe snapshot of cumulative frame and command counters. */

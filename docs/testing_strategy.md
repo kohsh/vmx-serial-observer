@@ -1,7 +1,6 @@
 # Testing Strategy
 
-Layered verification strategy covering the C11 wire protocol, Asio transports,
-protocol state machines, and two-process TCP & serial PTY integration tests.
+Layered verification strategy covering the C11 wire protocol (`vso_protocol`), Standalone Asio transports (`vso::transport`), protocol state machines (`vso::server::ServerSession`, `vso::test_client::ClientModel`), and two-process TCP & serial PTY integration tests.
 
 ## Overview & Testing Pyramid
 
@@ -68,8 +67,9 @@ digraph testing_pyramid {
 Host audio backends (`CoreAudio` on macOS, `WASAPI` on Windows) depend on hardware devices,
 OS permissions (TCC), and active media playback, and are unavailable on headless Linux CI
 runners. To test every edge case deterministically and cleanly under **AddressSanitizer**
-and **ThreadSanitizer**, Layer 3 tests wire the real production `VmxBridge`, `ServerSession`,
-and `ClientModel` over `InMemoryTransport` and a controllable `FakeVmx` mixer:
+and **ThreadSanitizer**, Layer 3 tests wire the real production `vso::server::VmxBridge`,
+`vso::server::ServerSession`, and `vso::test_client::ClientModel` over
+`vso::transport::InMemoryTransport` and a controllable `FakeVmx` mixer:
 
 @dot "In-Process Deterministic Test Harness"
 digraph inprocess_harness {
@@ -92,14 +92,15 @@ digraph inprocess_harness {
 @enddot
 
 Key fault-injection capabilities exercised by this harness:
-- **1-byte RX fragmentation:** `InMemoryTransport::setMaxReceiveChunkSize(1)` delivers
-  every wire byte individually to verify streaming COBS + CRC-16 reassembly.
-- **Corrupted wire bytes & oversize bursts:** `InMemoryTransport::injectIncomingBytes()`
+- **1-byte RX fragmentation:** `vso::transport::InMemoryTransport::setMaxReceiveChunkSize()`
+  delivers every wire byte individually to verify streaming COBS + CRC-16 reassembly in
+  `vso_frame_decoder_feed()`.
+- **Corrupted wire bytes & oversize bursts:** `vso::transport::InMemoryTransport::injectIncomingBytes()`
   feeds flipped CRC bits and garbage streams to verify `vso_frame_decoder_t` self-synchronizes
-  at the next `0x00` delimiter.
-- **Simulated link drops & client reboots:** `InMemoryTransport::disconnect()` / `connect()`
-  and unsolicited `VSO_MSG_CLIENT_HELLO` frames exercise epoch increments, peak-sampling
-  gating, and atomic snapshot resynchronization.
+  at the next `VSO_FRAME_DELIMITER` (`0x00`) boundary.
+- **Simulated link drops & client reboots:** `vso::transport::InMemoryTransport::disconnect()` /
+  `vso::transport::InMemoryTransport::connect()` and unsolicited `VSO_MSG_CLIENT_HELLO` frames
+  exercise epoch increments, peak-sampling gating, and atomic snapshot resynchronization.
 
 ---
 
@@ -150,17 +151,17 @@ digraph twoprocess_topologies {
 
 ## Detailed Test Suite Inventory
 
-| Suite & Source File | Target Layer | Purpose & Key Scenarios Verified |
+| Suite & Source File | Target Library / Binary | Purpose & Key Scenarios Verified |
 | :--- | :--- | :--- |
-| **CobsTest** (`tests/unit/CobsTest.cpp`) | `vso::protocol` | Empty input, single/consecutive `0x00` bytes, mixed payloads, exact 254-byte and >254-byte non-zero runs, malformed decode rejection, and tight output capacity bounds. |
-| **Crc16Test** (`tests/unit/Crc16Test.cpp`) | `vso::protocol` | Standard `"123456789"` → `0x29B1` check vector, empty input seed (`0xFFFF`), incremental vs. one-shot equivalence, and single-bit flip detection. |
-| **FrameTest** (`tests/unit/FrameTest.cpp`) | `vso::protocol` | Single-byte streaming encode/decode round-trip, back-to-back frames with idle `0x00` delimiters, CRC corruption rejection + next-frame recovery, oversize garbage burst recovery, and short-packet rejection. |
-| **CodecTest** (`tests/unit/CodecTest.cpp`) | `vso::protocol` | `UQ1.15` float conversion/rounding/clamping (including NaN and out-of-range), UTF-8 multi-byte-safe name truncation, round-trip encode/decode of every link-control, device, session, peak-batch (max 50 entries), and command message, plus strict rejection of invalid versions, trailing bytes, invalid enums, and bad bitmasks. |
-| **TransportTest** (`tests/unit/TransportTest.cpp`) | `vso::transport` | `InMemoryTransport` bidirectional delivery and 1-byte chunking; `TcpServerTransport` / `TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect when server starts late; `SerialTransport` bidirectional streaming over macOS POSIX PTYs. |
-| **ServerSessionTest** (`tests/unit/ServerSessionTest.cpp`) | `vso::server_core` | Handshake (`CLIENT_HELLO` → `SERVER_HELLO` + full snapshot) under 1-byte chunking; live `vmx` device/session deltas; client volume/mute commands with `ACK`/`NACK` (including stale handles and unsupported targets); `PEAK_BATCH` coalescing and pause-on-disconnect gating; `PING`/`PONG`, heartbeat timeout disconnect, and unsolicited `CLIENT_HELLO` reboot resync. |
-| **ClientModelTest** (`tests/unit/ClientModelTest.cpp`) | `vso::test_client_core` | Full `ServerSession` ↔ `ClientModel` end-to-end mirror synchronization, command round-trips, live peak meter updates, `rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
+| **CobsTest** (`tests/unit/CobsTest.cpp`) | `vso_protocol` (`cobs.h`) | Exercises `vso_cobs_encode()` and `vso_cobs_decode()` on empty input, single/consecutive `0x00` bytes, mixed payloads, exact 254-byte and >254-byte non-zero runs, malformed decode rejection, and tight output capacity bounds. |
+| **Crc16Test** (`tests/unit/Crc16Test.cpp`) | `vso_protocol` (`crc16.h`) | Exercises `vso_crc16()` and `vso_crc16_update()` against the standard `"123456789"` → `0x29B1` check vector, empty input seed (`VSO_CRC16_INIT`), incremental vs. one-shot equivalence, and single-bit flip detection. |
+| **FrameTest** (`tests/unit/FrameTest.cpp`) | `vso_protocol` (`frame.h`) | Exercises `vso_frame_encode()`, `vso_frame_decoder_init()`, and `vso_frame_decoder_feed()` on single-byte streaming round-trips, back-to-back frames with idle `VSO_FRAME_DELIMITER` bytes, CRC corruption rejection + next-frame recovery, oversize garbage burst recovery, and short-packet rejection. |
+| **CodecTest** (`tests/unit/CodecTest.cpp`) | `vso_protocol` (`codec.h`, `vmx_serial_if.h`) | Exercises `vso_uq1_15_from_float()`, `vso_uq1_15_to_float()`, `vso_uq1_15_clamp()`, `vso_copy_name()`, `vso_encode_packet()`, and `vso_decode_packet()` for UTF-8-safe truncation, round-trip encode/decode of every `vso_msg_type_t` (including `VSO_MAX_PEAK_BATCH_ENTRIES`), and strict rejection of invalid versions, trailing bytes, invalid enums, and bad bitmasks. |
+| **TransportTest** (`tests/unit/TransportTest.cpp`) | `vso_transport` (`vso::transport`) | Exercises `vso::transport::InMemoryTransport` bidirectional delivery and 1-byte chunking; `vso::transport::TcpServerTransport` / `vso::transport::TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect; and `vso::transport::SerialTransport` bidirectional streaming over macOS POSIX PTYs. |
+| **ServerSessionTest** (`tests/unit/ServerSessionTest.cpp`) | `vso_server_core` (`vso::server`) | Exercises `vso::server::VmxBridge` and `vso::server::ServerSession` on `VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO` + snapshot under 1-byte chunking; live deltas (`VSO_MSG_DEVICE_UPDATED`, `VSO_MSG_SESSION_UPDATED`); client commands with `VSO_MSG_ACK`/`VSO_MSG_NACK` (including stale handles returning `VSO_STATUS_ERR_NOT_FOUND`); `VSO_MSG_PEAK_BATCH` coalescing and pause-on-disconnect gating; `VSO_MSG_PING`/`VSO_MSG_PONG`, heartbeat timeout disconnect, and unsolicited `VSO_MSG_CLIENT_HELLO` reboot resync. |
+| **ClientModelTest** (`tests/unit/ClientModelTest.cpp`) | `vso_test_client_core` (`vso::test_client`) | Exercises `vso::server::ServerSession` ↔ `vso::test_client::ClientModel` end-to-end mirror synchronization (`vso::test_client::ClientSnapshot`), command round-trips, live peak meter updates, `vso::test_client::ClientModel::rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
 | **Integration.TwoProcessTcpLifecycle** (`tests/integration/test_tcp_lifecycle.py`) | `server` + `test_client` | Real OS two-process lifecycle over ephemeral localhost TCP: handshake, snapshot sync, device/session volume & mute commands, `rehandshake`, abrupt client `SIGKILL`, server survival, and clean second client launch (`epoch=2`). |
-| **Integration.TwoProcessSerialPty** (`tests/integration/test_serial_pty.py`) | `server` + `test_client` | macOS end-to-end serial transport verification across two bridged POSIX PTYs (`server --serial` ↔ `test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
+| **Integration.TwoProcessSerialPty** (`tests/integration/test_serial_pty.py`) | `server` + `test_client` | macOS end-to-end `vso::transport::SerialTransport` verification across two bridged POSIX PTYs (`server --serial` ↔ `test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
 
 ---
 
@@ -172,6 +173,6 @@ automated Doxygen documentation check in `.github/workflows/docs.yml`:
 | CI Job Group | Platforms / Presets | What It Enforces |
 | :--- | :--- | :--- |
 | **Host Build & Test** | Ubuntu (GCC), macOS (AppleClang), Windows (MSVC) × `host-debug` & `host-release` | Zero warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow` / `/W4 /WX`) and all unit + two-process integration tests passing. |
-| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across Asio I/O, `VmxBridge` observers, `ServerSession`, and `ClientModel` (including two-process integration tests under sanitizers). |
-| **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures shared `vso::protocol` C11 code and STM32F411CE firmware (`client.elf`) cross-compile cleanly with zero regressions. |
+| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across Asio I/O, `vso::server::VmxBridge`, `vso::server::ServerSession`, and `vso::test_client::ClientModel` (including two-process integration tests under sanitizers). |
+| **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures shared `vso_protocol` C11 code and STM32F411CE firmware (`client.elf`) cross-compile cleanly with zero regressions. |
 | **Documentation** | Ubuntu (`doxygen` + `graphviz`) | Strict `WARN_AS_ERROR = FAIL_ON_WARNINGS` HTML build and automatic deployment to GitHub Pages. |

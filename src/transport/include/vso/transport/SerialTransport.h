@@ -21,7 +21,7 @@ struct SerialConfig
     std::string               port;                                               /**< Device path (e.g. `COM3`, `/dev/cu.usbmodem*`, `/dev/ttys*`). */
     uint32_t                  baudRate          = 115200u;                        /**< Serial baud rate in bps (ignored gracefully on POSIX PTYs). */
     bool                      autoReconnect     = true;                           /**< Reopen port automatically if missing or unplugged. */
-    std::chrono::milliseconds reconnectInterval = std::chrono::milliseconds(500); /**< Delay between reopen attempts when `autoReconnect` is true. */
+    std::chrono::milliseconds reconnectInterval = std::chrono::milliseconds(500); /**< Delay between reopen attempts when `SerialConfig::autoReconnect` is true. */
 };
 
 /**

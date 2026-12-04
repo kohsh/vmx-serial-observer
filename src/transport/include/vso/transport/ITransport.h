@@ -3,7 +3,7 @@
  * @brief Platform- and bus-agnostic asynchronous byte-stream transport interface.
  *
  * @defgroup vso_transport VSO Transport Layer (C++20)
- * @brief Standalone Asio TCP, serial/PTY, and in-memory byte transports behind `ITransport`.
+ * @brief Standalone Asio TCP, serial/PTY, and in-memory byte transports behind `vso::transport::ITransport`.
  * @{
  */
 #pragma once

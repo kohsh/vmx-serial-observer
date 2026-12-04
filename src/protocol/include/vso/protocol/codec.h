@@ -35,8 +35,8 @@ void vso_copy_name(
 /**
  * @brief Serializes @p msg into an unframed little-endian packet (`[header][payload]`).
  *
- * If `msg->header.version` is 0, `VSO_PROTOCOL_VERSION` is substituted automatically.
- * `header.payload_len` is computed from the serialized payload size.
+ * If `vso_header_t::version` is 0, `VSO_PROTOCOL_VERSION` is substituted automatically.
+ * `vso_header_t::payload_len` is computed from the serialized payload size.
  *
  * @param msg     Message to serialize.
  * @param out_buf Destination packet buffer.
@@ -54,8 +54,9 @@ vso_status_t vso_encode_packet(
 /**
  * @brief Deserializes and validates an unframed packet (`[header][payload]`) into @p out_msg.
  *
- * Validates protocol version, exact payload byte length (no trailing garbage), enum
- * ranges, boolean fields (0/1), `UQ1.15` bounds, and `field_mask` bits.
+ * Validates protocol version (`VSO_PROTOCOL_VERSION`), exact payload byte length
+ * (no trailing garbage), enum ranges, boolean fields (0/1), `vso_uq1_15_t` bounds,
+ * and `vso_device_updated_t::field_mask` / `vso_session_updated_t::field_mask` bits.
  *
  * @param packet     CRC-verified packet bytes.
  * @param packet_len Length of @p packet in bytes.
