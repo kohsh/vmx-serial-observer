@@ -138,4 +138,4 @@ ctest --preset host-asan
 ctest --preset host-tsan
 ```
 
-See the full **[Testing Strategy & Architecture Diagrams](https://kohsh.github.io/vmx-serial-observer/testing_strategy.html)** in the generated HTML documentation, and [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) for protocol design details.
+See the full **[Testing Strategy & Architecture Diagrams](docs/testing_strategy.md)** (also rendered with interactive SVG diagrams in the [hosted HTML docs](https://kohsh.github.io/vmx-serial-observer/testing_strategy.html)).

@@ -8,14 +8,13 @@ ALLOW_UNICODE_NAMES    = YES
 
 # Input sources
 INPUT                  = README.md \
-                         DEVELOPMENT_PLAN.md \
-                         docs/testing_strategy.dox \
+                         docs/testing_strategy.md \
                          src/protocol \
                          src/transport \
                          src/server \
                          src/test_client \
                          src/client/main.c
-FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
+FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */build/* */_deps/*
 USE_MDFILE_AS_MAINPAGE = README.md
