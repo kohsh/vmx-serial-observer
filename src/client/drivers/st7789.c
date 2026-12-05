@@ -21,8 +21,8 @@
 #define ST7789_CMD_MADCTL   (0x36u)
 #define ST7789_CMD_COLMOD   (0x3Au)
 
-/* Horizontal 320x240 landscape: MX (0x40) | MV (0x20), RGB order (0x00). */
-#define ST7789_MADCTL_LANDSCAPE  (0x60u)
+/* Horizontal 320x240 landscape (header on right, FPC on left): MY (0x80) | MV (0x20), RGB order (0x00). */
+#define ST7789_MADCTL_LANDSCAPE  (0xA0u)
 #define ST7789_COLMOD_RGB565     (0x55u)
 
 /* ==== Globals & State ==================================================== */
