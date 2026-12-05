@@ -21,7 +21,9 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI connecting OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to a come-and-go client via `vso::transport::TcpServerTransport` or `vso::transport::SerialTransport`. |
 | [`src/test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/test_client) | `vso_test_client_core` (`vso::test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__test__client.html): `vso::test_client::ClientModel`, `vso::test_client::ClientSnapshot`), shared by `test_client` and `vso_unit_tests`. |
 | [`src/test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/test_client) | `test_client` (`test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::test_client::runInteractive()`) and scripted `--headless` CLI (`vso::test_client::runHeadless()`). |
-| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS embedded firmware linking `vso_protocol`, FreeRTOS-Kernel (`GCC_ARM_CM4F`, `heap_4`), STM32CubeF4 HAL (TIM11 timebase), and CMSIS. |
+| [`src/client_core/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_core) | `vso_client_core` (`vso::client_core`) | Static Library | **C11** | `host` & `firmware` | Portable zero-allocation embedded client core ([`vso_client_core`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__core.html)): audio state mirror (`vso_client_state_t`), protocol engine (`vso_client_proto_t`), 5-mode input controller (`vso_client_app_t`), and lean 320×240 RGB565 strip-buffered UI renderer (`vso_ui_render()`). |
+| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS (`V11.3.3`) embedded firmware linking `vso::client_core`, `vso::protocol`, ST7789VW `SPI1`+DMA2 display driver, `TIM3`/`TIM4` quadrature encoders, `TIM1` PWM backlight, `USART1` ring-buffer UART, and `TIM11` HAL timebase. |
+| [`src/front_panel/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/front_panel) | `vso_front_panel` (`front_panel/main.cpp`) | Executable | **C++20** | `host` | Optional SDL2 virtual hardware front-panel GUI connecting to Renode (`sim/renode/VsoFrontPanel.cs`) to display the live emulated 320×240 LCD, PWM backlight dimming, `PC13` LED, and two interactive rotary knobs. |
 | [`tests/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests) | `vso_unit_tests` | Test Executable | **C++20** | `host` | GoogleTest/GoogleMock unit suite covering `vso_protocol`, `vso_transport`, `vso::server`, and `vso::test_client` (paired with Python 3 two-process CTest drivers in [`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)). |
 
 ## Prerequisites
@@ -127,14 +129,45 @@ For automated testing or scripting, pass `--headless` to `test_client` (dispatch
 | `l` | Pause / resume live protocol log tail |
 | `q` / `Esc` / `Ctrl-C` | Quit |
 
+## STM32F411CE Hardware & Full-ELF Renode Emulation
+
+The embedded client targets a **WeAct STM32F411CEU6 Black Pill** paired with a **GMT020-02 2.0" 320×240 IPS TFT LCD (ST7789VW)** and **two 5-pin rotary encoder switches** (Encoder 1: select / mute push; Encoder 2: volume / cycle 5 modes / long-press sleep).
+
+![STM32F411CE Wiring Schematic](docs/wiring_diagram.svg)
+
+All 5 application modes (**Mixer List**, **Focus Big VU**, **Console Fader Bank**, **Settings**, and **Link Diagnostics**) plus the **Waiting for Host** overlay are rendered pixel-for-pixel by the exact ARM Cortex-M4F `client.elf` running real FreeRTOS `V11.3.3`:
+
+![STM32F411CE Firmware UI Modes](docs/firmware_modes.png)
+
+### Running the Full-ELF Emulator Locally (No Hardware Required)
+
+With [Renode](https://renode.io/) and `SDL2` installed, you can run the **exact compiled `client.elf`** (real FreeRTOS scheduler, NVIC, `TIM11`, `SPI1`+DMA2, `TIM3`/`TIM4` quadrature encoders, `TIM1` PWM backlight, and `USART1`) against the real host `server` with an interactive virtual front panel:
+
+```console
+# Build both host (server + vso_front_panel) and firmware (client.elf)
+cmake --preset host-debug
+cmake --build --preset host-debug --parallel
+cmake --preset firmware-debug
+cmake --build --preset firmware-debug --parallel
+
+# Launch server (--mock-mixer or live OS audio) + Renode (client.elf) + SDL2 virtual front panel
+python3 sim/run_emulator.py --mock-mixer
+
+# Or run the automated 7-check headless Renode E2E verification suite
+python3 sim/renode/run_e2e.py
+```
+
+*Controls in `vso_front_panel`: hover + mouse wheel or drag knobs to rotate, left-click to push, right-click K2 (or press `L`) for long-press sleep; keyboard shortcuts `W`/`S` or `↑`/`↓` (K1 turn), `M`/`Space` (K1 mute), `A`/`D` or `←`/`→` (K2 vol), `Tab` (K2 mode), `F12` (320×240 screenshot).*
+
 ## Running Tests
 
-Verification is structured in four layers so every layer can be tested deterministically across Linux, macOS, and Windows (including AddressSanitizer and ThreadSanitizer) without physical STM32 hardware:
+Verification is structured in five layers so every layer can be tested deterministically across Linux, macOS, and Windows (including AddressSanitizer and ThreadSanitizer) without physical STM32 hardware:
 
 1. **Wire Protocol Unit Tests (`vso_protocol`):** [`CobsTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CobsTest.cpp) (`vso_cobs_encode()`, `vso_cobs_decode()`), [`Crc16Test`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/Crc16Test.cpp) (`vso_crc16()`), [`FrameTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FrameTest.cpp) (`vso_frame_encode()`, `vso_frame_decoder_feed()`), and [`CodecTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CodecTest.cpp) (`vso_uq1_15_from_float()`, `vso_copy_name()`, `vso_encode_packet()`, `vso_decode_packet()`).
-2. **Transport Unit Tests (`vso_transport`):** [`TransportTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/TransportTest.cpp) covering `vso::transport::InMemoryTransport` chunking, `vso::transport::TcpServerTransport` / `vso::transport::TcpClientTransport` come-and-go & auto-reconnect, and `vso::transport::SerialTransport` over macOS POSIX PTYs.
-3. **In-Process Protocol & State-Machine Tests (`vso::server`, `vso::test_client`):** [`ServerSessionTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ServerSessionTest.cpp) and [`ClientModelTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientModelTest.cpp) wiring [`FakeVmx`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FakeVmx.h) → `vso::server::VmxBridge` → `vso::server::ServerSession` ↔ `vso::transport::InMemoryTransport` ↔ `vso::test_client::ClientModel` (snapshots, deltas, commands + `VSO_MSG_ACK`/`VSO_MSG_NACK`, `VSO_MSG_PEAK_BATCH` coalescing, heartbeat timeout, reboot resync).
-4. **Two-Process Black-Box Integration Tests ([`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)):** [`Integration.TwoProcessTcpLifecycle`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_tcp_lifecycle.py) (spawning real `server/main.cpp` `--mock-mixer` + `test_client/main.cpp` `--headless` across `SIGKILL` and relaunch) and macOS [`Integration.TwoProcessSerialPty`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_serial_pty.py) (bridged POSIX PTYs exercising `vso::transport::SerialTransport` end-to-end).
+2. **Embedded Client Core & UI Unit Tests (`vso_client_core`):** [`ClientCoreTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientCoreTest.cpp) and [`ClientUiTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientUiTest.cpp) covering `vso_client_state_apply_message()`, `vso_client_proto_tick()`, `vso_client_app_handle_input()`, and `vso_ui_render()` across all 5 modes with ping-pong strip buffers and dirty-band culling.
+3. **Transport Unit Tests (`vso_transport`):** [`TransportTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/TransportTest.cpp) covering `vso::transport::InMemoryTransport` chunking, `vso::transport::TcpServerTransport` / `vso::transport::TcpClientTransport` come-and-go & auto-reconnect, and `vso::transport::SerialTransport` over macOS POSIX PTYs.
+4. **In-Process Protocol & State-Machine Tests (`vso::server`, `vso::test_client`):** [`ServerSessionTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ServerSessionTest.cpp) and [`ClientModelTest`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientModelTest.cpp) wiring [`FakeVmx`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FakeVmx.h) → `vso::server::VmxBridge` → `vso::server::ServerSession` ↔ `vso::transport::InMemoryTransport` ↔ `vso::test_client::ClientModel` (snapshots, deltas, commands + `VSO_MSG_ACK`/`VSO_MSG_NACK`, `VSO_MSG_PEAK_BATCH` coalescing, heartbeat timeout, reboot resync).
+5. **Two-Process & Full-ELF Integration Tests ([`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration), [`sim/renode/`](https://github.com/kohsh/vmx-serial-observer/tree/main/sim/renode)):** [`Integration.TwoProcessTcpLifecycle`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_tcp_lifecycle.py), macOS [`Integration.TwoProcessSerialPty`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_serial_pty.py), and full-ELF Renode headless E2E ([`run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)).
 
 ```console
 ctest --preset host-debug

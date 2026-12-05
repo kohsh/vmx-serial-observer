@@ -12,10 +12,14 @@ ALLOW_UNICODE_NAMES    = YES
 INPUT                  = README.md \
                          build/docs/testing_strategy.dox \
                          src/protocol \
+                         src/client_core \
                          src/transport \
                          src/server \
                          src/test_client \
-                         src/client/main.c
+                         src/front_panel \
+                         src/client/main.c \
+                         src/client/include/board_pinout.h \
+                         src/client/drivers
 FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */_deps/*
