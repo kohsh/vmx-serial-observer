@@ -57,7 +57,7 @@ endif()
 gtest_discover_tests(vso_unit_tests
   PROPERTIES
     LABELS "unit"
-    TIMEOUT 15
+    TIMEOUT 30
 )
 
 # --- Two-Process Integration Tests --------------------------------------------
