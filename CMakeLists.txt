@@ -16,7 +16,7 @@ if(VSO_TARGET STREQUAL "firmware")
   FetchContent_Declare(
     stm32-cmake
     GIT_REPOSITORY https://github.com/ObKo/stm32-cmake/
-    GIT_TAG        845373b1562ca7ff34ef8c5762d5976749ac1478
+    GIT_TAG        8cafff4e6fc97bbdee786129fcd79180d757014e
     GIT_PROGRESS   TRUE
   )
   FetchContent_MakeAvailable(stm32-cmake)
