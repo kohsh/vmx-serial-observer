@@ -1,5 +1,8 @@
 # Build directories
 build/
 
+# Local portable Renode runtime pulled by vso.py / CI
+.renode-portable/
+
 # macOS metadata
 .DS_Store
