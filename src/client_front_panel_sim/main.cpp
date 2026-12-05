@@ -261,14 +261,14 @@ int main(int argc, char **argv)
                             break;
                         case SDLK_m:
                         case SDLK_SPACE:
-                            dispatchCommands(client, controls.setButton(1u, true));
+                            dispatchCommands(client, controls.setButton(2u, true));
                             break;
                         case SDLK_TAB:
                         case SDLK_RETURN:
-                            dispatchCommands(client, controls.setButton(2u, true));
+                            dispatchCommands(client, controls.setButton(1u, true));
                             break;
                         case SDLK_l:
-                            dispatchCommands(client, controls.triggerK2LongPress(SDL_GetTicks()));
+                            dispatchCommands(client, controls.triggerK1LongPress(SDL_GetTicks()));
                             break;
                         case SDLK_F12:
                         {
@@ -284,11 +284,11 @@ int main(int argc, char **argv)
                 case SDL_KEYUP:
                     if (ev.key.keysym.sym == SDLK_m || ev.key.keysym.sym == SDLK_SPACE)
                     {
-                        dispatchCommands(client, controls.setButton(1u, false));
+                        dispatchCommands(client, controls.setButton(2u, false));
                     }
                     else if (ev.key.keysym.sym == SDLK_TAB || ev.key.keysym.sym == SDLK_RETURN)
                     {
-                        dispatchCommands(client, controls.setButton(2u, false));
+                        dispatchCommands(client, controls.setButton(1u, false));
                     }
                     break;
 

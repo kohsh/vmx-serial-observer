@@ -81,14 +81,14 @@ static void draw_footer(vso_gfx_t *g, vso_app_mode_t mode)
     vso_gfx_fill_rect(g, 0, 216, (int32_t)VSO_UI_WIDTH, 1, VSO_COL_BORDER);
     vso_gfx_fill_rect(g, 0, 217, (int32_t)VSO_UI_WIDTH, 23, VSO_COL_HEADER);
 
-    const char *hint = "K1:SEL/MUTE   K2:VOL/MODE   HOLD K2:SLEEP";
+    const char *hint = "K1:SEL/MODE   K2:VOL/MUTE   HOLD K1:SLEEP";
     if (mode == VSO_APP_MODE_SETTINGS)
     {
-        hint = "K1:ROW/APPLY  K2:ADJUST/MODE";
+        hint = "K1:ROW/MODE   K2:ADJUST/APPLY";
     }
     else if (mode == VSO_APP_MODE_DIAGNOSTICS)
     {
-        hint = "K1:PAGE/PING  K2:NEXT MODE";
+        hint = "K1:PAGE/MODE  K2:PING";
     }
     vso_gfx_draw_text(g, 8, 224, hint, 50u, VSO_COL_TEXT_DIM, 1u);
 }
@@ -109,7 +109,7 @@ static void draw_waiting_overlay(vso_gfx_t *g, const vso_client_diag_t *diag)
         link_state_short(ls));
     vso_gfx_draw_text(g, 42, 116, status_line, 38u, VSO_COL_TEXT, 1u);
     vso_gfx_draw_text(g, 42, 134, "Sending CLIENT_HELLO every 1.0s...", 38u, VSO_COL_TEXT_DIM, 1u);
-    vso_gfx_draw_text(g, 42, 154, "Push K2 for Settings or Diagnostics", 38u, VSO_COL_AMBER, 1u);
+    vso_gfx_draw_text(g, 42, 154, "Push K1 for Settings or Diagnostics", 38u, VSO_COL_AMBER, 1u);
 }
 
 /* ==== Mode 1: Mixer List ================================================= */
@@ -471,7 +471,7 @@ static void draw_mode_settings(vso_gfx_t *g, const vso_client_app_t *app)
             }
 
             case VSO_SETTING_RESYNC:
-                vso_gfx_draw_text(g, 196, ry + 15, "[PUSH K1 SYNC]", 16u, VSO_COL_GREEN, 1u);
+                vso_gfx_draw_text(g, 196, ry + 15, "[PUSH K2 SYNC]", 16u, VSO_COL_GREEN, 1u);
                 break;
 
             default:

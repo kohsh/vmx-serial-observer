@@ -47,9 +47,9 @@ typedef enum vso_input_event_kind
     VSO_INPUT_NONE            = 0u,
     VSO_INPUT_NAV_DELTA       = 1u, /**< Encoder 1 turned (signed detent delta). */
     VSO_INPUT_VOL_DELTA       = 2u, /**< Encoder 2 turned (signed detent delta). */
-    VSO_INPUT_MUTE_PRESS      = 3u, /**< Encoder 1 short press (mute / apply). */
-    VSO_INPUT_MODE_PRESS      = 4u, /**< Encoder 2 short press (cycle mode). */
-    VSO_INPUT_MODE_LONG_PRESS = 5u  /**< Encoder 2 long press (toggle display sleep). */
+    VSO_INPUT_MUTE_PRESS      = 3u, /**< Encoder 2 short press (mute / apply). */
+    VSO_INPUT_MODE_PRESS      = 4u, /**< Encoder 1 short press (cycle mode). */
+    VSO_INPUT_MODE_LONG_PRESS = 5u  /**< Encoder 1 long press (toggle display sleep). */
 } vso_input_event_kind_t;
 
 /** @brief Input event payload passed into `vso_client_app_handle_input()`. */

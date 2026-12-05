@@ -249,7 +249,7 @@
     <rect x="1032" y="438" width="154" height="12" rx="2" fill="#38bdf8" fill-opacity="0.7"/>
     <text x="1344" y="448" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">62%</text>
 
-    <text x="1134" y="482" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748b">MODE 1/5: MIXER LIST      [K1: SEL / MUTE   ·   K2: VOL / MODE]</text>
+    <text x="1134" y="482" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748b">MODE 1/5: MIXER LIST      [K1: SEL / MODE   ·   K2: VOL / MUTE]</text>
   </g>
 
   <!-- ======================== BOTTOM-RIGHT 1: ENCODER 1 (SELECT / MUTE) == -->
@@ -267,9 +267,9 @@
     <circle cx="756" cy="662" r="17" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
     <line x1="756" y1="662" x2="756" y2="644" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
 
-    <text x="800" y="644" class="mod-title">Encoder 1 — Select / Mute</text>
+    <text x="800" y="644" class="mod-title">Encoder 1 — Select / Mode</text>
     <text x="800" y="663" class="mod-sub">TIM4 (AF2) · K1 (Left Knob)</text>
-    <text x="800" y="681" class="mod-sub">Turn: Select · Push: Mute</text>
+    <text x="800" y="681" class="mod-sub">Sel · Push: Mode · Hold: Sleep</text>
 
     <!-- Bottom 3 Signal Pins -->
     <circle cx="772" cy="742" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/>
@@ -297,9 +297,9 @@
     <circle cx="1118" cy="662" r="17" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
     <line x1="1118" y1="662" x2="1132" y2="651" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>
 
-    <text x="1162" y="644" class="mod-title">Encoder 2 — Volume / Mode</text>
+    <text x="1162" y="644" class="mod-title">Encoder 2 — Volume / Mute</text>
     <text x="1162" y="663" class="mod-sub">TIM3 (AF2) · K2 (Right Knob)</text>
-    <text x="1162" y="681" class="mod-sub">Vol · Push: Mode · Hold: Sleep</text>
+    <text x="1162" y="681" class="mod-sub">Turn: Volume · Push: Mute</text>
 
     <!-- Bottom 3 Signal Pins -->
     <circle cx="1134" cy="742" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/>

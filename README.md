@@ -123,10 +123,10 @@ python3 sim/renode/run_e2e.py
 | Control | Mouse Action | Keyboard Shortcut | Firmware Hardware Signal |
 | :--- | :--- | :--- | :--- |
 | **K1 Rotate (Select / Page)** | Hover K1 + Wheel, or Click-Drag | `W` / `S` or `↑` / `↓` | Quadrature pulses → `TIM4` (`PB6`/`PB7`) |
-| **K1 Push (Mute / Apply)** | Left-Click K1 | `M` or `Space` | Active-low switch → `PB8` (`20 ms` debounce) |
+| **K1 Push (Cycle 5 Modes)** | Left-Click K1 | `Tab` or `Enter` | Active-low switch → `PB8` (`20 ms` debounce) |
+| **K1 Long-Press (Sleep / Wake)** | Hold Left-Click K1 (≥ 700 ms) or Right-Click K1 | `L` | `PB8` held ≥ `VSO_BTN_LONG_PRESS_MS` (`700 ms`) |
 | **K2 Rotate (Volume / Adjust)** | Hover K2 + Wheel, or Click-Drag | `A` / `D` or `←` / `→` | Quadrature pulses → `TIM3` (`PB4`/`PB5`) |
-| **K2 Push (Cycle 5 Modes)** | Left-Click K2 | `Tab` or `Enter` | Active-low switch → `PB3` (`20 ms` debounce) |
-| **K2 Long-Press (Sleep / Wake)** | Hold Left-Click K2 (≥ 700 ms) or Right-Click K2 | `L` | `PB3` held ≥ `VSO_BTN_LONG_PRESS_MS` (`700 ms`) |
+| **K2 Push (Mute / Apply)** | Left-Click K2 | `M` or `Space` | Active-low switch → `PB3` (`20 ms` debounce) |
 | **Capture 320×240 Screenshot** | — | `F12` | Saves native RGB565 frame (`vso_lcd_capture.bmp`) |
 
 ## STM32F411CE Hardware Wiring & UI Modes

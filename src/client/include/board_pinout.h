@@ -44,7 +44,7 @@
 #define VSO_LCD_BL_PIN              GPIO_PIN_1
 #define VSO_LCD_BL_AF               GPIO_AF1_TIM2
 
-/* ==== Encoder 1: Select / Nav + Mute Toggle (Contiguous Left Header) ===== */
+/* ==== Encoder 1: Select / Nav + Mode Cycle (Contiguous Left Header) ====== */
 #define VSO_ENC1_TIM                TIM4
 #define VSO_ENC1_A_PORT             GPIOB
 #define VSO_ENC1_A_PIN              GPIO_PIN_6   /* TIM4_CH1 (AF2) */
@@ -54,7 +54,7 @@
 #define VSO_ENC1_SW_PORT            GPIOB
 #define VSO_ENC1_SW_PIN             GPIO_PIN_8   /* Active-low, internal pull-up */
 
-/* ==== Encoder 2: Volume + Mode Cycle (Contiguous Left Header) ============ */
+/* ==== Encoder 2: Volume + Mute Toggle (Contiguous Left Header) =========== */
 #define VSO_ENC2_TIM                TIM3
 #define VSO_ENC2_A_PORT             GPIOB
 #define VSO_ENC2_A_PIN              GPIO_PIN_4   /* TIM3_CH1 (AF2) */

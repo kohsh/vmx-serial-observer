@@ -261,18 +261,18 @@ TEST(ClientFrontPanelSimTest, KnobControllerWheelDragClickAndLongPress)
     // Mouse up after drag-cancelled click does not emit a duplicate button release.
     EXPECT_TRUE(ctrl.onMouseUp(true).empty());
 
-    // Right-click on K2 triggers timed 850 ms long-press released by tick().
-    const auto hold = ctrl.onMouseDown(k2.cx, k2.cy, false, true, 1000u);
+    // Right-click on K1 triggers timed 850 ms long-press released by tick().
+    const auto hold = ctrl.onMouseDown(k1.cx, k1.cy, false, true, 1000u);
     ASSERT_EQ(hold.size(), 1u);
-    EXPECT_EQ(hold[0], (PanelCommand{ PanelCommand::Kind::Button, 2u, 1 }));
+    EXPECT_EQ(hold[0], (PanelCommand{ PanelCommand::Kind::Button, 1u, 1 }));
     EXPECT_TRUE(ctrl.isTimedHoldActive());
     EXPECT_TRUE(ctrl.tick(1849u).empty());
 
     const auto rel = ctrl.tick(1850u);
     ASSERT_EQ(rel.size(), 1u);
-    EXPECT_EQ(rel[0], (PanelCommand{ PanelCommand::Kind::Button, 2u, 0 }));
+    EXPECT_EQ(rel[0], (PanelCommand{ PanelCommand::Kind::Button, 1u, 0 }));
     EXPECT_FALSE(ctrl.isTimedHoldActive());
-    EXPECT_FALSE(ctrl.knob2().pressed);
+    EXPECT_FALSE(ctrl.knob1().pressed);
 }
 
 TEST(ClientFrontPanelSimTest, RenodeBridgeClientLoopbackRoundTrip)

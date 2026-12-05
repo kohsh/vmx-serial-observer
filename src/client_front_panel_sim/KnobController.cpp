@@ -21,8 +21,8 @@ bool hitKnob(const KnobWidget &knob, int mx, int my)
 }
 
 FrontPanelInputController::FrontPanelInputController()
-    : knob1_{ 1u, 185, 586, 42, "K1: NAV", "W/S TURN  M/CLICK: MUTE" }
-    , knob2_{ 2u, 515, 586, 42, "K2: VOL", "A/D TURN  TAB: MODE  L: SLEEP" }
+    : knob1_{ 1u, 185, 586, 42, "K1: NAV", "W/S TURN  TAB: MODE  L: SLEEP" }
+    , knob2_{ 2u, 515, 586, 42, "K2: VOL", "A/D TURN  M/CLICK: MUTE" }
 {
 }
 
@@ -48,11 +48,11 @@ KnobWidget *FrontPanelInputController::findKnob(uint8_t id)
 std::vector<PanelCommand> FrontPanelInputController::tick(uint32_t now_ms)
 {
     std::vector<PanelCommand> out;
-    if (k2_timed_hold_ && static_cast<int32_t>(now_ms - k2_release_at_ms_) >= 0)
+    if (k1_timed_hold_ && static_cast<int32_t>(now_ms - k1_release_at_ms_) >= 0)
     {
-        k2_timed_hold_ = false;
-        knob2_.pressed = false;
-        out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob2_.id, 0 });
+        k1_timed_hold_ = false;
+        knob1_.pressed = false;
+        out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 0 });
     }
     return out;
 }
@@ -82,21 +82,21 @@ std::vector<PanelCommand> FrontPanelInputController::setButton(uint8_t btn_id, b
     {
         return out;
     }
-    if (btn_id == knob2_.id && !pressed)
+    if (btn_id == knob1_.id && !pressed)
     {
-        k2_timed_hold_ = false;
+        k1_timed_hold_ = false;
     }
     knob->pressed = pressed;
     out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob->id, static_cast<int8_t>(pressed ? 1 : 0) });
     return out;
 }
 
-std::vector<PanelCommand> FrontPanelInputController::triggerK2LongPress(uint32_t now_ms, uint32_t hold_ms)
+std::vector<PanelCommand> FrontPanelInputController::triggerK1LongPress(uint32_t now_ms, uint32_t hold_ms)
 {
-    knob2_.pressed    = true;
-    k2_timed_hold_    = true;
-    k2_release_at_ms_ = now_ms + hold_ms;
-    return { PanelCommand{ PanelCommand::Kind::Button, knob2_.id, 1 } };
+    knob1_.pressed    = true;
+    k1_timed_hold_    = true;
+    k1_release_at_ms_ = now_ms + hold_ms;
+    return { PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 1 } };
 }
 
 std::vector<PanelCommand> FrontPanelInputController::onMouseWheel(int mx, int my, int wheel_y)
@@ -143,9 +143,9 @@ std::vector<PanelCommand> FrontPanelInputController::onMouseDown(
             return { PanelCommand{ PanelCommand::Kind::Button, knob2_.id, 1 } };
         }
     }
-    else if (right_button && hitKnob(knob2_, mx, my))
+    else if (right_button && hitKnob(knob1_, mx, my))
     {
-        return triggerK2LongPress(now_ms);
+        return triggerK1LongPress(now_ms);
     }
     return {};
 }
@@ -198,14 +198,14 @@ std::vector<PanelCommand> FrontPanelInputController::onMouseUp(bool left_button)
         return out;
     }
 
-    if (knob1_.pressed)
+    if (knob1_.pressed && !k1_timed_hold_)
     {
         knob1_.pressed = false;
         out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 0 });
     }
     knob1_.dragging = false;
 
-    if (knob2_.pressed && !k2_timed_hold_)
+    if (knob2_.pressed)
     {
         knob2_.pressed = false;
         out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob2_.id, 0 });

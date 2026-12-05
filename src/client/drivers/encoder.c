@@ -197,9 +197,9 @@ size_t vso_encoder_poll(
     bool sw1_pressed = (HAL_GPIO_ReadPin(VSO_ENC1_SW_PORT, VSO_ENC1_SW_PIN) == GPIO_PIN_RESET);
     bool sw2_pressed = (HAL_GPIO_ReadPin(VSO_ENC2_SW_PORT, VSO_ENC2_SW_PIN) == GPIO_PIN_RESET);
 
-    poll_button(&s_btn1, sw1_pressed, dt_ms, VSO_INPUT_MUTE_PRESS, VSO_INPUT_NONE,
+    poll_button(&s_btn1, sw1_pressed, dt_ms, VSO_INPUT_MODE_PRESS, VSO_INPUT_MODE_LONG_PRESS,
                 out_events, &count, max_events);
-    poll_button(&s_btn2, sw2_pressed, dt_ms, VSO_INPUT_MODE_PRESS, VSO_INPUT_MODE_LONG_PRESS,
+    poll_button(&s_btn2, sw2_pressed, dt_ms, VSO_INPUT_MUTE_PRESS, VSO_INPUT_NONE,
                 out_events, &count, max_events);
 
     return count;

@@ -1468,7 +1468,7 @@
   <!-- Component 3: Encoder 1 HW-040 (Board A h23..h27) -->
   <g id="comp-enc1">
     <rect x="543" y="789" width="239" height="151" rx="8" fill="#131d2a" fill-opacity="0.93" stroke="#22c55e" stroke-width="2"/>
-    <text x="674" y="803" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#f0f6fc">Enc 1 (Sel/Mute)</text>
+    <text x="674" y="803" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#f0f6fc">Enc 1 (Sel/Mode)</text>
     <circle cx="654" cy="872" r="34" fill="#1f2937" stroke="#22c55e" stroke-width="2.2"/>
     <circle cx="654" cy="872" r="22" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
     <line x1="654" y1="872" x2="654" y2="853" stroke="#22c55e" stroke-width="2.8" stroke-linecap="round"/>
@@ -1486,7 +1486,7 @@
   <!-- Component 4: Encoder 2 HW-040 (Board B c23..c27) -->
   <g id="comp-enc2">
     <rect x="857" y="789" width="211" height="151" rx="8" fill="#131d2a" fill-opacity="0.93" stroke="#3b82f6" stroke-width="2"/>
-    <text x="974" y="803" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#f0f6fc">Enc 2 (Vol/Mode)</text>
+    <text x="974" y="803" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#f0f6fc">Enc 2 (Vol/Mute)</text>
     <circle cx="1008" cy="872" r="34" fill="#1f2937" stroke="#3b82f6" stroke-width="2.2"/>
     <circle cx="1008" cy="872" r="22" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
     <line x1="1008" y1="872" x2="1023" y2="860" stroke="#3b82f6" stroke-width="2.8" stroke-linecap="round"/>

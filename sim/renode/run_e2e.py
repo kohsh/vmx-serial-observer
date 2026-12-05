@@ -318,26 +318,26 @@ def main() -> int:
         assert has_log("SET_DEVICE_VOLUME"), f"Missing SET_DEVICE_VOLUME in server logs: {srv_logs[-10:]}"
         print("[e2e] PASS 3/7: Encoder 2 rotation triggered real SET_DEVICE_VOLUME over USART1", flush=True)
 
-        # 5. Push Encoder 1 -> verify server receives SET_DEVICE_MUTE
-        panel.press_button(1, virtual_ms=80)
+        # 5. Push Encoder 2 -> verify server receives SET_DEVICE_MUTE
+        panel.press_button(2, virtual_ms=80)
         deadline = time.monotonic() + 12.0
         while time.monotonic() < deadline and not has_log("SET_DEVICE_MUTE"):
             time.sleep(0.05)
         assert has_log("SET_DEVICE_MUTE"), f"Missing SET_DEVICE_MUTE in server logs: {srv_logs[-10:]}"
         # Unmute cleanly so Focus/Fader captures look vibrant
-        panel.press_button(1, virtual_ms=80)
+        panel.press_button(2, virtual_ms=80)
         deadline = time.monotonic() + 12.0
         while time.monotonic() < deadline and not has_log("muted=false"):
             time.sleep(0.05)
         assert has_log("muted=false"), f"Missing unmute ACK in server logs: {srv_logs[-10:]}"
-        print("[e2e] PASS 4/7: Encoder 1 pushbutton triggered real SET_DEVICE_MUTE over USART1", flush=True)
+        print("[e2e] PASS 4/7: Encoder 2 pushbutton triggered real SET_DEVICE_MUTE over USART1", flush=True)
 
-        # 6. Cycle through Modes 2, 3, 4 (and dim BL to 70%), and Mode 5
+        # 6. Cycle through Modes 2, 3, 4 (and dim BL to 70%), and Mode 5 via Encoder 1 pushbutton
         mode_header_hashes = {header_hash(fb_mode1)}
         mode_full_hashes = {hashlib.sha256(fb_mode1).hexdigest()}
 
         # Mode 2: Focus Big VU
-        panel.press_button(2, virtual_ms=80)
+        panel.press_button(1, virtual_ms=80)
         assert panel.wait_for(
             lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
             15.0,
@@ -353,7 +353,7 @@ def main() -> int:
             save_rgb565_ppm(fb_mode2, capture_dir / "mode2_focus.ppm")
 
         # Mode 3: Console Fader Bank
-        panel.press_button(2, virtual_ms=80)
+        panel.press_button(1, virtual_ms=80)
         assert panel.wait_for(
             lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
             15.0,
@@ -369,7 +369,7 @@ def main() -> int:
             save_rgb565_ppm(fb_mode3, capture_dir / "mode3_faders.ppm")
 
         # Mode 4: Settings -> move K1 to Backlight (row 2), turn K2 (-3 -> 70%)
-        panel.press_button(2, virtual_ms=80)
+        panel.press_button(1, virtual_ms=80)
         assert panel.wait_for(
             lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
             15.0,
@@ -398,7 +398,7 @@ def main() -> int:
         print("[e2e] PASS 5/7: Settings Backlight adjusted real TIM2_CH2 PWM duty 100% -> 70%", flush=True)
 
         # Mode 5: Link Diagnostics
-        panel.press_button(2, virtual_ms=80)
+        panel.press_button(1, virtual_ms=80)
         assert panel.wait_for(
             lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
             15.0,
@@ -414,8 +414,8 @@ def main() -> int:
             save_rgb565_ppm(fb_mode5, capture_dir / "mode5_diag.ppm")
         print("[e2e] PASS 6/7: All 5 application modes rendered distinct 320x240 RGB565 frames", flush=True)
 
-        # 7. Long-press Encoder 2 (>= 700ms virtual time) -> Display Sleep (0% BL + all black), then wake
-        panel.press_button(2, virtual_ms=900)
+        # 7. Long-press Encoder 1 (>= 700ms virtual time) -> Display Sleep (0% BL + all black), then wake
+        panel.press_button(1, virtual_ms=900)
         assert panel.wait_for(
             lambda n, led, bl, fb: bl == 0 and fb == bytes(FRAME_BYTES),
             15.0,

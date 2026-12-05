@@ -100,11 +100,11 @@ public:
     /// Read-only access to knob 2 (VOL).
     const KnobWidget &knob2() const { return knob2_; }
 
-    /// Return `true` while a convenience timed long-press on K2 is counting down.
-    bool isTimedHoldActive() const { return k2_timed_hold_; }
+    /// Return `true` while a convenience timed long-press on K1 is counting down.
+    bool isTimedHoldActive() const { return k1_timed_hold_; }
 
     /**
-     * @brief Advance internal timers (releases a convenience K2 long-press once elapsed).
+     * @brief Advance internal timers (releases a convenience K1 long-press once elapsed).
      *
      * @param now_ms Monotonic host timestamp in milliseconds.
      * @return Zero or one button-release @ref PanelCommand.
@@ -130,13 +130,13 @@ public:
     std::vector<PanelCommand> setButton(uint8_t btn_id, bool pressed);
 
     /**
-     * @brief Trigger a timed hold on K2 (used for the 850 ms Sleep/Wake long-press shortcut).
+     * @brief Trigger a timed hold on K1 (used for the 850 ms Sleep/Wake long-press shortcut).
      *
      * @param now_ms  Current monotonic timestamp in milliseconds.
-     * @param hold_ms Duration to hold K2 before @ref tick releases it.
-     * @return Button-press command for K2.
+     * @param hold_ms Duration to hold K1 before @ref tick releases it.
+     * @return Button-press command for K1.
      */
-    std::vector<PanelCommand> triggerK2LongPress(uint32_t now_ms, uint32_t hold_ms = kDefaultLongPressMs);
+    std::vector<PanelCommand> triggerK1LongPress(uint32_t now_ms, uint32_t hold_ms = kDefaultLongPressMs);
 
     /**
      * @brief Handle a mouse wheel event over either knob.
@@ -153,8 +153,8 @@ public:
     /**
      * @brief Handle a mouse button press event.
      *
-     * Left-click starts a press + potential vertical drag on the hit knob; right-click on K2
-     * triggers @ref triggerK2LongPress.
+     * Left-click starts a press + potential vertical drag on the hit knob; right-click on K1
+     * triggers @ref triggerK1LongPress.
      *
      * @param mx           Cursor X coordinate.
      * @param my           Cursor Y coordinate.
@@ -195,8 +195,8 @@ private:
 
     KnobWidget knob1_;
     KnobWidget knob2_;
-    bool       k2_timed_hold_   = false;
-    uint32_t   k2_release_at_ms_ = 0u;
+    bool       k1_timed_hold_    = false;
+    uint32_t   k1_release_at_ms_ = 0u;
 };
 
 /** @} */
