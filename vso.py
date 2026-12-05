@@ -650,6 +650,33 @@ def find_sdl2() -> tuple[bool, str]:
     return False, ""
 
 
+def find_flash_tools() -> dict[str, str]:
+    """Discover installed STM32 flashing backends (OpenOCD, probe-rs, pyocd, dfu-util)."""
+    env_path = os.environ.get("PATH", "")
+    if IS_MACOS:
+        prefix = find_brew_prefix()
+        if prefix:
+            env_path = f"{prefix}/bin{os.pathsep}{env_path}"
+    found: dict[str, str] = {}
+    for tool in ("openocd", "probe-rs", "pyocd", "dfu-util"):
+        p = shutil.which(tool, path=env_path)
+        if p:
+            found[tool] = p
+    return found
+
+
+def find_arm_objcopy() -> Optional[str]:
+    objcopy = shutil.which("arm-none-eabi-objcopy")
+    if objcopy:
+        return objcopy
+    arm_gcc, _ = find_arm_toolchain()
+    if arm_gcc:
+        cand = Path(arm_gcc).parent / ("arm-none-eabi-objcopy.exe" if IS_WINDOWS else "arm-none-eabi-objcopy")
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
 def find_cxx_compiler() -> tuple[Optional[str], str]:
     for cand in ("clang++", "g++", "c++", "cl"):
         p = shutil.which(cand)
@@ -741,6 +768,14 @@ def check_all_prereqs() -> list[PrereqStatus]:
         path=dox_p or "",
         version=(f"doxygen {cmd_version([dox_p, '--version'])}" if dox_p else "missing doxygen")
                 + (", graphviz OK" if dot_p else ", missing dot"),
+    ))
+
+    flash_tools = find_flash_tools()
+    results.append(PrereqStatus(
+        "flash", "SWD Flasher (OpenOCD for WeAct Mini Debugger)", "optional", bool(flash_tools),
+        path=next(iter(flash_tools.values()), ""),
+        version=", ".join(sorted(flash_tools.keys())) if flash_tools else "",
+        note="" if flash_tools else "Optional (install openocd/probe-rs/pyocd/dfu-util to flash hardware)",
     ))
     return results
 
@@ -907,6 +942,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "cmake" in keys:   formulae.append("cmake")
             if "sdl2" in keys:    formulae.append("sdl2")
             if "docs" in keys:    formulae += ["doxygen", "graphviz"]
+            if "flash" in keys:   formulae.append("open-ocd")
             if "arm_gcc" in keys: casks.append("gcc-arm-embedded")
             if formulae:
                 run_cmd_live([brew, "install", *formulae])
@@ -927,6 +963,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "arm_gcc" in keys: pkgs += ["gcc-arm-none-eabi", "libnewlib-arm-none-eabi"]
             if "sdl2" in keys:    pkgs.append("libsdl2-dev")
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
+            if "flash" in keys:   pkgs.append("openocd")
             if pkgs:
                 run_cmd_live(["sudo", "apt-get", "update"])
                 run_cmd_live(["sudo", "apt-get", "install", "-y", *pkgs])
@@ -937,6 +974,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "arm_gcc" in keys: pkgs += ["arm-none-eabi-gcc-cs", "arm-none-eabi-newlib"]
             if "sdl2" in keys:    pkgs.append("SDL2-devel")
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
+            if "flash" in keys:   pkgs.append("openocd")
             if pkgs:
                 run_cmd_live(["sudo", "dnf", "install", "-y", *pkgs])
         elif mgr == "pacman":
@@ -946,6 +984,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "arm_gcc" in keys: pkgs += ["arm-none-eabi-gcc", "arm-none-eabi-newlib"]
             if "sdl2" in keys:    pkgs.append("sdl2")
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
+            if "flash" in keys:   pkgs.append("openocd")
             if pkgs:
                 run_cmd_live(["sudo", "pacman", "-S", "--needed", "--noconfirm", *pkgs])
         else:
@@ -969,8 +1008,10 @@ def install_prereq_keys(keys: set[str]) -> None:
                     run_cmd_live([winget, "install", "--id", pkg_id, "-e", "--accept-source-agreements", "--accept-package-agreements"])
             if "docs" in keys:
                 run_cmd_live([winget, "install", "--id", "Graphviz.Graphviz", "-e", "--accept-source-agreements", "--accept-package-agreements"])
+            if "flash" in keys:
+                print(c_yellow("  Tip (Windows SWD Flasher): install OpenOCD via `choco install openocd` or `pip install pyocd` or `cargo install probe-rs-tools`."))
         elif choco:
-            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "docs": "doxygen.install"}
+            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "docs": "doxygen.install", "flash": "openocd"}
             for k, pkg in choco_map.items():
                 if k in keys:
                     run_cmd_live([choco, "install", "-y", pkg])
@@ -1056,6 +1097,8 @@ class WorkspaceState:
     def has_sdl2(self) -> bool:     return self.prereqs["sdl2"].found
     @property
     def has_docs_tools(self) -> bool: return self.prereqs["docs"].found
+    @property
+    def has_flash_tool(self) -> bool: return self.prereqs["flash"].found
 
 
 def inspect_workspace(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> WorkspaceState:
@@ -1383,6 +1426,107 @@ def recipe_ctest(preset: str, label: str = "") -> int:
     return run_cmd_live(cmd, env=build_child_env())
 
 
+def recipe_flash_firmware(
+    fw_preset: str,
+    probe: str = "weact-openocd",
+    speed_khz: str = "1000",
+    verify_mode: str = "verify-reset",
+) -> int:
+    """Flash STM32F411CE client.elf onto physical Black Pill hardware."""
+    elf = find_built_binary(fw_preset, "src/client", "client.elf")
+    if not elf:
+        print(c_red(f"  Firmware ELF not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
+        return 1
+
+    tools = find_flash_tools()
+    env = build_child_env()
+
+    print(c_cyan("\n  STM32F411CE Black Pill Flashing Guide:"))
+    if probe in ("weact-openocd", "probe-rs", "pyocd"):
+        print("    Probe  : WeAct Studio Mini Debugger (CMSIS-DAP / DAPLink over USB)")
+        print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  |  3V3 -> 3V3*")
+        print("    (*Omit 3V3 if Black Pill is already powered via USB-C; always connect GND)")
+        print("    Bonus  : Built-in CDC UART TX -> PA10 (U1_RX), RX -> PA9 (U1_TX) @ 115200")
+    elif probe == "stlink-openocd":
+        print("    Probe  : ST-Link V2/V3 SWD")
+        print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  |  3V3 -> 3V3*")
+    elif probe == "dfu-util":
+        print("    Mode   : STM32 Built-in USB-C DFU Bootloader")
+        print("    Steps  : Hold BOOT0 -> Tap NRST -> Release BOOT0 (board enumerates as STM32 BOOTLOADER)")
+    print(f"    Image  : {elf} ({elf.stat().st_size / 1024.0:.1f} KB)\n")
+
+    if probe in ("weact-openocd", "stlink-openocd"):
+        openocd = tools.get("openocd")
+        if not openocd:
+            print(c_red("  `openocd` not found. Install via Prerequisites [p] (macOS: `brew install open-ocd`, Linux: `sudo apt install openocd`)."))
+            return 1
+        iface_cfg = "interface/cmsis-dap.cfg" if probe == "weact-openocd" else "interface/stlink.cfg"
+        elf_posix = elf.as_posix()  # OpenOCD prefers forward slashes even on Windows
+        if verify_mode == "erase-flash-reset":
+            prog_cmd = f"init; reset halt; stm32f2x mass_erase 0; program {elf_posix} verify reset exit"
+        elif verify_mode == "verify-only":
+            prog_cmd = f"program {elf_posix} verify exit"
+        else:
+            prog_cmd = f"program {elf_posix} verify reset exit"
+
+        cmd = [
+            openocd,
+            "-f", iface_cfg,
+            "-c", "transport select swd",
+            "-c", f"adapter speed {speed_khz}",
+            "-f", "target/stm32f4x.cfg",
+            "-c", prog_cmd,
+        ]
+        rc = run_cmd_live(cmd, env=env)
+        if rc == 0:
+            print(c_green("\n  Flash + verify succeeded! STM32F411CE has been reset and is running client.elf."))
+        else:
+            print(c_yellow("\n  Flashing failed. Common checks:"))
+            print("    - Verify SWDIO (PA13), SWCLK (PA14), and GND wiring to the WeAct Mini Debugger")
+            print("    - If firmware is in sleep/WFI or SWD pins locked, hold NRST while starting flash or try SWD speed 480 kHz")
+            if IS_LINUX:
+                print("    - On Linux, ensure CMSIS-DAP udev rules are installed (see README.md)")
+        return rc
+
+    if probe == "probe-rs":
+        prs = tools.get("probe-rs")
+        if not prs:
+            print(c_red("  `probe-rs` not found. Install via `cargo install probe-rs-tools` or choose OpenOCD."))
+            return 1
+        rc = run_cmd_live([prs, "download", "--chip", "STM32F411CEUx", "--speed", speed_khz, str(elf)], env=env)
+        if rc == 0 and verify_mode != "verify-only":
+            rc = run_cmd_live([prs, "reset", "--chip", "STM32F411CEUx"], env=env)
+        return rc
+
+    if probe == "pyocd":
+        pyocd = tools.get("pyocd")
+        if not pyocd:
+            print(c_red("  `pyocd` not found. Install via `pip install pyocd` or choose OpenOCD."))
+            return 1
+        cmd = [pyocd, "flash", "-t", "stm32f411ceux", "-f", f"{speed_khz}k"]
+        if verify_mode == "erase-flash-reset":
+            cmd += ["-e", "chip"]
+        cmd.append(str(elf))
+        return run_cmd_live(cmd, env=env)
+
+    if probe == "dfu-util":
+        dfu = tools.get("dfu-util")
+        objcopy = find_arm_objcopy()
+        if not dfu:
+            print(c_red("  `dfu-util` not found (macOS: `brew install dfu-util`, Linux: `sudo apt install dfu-util`)."))
+            return 1
+        if not objcopy:
+            print(c_red("  `arm-none-eabi-objcopy` not found; required to convert client.elf -> client.bin for DFU."))
+            return 1
+        bin_path = elf.with_suffix(".bin")
+        if run_cmd_live([objcopy, "-O", "binary", str(elf), str(bin_path)], env=env) != 0:
+            return 1
+        return run_cmd_live([dfu, "-a", "0", "-s", "0x08000000:leave", "-D", str(bin_path)], env=env)
+
+    print(c_red(f"  Unknown probe backend: {probe}"))
+    return 1
+
+
 def recipe_doxygen(open_browser: bool = False) -> int:
     """Build strict Doxygen HTML documentation — completely independent of C/C++ CMake builds."""
     env = build_child_env()
@@ -1446,6 +1590,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         need_ctest: bool = False,
         need_elf: bool = False,
         need_renode: bool = False,
+        need_flash_tool: bool = False,
         need_docs_tools: bool = False,
         need_docs_html: bool = False,
     ) -> tuple[bool, list[str], list[str], str]:
@@ -1456,6 +1601,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         if need_renode and not ws.has_renode:
             m_tools.append("renode")
             reasons.append("Renode")
+        if need_flash_tool and not ws.has_flash_tool:
+            m_tools.append("flash")
+            reasons.append("OpenOCD/SWD flasher")
         if need_panel and not ws.has_sdl2:
             m_tools.append("sdl2")
             reasons.append("SDL2")
@@ -1542,14 +1690,14 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     ok, mp, mt, bdg = gate(need_server=True, need_panel=True, need_elf=True, need_renode=True)
     items.append(WorkbenchItem(
         key="emu_mock",
-        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Renode Emulator + SDL2 Front Panel  (Mock Mixer)",
         description="Runs exact ARM Cortex-M4F client.elf + FreeRTOS in Renode bridged to server --mock-mixer + virtual knobs.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
     items.append(WorkbenchItem(
         key="emu_live",
-        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Renode Emulator + SDL2 Front Panel  (Live OS Audio)",
         description="Control your real macOS CoreAudio or Windows WASAPI audio mixer live from the emulated STM32!",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
@@ -1557,7 +1705,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     ok, mp, mt, bdg = gate(need_panel=True, need_elf=True, need_renode=True)
     items.append(WorkbenchItem(
         key="emu_attach",
-        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Renode Emulator + SDL2 Front Panel  (Attach to Server...)",
         description="Connect emulated STM32 USART1 to an already-running host server on a custom localhost TCP port.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
@@ -1565,9 +1713,17 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     ok, mp, mt, bdg = gate(need_server=True, need_elf=True, need_renode=True)
     items.append(WorkbenchItem(
         key="renode_e2e",
-        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Headless 7-Check Full-ELF Renode E2E Suite",
         description="Boots client.elf against server --mock-mixer and verifies all 7 HIL checks (no SDL2 required).",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    ok, mp, mt, bdg = gate(need_elf=True, need_flash_tool=True)
+    items.append(WorkbenchItem(
+        key="flash_hw",
+        section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
+        label="Flash Firmware to Hardware...  (WeAct Mini Debugger / SWD / DFU)",
+        description="Program client.elf onto a physical STM32F411CE Black Pill via CMSIS-DAP (OpenOCD/probe-rs/pyocd), ST-Link, or USB DFU.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
 
@@ -1731,6 +1887,55 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
         if form:
             recipe_renode_e2e(hp, fp, capture_dir=form["capture_dir"])
             pause_after_command()
+    elif k == "flash_hw":
+        probe_choices = [
+            "WeAct Mini Debugger (CMSIS-DAP / OpenOCD)",
+            "ST-Link V2/V3 (OpenOCD)",
+            "CMSIS-DAP / SWD (probe-rs)",
+            "CMSIS-DAP / SWD (pyocd)",
+            "USB-C DFU Bootloader (dfu-util)",
+        ]
+        probe_map = {
+            probe_choices[0]: "weact-openocd",
+            probe_choices[1]: "stlink-openocd",
+            probe_choices[2]: "probe-rs",
+            probe_choices[3]: "pyocd",
+            probe_choices[4]: "dfu-util",
+        }
+        verify_choices = [
+            "Verify + Reset (Recommended)",
+            "Full Chip Erase + Flash + Reset",
+            "Verify Only (Leave Halted)",
+        ]
+        verify_map = {
+            verify_choices[0]: "verify-reset",
+            verify_choices[1]: "erase-flash-reset",
+            verify_choices[2]: "verify-only",
+        }
+        form = tui_form(
+            "Flash STM32F411CE Firmware to Physical Hardware",
+            "WeAct Studio Mini Debugger: connect SWDIO->PA13, SWCLK->PA14, GND->GND, 3V3->3V3 (if not USB-powered).",
+            [
+                FormField("preset", "Firmware Preset", fp, choices=FIRMWARE_PRESETS, help_text="Select firmware-debug or size-optimized firmware-release ELF."),
+                FormField("probe", "Debug Probe / Method", probe_choices[0], choices=probe_choices, help_text="WeAct Studio Mini Debugger uses standard ARM CMSIS-DAP over USB."),
+                FormField("speed", "SWD Clock (kHz)", "1000", choices=["1000", "2000", "4000", "480"], help_text="1000 kHz is safe for jumper wires; drop to 480 kHz if unreliable."),
+                FormField("verify", "Flash Action", verify_choices[0], choices=verify_choices, help_text="Program, verify flash contents, and reset MCU into FreeRTOS."),
+            ],
+            submit_label="Flash STM32F411CE",
+        )
+        if form:
+            sel_fp = form["preset"]
+            if not find_built_binary(sel_fp, "src/client", "client.elf"):
+                if not configure_and_build_preset(sel_fp):
+                    pause_after_command()
+                    return statuses, True
+            recipe_flash_firmware(
+                sel_fp,
+                probe=probe_map[form["probe"]],
+                speed_khz=form["speed"],
+                verify_mode=verify_map[form["verify"]],
+            )
+            pause_after_command()
     elif k == "paired_tcp_mock":
         recipe_paired_tcp(hp, mock_mixer=True, headless=False)
         pause_after_command()
@@ -1862,6 +2067,7 @@ def render_status_strip(ws: WorkspaceState) -> tuple[str, str]:
         pill("ArmGCC", ws.has_arm),
         pill("Renode", ws.has_renode),
         pill("SDL2", ws.has_sdl2, opt=True),
+        pill("SWD", ws.has_flash_tool, opt=True),
         pill("Doxygen", ws.has_docs_tools, opt=True),
     ])
     art_line = "  Artifacts: " + "  ".join([
@@ -2062,6 +2268,8 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "emu-mock":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Mock Mixer)",      lambda hp, fp: recipe_renode_gui(hp, fp, "mock")),
     "emu-live":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",   lambda hp, fp: recipe_renode_gui(hp, fp, "live")),
     "e2e":                ("Headless 7-Check Full-ELF Renode E2E Test Suite",               lambda hp, fp: recipe_renode_e2e(hp, fp)),
+    "flash":              ("Flash client.elf via WeAct Mini Debugger (CMSIS-DAP/OpenOCD)",  lambda hp, fp: recipe_flash_firmware(fp, probe="weact-openocd")),
+    "flash-dfu":          ("Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",    lambda hp, fp: recipe_flash_firmware(fp, probe="dfu-util")),
     "paired-tcp-mock":    ("Paired Server (Mock Mixer) + Interactive TUI over TCP",         lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=True, headless=False)),
     "paired-tcp-live":    ("Paired Server (Live OS Audio) + Interactive TUI over TCP",      lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=False, headless=False)),
     "paired-serial-mock": ("Paired Server (Mock Mixer) + Interactive TUI over Serial PTY",  lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=True, headless=False)),

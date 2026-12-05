@@ -53,6 +53,7 @@ python3 vso.py --build standard        # Build host-debug + firmware-debug
 python3 vso.py --run docs              # Build Doxygen HTML directly (independent of C++ builds)
 python3 vso.py --run emu-mock          # Launch Renode + SDL2 front panel (--mock-mixer)
 python3 vso.py --run e2e               # Run headless 7-check Full-ELF Renode E2E suite
+python3 vso.py --run flash             # Flash client.elf via WeAct Mini Debugger (CMSIS-DAP)
 python3 vso.py --run paired-tcp-mock   # Launch paired server + FTXUI TUI over TCP
 python3 vso.py --run paired-serial-mock # Launch paired server + FTXUI TUI over bridged PTY
 python3 vso.py --plain                 # Force plain numbered-menu fallback (non-TUI)
@@ -135,6 +136,55 @@ The firmware targets a **WeAct STM32F411CEU6 Black Pill** (`board_pinout.h`) pai
 All 5 application modes (**Mixer List**, **Focus Big VU**, **Console Fader Bank**, **Settings**, and **Link Diagnostics**) plus the **Waiting for Host** screen (rendered via `vso_ui_render()` into ping-pong 320×24 RGB565 DMA strips, leaving an LVGL-compatible `vso_st7789_flush_rect()` boundary):
 
 ![STM32F411CE Firmware UI Modes](docs/firmware_modes.png)
+
+### Flashing Firmware to STM32F411CE Hardware (WeAct Studio Mini Debugger / SWD / DFU)
+
+The **WeAct Studio Mini Debugger** exposes a driverless standard ARM **CMSIS-DAP (DAPLink)** SWD interface over USB (plus an optional built-in **USB-to-UART CDC bridge**). Connect its 4-pin SWD header directly to the matching 4-pin bottom SWD header on the WeAct Black Pill:
+
+| WeAct Studio Mini Debugger Pin | WeAct Black Pill Pin | Function / Notes |
+| :--- | :--- | :--- |
+| **`SWDIO`** | **`PA13` (`SWDIO`)** | SWD bidirectional data |
+| **`SWCLK`** | **`PA14` (`SWCLK`)** | SWD clock |
+| **`GND`** | **`GND`** | Common ground (always required) |
+| **`3V3`** | **`3V3`** | Target power *(omit if Black Pill is already powered via USB-C)* |
+| *`NRST` (optional)* | *`NRST`* | Optional hardware reset line (software `sysresetreq` works with 4-wire SWD) |
+| *`TX` (optional CDC UART)* | *`PA10` (`USART1_RX`)* | Lets the same Mini Debugger double as the 115200 baud VSO host serial link |
+| *`RX` (optional CDC UART)* | *`PA9` (`USART1_TX`)* | Lets the same Mini Debugger double as the 115200 baud VSO host serial link |
+
+#### Option A — Guided Flashing via `vso.py` (Recommended)
+
+Open `python3 vso.py`, install **OpenOCD** via `[p]` if not already installed (`brew install open-ocd` on macOS, `sudo apt install openocd` on Ubuntu/Debian), and select **`Flash Firmware to Hardware...`** (or run directly from the CLI):
+
+```console
+# Build firmware-debug and flash directly via WeAct Mini Debugger (CMSIS-DAP / OpenOCD)
+python3 vso.py --build firmware
+python3 vso.py --run flash
+
+# Or flash the size-optimized Release ELF
+python3 vso.py --firmware-preset firmware-release --run flash
+```
+
+#### Option B — Manual Flash Commands (OpenOCD, `probe-rs`, `pyocd`, or USB-C DFU)
+
+```console
+# 1. OpenOCD + WeAct Studio Mini Debugger (CMSIS-DAP, 1000 kHz SWD)
+openocd -f interface/cmsis-dap.cfg -c "transport select swd" -c "adapter speed 1000" \
+        -f target/stm32f4x.cfg \
+        -c "program build/firmware-debug/src/client/client.elf verify reset exit"
+
+# 2. probe-rs (alternative fast CMSIS-DAP / ST-Link flasher)
+probe-rs download --chip STM32F411CEUx build/firmware-debug/src/client/client.elf
+probe-rs reset --chip STM32F411CEUx
+
+# 3. pyocd (alternative Python CMSIS-DAP flasher)
+pyocd flash -t stm32f411ceux -f 1000k build/firmware-debug/src/client/client.elf
+
+# 4. USB-C DFU Bootloader fallback (no SWD dongle needed: hold BOOT0, tap NRST, release BOOT0)
+arm-none-eabi-objcopy -O binary build/firmware-debug/src/client/client.elf build/firmware-debug/src/client/client.bin
+dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
+```
+
+> **_TIP (Linux USB permissions):_** If OpenOCD reports `unable to open CMSIS-DAP device` on Linux, add a udev rule (`SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0204", MODE="0666"` and `TAG+="uaccess"`) in `/etc/udev/rules.d/60-cmsis-dap.rules` and run `sudo udevadm control --reload-rules && sudo udevadm trigger` (then replug the debugger).
 
 ## Running Host Tools Locally
 
