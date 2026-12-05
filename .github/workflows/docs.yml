@@ -37,7 +37,7 @@ jobs:
               lines = f.readlines()
           body = "".join(lines[1:] if lines and lines[0].startswith("# ") else lines).lstrip()
           with open("build/docs/testing_strategy.dox", "w", encoding="utf-8") as out:
-              out.write("/**\n@defgroup testing_strategy Testing Strategy\n@brief Layered verification strategy covering wire protocol, transports, state machines, and two-process integration tests.\n\n")
+              out.write("/**\n@defgroup testing_strategy Testing Strategy\n@brief Five-tier verification strategy from portable C11 unit tests up to full-ELF STM32F411CE FreeRTOS emulation in Renode.\n\n")
               out.write(body)
               out.write("\n*/\n")
           '
@@ -48,6 +48,7 @@ jobs:
           test -f build/docs/html/index.html
           test -f build/docs/html/group__testing__strategy.html
           test -f build/docs/html/group__vso__protocol.html
+          test -f build/docs/html/group__vso__client__core.html
           test -f build/docs/html/group__vso__transport.html
           test -f build/docs/html/group__vso__server.html
           test -f build/docs/html/group__vso__test__client.html
