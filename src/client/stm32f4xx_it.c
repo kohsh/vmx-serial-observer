@@ -2,61 +2,45 @@
  * @file stm32f4xx_it.c
  * @brief STM32F411CE exception and peripheral interrupt handlers (FreeRTOS owns SVC/PendSV/SysTick).
  */
+#include "drivers/serial_uart.h"
+#include "drivers/st7789.h"
 
-/* ==== Includes =========================================================== */
-#include "stm32f4xx_hal.h"
+#include <stm32f4xx_hal.h>
 
-/* ==== External variables ================================================= */
-extern UART_HandleTypeDef uartHandle;
-extern TIM_HandleTypeDef  htim11;
+extern TIM_HandleTypeDef htim11;
 
-/* ==== Processor interrupt and exception handlers ========================= */
+/* ==== Processor Exception Handlers ======================================= */
 
 void NMI_Handler(void)
 {
-    while (1)
-    {
-    }
+    while (1) {}
 }
 
 void HardFault_Handler(void)
 {
-    while (1)
-    {
-    }
+    while (1) {}
 }
 
 void MemManage_Handler(void)
 {
-    while (1)
-    {
-    }
+    while (1) {}
 }
 
 void BusFault_Handler(void)
 {
-    while (1)
-    {
-    }
+    while (1) {}
 }
 
 void UsageFault_Handler(void)
 {
-    while (1)
-    {
-    }
+    while (1) {}
 }
 
 void DebugMon_Handler(void)
 {
 }
 
-/*
- * Note: SVC_Handler, PendSV_Handler, and SysTick_Handler are provided directly
- * by FreeRTOS port.c via the CMSIS vector mappings in FreeRTOSConfig.h.
- */
-
-/* ==== Peripheral interrupt handlers ====================================== */
+/* ==== Peripheral Interrupt Handlers ====================================== */
 
 void TIM1_TRG_COM_TIM11_IRQHandler(void)
 {
@@ -65,5 +49,15 @@ void TIM1_TRG_COM_TIM11_IRQHandler(void)
 
 void USART1_IRQHandler(void)
 {
-    HAL_UART_IRQHandler(&uartHandle);
+    vso_serial_uart_irq_handler();
+}
+
+void DMA2_Stream3_IRQHandler(void)
+{
+    HAL_DMA_IRQHandler(&g_vsoSpiTxDma);
+}
+
+void SPI1_IRQHandler(void)
+{
+    HAL_SPI_IRQHandler(&g_vsoSpi);
 }

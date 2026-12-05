@@ -1,81 +1,146 @@
 /**
  * @file client/main.c
- * @brief STM32F411CE FreeRTOS client firmware entry point and UART bring-up.
+ * @brief STM32F411CE FreeRTOS embedded audio-mixer controller entry point and task wiring.
  */
 
-/* ==== Application Includes =============================================== */
-#include <vso/protocol/vmx_serial_if.h>
+/* ==== Application & Core Includes ======================================== */
+#include "board_pinout.h"
+#include "drivers/backlight.h"
+#include "drivers/encoder.h"
+#include "drivers/serial_uart.h"
+#include "drivers/st7789.h"
+
+#include <vso/client_core/client_app.h>
+#include <vso/client_core/client_proto.h>
+#include <vso/client_core/client_state.h>
+#include <vso/client_core/client_ui.h>
 
 #include <stm32f4xx_hal.h>
 #include <FreeRTOS.h>
 #include <queue.h>
+#include <semphr.h>
 #include <task.h>
 
-#include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
-/* ==== Types & Constants ================================================== */
-typedef enum
-{
-    LED_CMD_TURN_OFF = 0,
-    LED_CMD_TURN_ON  = 1
-} led_command_t;
+/* ==== Task Sizing & Timing Constants ===================================== */
+#define PROTO_TASK_STACK_WORDS      (512u)
+#define INPUT_TASK_STACK_WORDS      (256u)
+#define DISPLAY_TASK_STACK_WORDS    (640u)
 
-#define LED_TASK_STACK_WORDS  ( 256u )
-#define LED_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2u )
-#define LED_CMD_QUEUE_LEN     ( 8u )
+#define PROTO_TASK_PRIORITY         (tskIDLE_PRIORITY + 3u)
+#define INPUT_TASK_PRIORITY         (tskIDLE_PRIORITY + 2u)
+#define DISPLAY_TASK_PRIORITY       (tskIDLE_PRIORITY + 1u)
 
-/* ==== Globals ============================================================ */
-UART_HandleTypeDef uartHandle = { 0 };
+#define INPUT_QUEUE_LENGTH          (16u)
+#define INPUT_POLL_PERIOD_MS        (10u)
+#define DISPLAY_FRAME_PERIOD_MS     (25u) /* Up to 40 FPS */
 
-static uint8_t       s_uartRxByte   = 0u;
-static QueueHandle_t s_ledCmdQueue  = NULL;
+/* ==== Static Shared State & Ping-Pong Display Buffers ==================== */
+static vso_client_state_t s_audioState;
+static vso_client_proto_t s_proto;
+static vso_client_app_t   s_app;
 
-/* ==== Private Functions ================================================== */
+/* Static snapshot copy used by DisplayTask so mutex is never held across SPI DMA. */
+static vso_client_state_t s_renderState;
+static vso_client_diag_t  s_renderDiag;
+
+/* 2 x 320 x 24 x 2 B = 30 KB ping-pong RGB565 DMA strip buffers. */
+static uint16_t s_stripBufA[VSO_UI_STRIP_PIXELS];
+static uint16_t s_stripBufB[VSO_UI_STRIP_PIXELS];
+
+static SemaphoreHandle_t s_stateMutex   = NULL;
+static QueueHandle_t     s_inputQueue   = NULL;
+static TaskHandle_t      s_protoTask    = NULL;
+static TaskHandle_t      s_inputTask    = NULL;
+static TaskHandle_t      s_displayTask  = NULL;
+
+static volatile uint16_t s_dirtyStrips  = VSO_UI_ALL_STRIPS_MASK;
+
+/* ==== Private Helpers ==================================================== */
+
 static void Error_Handler(void)
 {
     __disable_irq();
-    while (1)
+    while (1) {}
+}
+
+static uint32_t rtos_now_ms(void)
+{
+    return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+static void mark_dirty_strips(uint16_t mask)
+{
+    if (mask == 0u)
     {
+        return;
+    }
+    taskENTER_CRITICAL();
+    s_dirtyStrips |= mask;
+    taskEXIT_CRITICAL();
+    if (s_displayTask != NULL)
+    {
+        (void)xTaskNotifyGive(s_displayTask);
     }
 }
 
-static void uartWriteString(const char *str)
+static uint16_t take_dirty_strips(void)
 {
-    HAL_UART_Transmit(&uartHandle, (const uint8_t *)str, (uint16_t)strlen(str), 100u);
+    taskENTER_CRITICAL();
+    uint16_t mask = s_dirtyStrips;
+    s_dirtyStrips = 0u;
+    taskEXIT_CRITICAL();
+    return mask;
 }
+
+static bool uart_tx_adapter(const uint8_t *frame, size_t len, void *user_data)
+{
+    (void)user_data;
+    return vso_serial_uart_write(frame, len);
+}
+
+static void lcd_flush_adapter(
+    uint16_t        x0,
+    uint16_t        y0,
+    uint16_t        x1,
+    uint16_t        y1,
+    const uint16_t *pixels,
+    void           *user_data)
+{
+    (void)user_data;
+    /* Strip buffers are exclusively owned by DisplayTask; in-place __REV16 is safe. */
+    vso_st7789_flush_rect(x0, y0, x1, y1, (uint16_t *)(uintptr_t)pixels);
+}
+
+/* ==== Board Clock & Base GPIO Initialization ============================= */
 
 static void initSystemClocks(void)
 {
     RCC_OscInitTypeDef rccOscInit = { 0 };
     RCC_ClkInitTypeDef rccClkInit = { 0 };
 
-    // Enable PWR clk
     __HAL_RCC_PWR_CLK_ENABLE();
-
-    // Configure the main internal regulator output voltage
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-    // Initialize RCC oscillators (25 MHz HSE -> 96 MHz SYSCLK, 48 MHz PLLQ)
+    /* 25 MHz HSE -> 96 MHz SYSCLK / HCLK / APB2, 48 MHz APB1 & PLLQ. */
     rccOscInit.OscillatorType = RCC_OSCILLATORTYPE_HSE;
     rccOscInit.HSEState       = RCC_HSE_ON;
     rccOscInit.PLL.PLLState   = RCC_PLL_ON;
     rccOscInit.PLL.PLLSource  = RCC_PLLSOURCE_HSE;
-    rccOscInit.PLL.PLLM       = 25;
-    rccOscInit.PLL.PLLN       = 192;
+    rccOscInit.PLL.PLLM       = 25u;
+    rccOscInit.PLL.PLLN       = 192u;
     rccOscInit.PLL.PLLP       = RCC_PLLP_DIV2;
-    rccOscInit.PLL.PLLQ       = 4;
+    rccOscInit.PLL.PLLQ       = 4u;
     if (HAL_RCC_OscConfig(&rccOscInit) != HAL_OK)
     {
         Error_Handler();
     }
 
-    // Initialize CPU, AHB and APB clocks
-    rccClkInit.ClockType      = RCC_CLOCKTYPE_HCLK   |
-                                RCC_CLOCKTYPE_SYSCLK |
-                                RCC_CLOCKTYPE_PCLK1  |
-                                RCC_CLOCKTYPE_PCLK2;
+    rccClkInit.ClockType      = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK |
+                                RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
     rccClkInit.SYSCLKSource   = RCC_SYSCLKSOURCE_PLLCLK;
     rccClkInit.AHBCLKDivider  = RCC_SYSCLK_DIV1;
     rccClkInit.APB1CLKDivider = RCC_HCLK_DIV2;
@@ -86,99 +151,213 @@ static void initSystemClocks(void)
     }
 }
 
-static void initGPIO(void)
+static void initStatusLed(void)
 {
-    GPIO_InitTypeDef gpioInit = { 0 };
-
-    // Enable clocks for GPIO ports
-    __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_GPIOH_CLK_ENABLE();
 
-    // PC13 onboard LED (active-low on Black Pill)
-    gpioInit.Pin   = GPIO_PIN_13;
-    gpioInit.Mode  = GPIO_MODE_OUTPUT_PP;
-    gpioInit.Pull  = GPIO_NOPULL;
-    gpioInit.Speed = GPIO_SPEED_FREQ_LOW;
+    GPIO_InitTypeDef gpio = { 0 };
+    gpio.Pin   = VSO_LED_PIN;
+    gpio.Mode  = GPIO_MODE_OUTPUT_PP;
+    gpio.Pull  = GPIO_NOPULL;
+    gpio.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(VSO_LED_PORT, &gpio);
 
-    HAL_GPIO_Init(GPIOC, &gpioInit);
+    /* PC13 is active-low on the Black Pill (start OFF until synced/blinking). */
+    HAL_GPIO_WritePin(VSO_LED_PORT, VSO_LED_PIN, GPIO_PIN_SET);
 }
 
-static void initUART(UART_HandleTypeDef *pUARTHandle)
-{
-    pUARTHandle->Instance          = USART1;
-    pUARTHandle->Init.BaudRate     = 115200;
-    pUARTHandle->Init.WordLength   = UART_WORDLENGTH_8B;
-    pUARTHandle->Init.StopBits     = UART_STOPBITS_1;
-    pUARTHandle->Init.Parity       = UART_PARITY_NONE;
-    pUARTHandle->Init.Mode         = UART_MODE_TX_RX;
-    pUARTHandle->Init.HwFlowCtl    = UART_HWCONTROL_NONE;
-    pUARTHandle->Init.OverSampling = UART_OVERSAMPLING_16;
+/* ==== FreeRTOS Tasks ===================================================== */
 
-    if (HAL_UART_Init(pUARTHandle) != HAL_OK)
+static void vProtocolTask(void *pvParameters)
+{
+    (void)pvParameters;
+    uint8_t  rxChunk[128];
+    uint32_t lastLedMs = 0u;
+    bool     ledBlink  = false;
+
+    vso_serial_uart_set_rx_task(xTaskGetCurrentTaskHandle());
+
+    for (;;)
     {
-        Error_Handler();
+        /* Wake immediately on UART RX notification or every 25 ms for protocol timers. */
+        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(25u));
+        uint32_t now = rtos_now_ms();
+
+        bool state_changed = false;
+        bool link_changed  = false;
+
+        /* Drain all queued serial bytes into the protocol decoder. */
+        size_t n = vso_serial_uart_read(rxChunk, sizeof(rxChunk));
+        while (n > 0u)
+        {
+            if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
+            {
+                if (vso_client_proto_feed_bytes(&s_proto, rxChunk, n, now))
+                {
+                    state_changed = true;
+                }
+                (void)xSemaphoreGive(s_stateMutex);
+            }
+            n = vso_serial_uart_read(rxChunk, sizeof(rxChunk));
+        }
+
+        /* Advance handshake retry, keepalive PING, link timeout, and volume coalescer. */
+        vso_client_link_state_t link_state = VSO_LINK_DISCONNECTED;
+        if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
+        {
+            uint32_t rev_before = s_audioState.revision;
+            if (vso_client_proto_tick(&s_proto, now))
+            {
+                link_changed = true;
+            }
+            if (s_audioState.revision != rev_before)
+            {
+                state_changed = true;
+            }
+            link_state = s_proto.link_state;
+            (void)xSemaphoreGive(s_stateMutex);
+        }
+
+        if (link_changed || state_changed)
+        {
+            mark_dirty_strips(VSO_UI_ALL_STRIPS_MASK);
+        }
+
+        /* Status LED (PC13 active-low): solid ON when READY, 2 Hz blink while waiting. */
+        if (link_state == VSO_LINK_READY)
+        {
+            HAL_GPIO_WritePin(VSO_LED_PORT, VSO_LED_PIN, GPIO_PIN_RESET);
+        }
+        else if ((now - lastLedMs) >= 500u)
+        {
+            lastLedMs = now;
+            ledBlink  = !ledBlink;
+            HAL_GPIO_WritePin(VSO_LED_PORT, VSO_LED_PIN, ledBlink ? GPIO_PIN_RESET : GPIO_PIN_SET);
+        }
     }
 }
 
-static void vLedControlTask(void *pvParameters)
+static void vInputTask(void *pvParameters)
+{
+    (void)pvParameters;
+    TickType_t lastWake = xTaskGetTickCount();
+    vso_input_event_t events[4];
+
+    for (;;)
+    {
+        vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(INPUT_POLL_PERIOD_MS));
+
+        size_t n = vso_encoder_poll(INPUT_POLL_PERIOD_MS, events, 4u);
+        for (size_t i = 0u; i < n; ++i)
+        {
+            if (xQueueSend(s_inputQueue, &events[i], 0u) == pdPASS && s_displayTask != NULL)
+            {
+                (void)xTaskNotifyGive(s_displayTask);
+            }
+        }
+    }
+}
+
+static void vDisplayTask(void *pvParameters)
 {
     (void)pvParameters;
 
-    // Power-on banner and initial LED state (active-low PC13 -> ON)
-    uartWriteString("\r\nDevice powered on (FreeRTOS)...\r\n\r\n");
-    HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-    uartWriteString("LED ON\r\n");
+    /* Initialize ST7789VW and backlight once scheduler & timers are live. */
+    (void)vso_backlight_init(s_app.settings.backlight_pct);
+    (void)vso_st7789_init();
 
-    // Start interrupt-driven RX once scheduler and queue are live
-    HAL_UART_Receive_IT(&uartHandle, &s_uartRxByte, 1u);
+    const vso_ui_target_t uiTarget = {
+        .strip_buf_a = s_stripBufA,
+        .strip_buf_b = s_stripBufB,
+        .flush_fn    = lcd_flush_adapter,
+        .user_data   = NULL
+    };
 
-    led_command_t cmd = LED_CMD_TURN_ON;
+    uint32_t lastTickMs = rtos_now_ms();
+    uint32_t lastDiagMs = lastTickMs;
+
+    mark_dirty_strips(VSO_UI_ALL_STRIPS_MASK);
+
     for (;;)
     {
-        if (xQueueReceive(s_ledCmdQueue, &cmd, portMAX_DELAY) == pdPASS)
+        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(DISPLAY_FRAME_PERIOD_MS));
+
+        uint32_t now = rtos_now_ms();
+        uint32_t dt  = now - lastTickMs;
+        lastTickMs   = now;
+
+        uint16_t dirty = take_dirty_strips();
+
+        /* Drain all pending encoder/button events and apply under state mutex. */
+        vso_input_event_t ev;
+        while (xQueueReceive(s_inputQueue, &ev, 0u) == pdPASS)
         {
-            if (cmd == LED_CMD_TURN_OFF)
+            vso_client_app_actions_t act = { 0 };
+            if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
             {
-                HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
-                uartWriteString("LED OFF\r\n");
+                act = vso_client_app_handle_input(&s_app, &s_proto, &ev, now);
+                (void)xSemaphoreGive(s_stateMutex);
             }
-            else if (cmd == LED_CMD_TURN_ON)
+            if (act.backlight_changed)
             {
-                HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-                uartWriteString("LED ON\r\n");
+                vso_backlight_set(act.effective_backlight_pct);
             }
+            if (act.full_redraw || act.ui_dirty)
+            {
+                dirty = VSO_UI_ALL_STRIPS_MASK;
+            }
+        }
+
+        /* Advance peak-hold ballistics and refresh Diagnostics page periodically. */
+        if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
+        {
+            vso_client_app_sync_scroll(&s_app, &s_audioState);
+            if (vso_client_state_tick_peaks(&s_audioState, dt))
+            {
+                dirty |= vso_ui_peak_dirty_mask(s_app.mode);
+            }
+            if (s_app.mode == VSO_APP_MODE_DIAGNOSTICS && (now - lastDiagMs) >= 250u)
+            {
+                lastDiagMs = now;
+                dirty      = VSO_UI_ALL_STRIPS_MASK;
+            }
+
+            if (dirty != 0u)
+            {
+                s_renderState = s_audioState;
+                vso_client_proto_get_diag(&s_proto, &s_renderDiag);
+            }
+            (void)xSemaphoreGive(s_stateMutex);
+        }
+
+        if (dirty != 0u)
+        {
+            /* Populate live FreeRTOS telemetry before rendering. */
+            s_renderDiag.rtos_free_heap_bytes   = (uint32_t)xPortGetFreeHeapSize();
+            s_renderDiag.rtos_min_heap_bytes    = (uint32_t)xPortGetMinimumEverFreeHeapSize();
+            s_renderDiag.rtos_proto_stack_hwm   = (s_protoTask != NULL)
+                                                      ? (uint16_t)uxTaskGetStackHighWaterMark(s_protoTask)
+                                                      : 0u;
+            s_renderDiag.rtos_input_stack_hwm   = (s_inputTask != NULL)
+                                                      ? (uint16_t)uxTaskGetStackHighWaterMark(s_inputTask)
+                                                      : 0u;
+            s_renderDiag.rtos_display_stack_hwm = (uint16_t)uxTaskGetStackHighWaterMark(NULL);
+
+            (void)vso_ui_render(&uiTarget, &s_app, &s_renderState, &s_renderDiag, dirty);
+            vso_st7789_wait_idle();
         }
     }
 }
 
 /* ==== HAL & FreeRTOS Callbacks =========================================== */
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
 {
-    if (huart->Instance != USART1)
+    if (hspi->Instance == VSO_LCD_SPI)
     {
-        return;
+        vso_st7789_on_tx_cplt_isr();
     }
-
-    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    if (s_ledCmdQueue != NULL)
-    {
-        led_command_t cmd;
-        if (s_uartRxByte == '1')
-        {
-            cmd = LED_CMD_TURN_OFF;
-            (void)xQueueSendFromISR(s_ledCmdQueue, &cmd, &xHigherPriorityTaskWoken);
-        }
-        else if (s_uartRxByte == '2')
-        {
-            cmd = LED_CMD_TURN_ON;
-            (void)xQueueSendFromISR(s_ledCmdQueue, &cmd, &xHigherPriorityTaskWoken);
-        }
-    }
-
-    HAL_UART_Receive_IT(&uartHandle, &s_uartRxByte, 1u);
-    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
@@ -199,30 +378,36 @@ int main(void)
 {
     HAL_Init();
     initSystemClocks();
-    initGPIO();
-    initUART(&uartHandle);
+    initStatusLed();
 
-    s_ledCmdQueue = xQueueCreate(LED_CMD_QUEUE_LEN, sizeof(led_command_t));
-    if (s_ledCmdQueue == NULL)
+    vso_client_state_init(&s_audioState);
+    vso_client_app_init(&s_app);
+    vso_client_proto_init(&s_proto, &s_audioState, uart_tx_adapter, NULL);
+
+    s_stateMutex = xSemaphoreCreateMutex();
+    s_inputQueue = xQueueCreate(INPUT_QUEUE_LENGTH, sizeof(vso_input_event_t));
+    if (s_stateMutex == NULL || s_inputQueue == NULL)
     {
         Error_Handler();
     }
 
-    BaseType_t created = xTaskCreate(
-        vLedControlTask,
-        "led_ctrl",
-        LED_TASK_STACK_WORDS,
-        NULL,
-        LED_TASK_PRIORITY,
-        NULL);
-    if (created != pdPASS)
+    if (!vso_serial_uart_init(NULL) || !vso_encoder_init())
+    {
+        Error_Handler();
+    }
+
+    if (xTaskCreate(vProtocolTask, "proto", PROTO_TASK_STACK_WORDS, NULL,
+                    PROTO_TASK_PRIORITY, &s_protoTask) != pdPASS ||
+        xTaskCreate(vInputTask, "input", INPUT_TASK_STACK_WORDS, NULL,
+                    INPUT_TASK_PRIORITY, &s_inputTask) != pdPASS ||
+        xTaskCreate(vDisplayTask, "display", DISPLAY_TASK_STACK_WORDS, NULL,
+                    DISPLAY_TASK_PRIORITY, &s_displayTask) != pdPASS)
     {
         Error_Handler();
     }
 
     vTaskStartScheduler();
 
-    /* Should never return unless the scheduler fails to allocate idle/timer resources. */
     Error_Handler();
     return 0;
 }

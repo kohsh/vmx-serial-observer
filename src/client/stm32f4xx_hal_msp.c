@@ -1,75 +1,138 @@
-/* ==== Includes =========================================================== */
-#include "stm32f4xx_hal.h"
-
-/* ==== Functions ========================================================== */
-/*!
- * Initializes the Global MSP.
+/**
+ * @file stm32f4xx_hal_msp.c
+ * @brief STM32F411CE HAL MSP (clock, GPIO AF, DMA2, and NVIC) initialization callbacks.
  */
+#include "board_pinout.h"
+#include "drivers/st7789.h"
+
+#include <stm32f4xx_hal.h>
+
 void HAL_MspInit(void)
 {
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     __HAL_RCC_PWR_CLK_ENABLE();
 }
 
-/*!
- * @brief UART MSP Initialization
- * This function configures the hardware resources
- * @param huart: UART handle pointer
- * @retval None
- */
-void HAL_UART_MspInit(UART_HandleTypeDef* huart)
+void HAL_UART_MspInit(UART_HandleTypeDef *huart)
 {
-    GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-    if(huart->Instance==USART1)
+    if (huart->Instance == VSO_UART_INSTANCE)
     {
-        // Peripheral clock enable
         __HAL_RCC_USART1_CLK_ENABLE();
-
-        // GPIO port clock enable
         __HAL_RCC_GPIOA_CLK_ENABLE();
 
-        //
-        // USART1 GPIO Configuration
-        // PA9  -> USART1_TX
-        // PA10 -> USART1_RX
-        //
-        GPIO_InitStruct.Pin       = GPIO_PIN_9|GPIO_PIN_10;
-        GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull      = GPIO_NOPULL;
-        GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF7_USART1;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+        GPIO_InitTypeDef gpio = { 0 };
+        gpio.Pin       = VSO_UART_TX_PIN | VSO_UART_RX_PIN;
+        gpio.Mode      = GPIO_MODE_AF_PP;
+        gpio.Pull      = GPIO_PULLUP;
+        gpio.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+        gpio.Alternate = VSO_UART_AF;
+        HAL_GPIO_Init(VSO_UART_TX_PORT, &gpio);
 
-        // USART1 interrupt Init
-        // Priority 6 >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY (5) so the
-        // RX callback can legally invoke FreeRTOS "...FromISR()" APIs.
-        HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
+        HAL_NVIC_SetPriority(USART1_IRQn, VSO_IRQ_PRIO_UART, 0u);
         HAL_NVIC_EnableIRQ(USART1_IRQn);
     }
 }
 
-/*!
- * @brief UART MSP De-Initialization
- * This function freezes the hardware resources
- * @param huart: UART handle pointer
- * @retval None
- */
-void HAL_UART_MspDeInit(UART_HandleTypeDef* huart)
+void HAL_UART_MspDeInit(UART_HandleTypeDef *huart)
 {
-    if(huart->Instance==USART1)
+    if (huart->Instance == VSO_UART_INSTANCE)
     {
-        // Peripheral clock disable
         __HAL_RCC_USART1_CLK_DISABLE();
-
-        //
-        // USART1 GPIO Configuration
-        // PA9  -> USART1_TX
-        // PA10 -> USART1_RX
-        //
-        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_9|GPIO_PIN_10);
-
-        // USART1 interrupt DeInit
+        HAL_GPIO_DeInit(VSO_UART_TX_PORT, VSO_UART_TX_PIN | VSO_UART_RX_PIN);
         HAL_NVIC_DisableIRQ(USART1_IRQn);
+    }
+}
+
+void HAL_SPI_MspInit(SPI_HandleTypeDef *hspi)
+{
+    if (hspi->Instance == VSO_LCD_SPI)
+    {
+        __HAL_RCC_SPI1_CLK_ENABLE();
+        __HAL_RCC_GPIOA_CLK_ENABLE();
+        __HAL_RCC_DMA2_CLK_ENABLE();
+
+        GPIO_InitTypeDef gpio = { 0 };
+        gpio.Pin       = VSO_LCD_SCK_PIN | VSO_LCD_MOSI_PIN;
+        gpio.Mode      = GPIO_MODE_AF_PP;
+        gpio.Pull      = GPIO_NOPULL;
+        gpio.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+        gpio.Alternate = VSO_LCD_SPI_AF;
+        HAL_GPIO_Init(VSO_LCD_SCK_PORT, &gpio);
+
+        /* SPI1_TX -> DMA2 Stream 3 Channel 3. */
+        g_vsoSpiTxDma.Instance                 = VSO_SPI_TX_DMA_STREAM;
+        g_vsoSpiTxDma.Init.Channel             = VSO_SPI_TX_DMA_CHANNEL;
+        g_vsoSpiTxDma.Init.Direction           = DMA_MEMORY_TO_PERIPH;
+        g_vsoSpiTxDma.Init.PeriphInc           = DMA_PINC_DISABLE;
+        g_vsoSpiTxDma.Init.MemInc              = DMA_MINC_ENABLE;
+        g_vsoSpiTxDma.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
+        g_vsoSpiTxDma.Init.MemDataAlignment    = DMA_MDATAALIGN_BYTE;
+        g_vsoSpiTxDma.Init.Mode                = DMA_NORMAL;
+        g_vsoSpiTxDma.Init.Priority            = DMA_PRIORITY_MEDIUM;
+        g_vsoSpiTxDma.Init.FIFOMode            = DMA_FIFOMODE_DISABLE;
+
+        (void)HAL_DMA_Init(&g_vsoSpiTxDma);
+        __HAL_LINKDMA(hspi, hdmatx, g_vsoSpiTxDma);
+
+        HAL_NVIC_SetPriority(VSO_SPI_TX_DMA_IRQn, VSO_IRQ_PRIO_SPI_DMA, 0u);
+        HAL_NVIC_EnableIRQ(VSO_SPI_TX_DMA_IRQn);
+    }
+}
+
+void HAL_SPI_MspDeInit(SPI_HandleTypeDef *hspi)
+{
+    if (hspi->Instance == VSO_LCD_SPI)
+    {
+        __HAL_RCC_SPI1_CLK_DISABLE();
+        HAL_GPIO_DeInit(VSO_LCD_SCK_PORT, VSO_LCD_SCK_PIN | VSO_LCD_MOSI_PIN);
+        (void)HAL_DMA_DeInit(hspi->hdmatx);
+        HAL_NVIC_DisableIRQ(VSO_SPI_TX_DMA_IRQn);
+    }
+}
+
+void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == VSO_LCD_BL_TIM)
+    {
+        __HAL_RCC_TIM1_CLK_ENABLE();
+        __HAL_RCC_GPIOA_CLK_ENABLE();
+
+        GPIO_InitTypeDef gpio = { 0 };
+        gpio.Pin       = VSO_LCD_BL_PIN;
+        gpio.Mode      = GPIO_MODE_AF_PP;
+        gpio.Pull      = GPIO_NOPULL;
+        gpio.Speed     = GPIO_SPEED_FREQ_LOW;
+        gpio.Alternate = VSO_LCD_BL_AF;
+        HAL_GPIO_Init(VSO_LCD_BL_PORT, &gpio);
+    }
+}
+
+void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == VSO_ENC1_TIM)
+    {
+        __HAL_RCC_TIM3_CLK_ENABLE();
+        __HAL_RCC_GPIOB_CLK_ENABLE();
+
+        GPIO_InitTypeDef gpio = { 0 };
+        gpio.Pin       = VSO_ENC1_A_PIN | VSO_ENC1_B_PIN;
+        gpio.Mode      = GPIO_MODE_AF_PP;
+        gpio.Pull      = GPIO_PULLUP;
+        gpio.Speed     = GPIO_SPEED_FREQ_LOW;
+        gpio.Alternate = VSO_ENC1_TIM_AF;
+        HAL_GPIO_Init(VSO_ENC1_A_PORT, &gpio);
+    }
+    else if (htim->Instance == VSO_ENC2_TIM)
+    {
+        __HAL_RCC_TIM4_CLK_ENABLE();
+        __HAL_RCC_GPIOB_CLK_ENABLE();
+
+        GPIO_InitTypeDef gpio = { 0 };
+        gpio.Pin       = VSO_ENC2_A_PIN | VSO_ENC2_B_PIN;
+        gpio.Mode      = GPIO_MODE_AF_PP;
+        gpio.Pull      = GPIO_PULLUP;
+        gpio.Speed     = GPIO_SPEED_FREQ_LOW;
+        gpio.Alternate = VSO_ENC2_TIM_AF;
+        HAL_GPIO_Init(VSO_ENC2_A_PORT, &gpio);
     }
 }

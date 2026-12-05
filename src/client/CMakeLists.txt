@@ -36,12 +36,22 @@ add_executable(client
   stm32f4xx_it.c
   syscalls.c
   sysmem.c
+  drivers/backlight.c
+  drivers/backlight.h
+  drivers/encoder.c
+  drivers/encoder.h
+  drivers/serial_uart.c
+  drivers/serial_uart.h
+  drivers/st7789.c
+  drivers/st7789.h
+  include/board_pinout.h
   include/stm32_hal_conf/stm32f4xx_hal_conf.h
   include/freertos/FreeRTOSConfig.h
 )
 
 target_link_libraries(client
   vso::protocol
+  vso::client_core
   freertos_kernel
   HAL::STM32::F4::CORTEX
   HAL::STM32::F4::DMA
@@ -50,6 +60,7 @@ target_link_libraries(client
   HAL::STM32::F4::GPIO
   HAL::STM32::F4::PWR
   HAL::STM32::F4::RCC
+  HAL::STM32::F4::SPI
   HAL::STM32::F4::TIM
   HAL::STM32::F4::TIMEx
   HAL::STM32::F4::UART
@@ -59,6 +70,8 @@ target_link_libraries(client
 
 target_include_directories(client
   PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    include
     include/stm32_hal_conf
     include/freertos
 )
