@@ -476,8 +476,8 @@ def tui_multiselect(
             lines += [
                 "",
                 " " + c_cyan("-" * box_w),
-                f"  Selected: {c_green(str(selected_count))} item(s)   "
-                + c_dim(f"↑/↓ (k↑ j↓): move  |  Space: toggle  |  a: toggle all  |  Enter: {confirm_label}  |  Esc: back"),
+                f"  Selected: {c_green(str(selected_count))}  "
+                + c_dim(f"↑/↓ (k↑ j↓): move | Space: toggle | a: all | Enter: {confirm_label} | Esc: back"),
             ]
             scr.render(lines[:h])
 
@@ -2282,14 +2282,26 @@ def run_tui_workbench(host_preset: str, fw_preset: str, statuses: list[PrereqSta
 
                 sel_item = items[cur]
                 if sel_item.enabled:
-                    desc_line = "  " + c_bold(sel_item.label) + c_dim(" — " + sel_item.description)
+                    raw_desc = f"  {sel_item.label} — {sel_item.description}"
+                    desc_clipped = clip_plain(raw_desc, box_w)
+                    sep_idx = desc_clipped.find(" — ")
+                    if sep_idx != -1:
+                        desc_line = c_bold(desc_clipped[:sep_idx]) + c_dim(desc_clipped[sep_idx:])
+                    else:
+                        desc_line = c_bold(desc_clipped)
                 else:
-                    desc_line = "  " + c_yellow(f"Grayed out ({sel_item.badge})") + c_dim(" — press Enter to build/install missing requirement(s) now.")
+                    raw_desc = f"  Grayed out ({sel_item.badge}) — press Enter to build/install missing requirement(s) now."
+                    desc_clipped = clip_plain(raw_desc, box_w)
+                    sep_idx = desc_clipped.find(" — ")
+                    if sep_idx != -1:
+                        desc_line = c_yellow(desc_clipped[:sep_idx]) + c_dim(desc_clipped[sep_idx:])
+                    else:
+                        desc_line = c_yellow(desc_clipped)
 
                 footer = [
                     " " + c_cyan("-" * box_w),
-                    clip_plain(ANSI_RE.sub("", desc_line), box_w) if not Style.enabled else desc_line,
-                    "  " + c_dim("↑/↓ (k↑ j↓): navigate  |  Enter: run / build-on-demand  |  Tab: Debug↔Release  |  b: build  |  p: prereqs  |  q: quit"),
+                    desc_line,
+                    "  " + c_dim("↑/↓ (k↑ j↓): move | Enter: run | Tab: Debug↔Release | b: build | p: prereqs | q: quit"),
                 ]
 
                 avail_rows = max(5, h - len(header) - len(footer) - 1)

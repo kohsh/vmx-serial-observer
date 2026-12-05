@@ -37,6 +37,8 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 
 ## Quick Start (All-in-One Keyboard TUI Workbench)
 
+![VMX Serial Observer Unified TUI Workbench Demo](docs/workbench_demo.gif)
+
 Run [`vso.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/vso.py) from the repository root to open the unified **keyboard-driven TUI workbench** (with automatic platform prerequisite checks/installation for macOS, Linux, and Windows):
 
 - **Unified Build & Launch View:** Build actions, independent Doxygen docs (no C/C++ build required), Renode emulation, paired TCP/Serial PTY sessions, standalone tools, and CTests live in one arrow-key workbench.
