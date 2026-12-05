@@ -30,8 +30,8 @@
   <line x1="36" y1="80" x2="1484" y2="80" stroke="#30363d" stroke-width="1"/>
 
   <!-- Dedicated Outer Power Rail Zone Shading & Labels -->
-  <rect x="20" y="170" width="38" height="814" rx="6" fill="#94a3b8" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.16" stroke-dasharray="4 4"/>
-  <text x="34" y="585" text-anchor="middle" transform="rotate(-90 34 585)" class="rail-lbl" fill="#94a3b8">DEDICATED GND RAIL</text>
+  <rect x="20" y="80" width="38" height="904" rx="6" fill="#94a3b8" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.16" stroke-dasharray="4 4"/>
+  <text x="34" y="545" text-anchor="middle" transform="rotate(-90 34 545)" class="rail-lbl" fill="#94a3b8">DEDICATED GND RAIL</text>
 
   <rect x="1418" y="102" width="82" height="474" rx="6" fill="#ef4444" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.18" stroke-dasharray="4 4"/>
   <text x="1433" y="340" text-anchor="middle" transform="rotate(-90 1433 340)" class="rail-lbl" fill="#ef4444">3.3V RAIL</text>
@@ -39,7 +39,8 @@
 
   <!-- ======================== WIRE ROUTING LAYER (4 total jumps; 1 signal crossing) == -->
   <!-- Layer 1: Vertical wire trunks -->
-  <path d="M 48 186 L 48 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 616 90 L 616 114" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 48 90 L 48 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 616 114 L 616 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 1474 114 L 1474 560" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 920 560 L 920 584" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
@@ -56,22 +57,22 @@
   <path d="M 604 394 L 604 466" class="wire" stroke="#a855f7" stroke-width="2.6"/>
   <path d="M 628 426 L 628 494" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
   <path d="M 652 458 L 652 522" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 212 662 L 212 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
+  <path d="M 212 578 L 212 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
   <path d="M 772 742 L 772 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
-  <path d="M 192 634 L 192 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
+  <path d="M 192 550 L 192 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
   <path d="M 868 742 L 868 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
-  <path d="M 172 606 L 172 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
+  <path d="M 172 522 L 172 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
   <path d="M 964 742 L 964 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
-  <path d="M 152 578 L 152 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
+  <path d="M 152 494 L 152 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
   <path d="M 1134 742 L 1134 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
-  <path d="M 132 550 L 132 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
+  <path d="M 132 466 L 132 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
   <path d="M 1230 742 L 1230 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
-  <path d="M 112 522 L 112 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
+  <path d="M 112 438 L 112 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
   <path d="M 1326 742 L 1326 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
-  <path d="M 90 410 L 90 918" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
-  <path d="M 68 382 L 68 944" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
+  <path d="M 90 326 L 90 918" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 68 298 L 68 944" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
   <!-- Layer 2: Horizontal wires with automatic semicircular jump bridges -->
-  <path d="M 48 186 L 252 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 48 90 L 616 90" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 48 970 L 148 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 568 186 L 570 186 A 6 6 0 0 1 582 186 L 584 186" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
   <path d="M 492 186 L 570 186 A 6 6 0 0 1 582 186 L 616 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
@@ -97,23 +98,24 @@
   <path d="M 628 426 L 704 426" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
   <path d="M 492 522 L 652 522" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
   <path d="M 652 458 L 704 458" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 212 662 L 252 662" class="wire" stroke="#e879f9" stroke-width="2.6"/>
+  <path d="M 212 578 L 252 578" class="wire" stroke="#e879f9" stroke-width="2.6"/>
   <path d="M 212 768 L 772 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
-  <path d="M 192 634 L 252 634" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
+  <path d="M 192 550 L 252 550" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
   <path d="M 192 788 L 868 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
-  <path d="M 172 606 L 252 606" class="wire" stroke="#22c55e" stroke-width="2.6"/>
+  <path d="M 172 522 L 252 522" class="wire" stroke="#22c55e" stroke-width="2.6"/>
   <path d="M 172 808 L 964 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
-  <path d="M 152 578 L 252 578" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
+  <path d="M 152 494 L 252 494" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
   <path d="M 152 828 L 1134 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
-  <path d="M 132 550 L 252 550" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
+  <path d="M 132 466 L 252 466" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
   <path d="M 132 848 L 1230 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
-  <path d="M 112 522 L 252 522" class="wire" stroke="#fb923c" stroke-width="2.6"/>
+  <path d="M 112 438 L 252 438" class="wire" stroke="#fb923c" stroke-width="2.6"/>
   <path d="M 112 868 L 1326 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
-  <path d="M 90 410 L 252 410" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 90 326 L 252 326" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
   <path d="M 90 918 L 148 918" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
-  <path d="M 68 382 L 252 382" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
+  <path d="M 68 298 L 252 298" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
   <path d="M 68 944 L 148 944" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
   <!-- Layer 3: Electrical junction dots (connected T-nodes only) -->
+  <circle cx="616" cy="114" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
   <circle cx="616" cy="186" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
   <circle cx="576" cy="214" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
   <circle cx="1176" cy="538" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
@@ -130,12 +132,12 @@
     <text x="372" y="140" text-anchor="middle" class="mod-title">WeAct Black Pill</text>
 
     <!-- Center QFN48 Chip Silhouette -->
-    <g transform="translate(372, 312) rotate(45)">
-      <rect x="-27" y="-27" width="54" height="54" rx="4" class="pcb-ic"/>
+    <g transform="translate(372, 224) rotate(45)">
+      <rect x="-26" y="-26" width="52" height="52" rx="4" class="pcb-ic"/>
     </g>
-    <text x="372" y="307" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#f0f6fc">STM32F411</text>
-    <text x="372" y="319" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8.5" fill="#58a6ff">CEU6 · 96MHz</text>
-    <text x="372" y="330" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8" fill="#8b949e">512K / 128K</text>
+    <text x="372" y="219" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#f0f6fc">STM32F411</text>
+    <text x="372" y="231" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8.5" fill="#58a6ff">CEU6 · 96MHz</text>
+    <text x="372" y="242" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8" fill="#8b949e">512K / 128K</text>
 
     <!-- Onboard LED (near PC13) & SWD Header (Bottom) -->
     <circle cx="386" cy="662" r="4" fill="#38bdf8"/>
@@ -145,26 +147,26 @@
 
     <!-- Left 20-Pin Header (x = 252, y = 158..690 step 28) -->
     <g id="mcu-left-pins">
-      <circle cx="252" cy="158" r="4" fill="#30363d"/><text x="264" y="162" class="pin-dim">5V</text>
-      <circle cx="252" cy="186" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="190" class="pin-lbl">GND</text>
-      <circle cx="252" cy="214" r="4" fill="#30363d"/><text x="264" y="218" class="pin-dim">3V3</text>
-      <circle cx="252" cy="242" r="4" fill="#30363d"/><text x="264" y="246" class="pin-dim">PB12</text>
-      <circle cx="252" cy="270" r="4" fill="#30363d"/><text x="264" y="274" class="pin-dim">PB13</text>
-      <circle cx="252" cy="298" r="4" fill="#30363d"/><text x="264" y="302" class="pin-dim">PB14</text>
-      <circle cx="252" cy="326" r="4" fill="#30363d"/><text x="264" y="330" class="pin-dim">PB15</text>
-      <circle cx="252" cy="354" r="4" fill="#30363d"/><text x="264" y="358" class="pin-dim">PA8</text>
-      <circle cx="252" cy="382" r="5.5" fill="#fbbf24" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="386" class="pin-lbl">PA9    U1_TX</text>
-      <circle cx="252" cy="410" r="5.5" fill="#06b6d4" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="414" class="pin-lbl">PA10   U1_RX</text>
-      <circle cx="252" cy="438" r="4" fill="#30363d"/><text x="264" y="442" class="pin-dim">PA11 (USB-)</text>
-      <circle cx="252" cy="466" r="4" fill="#30363d"/><text x="264" y="470" class="pin-dim">PA12 (USB+)</text>
-      <circle cx="252" cy="494" r="4" fill="#30363d"/><text x="264" y="498" class="pin-dim">PA15</text>
-      <circle cx="252" cy="522" r="5.5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="526" class="pin-lbl">PB3  ENC2_SW</text>
-      <circle cx="252" cy="550" r="5.5" fill="#3b82f6" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="554" class="pin-lbl">PB4   T3_CH1</text>
-      <circle cx="252" cy="578" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="582" class="pin-lbl">PB5   T3_CH2</text>
-      <circle cx="252" cy="606" r="5.5" fill="#22c55e" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="610" class="pin-lbl">PB6   T4_CH1</text>
-      <circle cx="252" cy="634" r="5.5" fill="#2dd4bf" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="638" class="pin-lbl">PB7   T4_CH2</text>
-      <circle cx="252" cy="662" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="666" class="pin-lbl">PB8  ENC1_SW</text>
-      <circle cx="252" cy="690" r="4" fill="#30363d"/><text x="264" y="694" class="pin-dim">PB9</text>
+      <circle cx="252" cy="158" r="4" fill="#30363d"/><text x="264" y="162" class="pin-dim">PB12</text>
+      <circle cx="252" cy="186" r="4" fill="#30363d"/><text x="264" y="190" class="pin-dim">PB13</text>
+      <circle cx="252" cy="214" r="4" fill="#30363d"/><text x="264" y="218" class="pin-dim">PB14</text>
+      <circle cx="252" cy="242" r="4" fill="#30363d"/><text x="264" y="246" class="pin-dim">PB15</text>
+      <circle cx="252" cy="270" r="4" fill="#30363d"/><text x="264" y="274" class="pin-dim">PA8</text>
+      <circle cx="252" cy="298" r="5.5" fill="#fbbf24" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="302" class="pin-lbl">PA9    U1_TX</text>
+      <circle cx="252" cy="326" r="5.5" fill="#06b6d4" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="330" class="pin-lbl">PA10   U1_RX</text>
+      <circle cx="252" cy="354" r="4" fill="#30363d"/><text x="264" y="358" class="pin-dim">PA11 (USB-)</text>
+      <circle cx="252" cy="382" r="4" fill="#30363d"/><text x="264" y="386" class="pin-dim">PA12 (USB+)</text>
+      <circle cx="252" cy="410" r="4" fill="#30363d"/><text x="264" y="414" class="pin-dim">PA15</text>
+      <circle cx="252" cy="438" r="5.5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="442" class="pin-lbl">PB3  ENC2_SW</text>
+      <circle cx="252" cy="466" r="5.5" fill="#3b82f6" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="470" class="pin-lbl">PB4   T3_CH1</text>
+      <circle cx="252" cy="494" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="498" class="pin-lbl">PB5   T3_CH2</text>
+      <circle cx="252" cy="522" r="5.5" fill="#22c55e" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="526" class="pin-lbl">PB6   T4_CH1</text>
+      <circle cx="252" cy="550" r="5.5" fill="#2dd4bf" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="554" class="pin-lbl">PB7   T4_CH2</text>
+      <circle cx="252" cy="578" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="582" class="pin-lbl">PB8  ENC1_SW</text>
+      <circle cx="252" cy="606" r="4" fill="#30363d"/><text x="264" y="610" class="pin-dim">PB9</text>
+      <circle cx="252" cy="634" r="4" fill="#30363d"/><text x="264" y="638" class="pin-dim">5V</text>
+      <circle cx="252" cy="662" r="4" fill="#30363d"/><text x="264" y="666" class="pin-dim">GND</text>
+      <circle cx="252" cy="690" r="4" fill="#30363d"/><text x="264" y="694" class="pin-dim">3V3</text>
     </g>
 
     <!-- Right 20-Pin Header (x = 492, y = 158..690 step 28) -->

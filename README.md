@@ -135,6 +135,10 @@ The firmware targets a **WeAct STM32F411CEU6 Black Pill** (`board_pinout.h`) pai
 
 ![STM32F411CE Wiring Schematic](docs/wiring_diagram.svg)
 
+For bench assembly on **two side-by-side 30-row (400-tie-point) breadboards** (columns `a–e` / `f–j` with dual `3.3 V` / `GND` power rails and a hole-to-hole checklist):
+
+![STM32F411CE Dual 30-Row Breadboard Wiring Layout](docs/breadboard_wiring_diagram.svg)
+
 All 5 application modes (**Mixer List**, **Focus Big VU**, **Console Fader Bank**, **Settings**, and **Link Diagnostics**) plus the **Waiting for Host** screen (rendered via `vso_ui_render()` into ping-pong 320×24 RGB565 DMA strips, leaving an LVGL-compatible `vso_st7789_flush_rect()` boundary):
 
 ![STM32F411CE Firmware UI Modes](docs/firmware_modes.png)
