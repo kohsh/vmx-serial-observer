@@ -4,7 +4,7 @@
  */
 #include <vso/server/ServerSession.h>
 
-#include <vso/protocol/codec.h>
+#include <vso/wire_protocol/codec.h>
 
 #include <algorithm>
 #include <array>
@@ -94,7 +94,7 @@ std::string formatCommandDetail(const vso_message_t &msg)
 } // namespace
 
 ServerSession::ServerSession(
-    std::shared_ptr<vso::transport::ITransport> transport,
+    std::shared_ptr<vso::server_transport::ITransport> transport,
     std::shared_ptr<VmxBridge>                  bridge,
     ServerSessionConfig                         config)
     : m_transport(std::move(transport))
@@ -135,7 +135,7 @@ ServerSession::start()
     m_bridge->start();
     m_bridge->setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
 
-    m_transport->setCallbacks(vso::transport::TransportCallbacks{
+    m_transport->setCallbacks(vso::server_transport::TransportCallbacks{
         .onConnected     = [this]() { onTransportConnected(); },
         .onDisconnected  = [this](const std::string &reason) { onTransportDisconnected(reason); },
         .onBytesReceived = [this](std::span<const uint8_t> data) { onTransportBytes(data); }});

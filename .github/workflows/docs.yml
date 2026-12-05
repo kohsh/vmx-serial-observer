@@ -47,11 +47,11 @@ jobs:
         run: |
           test -f build/docs/html/index.html
           test -f build/docs/html/group__testing__strategy.html
-          test -f build/docs/html/group__vso__protocol.html
+          test -f build/docs/html/group__vso__wire__protocol.html
           test -f build/docs/html/group__vso__client__core.html
-          test -f build/docs/html/group__vso__transport.html
+          test -f build/docs/html/group__vso__server__transport.html
           test -f build/docs/html/group__vso__server.html
-          test -f build/docs/html/group__vso__test__client.html
+          test -f build/docs/html/group__vso__server__test__client.html
           test -f build/docs/html/doxygen-awesome.css
           test -f build/docs/html/vso-theme.css
           test -f build/docs/html/doxygen-awesome-darkmode-toggle.js

@@ -3,7 +3,7 @@
  * @brief Implementation of the C11 embedded client protocol state machine.
  */
 #include <vso/client_core/client_proto.h>
-#include <vso/protocol/codec.h>
+#include <vso/wire_protocol/codec.h>
 
 #include <string.h>
 

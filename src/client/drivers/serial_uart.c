@@ -5,7 +5,7 @@
 #include "serial_uart.h"
 #include "board_pinout.h"
 
-#include <vso/protocol/vmx_serial_if.h>
+#include <vso/wire_protocol/vmx_serial_if.h>
 
 #include <semphr.h>
 

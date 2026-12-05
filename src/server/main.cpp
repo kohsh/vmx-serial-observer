@@ -2,14 +2,14 @@
  * @file server/main.cpp
  * @ingroup vso_server
  * @brief Host daemon CLI entry point wiring `vso::server::VmxBridge` and
- *        `vso::server::ServerSession` to `vso::transport::TcpServerTransport` or
- *        `vso::transport::SerialTransport` (plus `--mock-mixer`).
+ *        `vso::server::ServerSession` to `vso::server_transport::TcpServerTransport` or
+ *        `vso::server_transport::SerialTransport` (plus `--mock-mixer`).
  */
 /* ==== Application Includes =============================================== */
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
-#include <vso/transport/SerialTransport.h>
-#include <vso/transport/TcpServerTransport.h>
+#include <vso/server_transport/SerialTransport.h>
+#include <vso/server_transport/TcpServerTransport.h>
 
 /* ==== Standard Library Includes ========================================== */
 #include <algorithm>
@@ -284,18 +284,18 @@ throwableMain
     }
 
     // Build concrete transport (serial or localhost TCP)
-    std::shared_ptr<vso::transport::ITransport> transport;
+    std::shared_ptr<vso::server_transport::ITransport> transport;
     if (!serialPort.empty())
     {
-        vso::transport::SerialConfig cfg;
+        vso::server_transport::SerialConfig cfg;
         cfg.port          = serialPort;
         cfg.baudRate      = baudRate;
         cfg.autoReconnect = true;
-        transport         = std::make_shared<vso::transport::SerialTransport>(std::move(cfg));
+        transport         = std::make_shared<vso::server_transport::SerialTransport>(std::move(cfg));
     }
     else
     {
-        transport = std::make_shared<vso::transport::TcpServerTransport>(bindAddr, tcpPort);
+        transport = std::make_shared<vso::server_transport::TcpServerTransport>(bindAddr, tcpPort);
     }
 
     // Initialize VMX mixer (OS backend or synthetic mock mixer), bridge, and protocol session

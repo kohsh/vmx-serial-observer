@@ -6,7 +6,7 @@
 #pragma once
 
 #include <vso/client_core/client_state.h>
-#include <vso/protocol/frame.h>
+#include <vso/wire_protocol/frame.h>
 
 #include <stdbool.h>
 #include <stddef.h>

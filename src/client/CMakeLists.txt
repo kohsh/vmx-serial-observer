@@ -50,7 +50,7 @@ add_executable(client
 )
 
 target_link_libraries(client
-  vso::protocol
+  vso::wire_protocol
   vso::client_core
   freertos_kernel
   HAL::STM32::F4::CORTEX

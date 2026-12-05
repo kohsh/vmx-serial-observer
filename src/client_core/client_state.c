@@ -3,7 +3,7 @@
  * @brief Implementation of the fixed-capacity C11 audio state mirror.
  */
 #include <vso/client_core/client_state.h>
-#include <vso/protocol/codec.h>
+#include <vso/wire_protocol/codec.h>
 
 #include <string.h>
 

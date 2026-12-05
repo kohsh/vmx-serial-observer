@@ -1,7 +1,7 @@
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
-#include <vso/protocol/codec.h>
+#include <vso/wire_protocol/codec.h>
 
 #include <gtest/gtest.h>
 

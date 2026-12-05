@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include <vso/protocol/vmx_serial_if.h>
-#include <vso/protocol/cobs.h>
+#include <vso/wire_protocol/vmx_serial_if.h>
+#include <vso/wire_protocol/cobs.h>
 
 #include <algorithm>
 #include <array>

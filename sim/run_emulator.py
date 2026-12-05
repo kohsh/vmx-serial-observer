@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 One-command launcher for full-ELF STM32F411CE emulation in Renode:
-  server (real OS audio or --mock-mixer) <-> USART1 TCP bridge <-> Renode (client.elf) <-> vso_front_panel (SDL2)
+  server (real OS audio or --mock-mixer) <-> USART1 TCP bridge <-> Renode (client.elf) <-> client_front_panel_sim (SDL2)
 
 Examples:
   python3 sim/run_emulator.py --mock-mixer
@@ -107,7 +107,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Launch STM32F411CE full-ELF Renode emulator + SDL2 front panel")
     parser.add_argument("--elf", default=str(repo_root / "build/firmware-debug/src/client/client.elf"))
     parser.add_argument("--server", default=str(repo_root / "build/host-debug/src/server/server"))
-    parser.add_argument("--panel", default=str(repo_root / "build/host-debug/src/front_panel/vso_front_panel"))
+    parser.add_argument("--panel", default=str(repo_root / "build/host-debug/src/client_front_panel_sim/client_front_panel_sim"))
     parser.add_argument("--mock-mixer", action="store_true", help="Launch server with synthetic --mock-mixer")
     parser.add_argument("--no-server", action="store_true", help="Connect to an already-running server")
     parser.add_argument("--server-port", type=int, default=9000)

@@ -1,7 +1,7 @@
 //
 // VsoFrontPanel.cs — Custom Renode peripheral emulating the GMT020-02 (ST7789VW)
 // SPI1 LCD, two quadrature rotary encoders (TIM3/TIM4 + PB8/PB9), TIM1 PWM
-// backlight readout, and PC13 LED, bridged over localhost TCP to vso_front_panel.
+// backlight readout, and PC13 LED, bridged over localhost TCP to client_front_panel_sim.
 //
 using System;
 using System.Collections.Generic;
@@ -413,7 +413,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             });
         }
 
-        // ==== Localhost TCP Server for vso_front_panel GUI ====
+        // ==== Localhost TCP Server for client_front_panel_sim GUI ====
 
         private void StartTcpServer(int port)
         {
@@ -460,7 +460,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         activeStream = client.GetStream();
                         dirty = true;
                     }
-                    this.Log(LogLevel.Info, "vso_front_panel connected");
+                    this.Log(LogLevel.Info, "client_front_panel_sim connected");
                     ReadClientCommands(client);
                 }
                 catch

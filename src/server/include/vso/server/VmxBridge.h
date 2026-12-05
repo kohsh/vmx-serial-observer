@@ -1,7 +1,7 @@
 /**
  * @file VmxBridge.h
  * @brief Thread-safe adapter bridging [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
- *        observers and commands to @ref vso_protocol messages.
+ *        observers and commands to @ref vso_wire_protocol messages.
  *
  * @defgroup vso_server VSO Host Server
  * @brief Host-side `vso::server::VmxBridge`, `vso::server::ServerSession`, and CLI daemon (`server/main.cpp`).
@@ -9,7 +9,7 @@
  */
 #pragma once
 
-#include <vso/protocol/vmx_serial_if.h>
+#include <vso/wire_protocol/vmx_serial_if.h>
 
 #include <vmx/VolumeMixer.h>
 
@@ -28,7 +28,7 @@ namespace vso::server
 
 /**
  * @brief Bridges a [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
- *        instance to compact @ref vso_protocol messages.
+ *        instance to compact @ref vso_wire_protocol messages.
  *
  * Maintains a thread-safe bidirectional registry mapping OS string IDs to compact
  * monotonic 16-bit handles, caches current audio state for atomic snapshots,

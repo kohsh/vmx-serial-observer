@@ -2,11 +2,11 @@
 
 #include "FakeVmx.h"
 
-#include <vso/protocol/codec.h>
-#include <vso/protocol/frame.h>
+#include <vso/wire_protocol/codec.h>
+#include <vso/wire_protocol/frame.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
-#include <vso/transport/InMemoryTransport.h>
+#include <vso/server_transport/InMemoryTransport.h>
 
 #include <array>
 #include <chrono>
@@ -29,8 +29,8 @@ using vso::server::VmxBridge;
 using vso::testing::FakeAudioDevice;
 using vso::testing::FakeAudioSession;
 using vso::testing::FakeVolumeMixer;
-using vso::transport::InMemoryTransport;
-using vso::transport::TransportCallbacks;
+using vso::server_transport::InMemoryTransport;
+using vso::server_transport::TransportCallbacks;
 
 class MockWireClient
 {

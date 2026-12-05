@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 
-#include <vso/transport/InMemoryTransport.h>
-#include <vso/transport/SerialTransport.h>
-#include <vso/transport/TcpClientTransport.h>
-#include <vso/transport/TcpServerTransport.h>
+#include <vso/server_transport/InMemoryTransport.h>
+#include <vso/server_transport/SerialTransport.h>
+#include <vso/server_transport/TcpClientTransport.h>
+#include <vso/server_transport/TcpServerTransport.h>
 
 #if defined(__APPLE__)
 #include <fcntl.h>
@@ -24,12 +24,12 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::transport::InMemoryTransport;
-using vso::transport::SerialConfig;
-using vso::transport::SerialTransport;
-using vso::transport::TcpClientTransport;
-using vso::transport::TcpServerTransport;
-using vso::transport::TransportCallbacks;
+using vso::server_transport::InMemoryTransport;
+using vso::server_transport::SerialConfig;
+using vso::server_transport::SerialTransport;
+using vso::server_transport::TcpClientTransport;
+using vso::server_transport::TcpServerTransport;
+using vso::server_transport::TransportCallbacks;
 
 struct EndpointRecorder
 {

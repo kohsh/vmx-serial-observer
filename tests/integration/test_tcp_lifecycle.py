@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Two-process integration test: server + test_client over localhost TCP.
+"""Two-process integration test: server + server_test_client over localhost TCP.
 
 Verifies:
   1. Server starts with --mock-mixer --tcp 0 and prints its bound endpoint.

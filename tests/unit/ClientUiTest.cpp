@@ -1,5 +1,5 @@
 #include <vso/client_core/client_ui.h>
-#include <vso/protocol/codec.h>
+#include <vso/wire_protocol/codec.h>
 
 #include <gtest/gtest.h>
 

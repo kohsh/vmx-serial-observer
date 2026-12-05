@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include <vso/protocol/crc16.h>
+#include <vso/wire_protocol/crc16.h>
 
 #include <array>
 #include <cstdint>

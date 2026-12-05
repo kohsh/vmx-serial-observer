@@ -1,14 +1,14 @@
 /**
  * @file ServerSession.h
  * @ingroup vso_server
- * @brief Protocol session state machine linking a `vso::transport::ITransport` to `vso::server::VmxBridge`.
+ * @brief Protocol session state machine linking a `vso::server_transport::ITransport` to `vso::server::VmxBridge`.
  */
 #pragma once
 
-#include <vso/protocol/frame.h>
-#include <vso/protocol/vmx_serial_if.h>
+#include <vso/wire_protocol/frame.h>
+#include <vso/wire_protocol/vmx_serial_if.h>
 #include <vso/server/VmxBridge.h>
-#include <vso/transport/ITransport.h>
+#include <vso/server_transport/ITransport.h>
 
 #include <atomic>
 #include <chrono>
@@ -51,7 +51,7 @@ struct ServerSessionStats
 };
 
 /**
- * @brief Protocol session state machine connecting a `vso::transport::ITransport` to `vso::server::VmxBridge`.
+ * @brief Protocol session state machine connecting a `vso::server_transport::ITransport` to `vso::server::VmxBridge`.
  *
  * Manages `VSO_MSG_CLIENT_HELLO` / `VSO_MSG_SERVER_HELLO` handshake, atomic snapshot resyncs,
  * heartbeat liveness timeouts, periodic `VSO_MSG_PEAK_BATCH` flushing, and client command
@@ -63,13 +63,13 @@ class ServerSession
 public:
     /**
      * @brief Constructs a session binding @p transport to @p bridge.
-     * @param transport Underlying byte transport (`vso::transport::TcpServerTransport`,
-     *                  `vso::transport::SerialTransport`, or `vso::transport::InMemoryTransport`).
+     * @param transport Underlying byte transport (`vso::server_transport::TcpServerTransport`,
+     *                  `vso::server_transport::SerialTransport`, or `vso::server_transport::InMemoryTransport`).
      * @param bridge    Shared `vso::server::VmxBridge` managing OS audio observers.
      * @param config    Peak period, heartbeat timeout, and logging configuration.
      */
     ServerSession(
-        std::shared_ptr<vso::transport::ITransport> transport,
+        std::shared_ptr<vso::server_transport::ITransport> transport,
         std::shared_ptr<VmxBridge>                  bridge,
         ServerSessionConfig                         config = {});
     ~ServerSession();
@@ -116,7 +116,7 @@ private:
     void housekeepingLoop();
     void log(const std::string &line) const;
 
-    std::shared_ptr<vso::transport::ITransport> m_transport;
+    std::shared_ptr<vso::server_transport::ITransport> m_transport;
     std::shared_ptr<VmxBridge>                  m_bridge;
     ServerSessionConfig                         m_config;
 

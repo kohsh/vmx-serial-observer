@@ -15,7 +15,7 @@ Cross-platform host audio-mixer server, **STM32F411CE FreeRTOS** hardware client
 
 ![VMX Serial Observer Host Demo](docs/demo.gif)
 
-*Top pane: `server` (`server/main.cpp`) live client-impression logging (`VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO`, snapshots, `vso_uq1_15_t` volume/mute commands, reboot resyncs, and session disconnects). Bottom pane: `test_client` (`test_client/main.cpp`) interactive FTXUI front-end (`vso::test_client::runInteractive()`) with live devices/sessions, peak meters, transport counters, and color-coded serial protocol feed.*
+*Top pane: `server` (`server/main.cpp`) live client-impression logging (`VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO`, snapshots, `vso_uq1_15_t` volume/mute commands, reboot resyncs, and session disconnects). Bottom pane: `server_test_client` (`server_test_client/main.cpp`) interactive FTXUI front-end (`vso::server_test_client::runInteractive()`) with live devices/sessions, peak meters, transport counters, and color-coded serial protocol feed.*
 
 ## Components
 
@@ -23,16 +23,16 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 
 | Subfolder | CMake Target (Alias) | Kind | Language | Build Preset (`VSO_TARGET`) | Key Symbols & Purpose |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| [`src/protocol/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/protocol) | `vso_protocol` (`vso::protocol`) | Static Library | **C11** | `host` & `firmware` | Zero-allocation wire ABI (`vmx_serial_if.h`), COBS (`vso_cobs_encode()`, `vso_cobs_decode()`), CRC-16 (`vso_crc16()`), streaming decoder (`vso_frame_decoder_t`, `vso_frame_encode()`, `vso_frame_decoder_feed()`), and little-endian codec (`vso_encode_message()`, `vso_decode_packet()`, `vso_uq1_15_t`). |
+| [`src/wire_protocol/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/wire_protocol) | `vso_wire_protocol` (`vso::wire_protocol`) | Static Library | **C11** | `host` & `firmware` | Zero-allocation wire ABI (`vmx_serial_if.h`), COBS (`vso_cobs_encode()`, `vso_cobs_decode()`), CRC-16 (`vso_crc16()`), streaming decoder (`vso_frame_decoder_t`, `vso_frame_encode()`, `vso_frame_decoder_feed()`), and little-endian codec (`vso_encode_message()`, `vso_decode_packet()`, `vso_uq1_15_t`). |
 | [`src/client_core/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_core) | `vso_client_core` (`vso::client_core`) | Static Library | **C11** | `host` & `firmware` | Portable zero-allocation embedded client core ([`vso_client_core`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__core.html)): audio state mirror (`vso_client_state_t`), protocol engine (`vso_client_proto_t`), 5-mode input controller (`vso_client_app_t`), and lean 320×240 RGB565 strip-buffered UI renderer (`vso_ui_render()`). |
-| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS (`V11.3.3`) embedded firmware linking `vso::client_core`, `vso::protocol`, ST7789VW `SPI1`+DMA2 display driver (`st7789.h`), `TIM3`/`TIM4` quadrature encoders (`encoder.h`), `TIM1` PWM backlight (`backlight.h`), `USART1` ring-buffer UART (`serial_uart.h`), and `TIM11` HAL timebase. |
-| [`src/transport/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/transport) | `vso_transport` (`vso::transport`) | Static Library | **C++20** | `host` | Standalone Asio byte-stream abstraction (`vso::transport::ITransport`, `vso::transport::TransportCallbacks`) with `vso::transport::TcpServerTransport`, `vso::transport::TcpClientTransport`, `vso::transport::SerialTransport` (Windows `COM*`, macOS `/dev/cu.*` & PTYs), and `vso::transport::InMemoryTransport`. |
+| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS (`V11.3.3`) embedded firmware linking `vso::client_core`, `vso::wire_protocol`, ST7789VW `SPI1`+DMA2 display driver (`st7789.h`), `TIM3`/`TIM4` quadrature encoders (`encoder.h`), `TIM1` PWM backlight (`backlight.h`), `USART1` ring-buffer UART (`serial_uart.h`), and `TIM11` HAL timebase. |
+| [`src/server_transport/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_transport) | `vso_server_transport` (`vso::server_transport`) | Static Library | **C++20** | `host` | Standalone Asio byte-stream abstraction (`vso::server_transport::ITransport`, `vso::server_transport::TransportCallbacks`) with `vso::server_transport::TcpServerTransport`, `vso::server_transport::TcpClientTransport`, `vso::server_transport::SerialTransport` (Windows `COM*`, macOS `/dev/cu.*` & PTYs), and `vso::server_transport::InMemoryTransport`. |
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `vso_server_core` (`vso::server`) | Static Library | **C++20** | `host` | Reusable host server library ([`vso_server`](https://kohsh.github.io/vmx-serial-observer/group__vso__server.html)) bridging [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html) (`vso::server::VmxBridge`) and the protocol session state machine (`vso::server::ServerSession`). |
-| [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI connecting OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to a come-and-go client via `vso::transport::TcpServerTransport` or `vso::transport::SerialTransport`. |
-| [`src/test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/test_client) | `vso_test_client_core` (`vso::test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__test__client.html): `vso::test_client::ClientModel`, `vso::test_client::ClientSnapshot`), shared by `test_client` and `vso_unit_tests`. |
-| [`src/test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/test_client) | `test_client` (`test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::test_client::runInteractive()`) and scripted `--headless` CLI (`vso::test_client::runHeadless()`). |
-| [`src/front_panel/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/front_panel) | `vso_front_panel` (`front_panel/main.cpp`) | Executable | **C++20** | `host` | Optional SDL2 virtual hardware front-panel GUI connecting to Renode ([`VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)) to display the live emulated 320×240 LCD, `TIM1` PWM backlight dimming, `PC13` LED, and two interactive rotary knobs. |
-| [`tests/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests) | `vso_unit_tests` | Test Executable | **C++20** | `host` | GoogleTest/GoogleMock unit suite covering `vso_protocol`, `vso_client_core`, `vso_transport`, `vso::server`, and `vso::test_client` (paired with Python 3 two-process CTest drivers in [`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)). |
+| [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI connecting OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to a come-and-go client via `vso::server_transport::TcpServerTransport` or `vso::server_transport::SerialTransport`. |
+| [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `vso_server_test_client_core` (`vso::server_test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_server_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__server__test__client.html): `vso::server_test_client::ClientModel`, `vso::server_test_client::ClientSnapshot`), shared by `server_test_client` and `vso_unit_tests`. |
+| [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `server_test_client` (`server_test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::server_test_client::runInteractive()`) and scripted `--headless` CLI (`vso::server_test_client::runHeadless()`). |
+| [`src/client_front_panel_sim/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_front_panel_sim) | `client_front_panel_sim` (`client_front_panel_sim/main.cpp`) | Executable | **C++20** | `host` | Optional SDL2 virtual hardware front-panel GUI connecting to Renode ([`VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)) to display the live emulated 320×240 LCD, `TIM1` PWM backlight dimming, `PC13` LED, and two interactive rotary knobs. |
+| [`tests/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests) | `vso_unit_tests` | Test Executable | **C++20** | `host` | GoogleTest/GoogleMock unit suite covering `vso_wire_protocol`, `vso_client_core`, `vso_server_transport`, `vso::server`, and `vso::server_test_client` (paired with Python 3 two-process CTest drivers in [`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)). |
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
   - *(STM32CubeF4 CMSIS, HAL, and FreeRTOS-Kernel sources are fetched automatically via CMake `FetchContent` / `stm32-cmake` during configure.)*
 - **Full-ELF Hardware Emulation (Optional, Recommended for Local Firmware Development):**
   - [**Renode**](https://renode.io/) (`v1.17+`, native Apple Silicon macOS / Linux / Windows portable releases)
-  - **SDL2** (`brew install sdl2` on macOS, `sudo apt install libsdl2-dev` on Ubuntu) — enables building `vso_front_panel` automatically (skipped cleanly when SDL2 is absent).
+  - **SDL2** (`brew install sdl2` on macOS, `sudo apt install libsdl2-dev` on Ubuntu) — enables building `client_front_panel_sim` automatically (skipped cleanly when SDL2 is absent).
 
 ## Building
 
@@ -55,7 +55,7 @@ Available presets:
 - **Firmware (STM32F411CE):** `firmware-debug`, `firmware-release`
 
 ```console
-# Host build (server, test_client, vso_unit_tests, and vso_front_panel when SDL2 is installed)
+# Host build (server, server_test_client, vso_unit_tests, and client_front_panel_sim when SDL2 is installed)
 cmake --preset host-debug
 cmake --build --preset host-debug --parallel
 
@@ -71,7 +71,7 @@ cmake --build --preset firmware-debug --parallel
 Rather than maintaining a separate host simulator build that bypasses FreeRTOS and HAL drivers, this repository emulates the **exact cross-compiled `build/firmware-debug/src/client/client.elf`** inside [Renode](https://renode.io/) with zero `#ifdef SIMULATOR` divergence:
 
 - **Emulated Silicon ([`sim/renode/stm32f411ce_vso.repl`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/stm32f411ce_vso.repl)):** ARM Cortex-M4F + FPU, 512 KB Flash, 128 KB SRAM, NVIC (`96 MHz` SysTick), `TIM11` HAL 1 kHz timebase, `USART1` (`PA9`/`PA10`), `SPI1` + `DMA2_Stream3`, `TIM3`/`TIM4` quadrature timers, `TIM1_CH1` PWM (`PA8`), and `GPIOA`/`B`/`C`.
-- **Virtual Hardware Bridge ([`sim/renode/VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)):** Decodes live ST7789VW SPI commands (`SWRESET`, `SLPOUT`, `COLMOD`, `MADCTL`, `INVON`, `DISPON`, `CASET`, `RASET`, `RAMWR`), reads `TIM1->CCR1` PWM duty and `PC13`, streams the 320×240 RGB565 framebuffer to `vso_front_panel` over localhost TCP, and injects quadrature detents and `PB8`/`PB9` button transitions back into the MCU.
+- **Virtual Hardware Bridge ([`sim/renode/VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)):** Decodes live ST7789VW SPI commands (`SWRESET`, `SLPOUT`, `COLMOD`, `MADCTL`, `INVON`, `DISPON`, `CASET`, `RASET`, `RAMWR`), reads `TIM1->CCR1` PWM duty and `PC13`, streams the 320×240 RGB565 framebuffer to `client_front_panel_sim` over localhost TCP, and injects quadrature detents and `PB8`/`PB9` button transitions back into the MCU.
 - **Live Audio Control:** Bridges emulated `USART1` directly to the real host `server` executable — you can control either synthetic `--mock-mixer` audio or your **live macOS CoreAudio / Windows WASAPI mixer** from the emulated STM32!
 
 ### One-Command Launch
@@ -90,7 +90,7 @@ python3 sim/run_emulator.py --no-server
 python3 sim/renode/run_e2e.py
 ```
 
-### Virtual Front-Panel Controls (`vso_front_panel`)
+### Virtual Front-Panel Controls (`client_front_panel_sim`)
 
 | Control | Mouse Action | Keyboard Shortcut | Firmware Hardware Signal |
 | :--- | :--- | :--- | :--- |
@@ -113,7 +113,7 @@ All 5 application modes (**Mixer List**, **Focus Big VU**, **Console Fader Bank*
 
 ## Running Host Tools Locally
 
-Open two terminals side by side to observe the live protocol between `server` and `test_client`.
+Open two terminals side by side to observe the live protocol between `server` and `server_test_client`.
 
 ### 1. TCP Mode (Real OS Audio Mixer or Synthetic Mock Mixer)
 
@@ -127,51 +127,51 @@ Open two terminals side by side to observe the live protocol between `server` an
 ```
 *Add `-v` to include `vmx:DEBUG` logs, or `-q` to silence diagnostic logs.*
 
-**Terminal 2 — Interactive Test Client (`test_client/main.cpp`):**
+**Terminal 2 — Interactive Test Client (`server_test_client/main.cpp`):**
 ```console
-./build/host-debug/src/test_client/test_client
+./build/host-debug/src/server_test_client/server_test_client
 ```
-*Add `--log-peaks` to include periodic `VSO_MSG_PEAK_BATCH` frames in `vso::test_client::ClientSnapshot::recentEvents`.*
+*Add `--log-peaks` to include periodic `VSO_MSG_PEAK_BATCH` frames in `vso::server_test_client::ClientSnapshot::recentEvents`.*
 
 ### 2. Virtual Serial Port (PTY) on macOS
 
-Exercise the real `vso::transport::SerialTransport` without physical hardware using `socat`:
+Exercise the real `vso::server_transport::SerialTransport` without physical hardware using `socat`:
 
 ```console
 # Terminal 3 — Create a linked PTY pair
 socat -d -d pty,raw,echo=0 pty,raw,echo=0
 ```
 
-Pass the two reported `/dev/ttysXXX` paths to `server` and `test_client`:
+Pass the two reported `/dev/ttysXXX` paths to `server` and `server_test_client`:
 
 ```console
 # Terminal 1 — Host Server over serial
 ./build/host-debug/src/server/server --serial /dev/ttysAAA --baud 115200
 
 # Terminal 2 — Test Client over serial
-./build/host-debug/src/test_client/test_client --serial /dev/ttysBBB --baud 115200
+./build/host-debug/src/server_test_client/server_server_test_client --serial /dev/ttysBBB --baud 115200
 ```
 
 ### 3. Headless / Scripted Mode
 
-For automated testing or scripting, pass `--headless` to `test_client` (dispatched to `vso::test_client::runHeadless()`) to emit structured event lines on `stdout` and accept line-based commands on `stdin` (`list`, `stats`, `snapshot`, `rehandshake`, `ping`, `set-dev-vol <h> <0..1>`, `set-dev-mute <h> <0|1>`, `set-sess-vol <h> <0..1>`, `set-sess-mute <h> <0|1>`, `set-peak <ms>`, `disconnect`, `reconnect`, `quit`):
+For automated testing or scripting, pass `--headless` to `server_test_client` (dispatched to `vso::server_test_client::runHeadless()`) to emit structured event lines on `stdout` and accept line-based commands on `stdin` (`list`, `stats`, `snapshot`, `rehandshake`, `ping`, `set-dev-vol <h> <0..1>`, `set-dev-mute <h> <0|1>`, `set-sess-vol <h> <0..1>`, `set-sess-mute <h> <0|1>`, `set-peak <ms>`, `disconnect`, `reconnect`, `quit`):
 
 ```console
-./build/host-debug/src/test_client/test_client --headless --tcp 127.0.0.1:9000
+./build/host-debug/src/server_test_client/server_server_test_client --headless --tcp 127.0.0.1:9000
 ```
 
-### Interactive `test_client` Controls (`vso::test_client::runInteractive()`)
+### Interactive `server_test_client` Controls (`vso::server_test_client::runInteractive()`)
 
 | Key | Action |
 | :--- | :--- |
-| `↑` / `↓` (`j` / `k`) | Select audio device (`vso::test_client::DeviceInfo`) or child session (`vso::test_client::SessionInfo`) |
-| `←` / `→` (`-` / `+`) | Adjust volume ±5% (`[` / `]` for ±1%) via `vso::test_client::ClientModel::setDeviceVolume()` / `vso::test_client::ClientModel::setSessionVolume()` |
-| `m` / `Space` | Toggle mute via `vso::test_client::ClientModel::setDeviceMute()` / `vso::test_client::ClientModel::setSessionMute()` |
-| `r` | Request full state snapshot (`VSO_MSG_REQUEST_SNAPSHOT` via `vso::test_client::ClientModel::requestSnapshot()`) |
-| `h` | Simulate MCU reboot / resync (unsolicited `VSO_MSG_CLIENT_HELLO` via `vso::test_client::ClientModel::rehandshake()`) |
-| `p` | Send heartbeat `VSO_MSG_PING` and update RTT via `vso::test_client::ClientModel::sendPing()` |
-| `t` | Cycle peak sampling rate (`50ms` → `125ms` → `250ms` → `500ms` → `OFF`) via `vso::test_client::ClientModel::setPeakPeriod()` (`VSO_MSG_SET_PEAK_PERIOD`) |
-| `c` | Drop / reconnect `vso::transport::TcpClientTransport::disconnect()` / `vso::transport::TcpClientTransport::reconnect()` (`--tcp` mode) |
+| `↑` / `↓` (`j` / `k`) | Select audio device (`vso::server_test_client::DeviceInfo`) or child session (`vso::server_test_client::SessionInfo`) |
+| `←` / `→` (`-` / `+`) | Adjust volume ±5% (`[` / `]` for ±1%) via `vso::server_test_client::ClientModel::setDeviceVolume()` / `vso::server_test_client::ClientModel::setSessionVolume()` |
+| `m` / `Space` | Toggle mute via `vso::server_test_client::ClientModel::setDeviceMute()` / `vso::server_test_client::ClientModel::setSessionMute()` |
+| `r` | Request full state snapshot (`VSO_MSG_REQUEST_SNAPSHOT` via `vso::server_test_client::ClientModel::requestSnapshot()`) |
+| `h` | Simulate MCU reboot / resync (unsolicited `VSO_MSG_CLIENT_HELLO` via `vso::server_test_client::ClientModel::rehandshake()`) |
+| `p` | Send heartbeat `VSO_MSG_PING` and update RTT via `vso::server_test_client::ClientModel::sendPing()` |
+| `t` | Cycle peak sampling rate (`50ms` → `125ms` → `250ms` → `500ms` → `OFF`) via `vso::server_test_client::ClientModel::setPeakPeriod()` (`VSO_MSG_SET_PEAK_PERIOD`) |
+| `c` | Drop / reconnect `vso::server_transport::TcpClientTransport::disconnect()` / `vso::server_transport::TcpClientTransport::reconnect()` (`--tcp` mode) |
 | `l` | Pause / resume live protocol log tail |
 | `q` / `Esc` / `Ctrl-C` | Quit |
 
@@ -182,9 +182,9 @@ Verification is structured as a **five-tier validation pyramid** so defects are 
 | Tier | Scope & Suites | Execution Environment | What It Validates |
 | :-: | :--- | :--- | :--- |
 | **1** | **Portable C11 Protocol & Embedded Client Core** (`CobsTest`, `Crc16Test`, `FrameTest`, `CodecTest`, `ClientCoreTest`, `ClientUiTest`) | Host `vso_unit_tests` (Debug, Release, ASan/UBSan, TSan) | Bit-level COBS/CRC-16/codec framing, zero-malloc `vso_client_state_t` ordering & peak decay, 25 Hz volume coalescing, 5-mode input reducer, and 320×240 strip-buffered `vso_ui_render()` clipping & dirty-band culling. |
-| **2** | **Host Transport Abstraction & OS I/O** (`TransportTest`) | Host `vso_unit_tests` | `vso::transport::InMemoryTransport` chunking, `vso::transport::TcpServerTransport` / `vso::transport::TcpClientTransport` come-and-go reconnects, and `vso::transport::SerialTransport` over macOS POSIX PTYs. |
-| **3** | **In-Process Host Session & Model** (`ServerSessionTest`, `ClientModelTest`) | Host `vso_unit_tests` (with [`FakeVmx`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FakeVmx.h)) | `vso::server::VmxBridge` → `vso::server::ServerSession` ↔ `vso::test_client::ClientModel` snapshots, deltas, `VSO_MSG_ACK`/`VSO_MSG_NACK`, peak batching, heartbeats, and reboot resync. |
-| **4** | **Two-Process Host Integration** (`Integration.TwoProcessTcpLifecycle`, `Integration.TwoProcessSerialPty`) | Host CTest + Python (`tests/integration/`) | Independent `server` and `test_client --headless` OS processes across `SIGKILL`, relaunch (`epoch=2`), and bridged POSIX PTY serial links. |
+| **2** | **Host Transport Abstraction & OS I/O** (`TransportTest`) | Host `vso_unit_tests` | `vso::server_transport::InMemoryTransport` chunking, `vso::server_transport::TcpServerTransport` / `vso::server_transport::TcpClientTransport` come-and-go reconnects, and `vso::server_transport::SerialTransport` over macOS POSIX PTYs. |
+| **3** | **In-Process Host Session & Model** (`ServerSessionTest`, `ClientModelTest`) | Host `vso_unit_tests` (with [`FakeVmx`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FakeVmx.h)) | `vso::server::VmxBridge` → `vso::server::ServerSession` ↔ `vso::server_test_client::ClientModel` snapshots, deltas, `VSO_MSG_ACK`/`VSO_MSG_NACK`, peak batching, heartbeats, and reboot resync. |
+| **4** | **Two-Process Host Integration** (`Integration.TwoProcessTcpLifecycle`, `Integration.TwoProcessSerialPty`) | Host CTest + Python (`tests/integration/`) | Independent `server` and `server_test_client --headless` OS processes across `SIGKILL`, relaunch (`epoch=2`), and bridged POSIX PTY serial links. |
 | **5** | **Full-ELF STM32F411CE Emulation (HIL)** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)) | Renode ARM Cortex-M4F + real `client.elf` + real `server --mock-mixer` | Everything host tests cannot exercise: **FreeRTOS `V11.3.3` preemption & NVIC priorities**, `TIM11` HAL timebase, `USART1` RXNE/TXE ISRs, `SPI1`+`DMA2_Stream3` ST7789VW wire commands & `__REV16` byte-swap, `TIM3`/`TIM4` quadrature counters, `PB8`/`PB9` debouncer, `TIM1_CH1` PWM duty (`CCR1`), `PC13` LED, and long-press sleep/wake. |
 
 ```console

@@ -21,7 +21,7 @@ target_include_directories(vso_client_core
 
 target_link_libraries(vso_client_core
   PUBLIC
-    vso::protocol
+    vso::wire_protocol
 )
 
 target_compile_features(vso_client_core

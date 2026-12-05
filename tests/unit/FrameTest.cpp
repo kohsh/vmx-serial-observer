@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include <vso/protocol/frame.h>
+#include <vso/wire_protocol/frame.h>
 
 #include <array>
 #include <cstdint>

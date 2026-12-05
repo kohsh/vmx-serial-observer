@@ -4,8 +4,8 @@
 
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
-#include <vso/test_client/ClientModel.h>
-#include <vso/transport/InMemoryTransport.h>
+#include <vso/server_test_client/ClientModel.h>
+#include <vso/server_transport/InMemoryTransport.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -21,15 +21,15 @@ using namespace std::chrono_literals;
 using vso::server::ServerSession;
 using vso::server::ServerSessionConfig;
 using vso::server::VmxBridge;
-using vso::test_client::ClientCallbacks;
-using vso::test_client::ClientModel;
-using vso::test_client::ClientModelConfig;
-using vso::test_client::ClientSnapshot;
-using vso::test_client::ClientState;
+using vso::server_test_client::ClientCallbacks;
+using vso::server_test_client::ClientModel;
+using vso::server_test_client::ClientModelConfig;
+using vso::server_test_client::ClientSnapshot;
+using vso::server_test_client::ClientState;
 using vso::testing::FakeAudioDevice;
 using vso::testing::FakeAudioSession;
 using vso::testing::FakeVolumeMixer;
-using vso::transport::InMemoryTransport;
+using vso::server_transport::InMemoryTransport;
 
 struct ClientWaiter
 {

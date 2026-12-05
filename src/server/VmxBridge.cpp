@@ -4,7 +4,7 @@
  */
 #include <vso/server/VmxBridge.h>
 
-#include <vso/protocol/codec.h>
+#include <vso/wire_protocol/codec.h>
 
 #include <algorithm>
 #include <utility>

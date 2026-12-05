@@ -11,12 +11,12 @@ ALLOW_UNICODE_NAMES    = YES
 # so that Testing Strategy appears under Topics alongside the module groups.
 INPUT                  = README.md \
                          build/docs/testing_strategy.dox \
-                         src/protocol \
+                         src/wire_protocol \
                          src/client_core \
-                         src/transport \
+                         src/server_transport \
                          src/server \
-                         src/test_client \
-                         src/front_panel \
+                         src/server_test_client \
+                         src/client_front_panel_sim \
                          src/client/main.c \
                          src/client/include/board_pinout.h \
                          src/client/drivers

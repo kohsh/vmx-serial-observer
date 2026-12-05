@@ -5,7 +5,7 @@
  */
 #pragma once
 
-#include <vso/protocol/vmx_serial_if.h>
+#include <vso/wire_protocol/vmx_serial_if.h>
 
 #include <stdbool.h>
 #include <stddef.h>

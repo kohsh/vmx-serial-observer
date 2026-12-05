@@ -25,7 +25,7 @@ set(vso_unit_test_sources
   unit/ClientUiTest.cpp
 )
 
-if (VSO_BUILD_TEST_CLIENT)
+if (VSO_BUILD_SERVER_TEST_CLIENT)
   list(APPEND vso_unit_test_sources unit/ClientModelTest.cpp)
 endif()
 
@@ -40,8 +40,8 @@ target_link_libraries(vso_unit_tests
   PRIVATE GTest::gmock
 )
 
-if (VSO_BUILD_TEST_CLIENT)
-  target_link_libraries(vso_unit_tests PRIVATE vso::test_client_core)
+if (VSO_BUILD_SERVER_TEST_CLIENT)
+  target_link_libraries(vso_unit_tests PRIVATE vso::server_test_client)
 endif()
 
 target_compile_features(vso_unit_tests
@@ -61,7 +61,7 @@ gtest_discover_tests(vso_unit_tests
 )
 
 # --- Two-Process Integration Tests --------------------------------------------
-if (VSO_BUILD_TEST_CLIENT)
+if (VSO_BUILD_SERVER_TEST_CLIENT)
   find_package(Python3 COMPONENTS Interpreter)
   if (Python3_FOUND)
     add_test(
@@ -69,7 +69,7 @@ if (VSO_BUILD_TEST_CLIENT)
       COMMAND ${Python3_EXECUTABLE}
               ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_tcp_lifecycle.py
               $<TARGET_FILE:server>
-              $<TARGET_FILE:test_client>
+              $<TARGET_FILE:server_test_client>
     )
     set_tests_properties(Integration.TwoProcessTcpLifecycle PROPERTIES
       LABELS "integration"
@@ -83,7 +83,7 @@ if (VSO_BUILD_TEST_CLIENT)
         COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_serial_pty.py
                 $<TARGET_FILE:server>
-                $<TARGET_FILE:test_client>
+                $<TARGET_FILE:server_test_client>
       )
       set_tests_properties(Integration.TwoProcessSerialPty PROPERTIES
         LABELS "integration"

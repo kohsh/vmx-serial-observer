@@ -1,6 +1,6 @@
 # Testing Strategy
 
-Layered five-tier verification strategy spanning pure C11 wire & embedded client unit tests (`vso_protocol`, `vso_client_core`), Standalone Asio transports (`vso_transport`), in-process protocol state machines (`vso::server::ServerSession`, `vso::test_client::ClientModel`), two-process host integration tests, and **full-ELF STM32F411CE hardware-in-the-loop emulation in Renode** executing the exact FreeRTOS `client.elf` binary against the real host `server`.
+Layered five-tier verification strategy spanning pure C11 wire & embedded client unit tests (`vso_wire_protocol`, `vso_client_core`), Standalone Asio transports (`vso_server_transport`), in-process protocol state machines (`vso::server::ServerSession`, `vso::server_test_client::ClientModel`), two-process host integration tests, and **full-ELF STM32F411CE hardware-in-the-loop emulation in Renode** executing the exact FreeRTOS `client.elf` binary against the real host `server`.
 
 ## Overview & Five-Tier Validation Pyramid
 
@@ -27,8 +27,8 @@ digraph testing_pyramid {
         style="rounded,dashed";
         color="#bd93f9";
         fontcolor="#6272a4";
-        int_tcp [label="Integration.TwoProcessTcpLifecycle\nserver --mock-mixer <-> test_client --headless\n(connect, commands, SIGKILL, relaunch)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::transport::TcpServerTransport"];
-        int_pty [label="Integration.TwoProcessSerialPty (macOS)\nserver --serial <-> bridged POSIX PTY <-> test_client --serial\n(verifies real SerialTransport end-to-end)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::transport::SerialTransport"];
+        int_tcp [label="Integration.TwoProcessTcpLifecycle\nserver --mock-mixer <-> server_test_client --headless\n(connect, commands, SIGKILL, relaunch)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::server_transport::TcpServerTransport"];
+        int_pty [label="Integration.TwoProcessSerialPty (macOS)\nserver --serial <-> bridged POSIX PTY <-> server_test_client --serial\n(verifies real SerialTransport end-to-end)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::server_transport::SerialTransport"];
     }
 
     subgraph cluster_l3 {
@@ -37,7 +37,7 @@ digraph testing_pyramid {
         color="#3b82f6";
         fontcolor="#6272a4";
         srv_test [label="ServerSessionTest\nFakeVmx -> VmxBridge -> ServerSession\n(snapshots, deltas, ACK/NACK, peak coalescing, heartbeat, reboot)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vso::server::ServerSession"];
-        cli_test [label="ClientModelTest\nServerSession <-> InMemoryTransport <-> ClientModel\n(full mirror sync, commands, peaks, link drop & reconnect)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vso::test_client::ClientModel"];
+        cli_test [label="ClientModelTest\nServerSession <-> InMemoryTransport <-> ClientModel\n(full mirror sync, commands, peaks, link drop & reconnect)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vso::server_test_client::ClientModel"];
     }
 
     subgraph cluster_l2 {
@@ -45,7 +45,7 @@ digraph testing_pyramid {
         style="rounded,dashed";
         color="#10b981";
         fontcolor="#6272a4";
-        tr_test [label="TransportTest\nInMemoryTransport (chunking) | TcpServer/Client (come-and-go, auto-reconnect)\nSerialTransport (macOS PTY bidirectional stream)", fillcolor="#d1fae5", color="#059669", URL="\ref vso_transport"];
+        tr_test [label="TransportTest\nInMemoryTransport (chunking) | TcpServer/Client (come-and-go, auto-reconnect)\nSerialTransport (macOS PTY bidirectional stream)", fillcolor="#d1fae5", color="#059669", URL="\ref vso_server_transport"];
     }
 
     subgraph cluster_l1 {
@@ -92,9 +92,9 @@ Host audio backends (`CoreAudio` on macOS, `WASAPI` on Windows) depend on hardwa
 OS permissions (TCC), and active media playback, and are unavailable on headless Linux CI
 runners. To test every edge case deterministically and cleanly under **AddressSanitizer**
 and **ThreadSanitizer**, Tier 1 compiles the exact zero-allocation C11 libraries
-(`vso_protocol` and `vso_client_core`) natively on host, and Tier 3 wires the real production
-`vso::server::VmxBridge`, `vso::server::ServerSession`, and `vso::test_client::ClientModel`
-over `vso::transport::InMemoryTransport` and a controllable
+(`vso_wire_protocol` and `vso_client_core`) natively on host, and Tier 3 wires the real production
+`vso::server::VmxBridge`, `vso::server::ServerSession`, and `vso::server_test_client::ClientModel`
+over `vso::server_transport::InMemoryTransport` and a controllable
 [`FakeVmx`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FakeVmx.h) mixer:
 
 @dot "In-Process Deterministic Test Harness"
@@ -107,8 +107,8 @@ digraph inprocess_harness {
     fake [label="FakeVmx\n(Deterministic AudioDevice\n& AudioSession triggers)", fillcolor="#fef3c7", color="#d97706", URL="https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FakeVmx.h"];
     bridge [label="VmxBridge\n(Real handle map,\nobservers, peak batching)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vso::server::VmxBridge"];
     session [label="ServerSession\n(Real handshake, snapshots,\nheartbeats, ACK/NACK)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vso::server::ServerSession"];
-    mem [label="InMemoryTransport\n(Linked pair + 1-byte chunking\n+ raw fault injection)", fillcolor="#d1fae5", color="#059669", URL="\ref vso::transport::InMemoryTransport"];
-    client [label="ClientModel\n(or raw frame driver\nin ServerSessionTest)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::test_client::ClientModel"];
+    mem [label="InMemoryTransport\n(Linked pair + 1-byte chunking\n+ raw fault injection)", fillcolor="#d1fae5", color="#059669", URL="\ref vso::server_transport::InMemoryTransport"];
+    client [label="ClientModel\n(or raw frame driver\nin ServerSessionTest)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::server_test_client::ClientModel"];
 
     fake -> bridge [label="vmx callbacks", dir=both];
     bridge -> session [label="vso_message_t", dir=both];
@@ -118,14 +118,14 @@ digraph inprocess_harness {
 @enddot
 
 Key fault-injection capabilities exercised by Tiers 1–3:
-- **1-byte RX fragmentation:** `vso::transport::InMemoryTransport::setMaxReceiveChunkSize()`
+- **1-byte RX fragmentation:** `vso::server_transport::InMemoryTransport::setMaxReceiveChunkSize()`
   delivers every wire byte individually to verify streaming COBS + CRC-16 reassembly in
   `vso_frame_decoder_feed()`.
-- **Corrupted wire bytes & oversize bursts:** `vso::transport::InMemoryTransport::injectIncomingBytes()`
+- **Corrupted wire bytes & oversize bursts:** `vso::server_transport::InMemoryTransport::injectIncomingBytes()`
   feeds flipped CRC bits and garbage streams to verify `vso_frame_decoder_t` self-synchronizes
   at the next `VSO_FRAME_DELIMITER` (`0x00`) boundary.
-- **Simulated link drops & client reboots:** `vso::transport::InMemoryTransport::disconnect()` /
-  `vso::transport::InMemoryTransport::connect()` and unsolicited `VSO_MSG_CLIENT_HELLO` frames
+- **Simulated link drops & client reboots:** `vso::server_transport::InMemoryTransport::disconnect()` /
+  `vso::server_transport::InMemoryTransport::connect()` and unsolicited `VSO_MSG_CLIENT_HELLO` frames
   exercise `vso::server::ServerSession::sessionEpoch()` increments, peak-sampling gating via
   `vso::server::VmxBridge::setActivePeakSamplingPeriod()`, and atomic snapshot resynchronization.
 - **Headless 320×240 framebuffer verification:** `ClientUiTest` invokes `vso_ui_render()` with
@@ -137,7 +137,7 @@ Key fault-injection capabilities exercised by Tiers 1–3:
 
 ## Two-Process Black-Box Host Integration Tests (Tier 4)
 
-Tier 4 spawns the actual compiled `server` (`server/main.cpp`) and `test_client` (`test_client/main.cpp`)
+Tier 4 spawns the actual compiled `server` (`server/main.cpp`) and `server_test_client` (`server_test_client/main.cpp`)
 executables as independent OS processes to verify CLI parsing, OS socket/PTY I/O, process termination
 (`SIGKILL`), and cross-process protocol handshakes end-to-end.
 
@@ -155,8 +155,8 @@ digraph twoprocess_topologies {
         fontcolor="#1d4ed8";
 
         srv_tcp [label="server process\n--mock-mixer --tcp 0\n(stays alive across client restarts)", fillcolor="#dbeafe", color="#2563eb", URL="\ref server/main.cpp"];
-        sock [label="OS Loopback TCP\n127.0.0.1:<ephemeral>", shape=ellipse, fillcolor="#e2e8f0", color="#64748b", URL="\ref vso::transport::TcpServerTransport"];
-        cli_tcp [label="test_client --headless\n(Run 1 -> SIGKILL -> Run 2)\nstdin cmds / stdout EVENTs", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::test_client::runHeadless()"];
+        sock [label="OS Loopback TCP\n127.0.0.1:<ephemeral>", shape=ellipse, fillcolor="#e2e8f0", color="#64748b", URL="\ref vso::server_transport::TcpServerTransport"];
+        cli_tcp [label="server_test_client --headless\n(Run 1 -> SIGKILL -> Run 2)\nstdin cmds / stdout EVENTs", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::server_test_client::runHeadless()"];
 
         srv_tcp -> sock [dir=both];
         sock -> cli_tcp [dir=both];
@@ -169,8 +169,8 @@ digraph twoprocess_topologies {
         fontcolor="#047857";
 
         srv_pty [label="server process\n--mock-mixer --serial /dev/ttysA", fillcolor="#dbeafe", color="#2563eb", URL="\ref server/main.cpp"];
-        pty_bridge [label="Python PTY Bridge\nos.openpty() A <-> B\n(raw byte pump)", shape=ellipse, fillcolor="#d1fae5", color="#059669", URL="\ref vso::transport::SerialTransport"];
-        cli_pty [label="test_client --headless\n--serial /dev/ttysB", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::test_client::runHeadless()"];
+        pty_bridge [label="Python PTY Bridge\nos.openpty() A <-> B\n(raw byte pump)", shape=ellipse, fillcolor="#d1fae5", color="#059669", URL="\ref vso::server_transport::SerialTransport"];
+        cli_pty [label="server_test_client --headless\n--serial /dev/ttysB", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vso::server_test_client::runHeadless()"];
 
         srv_pty -> pty_bridge [dir=both];
         pty_bridge -> cli_pty [dir=both];
@@ -213,7 +213,7 @@ digraph renode_hil {
         elf -> hw [label="SPI1/DMA2/GPIO/TIM", dir=both];
     }
 
-    panel [label="vso_front_panel (SDL2 GUI)\nor run_e2e.py (Headless 7-Check Suite)\n127.0.0.1:9100", fillcolor="#d1fae5", color="#059669", URL="\ref front_panel/main.cpp"];
+    panel [label="client_front_panel_sim (SDL2 GUI)\nor run_e2e.py (Headless 7-Check Suite)\n127.0.0.1:9100", fillcolor="#d1fae5", color="#059669", URL="\ref client_front_panel_sim/main.cpp"];
 
     srv -> usart [label="COBS + CRC-16\n(TCP UART relay)", dir=both];
     hw -> panel [label="RGB565 + BL + LED ->\n<- Knob detents & SW", dir=both];
@@ -235,17 +235,17 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 
 | Tier | Suite & Source File | Target Library / Binary | Purpose & Key Scenarios Verified |
 | :-: | :--- | :--- | :--- |
-| **1** | **CobsTest** ([`tests/unit/CobsTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CobsTest.cpp)) | `vso_protocol` (`cobs.h`) | Exercises `vso_cobs_encode()` and `vso_cobs_decode()` on empty input, single/consecutive `0x00` bytes, mixed payloads, exact 254-byte and >254-byte non-zero runs, malformed decode rejection, and tight output capacity bounds. |
-| **1** | **Crc16Test** ([`tests/unit/Crc16Test.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/Crc16Test.cpp)) | `vso_protocol` (`crc16.h`) | Exercises `vso_crc16()` and `vso_crc16_update()` against the standard `"123456789"` → `0x29B1` check vector, empty input seed (`VSO_CRC16_INIT`), incremental vs. one-shot equivalence, and single-bit flip detection. |
-| **1** | **FrameTest** ([`tests/unit/FrameTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FrameTest.cpp)) | `vso_protocol` (`frame.h`) | Exercises `vso_frame_encode()`, `vso_frame_decoder_init()`, and `vso_frame_decoder_feed()` on single-byte streaming round-trips, back-to-back frames with idle `VSO_FRAME_DELIMITER` bytes, CRC corruption rejection + next-frame recovery, oversize garbage burst recovery, and short-packet rejection. |
-| **1** | **CodecTest** ([`tests/unit/CodecTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CodecTest.cpp)) | `vso_protocol` (`codec.h`, `vmx_serial_if.h`) | Exercises `vso_uq1_15_from_float()`, `vso_uq1_15_to_float()`, `vso_uq1_15_clamp()`, `vso_copy_name()`, `vso_encode_packet()`, and `vso_decode_packet()` for UTF-8-safe truncation, round-trip encode/decode of every `vso_msg_type_t` (including `VSO_MAX_PEAK_BATCH_ENTRIES`), and strict rejection of invalid versions, trailing bytes, invalid enums, and bad bitmasks. |
+| **1** | **CobsTest** ([`tests/unit/CobsTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CobsTest.cpp)) | `vso_wire_protocol` (`cobs.h`) | Exercises `vso_cobs_encode()` and `vso_cobs_decode()` on empty input, single/consecutive `0x00` bytes, mixed payloads, exact 254-byte and >254-byte non-zero runs, malformed decode rejection, and tight output capacity bounds. |
+| **1** | **Crc16Test** ([`tests/unit/Crc16Test.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/Crc16Test.cpp)) | `vso_wire_protocol` (`crc16.h`) | Exercises `vso_crc16()` and `vso_crc16_update()` against the standard `"123456789"` → `0x29B1` check vector, empty input seed (`VSO_CRC16_INIT`), incremental vs. one-shot equivalence, and single-bit flip detection. |
+| **1** | **FrameTest** ([`tests/unit/FrameTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FrameTest.cpp)) | `vso_wire_protocol` (`frame.h`) | Exercises `vso_frame_encode()`, `vso_frame_decoder_init()`, and `vso_frame_decoder_feed()` on single-byte streaming round-trips, back-to-back frames with idle `VSO_FRAME_DELIMITER` bytes, CRC corruption rejection + next-frame recovery, oversize garbage burst recovery, and short-packet rejection. |
+| **1** | **CodecTest** ([`tests/unit/CodecTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CodecTest.cpp)) | `vso_wire_protocol` (`codec.h`, `vmx_serial_if.h`) | Exercises `vso_uq1_15_from_float()`, `vso_uq1_15_to_float()`, `vso_uq1_15_clamp()`, `vso_copy_name()`, `vso_encode_packet()`, and `vso_decode_packet()` for UTF-8-safe truncation, round-trip encode/decode of every `vso_msg_type_t` (including `VSO_MAX_PEAK_BATCH_ENTRIES`), and strict rejection of invalid versions, trailing bytes, invalid enums, and bad bitmasks. |
 | **1** | **ClientCoreTest** ([`tests/unit/ClientCoreTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientCoreTest.cpp)) | `vso_client_core` (`client_state.h`, `client_proto.h`, `client_app.h`) | Exercises `vso_client_state_apply_message()` default-first ordering and selection cursor persistence, `vso_client_state_tick_peaks()` dwell & decay, `vso_client_proto_request_volume()` 25 Hz coalescing, link timeout reconnect, read-only session guards, Settings actions, and long-press sleep/wake. |
 | **1** | **ClientUiTest** ([`tests/unit/ClientUiTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientUiTest.cpp)) | `vso_client_core` (`gfx.h`, `client_ui.h`) | Exercises `vso_ui_render()` with ping-pong strip buffers (`VSO_UI_STRIP_PIXELS`), verifying bounds safety, distinct 320×240 RGB565 frames across all 5 `vso_app_mode_t` modes, `vso_ui_peak_dirty_mask()` partial-strip culling, and all-black sleep blackout. |
-| **2** | **TransportTest** ([`tests/unit/TransportTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/TransportTest.cpp)) | `vso_transport` (`vso::transport`) | Exercises `vso::transport::InMemoryTransport` bidirectional delivery and 1-byte chunking; `vso::transport::TcpServerTransport` / `vso::transport::TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect; and `vso::transport::SerialTransport` bidirectional streaming over macOS POSIX PTYs. |
+| **2** | **TransportTest** ([`tests/unit/TransportTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/TransportTest.cpp)) | `vso_server_transport` (`vso::server_transport`) | Exercises `vso::server_transport::InMemoryTransport` bidirectional delivery and 1-byte chunking; `vso::server_transport::TcpServerTransport` / `vso::server_transport::TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect; and `vso::server_transport::SerialTransport` bidirectional streaming over macOS POSIX PTYs. |
 | **3** | **ServerSessionTest** ([`tests/unit/ServerSessionTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ServerSessionTest.cpp)) | `vso_server` (`vso::server`) | Exercises `vso::server::VmxBridge` and `vso::server::ServerSession` on `VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO` + snapshot (`vso::server::VmxBridge::buildSnapshot()`) under 1-byte chunking; live deltas; client commands (`vso::server::VmxBridge::executeCommand()`) with `VSO_MSG_ACK`/`VSO_MSG_NACK`; `VSO_MSG_PEAK_BATCH` coalescing; `VSO_MSG_PING`/`VSO_MSG_PONG`, heartbeat timeout, and reboot resync. |
-| **3** | **ClientModelTest** ([`tests/unit/ClientModelTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientModelTest.cpp)) | `vso_test_client` (`vso::test_client`) | Exercises `vso::server::ServerSession` ↔ `vso::test_client::ClientModel` end-to-end mirror synchronization (`vso::test_client::ClientSnapshot`), command round-trips, live peak meter updates, `vso::test_client::ClientModel::rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
-| **4** | **Integration.TwoProcessTcpLifecycle** ([`tests/integration/test_tcp_lifecycle.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_tcp_lifecycle.py)) | `server/main.cpp` + `test_client/main.cpp` | Real OS two-process lifecycle over ephemeral localhost TCP (`vso::transport::TcpServerTransport` ↔ `vso::transport::TcpClientTransport`): handshake, snapshot sync, device/session volume & mute commands, `vso::test_client::ClientModel::rehandshake()`, abrupt client `SIGKILL`, server survival, and clean second client launch (`epoch=2`). |
-| **4** | **Integration.TwoProcessSerialPty** ([`tests/integration/test_serial_pty.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_serial_pty.py)) | `server/main.cpp` + `test_client/main.cpp` | macOS end-to-end `vso::transport::SerialTransport` verification across two bridged POSIX PTYs (`server --serial` ↔ `test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
+| **3** | **ClientModelTest** ([`tests/unit/ClientModelTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientModelTest.cpp)) | `vso_server_test_client` (`vso::server_test_client`) | Exercises `vso::server::ServerSession` ↔ `vso::server_test_client::ClientModel` end-to-end mirror synchronization (`vso::server_test_client::ClientSnapshot`), command round-trips, live peak meter updates, `vso::server_test_client::ClientModel::rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
+| **4** | **Integration.TwoProcessTcpLifecycle** ([`tests/integration/test_tcp_lifecycle.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_tcp_lifecycle.py)) | `server/main.cpp` + `server_test_client/main.cpp` | Real OS two-process lifecycle over ephemeral localhost TCP (`vso::server_transport::TcpServerTransport` ↔ `vso::server_transport::TcpClientTransport`): handshake, snapshot sync, device/session volume & mute commands, `vso::server_test_client::ClientModel::rehandshake()`, abrupt client `SIGKILL`, server survival, and clean second client launch (`epoch=2`). |
+| **4** | **Integration.TwoProcessSerialPty** ([`tests/integration/test_serial_pty.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_serial_pty.py)) | `server/main.cpp` + `server_test_client/main.cpp` | macOS end-to-end `vso::server_transport::SerialTransport` verification across two bridged POSIX PTYs (`server --serial` ↔ `server_test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
 | **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)) | Exact `client.elf` + `server/main.cpp` | 7-check hardware-in-the-loop verification of the real STM32F411CE FreeRTOS binary inside Renode: boot & ST7789VW SPI1+DMA2 flush, `USART1` handshake/snapshot + `PC13` LED, `TIM4` encoder volume & `PB8` mute commands, `TIM1_CH1` PWM dimming, all 5 mode framebuffers, and long-press sleep/wake. |
 
 ---
@@ -258,6 +258,6 @@ automated Doxygen documentation check in [`.github/workflows/docs.yml`](https://
 | CI Job Group | Platforms / Presets | What It Enforces |
 | :--- | :--- | :--- |
 | **Host Build & Test** | Ubuntu (GCC), macOS (AppleClang), Windows (MSVC) × `host-debug` & `host-release` | Zero warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow` / `/W4 /WX`) and all 41 Tier 1–4 unit + two-process integration tests passing. |
-| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across `vso_protocol`, `vso_client_core`, `vso_transport`, `vso::server`, and `vso::test_client`. |
-| **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures `vso_protocol`, `vso_client_core`, FreeRTOS-Kernel `V11.3.3`, and STM32F411CE firmware (`client/main.c` → `client.elf`) cross-compile cleanly with zero regressions. |
+| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across `vso_wire_protocol`, `vso_client_core`, `vso_server_transport`, `vso::server`, and `vso::server_test_client`. |
+| **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures `vso_wire_protocol`, `vso_client_core`, FreeRTOS-Kernel `V11.3.3`, and STM32F411CE firmware (`client/main.c` → `client.elf`) cross-compile cleanly with zero regressions. |
 | **Documentation** | Ubuntu (`doxygen` + `graphviz`) | Strict `WARN_AS_ERROR = FAIL_ON_WARNINGS` HTML build (including clickable Graphviz diagrams for all 5 tiers) and automatic deployment to GitHub Pages. |

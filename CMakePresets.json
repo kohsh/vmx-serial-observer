@@ -13,7 +13,7 @@
       "cacheVariables": {
         "VSO_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
-        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
         "VSO_BUILD_TESTS": "ON"
       }
     },
@@ -24,7 +24,7 @@
       "cacheVariables": {
         "VSO_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Release",
-        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
         "VSO_BUILD_TESTS": "ON"
       }
     },
@@ -35,7 +35,7 @@
       "cacheVariables": {
         "VSO_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
-        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
         "VSO_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
@@ -50,7 +50,7 @@
       "cacheVariables": {
         "VSO_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
-        "VSO_BUILD_TEST_CLIENT": "ON",
+        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
         "VSO_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",

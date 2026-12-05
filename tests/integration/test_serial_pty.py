@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Two-process integration test: server + test_client over linked POSIX PTYs.
+"""Two-process integration test: server + server_test_client over linked POSIX PTYs.
 
 Creates two raw pseudo-terminals bridged in Python (mimicking a null-modem UART
 cable without requiring socat), launches `server --serial <ptyA>` and
-`test_client --serial <ptyB>`, tests command round-trip, terminates the client,
+`server_test_client --serial <ptyB>`, tests command round-trip, terminates the client,
 and relaunches a second client over the same open serial link.
 """
 
