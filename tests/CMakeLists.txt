@@ -22,6 +22,7 @@ set(vso_unit_test_sources
   unit/FakeVmx.h
   unit/ServerSessionTest.cpp
   unit/ClientCoreTest.cpp
+  unit/ClientUiTest.cpp
 )
 
 if (VSO_BUILD_TEST_CLIENT)

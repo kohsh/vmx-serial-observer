@@ -2,9 +2,14 @@ add_library(vso_client_core STATIC
   client_state.c
   client_proto.c
   client_app.c
+  font5x7.c
+  gfx.c
+  client_ui.c
   include/vso/client_core/client_state.h
   include/vso/client_core/client_proto.h
   include/vso/client_core/client_app.h
+  include/vso/client_core/gfx.h
+  include/vso/client_core/client_ui.h
 )
 
 add_library(vso::client_core ALIAS vso_client_core)
