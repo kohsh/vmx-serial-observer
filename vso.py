@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-VMX Serial Observer (vso.py) — All-in-One Bootstrap, Build & Interactive Launcher.
+VMX Serial Observer (vso.py) — All-in-One Bootstrap, Unified Build & Keyboard TUI Workbench.
 
-Single-handedly guides you through:
-  1. Checking & automatically installing platform prerequisites (macOS, Linux, Windows)
-  2. Configuring & building host (C++20) and STM32F411CE firmware (C11/FreeRTOS) presets
-  3. Launching interactive recipes:
-       - Full-ELF STM32F411CE Renode emulator + SDL2 Virtual Front Panel (mock / live / attach)
-       - Headless 7-check Full-ELF Renode E2E verification suite
-       - Paired host `server` + `server_test_client` over TCP or bridged POSIX Serial PTY
-       - Standalone `server` & `server_test_client` (TCP / physical Serial / headless / TUI)
-       - Host CTest suites (Debug, Release, ASan, TSan) & Doxygen HTML documentation
+Features:
+  - Cross-platform prerequisite check & auto-installer (macOS, Linux, Windows)
+  - Unified keyboard-driven TUI Workbench combining Build, Docs, Tests, and Launch recipes
+  - Unavailable launch options clearly grayed out with exact missing build/tool badges
+    (pressing Enter on a grayed-out item offers one-keystroke build-or-install on demand)
+  - Independent Doxygen HTML generation & viewing (zero dependency on C/C++ builds)
+  - TUI multi-select checklists (presets & prereqs) and interactive keyboard forms
+    (CTest filters, paired TCP/Serial PTY configurator, standalone server/client)
+  - Automatic graceful fallback to plain numbered prompts when not attached to a TTY
 
 Zero third-party Python dependencies (pure Python 3.9+ standard library).
 """
@@ -34,7 +34,7 @@ import time
 import urllib.request
 import webbrowser
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -47,26 +47,37 @@ IS_LINUX = sys.platform.startswith("linux")
 IS_WINDOWS = os.name == "nt"
 ARCH = platform.machine().lower()
 
+HOST_PRESETS = ["host-debug", "host-release", "host-asan", "host-tsan"]
+FIRMWARE_PRESETS = ["firmware-debug", "firmware-release"]
+
 
 # ==============================================================================
-# Terminal Styling & Prompt Helpers
+# Terminal Styling, Raw Keyboard Input & TUI Primitives
 # ==============================================================================
 
 class Style:
     enabled: bool = True
+    tui_enabled: bool = True
 
-    RESET  = "\033[0m"
-    BOLD   = "\033[1m"
-    DIM    = "\033[2m"
-    RED    = "\033[31m"
-    GREEN  = "\033[32m"
-    YELLOW = "\033[33m"
-    BLUE   = "\033[34m"
-    PURPLE = "\033[35m"
-    CYAN   = "\033[36m"
+    RESET   = "\033[0m"
+    BOLD    = "\033[1m"
+    DIM     = "\033[2m"
+    REVERSE = "\033[7m"
+    RED     = "\033[31m"
+    GREEN   = "\033[32m"
+    YELLOW  = "\033[33m"
+    BLUE    = "\033[34m"
+    PURPLE  = "\033[35m"
+    CYAN    = "\033[36m"
+    GRAY    = "\033[90m"
+    BG_SEL  = "\033[48;5;24m"
+    BG_DIM  = "\033[48;5;236m"
+    FG_WHT  = "\033[97m"
 
     @classmethod
-    def init(cls, no_color: bool = False) -> None:
+    def init(cls, no_color: bool = False, plain: bool = False) -> None:
+        is_tty = sys.stdin.isatty() and sys.stdout.isatty()
+        cls.tui_enabled = is_tty and not plain
         if no_color or not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
             cls.enabled = False
             return
@@ -88,8 +99,26 @@ class Style:
         return f"{code}{text}{cls.RESET}"
 
 
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
+
+
+def visible_len(text: str) -> int:
+    return len(ANSI_RE.sub("", text))
+
+
+def clip_plain(text: str, max_w: int) -> str:
+    if max_w <= 0:
+        return ""
+    if len(text) <= max_w:
+        return text
+    if max_w <= 1:
+        return text[:max_w]
+    return text[: max_w - 1] + "…"
+
+
 def c_bold(t: str) -> str:   return Style.wrap(Style.BOLD, t)
 def c_dim(t: str) -> str:    return Style.wrap(Style.DIM, t)
+def c_gray(t: str) -> str:   return Style.wrap(Style.GRAY, t)
 def c_red(t: str) -> str:    return Style.wrap(Style.RED + Style.BOLD, t)
 def c_green(t: str) -> str:  return Style.wrap(Style.GREEN + Style.BOLD, t)
 def c_yellow(t: str) -> str: return Style.wrap(Style.YELLOW + Style.BOLD, t)
@@ -97,63 +126,414 @@ def c_cyan(t: str) -> str:   return Style.wrap(Style.CYAN + Style.BOLD, t)
 def c_purple(t: str) -> str: return Style.wrap(Style.PURPLE + Style.BOLD, t)
 
 
-def banner(title: str, subtitle: str = "") -> None:
-    width = 76
-    print()
-    print(c_cyan("=" * width))
-    print(c_bold(f"  {title}"))
-    if subtitle:
-        print(c_dim(f"  {subtitle}"))
-    print(c_cyan("=" * width))
+def term_size() -> tuple[int, int]:
+    sz = shutil.get_terminal_size((100, 32))
+    return max(60, sz.columns), max(18, sz.lines)
 
 
-def section(title: str) -> None:
-    print()
-    print(c_bold(f"--- {title} ---"))
+class TuiScreen:
+    """Context manager for clean alternate-screen rendering with guaranteed restore."""
+
+    def __init__(self) -> None:
+        self._active = False
+
+    def __enter__(self) -> "TuiScreen":
+        if Style.tui_enabled:
+            sys.stdout.write("\033[?1049h\033[?25l\033[2J\033[H")
+            sys.stdout.flush()
+            self._active = True
+        return self
+
+    def clear_home(self) -> None:
+        if self._active:
+            sys.stdout.write("\033[H\033[2J")
+            sys.stdout.flush()
+
+    def render(self, lines: list[str]) -> None:
+        if self._active:
+            buf = ["\033[H"]
+            for line in lines:
+                buf.append(line + "\033[K\r\n")
+            buf.append("\033[J")
+            sys.stdout.write("".join(buf))
+            sys.stdout.flush()
+        else:
+            print("\n".join(lines))
+
+    def __exit__(self, *_: object) -> None:
+        if self._active:
+            sys.stdout.write("\033[?25h\033[?1049l")
+            sys.stdout.flush()
+            self._active = False
 
 
-def prompt_str(question: str, default: str = "") -> str:
-    suffix = f" [{default}]" if default else ""
+def read_key() -> str:
+    """Cross-platform single keypress reader returning canonical key names."""
+    if IS_WINDOWS:
+        import msvcrt
+        ch = msvcrt.getwch()
+        if ch in ("\x00", "\xe0"):
+            code = msvcrt.getwch()
+            return {"H": "UP", "P": "DOWN", "K": "LEFT", "M": "RIGHT", "I": "PGUP", "Q": "PGDN"}.get(code, "")
+        if ch == "\x03":
+            return "CTRL_C"
+        if ch in ("\r", "\n"):
+            return "ENTER"
+        if ch == "\x1b":
+            return "ESC"
+        if ch == "\t":
+            return "TAB"
+        if ch == " ":
+            return "SPACE"
+        return ch
+
+    import select
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
     try:
-        ans = input(f"{c_cyan('?')} {question}{suffix}: ").strip()
-    except (EOFError, KeyboardInterrupt):
+        tty.setraw(fd)
+        b = os.read(fd, 1)
+        if not b:
+            return "ESC"
+        if b == b"\x03":
+            return "CTRL_C"
+        if b in (b"\r", b"\n"):
+            return "ENTER"
+        if b == b"\t":
+            return "TAB"
+        if b == b" ":
+            return "SPACE"
+        if b == b"\x1b":
+            # Peek for ANSI escape sequence (arrows / page up / page down)
+            if select.select([fd], [], [], 0.03)[0]:
+                seq = os.read(fd, 1)
+                if seq == b"[" and select.select([fd], [], [], 0.03)[0]:
+                    code = os.read(fd, 1)
+                    if code == b"A":
+                        return "UP"
+                    if code == b"B":
+                        return "DOWN"
+                    if code == b"C":
+                        return "RIGHT"
+                    if code == b"D":
+                        return "LEFT"
+                    if code in (b"5", b"6") and select.select([fd], [], [], 0.03)[0]:
+                        _ = os.read(fd, 1)  # trailing '~'
+                        return "PGUP" if code == b"5" else "PGDN"
+                return ""
+            return "ESC"
+        return b.decode("utf-8", errors="ignore")
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def pause_after_command() -> None:
+    """Wait for a single key press (or Enter in plain mode) after running a command."""
+    if not sys.stdin.isatty():
+        return
+    if Style.tui_enabled:
         print()
-        return default
-    return ans if ans else default
-
-
-def prompt_yes_no(question: str, default: bool = True, auto_yes: bool = False) -> bool:
-    if auto_yes:
-        print(f"{c_cyan('?')} {question} -> {c_green('yes')} (--yes)")
-        return True
-    hint = "Y/n" if default else "y/N"
-    try:
-        ans = input(f"{c_cyan('?')} {question} [{hint}]: ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
+        sys.stdout.write(c_cyan("  Press any key to return to the workbench..."))
+        sys.stdout.flush()
+        try:
+            read_key()
+        except Exception:
+            pass
         print()
-        return False
-    if not ans:
-        return default
-    return ans in ("y", "yes")
-
-
-def pause_for_enter() -> None:
-    if sys.stdin.isatty():
+    else:
         try:
             input(c_dim("\nPress Enter to return to the menu..."))
         except (EOFError, KeyboardInterrupt):
             print()
 
 
+def tui_confirm(
+    title: str,
+    body_lines: list[str],
+    yes_label: str = "Yes",
+    no_label: str = "Cancel",
+    default_yes: bool = True,
+    auto_yes: bool = False,
+) -> bool:
+    if auto_yes:
+        return True
+    if not Style.tui_enabled:
+        print(f"\n=== {title} ===")
+        for line in body_lines:
+            print(f"  {line}")
+        hint = "Y/n" if default_yes else "y/N"
+        try:
+            ans = input(f"? {yes_label}? [{hint}]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return False
+        if not ans:
+            return default_yes
+        return ans in ("y", "yes")
+
+    selected_yes = default_yes
+    with TuiScreen() as scr:
+        while True:
+            w, _ = term_size()
+            box_w = min(w - 4, 76)
+            yes_btn = (
+                Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, f"  {yes_label}  ")
+                if selected_yes
+                else Style.wrap(Style.DIM, f"[ {yes_label} ]")
+            )
+            no_btn = (
+                Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, f"  {no_label}  ")
+                if not selected_yes
+                else Style.wrap(Style.DIM, f"[ {no_label} ]")
+            )
+            lines = [
+                "",
+                "  " + c_cyan("=" * box_w),
+                "  " + c_bold(f"  {title}"),
+                "  " + c_cyan("=" * box_w),
+                "",
+            ]
+            for bl in body_lines:
+                lines.append("    " + clip_plain(bl, box_w - 4))
+            lines += [
+                "",
+                f"    {yes_btn}      {no_btn}",
+                "",
+                "  " + c_dim("  ←/→ or Tab: switch  |  Enter: confirm  |  y/n  |  Esc: cancel"),
+            ]
+            scr.render(lines)
+            k = read_key()
+            if k in ("LEFT", "RIGHT", "TAB", "h", "l"):
+                selected_yes = not selected_yes
+            elif k in ("y", "Y"):
+                return True
+            elif k in ("n", "N", "ESC", "CTRL_C", "q"):
+                return False
+            elif k == "ENTER":
+                return selected_yes
+
+
+@dataclass
+class CheckItem:
+    key: str
+    label: str
+    detail: str
+    checked: bool = False
+    disabled: bool = False
+    status_badge: str = ""
+
+
+def tui_multiselect(
+    title: str,
+    subtitle: str,
+    items: list[CheckItem],
+    confirm_label: str = "Run Selected",
+) -> Optional[list[str]]:
+    """Interactive checkbox checklist with arrow keys, Space toggle, 'a' toggle all, Enter confirm."""
+    if not Style.tui_enabled:
+        print(f"\n=== {title} ===")
+        print(f"  {subtitle}")
+        for idx, it in enumerate(items, 1):
+            mark = "x" if it.checked else " "
+            tag = f" {it.status_badge}" if it.status_badge else ""
+            print(f"  [{idx}] [{mark}] {it.label}{tag} — {it.detail}")
+        try:
+            raw = input("Enter numbers to select (comma-separated), Enter for defaults, or 'c' to cancel: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return None
+        if raw.lower() in ("c", "q"):
+            return None
+        if not raw:
+            return [it.key for it in items if it.checked and not it.disabled]
+        chosen: list[str] = []
+        for tok in raw.split(","):
+            if tok.strip().isdigit():
+                i = int(tok.strip()) - 1
+                if 0 <= i < len(items) and not items[i].disabled:
+                    chosen.append(items[i].key)
+        return chosen
+
+    cur = 0
+    for i, it in enumerate(items):
+        if not it.disabled:
+            cur = i
+            break
+
+    with TuiScreen() as scr:
+        while True:
+            w, h = term_size()
+            box_w = min(w - 2, 96)
+            selected_count = sum(1 for it in items if it.checked and not it.disabled)
+            lines = [
+                " " + c_cyan("=" * box_w),
+                "  " + c_bold(title),
+                "  " + c_dim(clip_plain(subtitle, box_w - 2)),
+                " " + c_cyan("=" * box_w),
+                "",
+            ]
+            for idx, it in enumerate(items):
+                is_cur = idx == cur
+                box = "[x]" if it.checked else "[ ]"
+                badge = f" {it.status_badge}" if it.status_badge else ""
+                left = f"  {box} {it.label}{badge}"
+                max_detail = max(12, box_w - len(left) - 5)
+                det = clip_plain(it.detail, max_detail)
+                plain_row = f"{left}  {det}"
+                padded = plain_row + " " * max(0, box_w - len(plain_row))
+
+                if it.disabled:
+                    row = Style.wrap(Style.BG_DIM + Style.GRAY, padded) if is_cur else c_gray(plain_row)
+                elif is_cur:
+                    row = Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, padded)
+                else:
+                    box_col = c_green(box) if it.checked else c_dim(box)
+                    row = f"  {box_col} {c_bold(it.label)}{c_dim(badge)}  {c_dim(det)}"
+                lines.append(" " + row)
+
+            lines += [
+                "",
+                " " + c_cyan("-" * box_w),
+                f"  Selected: {c_green(str(selected_count))} item(s)   "
+                + c_dim(f"↑/↓: move  |  Space: toggle  |  a: toggle all  |  Enter: {confirm_label}  |  Esc: back"),
+            ]
+            scr.render(lines[:h])
+
+            k = read_key()
+            if k in ("UP", "k"):
+                cur = (cur - 1) % len(items)
+            elif k in ("DOWN", "j"):
+                cur = (cur + 1) % len(items)
+            elif k == "SPACE":
+                if not items[cur].disabled:
+                    items[cur].checked = not items[cur].checked
+            elif k in ("a", "A"):
+                enabled_items = [it for it in items if not it.disabled]
+                all_on = all(it.checked for it in enabled_items)
+                for it in enabled_items:
+                    it.checked = not all_on
+            elif k == "ENTER":
+                return [it.key for it in items if it.checked and not it.disabled]
+            elif k in ("ESC", "q", "CTRL_C"):
+                return None
+
+
+@dataclass
+class FormField:
+    key: str
+    label: str
+    value: str
+    choices: list[str] = field(default_factory=list)  # non-empty => cycle with Left/Right/Space; empty => text edit
+    help_text: str = ""
+
+
+def tui_form(
+    title: str,
+    subtitle: str,
+    fields: list[FormField],
+    submit_label: str = "Launch",
+) -> Optional[dict[str, str]]:
+    """Interactive keyboard form with toggleable choice pills, inline text edit, and Launch button."""
+    if not Style.tui_enabled:
+        print(f"\n=== {title} ===")
+        result: dict[str, str] = {}
+        for f in fields:
+            hint = f" ({'/'.join(f.choices)})" if f.choices else ""
+            try:
+                ans = input(f"? {f.label}{hint} [{f.value}]: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                return None
+            result[f.key] = ans if ans else f.value
+        return result
+
+    cur = 0
+    submit_idx = len(fields)
+
+    with TuiScreen() as scr:
+        while True:
+            w, h = term_size()
+            box_w = min(w - 2, 92)
+            lines = [
+                " " + c_cyan("=" * box_w),
+                "  " + c_bold(title),
+                "  " + c_dim(clip_plain(subtitle, box_w - 2)),
+                " " + c_cyan("=" * box_w),
+                "",
+            ]
+            for idx, f in enumerate(fields):
+                is_cur = idx == cur
+                if f.choices:
+                    val_disp = f"< {f.value} >"
+                else:
+                    val_disp = f"[ {f.value or '(empty)'} ]  (Enter to edit)"
+                plain_row = f"  {f.label:<30} {val_disp}"
+                padded = plain_row + " " * max(0, box_w - len(plain_row))
+                if is_cur:
+                    lines.append(" " + Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, padded))
+                else:
+                    lines.append(f"   {f.label:<30} {c_cyan(val_disp) if f.choices else c_bold(val_disp)}")
+
+            lines.append("")
+            submit_txt = f"  ▶ {submit_label}  "
+            if cur == submit_idx:
+                lines.append("   " + Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, submit_txt))
+            else:
+                lines.append("   " + c_green(f"[ ▶ {submit_label} ]"))
+
+            active_help = fields[cur].help_text if cur < len(fields) else f"Press Enter to {submit_label.lower()} with the settings above."
+            lines += [
+                "",
+                " " + c_cyan("-" * box_w),
+                "  " + c_dim(clip_plain(active_help, box_w - 2)),
+                "  " + c_dim("↑/↓: field  |  ←/→/Space: toggle option  |  Enter: edit / launch  |  Esc: back"),
+            ]
+            scr.render(lines[:h])
+
+            k = read_key()
+            if k in ("UP", "k"):
+                cur = (cur - 1) % (len(fields) + 1)
+            elif k in ("DOWN", "j", "TAB"):
+                cur = (cur + 1) % (len(fields) + 1)
+            elif k in ("LEFT", "RIGHT", "SPACE", "h", "l") and cur < len(fields) and fields[cur].choices:
+                ch = fields[cur].choices
+                pos = ch.index(fields[cur].value) if fields[cur].value in ch else 0
+                delta = -1 if k in ("LEFT", "h") else 1
+                fields[cur].value = ch[(pos + delta) % len(ch)]
+            elif k == "ENTER":
+                if cur == submit_idx:
+                    return {f.key: f.value for f in fields}
+                f = fields[cur]
+                if f.choices:
+                    pos = f.choices.index(f.value) if f.value in f.choices else 0
+                    f.value = f.choices[(pos + 1) % len(f.choices)]
+                else:
+                    # Temporarily reveal cursor on bottom line for clean native line editing
+                    sys.stdout.write("\033[?25h\r\n")
+                    sys.stdout.flush()
+                    try:
+                        new_val = input(f"  Edit {f.label} [{f.value}] (type '-' to clear): ").strip()
+                        if new_val == "-":
+                            f.value = ""
+                        elif new_val:
+                            f.value = new_val
+                    except (EOFError, KeyboardInterrupt):
+                        pass
+                    sys.stdout.write("\033[?25l")
+                    sys.stdout.flush()
+            elif k in ("ESC", "q", "CTRL_C"):
+                return None
+
+
 # ==============================================================================
-# Environment & Tool Discovery
+# Environment & Prerequisite Discovery
 # ==============================================================================
 
 @dataclass
 class PrereqStatus:
     key: str
     name: str
-    category: str       # "core", "firmware", "emulation", "optional"
+    category: str  # "core", "firmware", "emulation", "optional"
     found: bool
     path: str = ""
     version: str = ""
@@ -195,11 +575,9 @@ def find_brew_prefix() -> Optional[str]:
 
 
 def find_arm_toolchain() -> tuple[Optional[str], Optional[str]]:
-    """Returns (arm_none_eabi_gcc_path, stm32_toolchain_root_for_cmake)."""
     gcc = shutil.which("arm-none-eabi-gcc")
     if gcc:
         p = Path(gcc).resolve()
-        # Usually <root>/bin/arm-none-eabi-gcc
         root = str(p.parent.parent) if p.parent.name == "bin" else None
         return str(p), root
 
@@ -228,7 +606,6 @@ def find_arm_toolchain() -> tuple[Optional[str], Optional[str]]:
             p = Path(matches[0])
             root = str(p.parent.parent) if p.parent.name == "bin" else None
             return str(p), root
-
     return None, None
 
 
@@ -245,9 +622,7 @@ def find_renode() -> Optional[str]:
             "/Applications/Renode.app/Contents/MacOS/renode",
         ]
     elif IS_WINDOWS:
-        candidates += [
-            r"C:\Program Files\Renode\bin\Renode.exe",
-        ]
+        candidates += [r"C:\Program Files\Renode\bin\Renode.exe"]
     for c in candidates:
         if c and Path(c).is_file():
             return c
@@ -286,9 +661,7 @@ def find_cxx_compiler() -> tuple[Optional[str], str]:
         if vswhere.exists():
             try:
                 out = subprocess.check_output(
-                    [str(vswhere), "-latest", "-property", "displayName"],
-                    text=True,
-                    timeout=5,
+                    [str(vswhere), "-latest", "-property", "displayName"], text=True, timeout=5
                 ).strip()
                 if out:
                     return str(vswhere), out
@@ -309,14 +682,12 @@ def detect_linux_pkg_manager() -> Optional[str]:
 def check_all_prereqs() -> list[PrereqStatus]:
     results: list[PrereqStatus] = []
 
-    # 1. Git
     git_p = shutil.which("git")
     results.append(PrereqStatus(
         "git", "Git", "core", bool(git_p),
         path=git_p or "", version=cmd_version([git_p, "--version"]) if git_p else "",
     ))
 
-    # 2. CMake (>= 3.21)
     cmake_p = shutil.which("cmake")
     cmake_ver = cmd_version([cmake_p, "--version"]) if cmake_p else ""
     cmake_ok = bool(cmake_p)
@@ -331,14 +702,12 @@ def check_all_prereqs() -> list[PrereqStatus]:
         path=cmake_p or "", version=cmake_ver, note=cmake_note,
     ))
 
-    # 3. C++20 Compiler
     cxx_p, cxx_ver = find_cxx_compiler()
     results.append(PrereqStatus(
         "cxx", "C++20 Compiler", "core", bool(cxx_p),
         path=cxx_p or "", version=cxx_ver,
     ))
 
-    # 4. Arm GNU Toolchain
     arm_gcc, arm_root = find_arm_toolchain()
     results.append(PrereqStatus(
         "arm_gcc", "Arm GNU Toolchain (arm-none-eabi-gcc)", "firmware", bool(arm_gcc),
@@ -347,23 +716,20 @@ def check_all_prereqs() -> list[PrereqStatus]:
         note=f"STM32_TOOLCHAIN_PATH={arm_root}" if (arm_root and not shutil.which("arm-none-eabi-gcc")) else "",
     ))
 
-    # 5. Renode
     renode_p = find_renode()
     results.append(PrereqStatus(
-        "renode", f"Renode (v{RENODE_VERSION} full-ELF STM32 emu)", "emulation", bool(renode_p),
+        "renode", f"Renode (v{RENODE_VERSION} STM32 emulator)", "emulation", bool(renode_p),
         path=renode_p or "",
         version=cmd_version([renode_p, "--version"]) if renode_p else "",
     ))
 
-    # 6. SDL2
     sdl_ok, sdl_info = find_sdl2()
     results.append(PrereqStatus(
         "sdl2", "SDL2 (virtual front-panel GUI)", "emulation", sdl_ok,
         path=sdl_info,
-        note="" if sdl_ok else "GUI skipped without SDL2 (headless E2E & unit tests still run)",
+        note="" if sdl_ok else "Optional (headless E2E & unit tests run without SDL2)",
     ))
 
-    # 7. Doxygen & Graphviz (optional)
     dox_p = shutil.which("doxygen")
     if not dox_p and IS_MACOS and Path("/opt/homebrew/bin/doxygen").exists():
         dox_p = "/opt/homebrew/bin/doxygen"
@@ -376,7 +742,6 @@ def check_all_prereqs() -> list[PrereqStatus]:
         version=(f"doxygen {cmd_version([dox_p, '--version'])}" if dox_p else "missing doxygen")
                 + (", graphviz OK" if dot_p else ", missing dot"),
     ))
-
     return results
 
 
@@ -398,7 +763,6 @@ def print_prereq_table(statuses: list[PrereqStatus]) -> None:
 
 
 def build_child_env() -> dict[str, str]:
-    """Ensure local portable Renode, Homebrew, and Arm toolchain are visible to child tools."""
     env = os.environ.copy()
     extra_paths: list[str] = []
     if RENODE_PORTABLE_DIR.exists():
@@ -412,15 +776,19 @@ def build_child_env() -> dict[str, str]:
     arm_gcc, _ = find_arm_toolchain()
     if arm_gcc:
         extra_paths.append(str(Path(arm_gcc).parent))
-
     if extra_paths:
         sep = os.pathsep
         env["PATH"] = sep.join(extra_paths) + sep + env.get("PATH", "")
     return env
 
 
+def run_cmd_live(cmd: list[str], cwd: Path = REPO_ROOT, env: Optional[dict[str, str]] = None) -> int:
+    print(c_dim(f"  $ {' '.join(cmd)}"))
+    return subprocess.run(cmd, cwd=cwd, env=env).returncode
+
+
 # ==============================================================================
-# Step 1: Platform-Specific Prerequisite Installer
+# Platform Prerequisite Installer
 # ==============================================================================
 
 def download_file(url: str, dst: Path, label: str) -> None:
@@ -431,9 +799,7 @@ def download_file(url: str, dst: Path, label: str) -> None:
         if total_size > 0:
             done = min(blocks * block_size, total_size)
             pct = int(done * 100 / total_size)
-            mb_done = done / (1024 * 1024)
-            mb_tot = total_size / (1024 * 1024)
-            sys.stdout.write(f"\r  Progress: {pct:3d}% ({mb_done:.1f} / {mb_tot:.1f} MB)")
+            sys.stdout.write(f"\r  Progress: {pct:3d}% ({done / (1024*1024):.1f} / {total_size / (1024*1024):.1f} MB)")
             sys.stdout.flush()
 
     urllib.request.urlretrieve(url, dst, reporthook=reporthook)
@@ -441,7 +807,6 @@ def download_file(url: str, dst: Path, label: str) -> None:
 
 
 def install_renode_portable() -> bool:
-    """Pull self-contained Renode portable release into .renode-portable/ (Linux/Windows) or brew/DMG (macOS)."""
     if IS_LINUX:
         asset = (
             f"renode-{RENODE_VERSION}.linux-arm64-portable.tar.gz"
@@ -457,9 +822,7 @@ def install_renode_portable() -> bool:
             RENODE_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
             print(f"  Extracting into {RENODE_PORTABLE_DIR}...")
             with tarfile.open(archive, "r:gz") as tf:
-                members = tf.getmembers()
-                # Strip top-level folder so .renode-portable/renode is deterministic
-                for m in members:
+                for m in tf.getmembers():
                     parts = Path(m.name).parts
                     if len(parts) <= 1:
                         continue
@@ -484,7 +847,6 @@ def install_renode_portable() -> bool:
             print(f"  Extracting into {RENODE_PORTABLE_DIR}...")
             with zipfile.ZipFile(archive, "r") as zf:
                 zf.extractall(RENODE_PORTABLE_DIR)
-            # Flatten single top-level directory if present
             children = list(RENODE_PORTABLE_DIR.iterdir())
             if len(children) == 1 and children[0].is_dir():
                 nested = children[0]
@@ -523,51 +885,21 @@ def install_renode_portable() -> bool:
     return False
 
 
-def run_cmd_live(cmd: list[str], cwd: Path = REPO_ROOT, env: Optional[dict[str, str]] = None) -> int:
-    print(c_dim(f"  $ {' '.join(cmd)}"))
-    return subprocess.run(cmd, cwd=cwd, env=env).returncode
-
-
-def install_missing_prereqs(statuses: list[PrereqStatus], auto_yes: bool = False) -> list[PrereqStatus]:
-    missing_req = [s for s in statuses if not s.found and s.category != "optional"]
-    missing_opt = [s for s in statuses if not s.found and s.category == "optional"]
-
-    if not missing_req and not missing_opt:
-        print(c_green("\n  All prerequisites (core, firmware, emulation, docs) are ready!"))
-        return statuses
-
-    to_install: list[PrereqStatus] = list(missing_req)
-    if missing_opt:
-        opt_names = ", ".join(s.name for s in missing_opt)
-        if prompt_yes_no(f"Also install optional tools ({opt_names})?", default=False, auto_yes=auto_yes):
-            to_install.extend(missing_opt)
-
-    if not to_install:
-        return statuses
-
-    keys = {s.key for s in to_install}
-    print("\n  Missing items selected for installation:")
-    for s in to_install:
-        print(f"    - {s.name}")
-
-    if not prompt_yes_no("Proceed with platform-specific installation?", default=True, auto_yes=auto_yes):
-        print(c_yellow("  Skipping prerequisite installation."))
-        return statuses
+def install_prereq_keys(keys: set[str]) -> None:
+    if not keys:
+        return
+    print(c_bold(f"\nInstalling prerequisites for {platform.system()} ({ARCH}): {', '.join(sorted(keys))}"))
 
     if IS_MACOS:
         if "cxx" in keys:
-            print(c_yellow("  Triggering Xcode Command Line Tools installer (follow the macOS dialog)..."))
+            print(c_yellow("  Triggering Xcode Command Line Tools installer..."))
             run_cmd_live(["xcode-select", "--install"])
         brew = shutil.which("brew")
         if not brew:
             print(c_yellow("  Homebrew not found. Installing Homebrew..."))
-            run_cmd_live([
-                "/bin/bash", "-c",
-                "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)",
-            ])
+            run_cmd_live(["/bin/bash", "-c", "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"])
             prefix = find_brew_prefix()
             brew = str(Path(prefix) / "bin" / "brew") if prefix else shutil.which("brew")
-
         if brew:
             formulae: list[str] = []
             casks: list[str] = []
@@ -618,7 +950,6 @@ def install_missing_prereqs(statuses: list[PrereqStatus], auto_yes: bool = False
                 run_cmd_live(["sudo", "pacman", "-S", "--needed", "--noconfirm", *pkgs])
         else:
             print(c_yellow("  Unrecognized Linux package manager; install system packages manually."))
-
         if "renode" in keys:
             install_renode_portable()
 
@@ -644,32 +975,55 @@ def install_missing_prereqs(statuses: list[PrereqStatus], auto_yes: bool = False
                 if k in keys:
                     run_cmd_live([choco, "install", "-y", pkg])
         else:
-            print(c_yellow("  Neither winget nor choco found; please install CMake / Arm GNU Toolchain manually."))
-
+            print(c_yellow("  Neither winget nor choco found; install CMake / Arm GNU Toolchain manually."))
         if "sdl2" in keys:
-            print(c_yellow("  Tip (Windows SDL2): install via `vcpkg install sdl2` and pass -DCMAKE_TOOLCHAIN_FILE=... (optional for GUI)."))
+            print(c_yellow("  Tip (Windows SDL2): install via `vcpkg install sdl2` (optional for GUI)."))
         if "renode" in keys:
             install_renode_portable()
 
-    print("\n  Re-checking prerequisites after install...")
-    refreshed = check_all_prereqs()
-    print_prereq_table(refreshed)
-    return refreshed
+
+def interactive_prereq_manager(statuses: list[PrereqStatus], auto_yes: bool = False) -> list[PrereqStatus]:
+    if auto_yes:
+        missing = {s.key for s in statuses if not s.found and s.category != "optional"}
+        if missing:
+            install_prereq_keys(missing)
+            return check_all_prereqs()
+        return statuses
+
+    items: list[CheckItem] = []
+    for s in statuses:
+        badge = "[OK]" if s.found else ("[OPT]" if s.category == "optional" else "[MISSING]")
+        det = s.version or s.path or s.note or "not installed"
+        items.append(CheckItem(
+            key=s.key,
+            label=s.name,
+            detail=det,
+            checked=(not s.found and s.category != "optional"),
+            disabled=s.found,
+            status_badge=badge,
+        ))
+
+    selected = tui_multiselect(
+        "Prerequisites & Platform Auto-Installer",
+        f"Platform: {platform.system()} ({ARCH}) — already-installed tools are locked [OK]. Toggle missing items with Space.",
+        items,
+        confirm_label="Install Selected",
+    )
+    if selected:
+        install_prereq_keys(set(selected))
+        pause_after_command()
+        return check_all_prereqs()
+    return statuses
 
 
 # ==============================================================================
-# Step 2: CMake Multi-Preset Build Orchestrator
+# CMake Build Engine & Live Artifact State
 # ==============================================================================
-
-HOST_PRESETS = ["host-debug", "host-release", "host-asan", "host-tsan"]
-FIRMWARE_PRESETS = ["firmware-debug", "firmware-release"]
-
 
 def find_built_binary(preset: str, rel_dir: str, name: str) -> Optional[Path]:
     base = REPO_ROOT / "build" / preset / rel_dir
     exe_names = [f"{name}.exe", name] if IS_WINDOWS else [name]
-    search_dirs = [base, base / "Debug", base / "Release", base / "RelWithDebInfo"]
-    for d in search_dirs:
+    for d in (base, base / "Debug", base / "Release", base / "RelWithDebInfo"):
         for en in exe_names:
             cand = d / en
             if cand.is_file():
@@ -677,8 +1031,54 @@ def find_built_binary(preset: str, rel_dir: str, name: str) -> Optional[Path]:
     return None
 
 
+@dataclass
+class WorkspaceState:
+    host_preset: str
+    fw_preset: str
+    prereqs: dict[str, PrereqStatus]
+    server_bin: Optional[Path]
+    test_client_bin: Optional[Path]
+    unit_tests_bin: Optional[Path]
+    front_panel_bin: Optional[Path]
+    client_elf: Optional[Path]
+    ctest_ready: bool
+    docs_html: Optional[Path]
+
+    @property
+    def has_cmake(self) -> bool:    return self.prereqs["cmake"].found
+    @property
+    def has_cxx(self) -> bool:      return self.prereqs["cxx"].found
+    @property
+    def has_arm(self) -> bool:      return self.prereqs["arm_gcc"].found
+    @property
+    def has_renode(self) -> bool:   return self.prereqs["renode"].found
+    @property
+    def has_sdl2(self) -> bool:     return self.prereqs["sdl2"].found
+    @property
+    def has_docs_tools(self) -> bool: return self.prereqs["docs"].found
+
+
+def inspect_workspace(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> WorkspaceState:
+    pmap = {s.key: s for s in statuses}
+    docs_idx = REPO_ROOT / "build/docs/html/index.html"
+    unit_bin = find_built_binary(host_preset, "tests", "vso_unit_tests")
+    ctest_file = REPO_ROOT / "build" / host_preset / "CTestTestfile.cmake"
+    return WorkspaceState(
+        host_preset=host_preset,
+        fw_preset=fw_preset,
+        prereqs=pmap,
+        server_bin=find_built_binary(host_preset, "src/server", "server"),
+        test_client_bin=find_built_binary(host_preset, "src/server_test_client", "server_test_client"),
+        unit_tests_bin=unit_bin,
+        front_panel_bin=find_built_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim"),
+        client_elf=find_built_binary(fw_preset, "src/client", "client.elf"),
+        ctest_ready=bool(unit_bin and ctest_file.is_file()),
+        docs_html=docs_idx if docs_idx.is_file() else None,
+    )
+
+
 def configure_and_build_preset(preset: str) -> bool:
-    section(f"Building CMake Preset: {preset}")
+    print(f"\n{c_cyan('--- Building CMake Preset: ' + preset + ' ---')}")
     env = build_child_env()
     cfg_cmd = ["cmake", "--preset", preset]
 
@@ -696,31 +1096,12 @@ def configure_and_build_preset(preset: str) -> bool:
         print(c_red(f"  Configure failed for {preset}"))
         return False
 
-    bld_cmd = ["cmake", "--build", "--preset", preset, "--parallel"]
-    if run_cmd_live(bld_cmd, env=env) != 0:
+    if run_cmd_live(["cmake", "--build", "--preset", preset, "--parallel"], env=env) != 0:
         print(c_red(f"  Build failed for {preset}"))
         return False
 
     print(c_green(f"  Successfully built {preset}!"))
     return True
-
-
-def print_artifact_summary(host_preset: str, fw_preset: str) -> None:
-    section(f"Built Artifacts Summary ({host_preset} / {fw_preset})")
-    artifacts = [
-        ("Host Server",              find_built_binary(host_preset, "src/server", "server")),
-        ("Server Test Client",       find_built_binary(host_preset, "src/server_test_client", "server_test_client")),
-        ("Unit Test Runner",         find_built_binary(host_preset, "tests", "vso_unit_tests")),
-        ("Virtual Front-Panel GUI",  find_built_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim")),
-        ("STM32F411CE Firmware ELF", find_built_binary(fw_preset,   "src/client", "client.elf")),
-    ]
-    for label, path in artifacts:
-        if path and path.exists():
-            kb = path.stat().st_size / 1024.0
-            rel = path.relative_to(REPO_ROOT)
-            print(f"  {c_green('[READY]')} {label:<26} {rel}  ({kb:.1f} KB)")
-        else:
-            print(f"  {c_dim('[  -  ]')} {label:<26} {c_dim('not built')}")
 
 
 def resolve_build_bundle(bundle: str) -> list[str]:
@@ -740,57 +1121,51 @@ def resolve_build_bundle(bundle: str) -> list[str]:
     return [p.strip() for p in bundle.split(",") if p.strip()]
 
 
-def interactive_build_wizard(statuses: list[PrereqStatus]) -> tuple[str, str]:
-    banner("Step 2/3 — Build Project (Host & STM32F411CE Firmware)", "Select which CMake presets to configure and compile.")
-    has_arm = any(s.key == "arm_gcc" and s.found for s in statuses)
-
-    print("  [1] Standard Full Stack (Recommended) : host-debug + firmware-debug")
-    print("  [2] Debug + Release (Host & Firmware) : host-debug, host-release, firmware-debug, firmware-release")
+def interactive_build_checklist(ws: WorkspaceState) -> bool:
+    preset_meta = [
+        ("host-debug",       "Host Debug (server, server_test_client, vso_unit_tests, SDL2 GUI)",     bool(find_built_binary("host-debug", "src/server", "server")),       ws.has_cmake and ws.has_cxx),
+        ("firmware-debug",   "STM32F411CE Debug ELF (FreeRTOS + vso_client_core -> client.elf)",      bool(find_built_binary("firmware-debug", "src/client", "client.elf")), ws.has_cmake and ws.has_arm),
+        ("host-release",     "Host Release (-O3 optimized server, test client, unit tests)",          bool(find_built_binary("host-release", "src/server", "server")),     ws.has_cmake and ws.has_cxx),
+        ("firmware-release", "STM32F411CE Release ELF (-Os size-optimized client.elf)",               bool(find_built_binary("firmware-release", "src/client", "client.elf")), ws.has_cmake and ws.has_arm),
+    ]
     if not IS_WINDOWS:
-        print("  [3] Everything (+ ASan & TSan)        : all 4 host presets + both firmware presets")
-    print("  [4] Host Only                         : host-debug")
-    print("  [5] Firmware Only (STM32F411CE)       : firmware-debug")
-    print("  [6] Custom preset list")
-    print("  [0] Skip build (use existing artifacts in build/)")
-    if not has_arm:
-        print(c_yellow("\n  Note: arm-none-eabi-gcc is not installed; firmware presets will fail unless installed."))
+        preset_meta += [
+            ("host-asan", "Host ASan + UBSan (memory & undefined-behavior sanitizer build)", bool(find_built_binary("host-asan", "tests", "vso_unit_tests")), ws.has_cmake and ws.has_cxx),
+            ("host-tsan", "Host TSan (thread/data-race sanitizer build)",                    bool(find_built_binary("host-tsan", "tests", "vso_unit_tests")), ws.has_cmake and ws.has_cxx),
+        ]
 
-    default_choice = "1" if has_arm else "4"
-    choice = prompt_str("Choose build option", default_choice)
+    items: list[CheckItem] = []
+    for preset, desc, built, can_build in preset_meta:
+        badge = "[built]" if built else ("[no toolchain]" if not can_build else "[not built]")
+        default_chk = (preset in (ws.host_preset, ws.fw_preset)) and can_build
+        items.append(CheckItem(
+            key=preset,
+            label=preset,
+            detail=desc,
+            checked=default_chk,
+            disabled=not can_build,
+            status_badge=badge,
+        ))
 
-    presets: list[str] = []
-    if choice == "0":
-        return "host-debug", "firmware-debug"
-    elif choice == "1":
-        presets = resolve_build_bundle("standard")
-    elif choice == "2":
-        presets = resolve_build_bundle("all")
-    elif choice == "3" and not IS_WINDOWS:
-        presets = resolve_build_bundle("everything")
-    elif choice == "4":
-        presets = resolve_build_bundle("host")
-    elif choice == "5":
-        presets = resolve_build_bundle("firmware")
-    elif choice == "6":
-        avail = ", ".join(HOST_PRESETS + FIRMWARE_PRESETS)
-        raw = prompt_str(f"Enter comma-separated presets ({avail})", "host-debug,firmware-debug")
-        presets = resolve_build_bundle(raw)
-    else:
-        presets = resolve_build_bundle("standard")
+    selected = tui_multiselect(
+        "Build CMake Presets",
+        "Toggle presets with Space, press Enter to configure & compile selected presets.",
+        items,
+        confirm_label="Build Selected",
+    )
+    if not selected:
+        return False
 
-    ok_presets: list[str] = []
-    for p in presets:
-        if configure_and_build_preset(p):
-            ok_presets.append(p)
-
-    host_p = next((p for p in ok_presets if p.startswith("host-")), "host-debug")
-    fw_p = next((p for p in ok_presets if p.startswith("firmware-")), "firmware-debug")
-    print_artifact_summary(host_p, fw_p)
-    return host_p, fw_p
+    all_ok = True
+    for p in selected:
+        if not configure_and_build_preset(p):
+            all_ok = False
+    pause_after_command()
+    return all_ok
 
 
 # ==============================================================================
-# Step 3: Launcher Recipes & Helpers (TCP, Serial PTY, Renode, CTest, Docs)
+# Runtime Helpers (TCP, Serial Port Discovery, Pure-Python POSIX PTY Bridge)
 # ==============================================================================
 
 def find_free_tcp_port() -> int:
@@ -811,18 +1186,17 @@ def wait_tcp(host: str, port: int, timeout_s: float = 10.0) -> bool:
 
 
 def list_serial_ports() -> list[str]:
-    ports: list[str] = []
     if IS_MACOS:
-        ports = sorted(glob.glob("/dev/cu.usb*") + glob.glob("/dev/cu.SLAB*") + glob.glob("/dev/cu.wch*"))
-    elif IS_LINUX:
-        ports = sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
-    elif IS_WINDOWS:
-        ports = [f"COM{i}" for i in range(1, 13)]
-    return ports
+        return sorted(glob.glob("/dev/cu.usb*") + glob.glob("/dev/cu.SLAB*") + glob.glob("/dev/cu.wch*"))
+    if IS_LINUX:
+        return sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
+    if IS_WINDOWS:
+        return [f"COM{i}" for i in range(1, 13)]
+    return []
 
 
 class PosixPtyBridge:
-    """Pure-Python bidirectional POSIX PTY pair (no external `socat` required!)."""
+    """Pure-Python bidirectional POSIX PTY pair (no external `socat` required)."""
 
     def __init__(self) -> None:
         if IS_WINDOWS:
@@ -874,37 +1248,24 @@ class PosixPtyBridge:
                 pass
 
 
-def require_binary(preset: str, rel_dir: str, name: str, auto_build: bool = True) -> Optional[Path]:
-    p = find_built_binary(preset, rel_dir, name)
-    if p is not None:
-        return p
-    print(c_yellow(f"  Binary `{name}` not found in preset `{preset}`."))
-    if auto_build and prompt_yes_no(f"Build `{preset}` now?", default=True):
-        if configure_and_build_preset(preset):
-            return find_built_binary(preset, rel_dir, name)
-    return None
+# ==============================================================================
+# Recipes
+# ==============================================================================
 
-
-def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str) -> int:
-    """mode: 'mock', 'live', or 'attach'."""
-    if not find_renode():
-        print(c_red("  Renode is not installed. Run prerequisite setup first!"))
-        return 1
-
-    elf = require_binary(fw_preset, "src/client", "client.elf")
-    panel = require_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim")
+def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str, server_port: str = "9000") -> int:
+    elf = find_built_binary(fw_preset, "src/client", "client.elf")
+    panel = find_built_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim")
     if not elf or not panel:
-        print(c_red("  Missing client.elf or client_front_panel_sim (ensure SDL2 is installed for the GUI)."))
+        print(c_red("  Missing client.elf or client_front_panel_sim."))
         return 1
 
     cmd = [sys.executable, str(REPO_ROOT / "sim/run_emulator.py"), "--elf", str(elf), "--panel", str(panel)]
-
     if mode == "attach":
-        port = prompt_str("Existing server TCP port on 127.0.0.1", "9000")
-        cmd += ["--no-server", "--server-port", port]
+        cmd += ["--no-server", "--server-port", server_port]
     else:
-        srv = require_binary(host_preset, "src/server", "server")
+        srv = find_built_binary(host_preset, "src/server", "server")
         if not srv:
+            print(c_red("  Missing server binary."))
             return 1
         cmd += ["--server", str(srv)]
         if mode == "mock":
@@ -918,26 +1279,23 @@ def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str) -> int:
     return run_cmd_live(cmd, env=build_child_env())
 
 
-def recipe_renode_e2e(host_preset: str, fw_preset: str, interactive: bool = True) -> int:
-    if not find_renode():
-        print(c_red("  Renode is not installed. Run prerequisite setup first!"))
-        return 1
-    elf = require_binary(fw_preset, "src/client", "client.elf")
-    srv = require_binary(host_preset, "src/server", "server")
+def recipe_renode_e2e(host_preset: str, fw_preset: str, capture_dir: str = "") -> int:
+    elf = find_built_binary(fw_preset, "src/client", "client.elf")
+    srv = find_built_binary(host_preset, "src/server", "server")
     if not elf or not srv:
+        print(c_red("  Missing client.elf or server binary."))
         return 1
     cmd = [sys.executable, str(REPO_ROOT / "sim/renode/run_e2e.py"), "--elf", str(elf), "--server", str(srv)]
-    if interactive:
-        cap = prompt_str("Optional directory to save 5-mode PPM captures (leave empty to skip)", "")
-        if cap:
-            cmd += ["--capture-dir", cap]
+    if capture_dir:
+        cmd += ["--capture-dir", capture_dir]
     return run_cmd_live(cmd, env=build_child_env())
 
 
 def recipe_paired_tcp(host_preset: str, mock_mixer: bool, headless: bool = False) -> int:
-    srv = require_binary(host_preset, "src/server", "server")
-    cli = require_binary(host_preset, "src/server_test_client", "server_test_client")
+    srv = find_built_binary(host_preset, "src/server", "server")
+    cli = find_built_binary(host_preset, "src/server_test_client", "server_test_client")
     if not srv or not cli:
+        print(c_red("  Missing server or server_test_client binary."))
         return 1
 
     port = find_free_tcp_port()
@@ -978,11 +1336,12 @@ def recipe_paired_tcp(host_preset: str, mock_mixer: bool, headless: bool = False
 
 def recipe_paired_serial_pty(host_preset: str, mock_mixer: bool, headless: bool = False, baud: int = 115200) -> int:
     if IS_WINDOWS:
-        print(c_yellow("  POSIX PTY serial pairing is available on macOS/Linux. On Windows, use com0com + Standalone recipes [9]/[10]."))
+        print(c_yellow("  POSIX PTY serial pairing is supported on macOS/Linux. On Windows, use com0com with Standalone mode."))
         return 1
-    srv = require_binary(host_preset, "src/server", "server")
-    cli = require_binary(host_preset, "src/server_test_client", "server_test_client")
+    srv = find_built_binary(host_preset, "src/server", "server")
+    cli = find_built_binary(host_preset, "src/server_test_client", "server_test_client")
     if not srv or not cli:
+        print(c_red("  Missing server or server_test_client binary."))
         return 1
 
     bridge = PosixPtyBridge()
@@ -1017,85 +1376,20 @@ def recipe_paired_serial_pty(host_preset: str, mock_mixer: bool, headless: bool 
             print(c_dim(f"  PTY bridge & server closed. Full log saved at {srv_log_path}"))
 
 
-def recipe_standalone_server(host_preset: str) -> int:
-    srv = require_binary(host_preset, "src/server", "server")
-    if not srv:
-        return 1
-    mode = prompt_str("Transport mode (tcp / serial)", "tcp").lower()
-    cmd = [str(srv)]
-    if mode == "serial":
-        detected = list_serial_ports()
-        if detected:
-            print(f"  Detected serial ports: {', '.join(detected)}")
-        port = prompt_str("Serial device path", detected[0] if detected else ("COM3" if IS_WINDOWS else "/dev/cu.usbserial-0001"))
-        baud = prompt_str("Baud rate", "115200")
-        cmd += ["--serial", port, "--baud", baud]
-    else:
-        bind = prompt_str("Bind IP", "127.0.0.1")
-        port = prompt_str("TCP port", "9000")
-        cmd += ["--tcp", port, "--bind", bind]
-
-    if prompt_yes_no("Use synthetic --mock-mixer instead of live OS audio?", default=IS_LINUX):
-        cmd.append("--mock-mixer")
-    if prompt_yes_no("Enable verbose (-v) vmx debug logging?", default=False):
-        cmd.append("-v")
-
-    print(c_dim("  Press Ctrl-C to stop server."))
-    try:
-        return run_cmd_live(cmd)
-    except KeyboardInterrupt:
-        return 0
-
-
-def recipe_standalone_test_client(host_preset: str) -> int:
-    cli = require_binary(host_preset, "src/server_test_client", "server_test_client")
-    if not cli:
-        return 1
-    mode = prompt_str("Transport mode (tcp / serial)", "tcp").lower()
-    cmd = [str(cli)]
-    if mode == "serial":
-        detected = list_serial_ports()
-        if detected:
-            print(f"  Detected serial ports: {', '.join(detected)}")
-        port = prompt_str("Serial device path", detected[0] if detected else ("COM4" if IS_WINDOWS else "/dev/cu.usbserial-0002"))
-        baud = prompt_str("Baud rate", "115200")
-        cmd += ["--serial", port, "--baud", baud]
-    else:
-        endpoint = prompt_str("Server host:port", "127.0.0.1:9000")
-        cmd += ["--tcp", endpoint]
-
-    if prompt_yes_no("Run in --headless scripted mode instead of FTXUI?", default=False):
-        cmd.append("--headless")
-    if prompt_yes_no("Log periodic peak frames (--log-peaks)?", default=False):
-        cmd.append("--log-peaks")
-    return run_cmd_live(cmd)
-
-
-def recipe_ctest(host_preset: str, interactive: bool = True) -> int:
-    preset = host_preset
-    label = ""
-    if interactive:
-        avail = [p for p in HOST_PRESETS if not (IS_WINDOWS and ("asan" in p or "tsan" in p))]
-        preset = prompt_str(f"CTest preset ({'/'.join(avail)})", host_preset)
-        if not (REPO_ROOT / "build" / preset / "CTestTestfile.cmake").exists():
-            if prompt_yes_no(f"Preset `{preset}` is not built yet. Build it now?", default=True):
-                if not configure_and_build_preset(preset):
-                    return 1
-        scope = prompt_str("Filter label (all / unit / integration)", "all").lower()
-        if scope in ("unit", "integration"):
-            label = scope
+def recipe_ctest(preset: str, label: str = "") -> int:
     cmd = ["ctest", "--preset", preset, "--output-on-failure"]
-    if label:
+    if label in ("unit", "integration"):
         cmd += ["-L", label]
     return run_cmd_live(cmd, env=build_child_env())
 
 
-def recipe_doxygen(open_browser: bool = True) -> int:
+def recipe_doxygen(open_browser: bool = False) -> int:
+    """Build strict Doxygen HTML documentation — completely independent of C/C++ CMake builds."""
     env = build_child_env()
     dox = shutil.which("doxygen", path=env.get("PATH"))
     dot = shutil.which("dot", path=env.get("PATH"))
     if not dox or not dot:
-        print(c_red("  Doxygen and/or Graphviz (dot) not found. Install optional docs tools via [14]."))
+        print(c_red("  Doxygen and/or Graphviz (dot) not found."))
         return 1
 
     docs_dir = REPO_ROOT / "build/docs"
@@ -1118,154 +1412,698 @@ def recipe_doxygen(open_browser: bool = True) -> int:
     if rc == 0:
         index_html = docs_dir / "html/index.html"
         print(c_green(f"  Doxygen HTML built cleanly (0 warnings): {index_html}"))
-        if open_browser and prompt_yes_no("Open HTML documentation in your browser?", default=True):
+        if open_browser:
             webbrowser.open(index_html.as_uri())
+            print(c_dim("  Opened in your default browser."))
     return rc
 
 
 # ==============================================================================
-# Named Recipes (for `--run <recipe>`) & Interactive Menu Loop
+# Unified Workbench Menu (Stages 2 & 3 Combined with Live Availability Gating)
+# ==============================================================================
+
+@dataclass
+class WorkbenchItem:
+    key: str
+    section: str
+    label: str
+    description: str
+    enabled: bool = True
+    missing_presets: list[str] = field(default_factory=list)
+    missing_tools: list[str] = field(default_factory=list)
+    badge: str = ""
+    kind: str = "run"  # "build", "docs", "run"
+
+
+def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
+    hp = ws.host_preset
+    fp = ws.fw_preset
+
+    def gate(
+        need_server: bool = False,
+        need_test_client: bool = False,
+        need_panel: bool = False,
+        need_ctest: bool = False,
+        need_elf: bool = False,
+        need_renode: bool = False,
+        need_docs_tools: bool = False,
+        need_docs_html: bool = False,
+    ) -> tuple[bool, list[str], list[str], str]:
+        m_presets: list[str] = []
+        m_tools: list[str] = []
+        reasons: list[str] = []
+
+        if need_renode and not ws.has_renode:
+            m_tools.append("renode")
+            reasons.append("Renode")
+        if need_panel and not ws.has_sdl2:
+            m_tools.append("sdl2")
+            reasons.append("SDL2")
+        if need_docs_tools and not ws.has_docs_tools:
+            m_tools.append("docs")
+            reasons.append("Doxygen+Graphviz")
+
+        need_host_build = (
+            (need_server and not ws.server_bin)
+            or (need_test_client and not ws.test_client_bin)
+            or (need_panel and ws.has_sdl2 and not ws.front_panel_bin)
+            or (need_ctest and not ws.ctest_ready)
+        )
+        if need_host_build:
+            m_presets.append(hp)
+            reasons.append(hp)
+
+        if need_elf and not ws.client_elf:
+            m_presets.append(fp)
+            reasons.append(fp)
+
+        if need_docs_html and not ws.docs_html:
+            reasons.append("build docs first")
+
+        if reasons:
+            return False, m_presets, m_tools, f"needs: {', '.join(reasons)}"
+        return True, [], [], "ready"
+
+    both_built = bool(ws.server_bin and ws.test_client_bin and ws.unit_tests_bin and ws.client_elf)
+    items: list[WorkbenchItem] = [
+        # --- Build & Setup ---
+        WorkbenchItem(
+            key="build_standard",
+            section="BUILD & SETUP",
+            label=f"Build Active Full Stack ({hp} + {fp})",
+            description="Configure & compile active host and STM32F411CE firmware CMake presets in parallel.",
+            enabled=ws.has_cmake and ws.has_cxx,
+            missing_tools=[] if (ws.has_cmake and ws.has_cxx) else ["cmake", "cxx"],
+            badge="rebuild" if both_built else "recommended",
+            kind="build",
+        ),
+        WorkbenchItem(
+            key="build_checklist",
+            section="BUILD & SETUP",
+            label="Build CMake Presets Checklist...  [b]",
+            description="Interactive checkbox picker for host-debug, host-release, ASan, TSan, firmware-debug, firmware-release.",
+            enabled=ws.has_cmake,
+            missing_tools=[] if ws.has_cmake else ["cmake"],
+            badge="multi-select",
+            kind="build",
+        ),
+        WorkbenchItem(
+            key="prereqs",
+            section="BUILD & SETUP",
+            label="Prerequisites & Platform Installer...  [p]",
+            description="Inspect all toolchain prerequisites and pull down missing dependencies for macOS, Linux, or Windows.",
+            enabled=True,
+            badge="all ok" if all(s.found for s in ws.prereqs.values()) else "missing items",
+            kind="build",
+        ),
+    ]
+
+    # --- Documentation (Independent of C/C++ builds!) ---
+    ok, mp, mt, bdg = gate(need_docs_tools=True)
+    items.append(WorkbenchItem(
+        key="docs_build_open",
+        section="DOCUMENTATION (INDEPENDENT OF APP BUILDS)",
+        label="Build & View Doxygen HTML Docs",
+        description="Generates strict Doxygen HTML (all 13 module topics + Graphviz diagrams) and opens it — no C++ build needed.",
+        enabled=ok, missing_presets=mp, missing_tools=mt,
+        badge="ready (built)" if (ok and ws.docs_html) else bdg,
+        kind="docs",
+    ))
+    ok, mp, mt, bdg = gate(need_docs_html=True)
+    items.append(WorkbenchItem(
+        key="docs_open_only",
+        section="DOCUMENTATION (INDEPENDENT OF APP BUILDS)",
+        label="Open Existing Doxygen HTML in Browser",
+        description="Opens build/docs/html/index.html directly in your default web browser without regenerating.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg, kind="docs",
+    ))
+
+    # --- Full-ELF Renode Emulation ---
+    ok, mp, mt, bdg = gate(need_server=True, need_panel=True, need_elf=True, need_renode=True)
+    items.append(WorkbenchItem(
+        key="emu_mock",
+        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        label="Renode Emulator + SDL2 Front Panel  (Mock Mixer)",
+        description="Runs exact ARM Cortex-M4F client.elf + FreeRTOS in Renode bridged to server --mock-mixer + virtual knobs.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="emu_live",
+        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        label="Renode Emulator + SDL2 Front Panel  (Live OS Audio)",
+        description="Control your real macOS CoreAudio or Windows WASAPI audio mixer live from the emulated STM32!",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    ok, mp, mt, bdg = gate(need_panel=True, need_elf=True, need_renode=True)
+    items.append(WorkbenchItem(
+        key="emu_attach",
+        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        label="Renode Emulator + SDL2 Front Panel  (Attach to Server...)",
+        description="Connect emulated STM32 USART1 to an already-running host server on a custom localhost TCP port.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    ok, mp, mt, bdg = gate(need_server=True, need_elf=True, need_renode=True)
+    items.append(WorkbenchItem(
+        key="renode_e2e",
+        section="FULL-ELF STM32F411CE EMULATION (RENODE)",
+        label="Headless 7-Check Full-ELF Renode E2E Suite",
+        description="Boots client.elf against server --mock-mixer and verifies all 7 HIL checks (no SDL2 required).",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+
+    # --- Paired Server + Test Client ---
+    ok, mp, mt, bdg = gate(need_server=True, need_test_client=True)
+    items.append(WorkbenchItem(
+        key="paired_tcp_mock",
+        section="PAIRED HOST SERVER + TEST CLIENT",
+        label="Paired Server (Mock Mixer) + FTXUI TUI  [TCP]",
+        description="Spawns server --mock-mixer in background, connects interactive FTXUI server_test_client, tears down cleanly.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="paired_tcp_live",
+        section="PAIRED HOST SERVER + TEST CLIENT",
+        label="Paired Server (Live OS Audio) + FTXUI TUI  [TCP]",
+        description="Spawns server against live OS audio (CoreAudio/WASAPI) paired with interactive FTXUI server_test_client.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="paired_custom",
+        section="PAIRED HOST SERVER + TEST CLIENT",
+        label="Paired Server + Client Configurator...  (TCP / Serial PTY / Headless)",
+        description="Interactive TUI form to pick TCP vs pure-Python Bridged Serial PTY, Mock vs Live mixer, and TUI vs Headless.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+
+    # --- Standalone & Tests ---
+    ok, mp, mt, bdg = gate(need_server=True)
+    items.append(WorkbenchItem(
+        key="standalone_server",
+        section="STANDALONE TOOLS & AUTOMATED TESTS",
+        label="Standalone Host Server...  (TCP or Physical Serial)",
+        description="Interactive form to launch server for physical STM32 Black Pill hardware (auto-lists COM / /dev/cu.* ports).",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    ok, mp, mt, bdg = gate(need_test_client=True)
+    items.append(WorkbenchItem(
+        key="standalone_client",
+        section="STANDALONE TOOLS & AUTOMATED TESTS",
+        label="Standalone Server Test Client...  (TUI or Headless)",
+        description="Interactive form to connect server_test_client to any TCP endpoint or serial port.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    ok, mp, mt, bdg = gate(need_ctest=True)
+    items.append(WorkbenchItem(
+        key="ctest_quick",
+        section="STANDALONE TOOLS & AUTOMATED TESTS",
+        label=f"Run Host CTest Suite ({hp})",
+        description="Runs all 46 GoogleTest unit tests + two-process integration tests for the active host preset.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="ctest_custom",
+        section="STANDALONE TOOLS & AUTOMATED TESTS",
+        label="Run CTest Suite with Options...  (Preset & Label Filter)",
+        description="Interactive TUI form to select any host preset (Debug/Release/ASan/TSan) and All/Unit/Integration filter.",
+        enabled=ws.has_cmake and ws.has_cxx,
+        missing_tools=[] if (ws.has_cmake and ws.has_cxx) else ["cmake", "cxx"],
+        badge="options",
+    ))
+
+    return items
+
+
+def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: list[PrereqStatus]) -> tuple[list[PrereqStatus], bool]:
+    """Execute the chosen item (offering build/install on demand if grayed out). Returns (statuses, should_refresh)."""
+    hp, fp = ws.host_preset, ws.fw_preset
+
+    # Handle clicking a grayed-out item cleanly!
+    if not item.enabled:
+        if item.missing_tools:
+            if tui_confirm(
+                "Missing Prerequisite Tool(s)",
+                [
+                    f"'{item.label}' requires: {', '.join(item.missing_tools)}",
+                    "",
+                    "Open the Prerequisites & Platform Auto-Installer now?",
+                ],
+                yes_label="Open Installer",
+                no_label="Back",
+            ):
+                statuses = interactive_prereq_manager(statuses)
+            return statuses, True
+
+        if item.missing_presets:
+            if tui_confirm(
+                "Target Not Built Yet",
+                [
+                    f"'{item.label}' requires built artifacts from: {', '.join(item.missing_presets)}",
+                    "",
+                    "Configure & build the missing preset(s) now and then launch?",
+                ],
+                yes_label="Build & Launch",
+                no_label="Back",
+            ):
+                for p in item.missing_presets:
+                    if not configure_and_build_preset(p):
+                        pause_after_command()
+                        return statuses, True
+                ws = inspect_workspace(hp, fp, statuses)
+                # Fall through to execute the action now that targets are built!
+            else:
+                return statuses, False
+        elif item.key == "docs_open_only":
+            if tui_confirm(
+                "Doxygen HTML Not Generated Yet",
+                ["build/docs/html/index.html does not exist yet.", "", "Generate Doxygen HTML now and open it?"],
+                yes_label="Build & Open Docs",
+                no_label="Back",
+            ):
+                recipe_doxygen(open_browser=True)
+                pause_after_command()
+            return statuses, True
+        else:
+            return statuses, False
+
+    # Dispatch active action
+    k = item.key
+    if k == "build_standard":
+        targets = [hp] + ([fp] if ws.has_arm else [])
+        for p in targets:
+            configure_and_build_preset(p)
+        pause_after_command()
+    elif k == "build_checklist":
+        interactive_build_checklist(ws)
+    elif k == "prereqs":
+        statuses = interactive_prereq_manager(statuses)
+    elif k == "docs_build_open":
+        rc = recipe_doxygen(open_browser=False)
+        if rc == 0 and (REPO_ROOT / "build/docs/html/index.html").is_file():
+            if tui_confirm("Doxygen HTML Built (0 Warnings)", ["Open build/docs/html/index.html in your browser?"], yes_label="Open Browser", no_label="Done"):
+                webbrowser.open((REPO_ROOT / "build/docs/html/index.html").as_uri())
+        else:
+            pause_after_command()
+    elif k == "docs_open_only":
+        webbrowser.open((REPO_ROOT / "build/docs/html/index.html").as_uri())
+    elif k == "emu_mock":
+        recipe_renode_gui(hp, fp, "mock")
+        pause_after_command()
+    elif k == "emu_live":
+        recipe_renode_gui(hp, fp, "live")
+        pause_after_command()
+    elif k == "emu_attach":
+        form = tui_form(
+            "Renode Attach Configuration",
+            "Connect emulated STM32 USART1 to an already-running host server.",
+            [FormField("port", "Server TCP Port (127.0.0.1)", "9000", help_text="TCP port where `server` is listening.")],
+            submit_label="Launch Renode",
+        )
+        if form:
+            recipe_renode_gui(hp, fp, "attach", server_port=form["port"])
+            pause_after_command()
+    elif k == "renode_e2e":
+        form = tui_form(
+            "Headless Full-ELF Renode E2E",
+            "Runs all 7 automated hardware-in-the-loop assertions against client.elf.",
+            [FormField("capture_dir", "Optional PPM Capture Dir", "", help_text="Leave empty to skip dumping 5-mode PPM frames.")],
+            submit_label="Run E2E Suite",
+        )
+        if form:
+            recipe_renode_e2e(hp, fp, capture_dir=form["capture_dir"])
+            pause_after_command()
+    elif k == "paired_tcp_mock":
+        recipe_paired_tcp(hp, mock_mixer=True, headless=False)
+        pause_after_command()
+    elif k == "paired_tcp_live":
+        recipe_paired_tcp(hp, mock_mixer=False, headless=False)
+        pause_after_command()
+    elif k == "paired_custom":
+        transports = ["TCP (localhost)", "Bridged Serial PTY"] if not IS_WINDOWS else ["TCP (localhost)"]
+        form = tui_form(
+            "Paired Host Server + Test Client Configurator",
+            "Automatically manages the background `server` lifecycle and pairs it with `server_test_client`.",
+            [
+                FormField("transport", "Transport", transports[0], choices=transports, help_text="TCP loopback or zero-dependency pure-Python POSIX PTY pair."),
+                FormField("mixer", "Audio Backend", "Synthetic --mock-mixer", choices=["Synthetic --mock-mixer", "Live OS Audio"], help_text="Use synthetic animated audio or real macOS CoreAudio / Windows WASAPI."),
+                FormField("ui", "Client Mode", "Interactive FTXUI TUI", choices=["Interactive FTXUI TUI", "Headless Scripted CLI"], help_text="Full terminal mixer TUI or line-oriented stdin/stdout scripting."),
+                FormField("baud", "Serial Baud (PTY only)", "115200", choices=["115200", "230400", "460800", "921600"], help_text="Baud rate passed to SerialTransport when using Bridged Serial PTY."),
+            ],
+            submit_label="Launch Paired Session",
+        )
+        if form:
+            mock = form["mixer"].startswith("Synthetic")
+            headless = form["ui"].startswith("Headless")
+            if form["transport"].startswith("Bridged"):
+                recipe_paired_serial_pty(hp, mock_mixer=mock, headless=headless, baud=int(form["baud"]))
+            else:
+                recipe_paired_tcp(hp, mock_mixer=mock, headless=headless)
+            pause_after_command()
+    elif k == "standalone_server":
+        ports = list_serial_ports()
+        default_port = ports[0] if ports else ("COM3" if IS_WINDOWS else "/dev/cu.usbserial-0001")
+        form = tui_form(
+            "Standalone Host Server",
+            "Run `server` directly for physical STM32 hardware or external clients (Ctrl-C to stop).",
+            [
+                FormField("transport", "Transport", "TCP", choices=["TCP", "Serial"], help_text="Listen on TCP socket or open physical USB-TTL serial port."),
+                FormField("tcp_port", "TCP Port (TCP mode)", "9000", help_text="TCP listen port on 127.0.0.1."),
+                FormField("serial", "Serial Device (Serial mode)", default_port, choices=ports if len(ports) > 1 else [], help_text="Detected USB-TTL ports or enter custom path."),
+                FormField("baud", "Baud Rate (Serial mode)", "115200", choices=["115200", "230400", "460800", "921600"]),
+                FormField("mixer", "Audio Backend", "Synthetic --mock-mixer" if IS_LINUX else "Live OS Audio", choices=["Live OS Audio", "Synthetic --mock-mixer"]),
+                FormField("log", "Log Verbosity", "Normal", choices=["Normal", "Verbose (-v)", "Quiet (-q)"]),
+            ],
+            submit_label="Start Server",
+        )
+        if form:
+            srv = find_built_binary(hp, "src/server", "server")
+            if srv:
+                cmd = [str(srv)]
+                if form["transport"] == "Serial":
+                    cmd += ["--serial", form["serial"], "--baud", form["baud"]]
+                else:
+                    cmd += ["--tcp", form["tcp_port"], "--bind", "127.0.0.1"]
+                if form["mixer"].startswith("Synthetic"):
+                    cmd.append("--mock-mixer")
+                if form["log"].startswith("Verbose"):
+                    cmd.append("-v")
+                elif form["log"].startswith("Quiet"):
+                    cmd.append("-q")
+                try:
+                    run_cmd_live(cmd)
+                except KeyboardInterrupt:
+                    pass
+                pause_after_command()
+    elif k == "standalone_client":
+        ports = list_serial_ports()
+        default_port = ports[0] if ports else ("COM4" if IS_WINDOWS else "/dev/cu.usbserial-0002")
+        form = tui_form(
+            "Standalone Server Test Client",
+            "Connect `server_test_client` directly to an existing server over TCP or Serial.",
+            [
+                FormField("transport", "Transport", "TCP", choices=["TCP", "Serial"]),
+                FormField("endpoint", "TCP Endpoint (host:port)", "127.0.0.1:9000"),
+                FormField("serial", "Serial Device (Serial mode)", default_port, choices=ports if len(ports) > 1 else []),
+                FormField("baud", "Baud Rate (Serial mode)", "115200", choices=["115200", "230400", "460800", "921600"]),
+                FormField("ui", "Client Mode", "Interactive FTXUI TUI", choices=["Interactive FTXUI TUI", "Headless Scripted CLI"]),
+                FormField("peaks", "Log Peak Batches", "No", choices=["No", "Yes (--log-peaks)"]),
+            ],
+            submit_label="Launch Test Client",
+        )
+        if form:
+            cli = find_built_binary(hp, "src/server_test_client", "server_test_client")
+            if cli:
+                cmd = [str(cli)]
+                if form["transport"] == "Serial":
+                    cmd += ["--serial", form["serial"], "--baud", form["baud"]]
+                else:
+                    cmd += ["--tcp", form["endpoint"]]
+                if form["ui"].startswith("Headless"):
+                    cmd.append("--headless")
+                if form["peaks"].startswith("Yes"):
+                    cmd.append("--log-peaks")
+                run_cmd_live(cmd)
+                pause_after_command()
+    elif k == "ctest_quick":
+        recipe_ctest(hp)
+        pause_after_command()
+    elif k == "ctest_custom":
+        avail = [p for p in HOST_PRESETS if not (IS_WINDOWS and ("asan" in p or "tsan" in p))]
+        form = tui_form(
+            "CTest Suite Options",
+            "Select which host preset and test label tier to run.",
+            [
+                FormField("preset", "Host CMake Preset", hp, choices=avail, help_text="Preset will be built automatically if not yet configured."),
+                FormField("scope", "Test Label Filter", "All Tests", choices=["All Tests", "Unit Only (-L unit)", "Integration Only (-L integration)"]),
+            ],
+            submit_label="Run CTest",
+        )
+        if form:
+            preset = form["preset"]
+            if not (REPO_ROOT / "build" / preset / "CTestTestfile.cmake").is_file():
+                if not configure_and_build_preset(preset):
+                    pause_after_command()
+                    return statuses, True
+            lbl = "unit" if form["scope"].startswith("Unit") else ("integration" if form["scope"].startswith("Integration") else "")
+            recipe_ctest(preset, label=lbl)
+            pause_after_command()
+
+    return statuses, True
+
+
+def render_status_strip(ws: WorkspaceState) -> tuple[str, str]:
+    def pill(label: str, ok: bool, opt: bool = False) -> str:
+        if ok:
+            return c_green(f"● {label}")
+        return c_yellow(f"○ {label}") if opt else c_gray(f"○ {label}")
+
+    tools_line = "  Tools:     " + "  ".join([
+        pill("CMake", ws.has_cmake),
+        pill("C++20", ws.has_cxx),
+        pill("ArmGCC", ws.has_arm),
+        pill("Renode", ws.has_renode),
+        pill("SDL2", ws.has_sdl2, opt=True),
+        pill("Doxygen", ws.has_docs_tools, opt=True),
+    ])
+    art_line = "  Artifacts: " + "  ".join([
+        pill("server", bool(ws.server_bin)),
+        pill("test_client", bool(ws.test_client_bin)),
+        pill("unit_tests", bool(ws.unit_tests_bin)),
+        pill("front_panel", bool(ws.front_panel_bin)),
+        pill("client.elf", bool(ws.client_elf)),
+        pill("docs", bool(ws.docs_html), opt=True),
+    ])
+    return tools_line, art_line
+
+
+def run_plain_workbench(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> int:
+    """Graceful numbered-menu fallback when stdin/stdout is not a TTY or --plain is passed."""
+    while True:
+        ws = inspect_workspace(host_preset, fw_preset, statuses)
+        items = build_workbench_items(ws)
+        print()
+        print("=" * 78)
+        print(f"  VMX Serial Observer — Unified Workbench  [host={host_preset} | fw={fw_preset}]")
+        print("=" * 78)
+        t_line, a_line = render_status_strip(ws)
+        print(t_line)
+        print(a_line)
+        last_sec = ""
+        for idx, it in enumerate(items, 1):
+            if it.section != last_sec:
+                print(f"\n  {it.section}")
+                last_sec = it.section
+            mark = "●" if it.enabled else "○"
+            tag = f" [{it.badge}]" if it.badge else ""
+            print(f"   [{idx:2d}] {mark} {it.label}{tag}")
+        print("\n   [ t] Toggle Debug/Release preset   [ 0] Exit")
+        try:
+            ans = input("\n? Select option [0]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if ans in ("", "0", "q", "quit", "exit"):
+            return 0
+        if ans == "t":
+            host_preset, fw_preset = (
+                ("host-release", "firmware-release")
+                if host_preset == "host-debug"
+                else ("host-debug", "firmware-debug")
+            )
+            continue
+        if ans.isdigit():
+            i = int(ans) - 1
+            if 0 <= i < len(items):
+                statuses, _ = execute_workbench_action(items[i], ws, statuses)
+
+
+def run_tui_workbench(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> int:
+    if not Style.tui_enabled:
+        return run_plain_workbench(host_preset, fw_preset, statuses)
+
+    cur = 0
+    while True:
+        ws = inspect_workspace(host_preset, fw_preset, statuses)
+        items = build_workbench_items(ws)
+        cur = max(0, min(cur, len(items) - 1))
+
+        chosen_item: Optional[WorkbenchItem] = None
+        action_shortcut: Optional[str] = None
+        scroll_top = 0
+
+        with TuiScreen() as scr:
+            while True:
+                w, h = term_size()
+                box_w = min(w - 2, 108)
+                t_line, a_line = render_status_strip(ws)
+
+                header = [
+                    " " + c_cyan("=" * box_w),
+                    "  " + c_bold("VMX Serial Observer — Unified Build & Launch Workbench")
+                    + "   " + c_dim(f"[{host_preset} | {fw_preset}]  ({platform.system()} {ARCH})"),
+                    " " + c_cyan("-" * box_w),
+                    t_line,
+                    a_line,
+                    " " + c_cyan("=" * box_w),
+                ]
+
+                # Build display rows (section headers + selectable items)
+                display_rows: list[tuple[Optional[int], str]] = []
+                last_sec = ""
+                cur_row_idx = 0
+                for idx, it in enumerate(items):
+                    if it.section != last_sec:
+                        if last_sec:
+                            display_rows.append((None, ""))
+                        display_rows.append((None, "  " + c_purple(it.section)))
+                        last_sec = it.section
+                    if idx == cur:
+                        cur_row_idx = len(display_rows)
+
+                    badge_txt = f"[{it.badge}]" if it.badge else ""
+                    if it.enabled:
+                        icon = "◆" if it.kind in ("build", "docs") else "●"
+                    else:
+                        icon = "○"
+
+                    left_plain = f"    {icon} {it.label}"
+                    pad_len = max(2, box_w - len(left_plain) - len(badge_txt) - 2)
+                    full_plain = f"{left_plain}{' ' * pad_len}{badge_txt}"
+                    if len(full_plain) > box_w:
+                        full_plain = clip_plain(full_plain, box_w)
+
+                    if idx == cur:
+                        if it.enabled:
+                            row_str = " " + Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, full_plain.ljust(box_w))
+                        else:
+                            row_str = " " + Style.wrap(Style.BG_DIM + Style.GRAY + Style.BOLD, full_plain.ljust(box_w))
+                    else:
+                        if not it.enabled:
+                            row_str = " " + c_gray(full_plain)
+                        else:
+                            ic_col = c_cyan(icon) if it.kind in ("build", "docs") else c_green(icon)
+                            bdg_col = (
+                                c_yellow(badge_txt) if it.badge in ("recommended", "missing items")
+                                else (c_green(badge_txt) if it.badge.startswith("ready") else c_dim(badge_txt))
+                            )
+                            row_str = f"     {ic_col} {it.label}{' ' * pad_len}{bdg_col}"
+
+                    display_rows.append((idx, row_str))
+
+                sel_item = items[cur]
+                if sel_item.enabled:
+                    desc_line = "  " + c_bold(sel_item.label) + c_dim(" — " + sel_item.description)
+                else:
+                    desc_line = "  " + c_yellow(f"Grayed out ({sel_item.badge})") + c_dim(" — press Enter to build/install missing requirement(s) now.")
+
+                footer = [
+                    " " + c_cyan("-" * box_w),
+                    clip_plain(ANSI_RE.sub("", desc_line), box_w) if not Style.enabled else desc_line,
+                    "  " + c_dim("↑/↓ or j/k: navigate  |  Enter: run / build-on-demand  |  Tab: Debug↔Release  |  b: build  |  p: prereqs  |  q: quit"),
+                ]
+
+                avail_rows = max(5, h - len(header) - len(footer) - 1)
+                if cur_row_idx < scroll_top:
+                    scroll_top = max(0, cur_row_idx - 1)
+                elif cur_row_idx >= scroll_top + avail_rows:
+                    scroll_top = cur_row_idx - avail_rows + 2
+                max_scroll = max(0, len(display_rows) - avail_rows)
+                scroll_top = max(0, min(scroll_top, max_scroll))
+                visible_slice = [r for _, r in display_rows[scroll_top : scroll_top + avail_rows]]
+
+                if max_scroll > 0:
+                    up_ind = "▲" if scroll_top > 0 else " "
+                    dn_ind = "▼" if scroll_top < max_scroll else " "
+                    footer[0] = " " + c_cyan("-" * (box_w - 14)) + c_dim(f" [scroll {up_ind}/{dn_ind}] ")
+
+                scr.render(header + visible_slice + footer)
+
+                k = read_key()
+                if k in ("UP", "k"):
+                    cur = (cur - 1) % len(items)
+                elif k in ("DOWN", "j"):
+                    cur = (cur + 1) % len(items)
+                elif k == "PGUP":
+                    cur = max(0, cur - 5)
+                elif k == "PGDN":
+                    cur = min(len(items) - 1, cur + 5)
+                elif k == "TAB":
+                    host_preset, fw_preset = (
+                        ("host-release", "firmware-release")
+                        if host_preset == "host-debug"
+                        else ("host-debug", "firmware-debug")
+                    )
+                    ws = inspect_workspace(host_preset, fw_preset, statuses)
+                    items = build_workbench_items(ws)
+                elif k in ("b", "B"):
+                    action_shortcut = "build_checklist"
+                    break
+                elif k in ("p", "P"):
+                    action_shortcut = "prereqs"
+                    break
+                elif k == "ENTER":
+                    chosen_item = items[cur]
+                    break
+                elif k in ("q", "Q", "ESC", "CTRL_C"):
+                    return 0
+
+        # Alternate screen is now cleanly exited before running builds/tools/sub-TUIs!
+        if action_shortcut == "build_checklist":
+            interactive_build_checklist(ws)
+        elif action_shortcut == "prereqs":
+            statuses = interactive_prereq_manager(statuses)
+        elif chosen_item is not None:
+            statuses, _ = execute_workbench_action(chosen_item, ws, statuses)
+
+
+# ==============================================================================
+# Direct CLI Named Recipes & Entry Point
 # ==============================================================================
 
 NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "emu-mock":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Mock Mixer)",      lambda hp, fp: recipe_renode_gui(hp, fp, "mock")),
     "emu-live":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",   lambda hp, fp: recipe_renode_gui(hp, fp, "live")),
-    "e2e":                ("Headless 7-Check Full-ELF Renode E2E Test Suite",               lambda hp, fp: recipe_renode_e2e(hp, fp, interactive=False)),
+    "e2e":                ("Headless 7-Check Full-ELF Renode E2E Test Suite",               lambda hp, fp: recipe_renode_e2e(hp, fp)),
     "paired-tcp-mock":    ("Paired Server (Mock Mixer) + Interactive TUI over TCP",         lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=True, headless=False)),
     "paired-tcp-live":    ("Paired Server (Live OS Audio) + Interactive TUI over TCP",      lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=False, headless=False)),
     "paired-serial-mock": ("Paired Server (Mock Mixer) + Interactive TUI over Serial PTY",  lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=True, headless=False)),
     "paired-serial-live": ("Paired Server (Live OS Audio) + Interactive TUI over Serial PTY", lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=False, headless=False)),
-    "ctest":              ("Run Host CTest Suite (all unit & integration tests)",           lambda hp, fp: recipe_ctest(hp, interactive=False)),
-    "docs":               ("Build Strict Doxygen HTML Documentation",                       lambda hp, fp: recipe_doxygen(open_browser=False)),
+    "ctest":              ("Run Host CTest Suite (all unit & integration tests)",           lambda hp, fp: recipe_ctest(hp)),
+    "docs":               ("Build Strict Doxygen HTML Documentation (no C++ build needed)", lambda hp, fp: recipe_doxygen(open_browser=False)),
 }
 
 
-def interactive_menu(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> int:
-    while True:
-        banner(
-            "Step 3/3 — VMX Serial Observer Launcher & Recipe Menu",
-            f"Active presets: host={host_preset} | firmware={fw_preset} | OS={platform.system()} ({ARCH})",
-        )
-        print(c_purple("  A. Full-ELF STM32F411CE Emulation (Exact client.elf + FreeRTOS in Renode)"))
-        print("     [1] Renode Emulator + SDL2 Front Panel  (Synthetic --mock-mixer)")
-        print("     [2] Renode Emulator + SDL2 Front Panel  (Live OS Audio: CoreAudio / WASAPI)")
-        print("     [3] Renode Emulator + SDL2 Front Panel  (Attach to already-running server)")
-        print("     [4] Headless 7-Check Full-ELF Renode E2E Verification Suite")
-        print()
-        print(c_purple("  B. Paired Host Server + Test Client Recipes (Auto-managed Server Lifecycle)"))
-        print("     [5] Paired Server (Mock Mixer)  + Interactive FTXUI TUI  [TCP]")
-        print("     [6] Paired Server (Live Audio)  + Interactive FTXUI TUI  [TCP]")
-        print("     [7] Paired Server + Interactive FTXUI TUI                [Bridged Serial PTY]")
-        print("     [8] Paired Server + Headless Scripted Client             [TCP or Serial PTY]")
-        print()
-        print(c_purple("  C. Standalone Tools (Physical STM32 Hardware / Custom Setups)"))
-        print("     [9] Run Standalone Host `server` (TCP or Physical Serial COM / /dev/cu.*)")
-        print("    [10] Run Standalone `server_test_client` (TUI or Headless, TCP or Serial)")
-        print()
-        print(c_purple("  D. Verification & Documentation"))
-        print("    [11] Run Host CTest Suite (Debug / Release / ASan / TSan)")
-        print("    [12] Build & Open Strict Doxygen HTML Docs")
-        print()
-        print(c_purple("  E. Maintenance"))
-        print("    [13] Build / Rebuild CMake Presets")
-        print("    [14] Re-check / Install Prerequisites")
-        print("    [15] Switch Active Preset (Debug <-> Release)")
-        print("     [0] Exit")
-        print()
-
-        choice = prompt_str("Select a recipe", "1")
-        if choice in ("0", "q", "quit", "exit"):
-            print(c_dim("\nGoodbye!"))
-            return 0
-
-        if choice == "1":
-            recipe_renode_gui(host_preset, fw_preset, "mock")
-        elif choice == "2":
-            recipe_renode_gui(host_preset, fw_preset, "live")
-        elif choice == "3":
-            recipe_renode_gui(host_preset, fw_preset, "attach")
-        elif choice == "4":
-            recipe_renode_e2e(host_preset, fw_preset, interactive=True)
-        elif choice == "5":
-            recipe_paired_tcp(host_preset, mock_mixer=True, headless=False)
-        elif choice == "6":
-            recipe_paired_tcp(host_preset, mock_mixer=False, headless=False)
-        elif choice == "7":
-            mock = prompt_yes_no("Use synthetic --mock-mixer (No = Live OS audio)?", default=True)
-            baud = int(prompt_str("Serial baud rate", "115200"))
-            recipe_paired_serial_pty(host_preset, mock_mixer=mock, headless=False, baud=baud)
-        elif choice == "8":
-            transport = prompt_str("Transport (tcp / serial)", "tcp").lower()
-            mock = prompt_yes_no("Use synthetic --mock-mixer?", default=True)
-            if transport == "serial":
-                recipe_paired_serial_pty(host_preset, mock_mixer=mock, headless=True)
-            else:
-                recipe_paired_tcp(host_preset, mock_mixer=mock, headless=True)
-        elif choice == "9":
-            recipe_standalone_server(host_preset)
-        elif choice == "10":
-            recipe_standalone_test_client(host_preset)
-        elif choice == "11":
-            recipe_ctest(host_preset, interactive=True)
-        elif choice == "12":
-            recipe_doxygen(open_browser=True)
-        elif choice == "13":
-            host_preset, fw_preset = interactive_build_wizard(statuses)
-        elif choice == "14":
-            statuses = check_all_prereqs()
-            print_prereq_table(statuses)
-            statuses = install_missing_prereqs(statuses)
-        elif choice == "15":
-            if host_preset == "host-debug":
-                host_preset, fw_preset = "host-release", "firmware-release"
-            else:
-                host_preset, fw_preset = "host-debug", "firmware-debug"
-            print(c_green(f"  Switched active presets to: {host_preset} / {fw_preset}"))
-            print_artifact_summary(host_preset, fw_preset)
-        else:
-            print(c_yellow(f"  Unknown option: {choice}"))
-            continue
-
-        pause_for_enter()
-
-
-# ==============================================================================
-# Entry Point
-# ==============================================================================
-
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="VMX Serial Observer — All-in-one prerequisite bootstrapper, CMake builder, and interactive launcher.",
+        description="VMX Serial Observer — All-in-one prerequisite bootstrapper, unified CMake builder, and keyboard TUI workbench.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  python3 vso.py                         # Full guided flow (Prereqs -> Build -> Menu)\n"
-            "  python3 vso.py --check                 # Check prerequisites only\n"
+            "  python3 vso.py                         # Open unified TUI workbench (checks missing prereqs first)\n"
+            "  python3 vso.py --check                 # Print prerequisite table and exit\n"
             "  python3 vso.py --build standard        # Build host-debug + firmware-debug and exit\n"
-            "  python3 vso.py --menu                  # Jump straight to the interactive run menu\n"
+            "  python3 vso.py --run docs              # Build Doxygen HTML directly (independent of C++ builds)\n"
+            "  python3 vso.py --run e2e               # Run headless 7-check full-ELF Renode E2E suite\n"
             "  python3 vso.py --run emu-mock          # Launch Renode + SDL2 front panel directly\n"
-            "  python3 vso.py --run e2e               # Run headless 7-check full-ELF E2E suite\n"
-            "  python3 vso.py --run paired-tcp-mock   # Launch paired server + TUI over TCP\n"
+            "  python3 vso.py --plain                 # Force plain numbered-menu mode (no alternate-screen TUI)\n"
         ),
     )
     p.add_argument("--check", action="store_true", help="Check prerequisites and exit")
     p.add_argument("--build", nargs="?", const="standard", metavar="BUNDLE",
                    help="Build preset bundle (standard, all, everything, host, firmware, or comma list) and exit")
-    p.add_argument("--menu", action="store_true", help="Skip prerequisite install & build prompts and open the interactive menu")
+    p.add_argument("--menu", action="store_true", help="Open unified workbench directly (skip startup missing-prereq screen)")
     p.add_argument("--run", metavar="RECIPE", help="Run a named recipe directly (see --list-recipes)")
     p.add_argument("--list-recipes", action="store_true", help="List all named recipes for --run")
     p.add_argument("--host-preset", default="host-debug", choices=HOST_PRESETS, help="Active host CMake preset (default: host-debug)")
     p.add_argument("--firmware-preset", default="firmware-debug", choices=FIRMWARE_PRESETS, help="Active firmware CMake preset (default: firmware-debug)")
-    p.add_argument("--skip-install", action="store_true", help="Skip automatic prerequisite installation prompts")
-    p.add_argument("--skip-build", action="store_true", help="Skip the Step 2 build wizard")
+    p.add_argument("--skip-install", action="store_true", help="Skip startup prerequisite installer prompt")
     p.add_argument("--yes", "-y", action="store_true", help="Auto-confirm prerequisite installation prompts")
+    p.add_argument("--plain", action="store_true", help="Disable keyboard TUI and use plain numbered prompts")
     p.add_argument("--no-color", action="store_true", help="Disable ANSI terminal colors")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    Style.init(no_color=args.no_color)
+    Style.init(no_color=args.no_color, plain=args.plain)
 
     if args.list_recipes:
         print("Available named recipes for `python3 vso.py --run <recipe>`:\n")
@@ -1280,41 +2118,25 @@ def main() -> int:
         _, fn = NAMED_RECIPES[args.run]
         return fn(args.host_preset, args.firmware_preset)
 
-    # Step 1: Prerequisites
-    banner(
-        "VMX Serial Observer — Project Bootstrap, Build & Launcher",
-        f"Platform: {platform.system()} {platform.release()} ({ARCH}) | Python {platform.python_version()}",
-    )
     statuses = check_all_prereqs()
-    print_prereq_table(statuses)
 
     if args.check:
+        print(f"\nVMX Serial Observer — Prerequisites ({platform.system()} {platform.release()} / {ARCH})")
+        print_prereq_table(statuses)
         missing_core = [s for s in statuses if not s.found and s.category == "core"]
         return 1 if missing_core else 0
 
-    if not args.menu and not args.skip_install:
-        statuses = install_missing_prereqs(statuses, auto_yes=args.yes)
-
-    # Step 2: Builds
-    host_preset = args.host_preset
-    fw_preset = args.firmware_preset
+    # Only interrupt startup with the prerequisite installer if a non-optional tool is actually missing.
+    missing_non_opt = [s for s in statuses if not s.found and s.category != "optional"]
+    if missing_non_opt and not args.menu and not args.skip_install:
+        statuses = interactive_prereq_manager(statuses, auto_yes=args.yes)
 
     if args.build is not None:
         presets = resolve_build_bundle(args.build)
-        all_ok = True
-        for p in presets:
-            if not configure_and_build_preset(p):
-                all_ok = False
-        print_artifact_summary(host_preset, fw_preset)
+        all_ok = all(configure_and_build_preset(p) for p in presets)
         return 0 if all_ok else 1
 
-    if not args.menu and not args.skip_build:
-        host_preset, fw_preset = interactive_build_wizard(statuses)
-    else:
-        print_artifact_summary(host_preset, fw_preset)
-
-    # Step 3: Interactive Menu
-    return interactive_menu(host_preset, fw_preset, statuses)
+    return run_tui_workbench(args.host_preset, args.firmware_preset, statuses)
 
 
 if __name__ == "__main__":

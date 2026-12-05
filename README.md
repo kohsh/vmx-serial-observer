@@ -35,22 +35,27 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | [`src/client_front_panel_sim/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_front_panel_sim) | `client_front_panel_sim` (`client_front_panel_sim/main.cpp`) | Executable | **C++20** | `host` | Optional SDL2 virtual hardware front-panel GUI wrapping `vso::client_front_panel_sim` and connecting to Renode ([`VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)) to display the live emulated 320×240 LCD, `TIM1` PWM backlight dimming, `PC13` LED, and two interactive rotary knobs. |
 | [`tests/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests) | `vso_unit_tests` | Test Executable | **C++20** | `host` | GoogleTest/GoogleMock unit suite covering `vso_wire_protocol`, `vso_client_core`, `vso_client_front_panel_sim_core`, `vso_server_transport`, `vso::server`, and `vso::server_test_client` (paired with Python 3 two-process CTest drivers in [`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)). |
 
-## Quick Start (All-in-One Guided Script)
+## Quick Start (All-in-One Keyboard TUI Workbench)
 
-Run [`vso.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/vso.py) from the repository root to check and install platform prerequisites (macOS, Linux, Windows), configure and build host + STM32F411CE firmware presets, and open a guided launcher menu covering CTests, Renode emulation, paired TCP/serial PTY `server` + `server_test_client` sessions, and Doxygen docs:
+Run [`vso.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/vso.py) from the repository root to open the unified **keyboard-driven TUI workbench** (with automatic platform prerequisite checks/installation for macOS, Linux, and Windows):
+
+- **Unified Build & Launch View:** Build actions, independent Doxygen docs (no C/C++ build required), Renode emulation, paired TCP/Serial PTY sessions, standalone tools, and CTests live in one arrow-key workbench.
+- **Live Availability Gating:** Launch items whose required CMake targets or tools aren't ready yet appear **grayed out** with exact `[needs: ...]` badges — pressing `Enter` on any grayed-out item offers one-keystroke build-or-install on demand.
+- **Interactive TUI Controls:** `↑`/`↓` (`j`/`k`) navigate, `Enter` run/build-on-demand, `Tab` switch Debug ↔ Release presets live, `b` open the multi-select CMake preset checklist, `p` open the prerequisite auto-installer, and interactive forms configure paired TCP/Serial PTY, standalone, and CTest runs.
 
 ```console
-# Full guided walkthrough: Prerequisites -> CMake Builds -> Interactive Recipe Menu
+# Launch the unified keyboard TUI workbench (checks missing prereqs on startup)
 python3 vso.py
 
-# Or jump directly into a stage / named recipe
+# Or run a specific stage / named recipe directly
 python3 vso.py --check                 # Check platform prerequisites only
 python3 vso.py --build standard        # Build host-debug + firmware-debug
-python3 vso.py --menu                  # Open interactive launcher menu directly
+python3 vso.py --run docs              # Build Doxygen HTML directly (independent of C++ builds)
 python3 vso.py --run emu-mock          # Launch Renode + SDL2 front panel (--mock-mixer)
 python3 vso.py --run e2e               # Run headless 7-check Full-ELF Renode E2E suite
 python3 vso.py --run paired-tcp-mock   # Launch paired server + FTXUI TUI over TCP
 python3 vso.py --run paired-serial-mock # Launch paired server + FTXUI TUI over bridged PTY
+python3 vso.py --plain                 # Force plain numbered-menu fallback (non-TUI)
 python3 vso.py --list-recipes          # List all direct --run recipes
 ```
 
