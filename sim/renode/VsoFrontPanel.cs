@@ -281,14 +281,20 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public void SetButton1(bool pressed)
         {
-            // Active-low pushbutton on PB8
-            Connections[OutEnc1Sw].Set(!pressed);
+            // Active-low pushbutton on PB8 (synchronized with emulation thread)
+            machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+            {
+                Connections[OutEnc1Sw].Set(!pressed);
+            });
         }
 
         public void SetButton2(bool pressed)
         {
-            // Active-low pushbutton on PB9
-            Connections[OutEnc2Sw].Set(!pressed);
+            // Active-low pushbutton on PB9 (synchronized with emulation thread)
+            machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+            {
+                Connections[OutEnc2Sw].Set(!pressed);
+            });
         }
 
         public long GetSpiBytesRx() => spiBytesRx;
@@ -372,40 +378,39 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 return;
             }
 
-            // 4 quadrature edges per mechanical detent (matching VSO_ENC_COUNTS_PER_DETENT = 4).
-            int steps = Math.Abs(detents) * 4;
-            int dir = detents > 0 ? 1 : -1;
+            machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+            {
+                int steps = Math.Abs(detents) * 4;
+                int dir = detents > 0 ? 1 : -1;
 
-            // Update TIM3 (0x40000424) or TIM4 (0x40000824) CNT directly AND toggle quadrature lines
-            // so both hardware quadrature timers and CNT polling observe exact detent counts.
-            uint timerCntAddr = (encId == 1) ? 0x40000424U : 0x40000824U;
-            try
-            {
-                uint cnt = machine.SystemBus.ReadDoubleWord(timerCntAddr);
-                uint next = (uint)((cnt + (uint)(detents * 4)) & 0xFFFFU);
-                machine.SystemBus.WriteDoubleWord(timerCntAddr, next);
-            }
-            catch (Exception ex)
-            {
-                this.Log(LogLevel.Warning, "Failed to update encoder timer CNT: {0}", ex.Message);
-            }
+                uint timerCntAddr = (encId == 1) ? 0x40000424U : 0x40000824U;
+                try
+                {
+                    uint cnt = machine.SystemBus.ReadDoubleWord(timerCntAddr);
+                    uint next = (uint)((cnt + (uint)(detents * 4)) & 0xFFFFU);
+                    machine.SystemBus.WriteDoubleWord(timerCntAddr, next);
+                }
+                catch (Exception ex)
+                {
+                    this.Log(LogLevel.Warning, "Failed to update encoder timer CNT: {0}", ex.Message);
+                }
 
-            // Also step quadrature output pins for completeness.
-            for (int i = 0; i < steps; ++i)
-            {
-                if (encId == 1)
+                for (int i = 0; i < steps; ++i)
                 {
-                    enc1Phase = (enc1Phase + dir + 4) & 3;
-                    Connections[OutEnc1A].Set(QuadTable[enc1Phase, 0]);
-                    Connections[OutEnc1B].Set(QuadTable[enc1Phase, 1]);
+                    if (encId == 1)
+                    {
+                        enc1Phase = (enc1Phase + dir + 4) & 3;
+                        Connections[OutEnc1A].Set(QuadTable[enc1Phase, 0]);
+                        Connections[OutEnc1B].Set(QuadTable[enc1Phase, 1]);
+                    }
+                    else
+                    {
+                        enc2Phase = (enc2Phase + dir + 4) & 3;
+                        Connections[OutEnc2A].Set(QuadTable[enc2Phase, 0]);
+                        Connections[OutEnc2B].Set(QuadTable[enc2Phase, 1]);
+                    }
                 }
-                else
-                {
-                    enc2Phase = (enc2Phase + dir + 4) & 3;
-                    Connections[OutEnc2A].Set(QuadTable[enc2Phase, 0]);
-                    Connections[OutEnc2B].Set(QuadTable[enc2Phase, 1]);
-                }
-            }
+            });
         }
 
         // ==== Localhost TCP Server for vso_front_panel GUI ====
@@ -432,6 +437,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
         }
 
+        private void SyncIdleButtons()
+        {
+            // Ensure active-low buttons idle HIGH after Renode wires .repl GPIO connections.
+            Connections[OutEnc1Sw].Set(true);
+            Connections[OutEnc2Sw].Set(true);
+        }
+
         private void AcceptLoop()
         {
             while (running)
@@ -440,6 +452,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 {
                     var client = tcpListener.AcceptTcpClient();
                     client.NoDelay = true;
+                    SyncIdleButtons();
                     lock (clientLock)
                     {
                         CloseClientLocked();

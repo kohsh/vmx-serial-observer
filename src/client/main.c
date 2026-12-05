@@ -184,7 +184,8 @@ static void vProtocolTask(void *pvParameters)
         (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(25u));
         uint32_t now = rtos_now_ms();
 
-        bool state_changed = false;
+        bool peak_only     = false;
+        bool full_changed  = false;
         bool link_changed  = false;
 
         /* Drain all queued serial bytes into the protocol decoder. */
@@ -193,9 +194,18 @@ static void vProtocolTask(void *pvParameters)
         {
             if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
             {
+                uint32_t rev_before = s_audioState.revision;
+                vso_client_link_state_t ls_before = s_proto.link_state;
                 if (vso_client_proto_feed_bytes(&s_proto, rxChunk, n, now))
                 {
-                    state_changed = true;
+                    if (s_audioState.revision != rev_before || s_proto.link_state != ls_before)
+                    {
+                        full_changed = true;
+                    }
+                    else
+                    {
+                        peak_only = true;
+                    }
                 }
                 (void)xSemaphoreGive(s_stateMutex);
             }
@@ -204,6 +214,7 @@ static void vProtocolTask(void *pvParameters)
 
         /* Advance handshake retry, keepalive PING, link timeout, and volume coalescer. */
         vso_client_link_state_t link_state = VSO_LINK_DISCONNECTED;
+        vso_app_mode_t          cur_mode   = VSO_APP_MODE_MIXER_LIST;
         if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
         {
             uint32_t rev_before = s_audioState.revision;
@@ -213,15 +224,20 @@ static void vProtocolTask(void *pvParameters)
             }
             if (s_audioState.revision != rev_before)
             {
-                state_changed = true;
+                full_changed = true;
             }
             link_state = s_proto.link_state;
+            cur_mode   = s_app.mode;
             (void)xSemaphoreGive(s_stateMutex);
         }
 
-        if (link_changed || state_changed)
+        if (link_changed || full_changed)
         {
             mark_dirty_strips(VSO_UI_ALL_STRIPS_MASK);
+        }
+        else if (peak_only)
+        {
+            mark_dirty_strips(vso_ui_peak_dirty_mask(cur_mode));
         }
 
         /* Status LED (PC13 active-low): solid ON when READY, 2 Hz blink while waiting. */
@@ -274,8 +290,9 @@ static void vDisplayTask(void *pvParameters)
         .user_data   = NULL
     };
 
-    uint32_t lastTickMs = rtos_now_ms();
-    uint32_t lastDiagMs = lastTickMs;
+    uint32_t lastTickMs   = rtos_now_ms();
+    uint32_t lastDiagMs   = lastTickMs;
+    uint32_t lastRenderMs = lastTickMs;
 
     mark_dirty_strips(VSO_UI_ALL_STRIPS_MASK);
 
@@ -287,6 +304,7 @@ static void vDisplayTask(void *pvParameters)
         uint32_t dt  = now - lastTickMs;
         lastTickMs   = now;
 
+        bool urgent_input = false;
         uint16_t dirty = take_dirty_strips();
 
         /* Drain all pending encoder/button events and apply under state mutex. */
@@ -305,8 +323,18 @@ static void vDisplayTask(void *pvParameters)
             }
             if (act.full_redraw || act.ui_dirty)
             {
-                dirty = VSO_UI_ALL_STRIPS_MASK;
+                dirty        = VSO_UI_ALL_STRIPS_MASK;
+                urgent_input = true;
             }
+        }
+
+        /* Rate-limit peak-only redraws to ~20 FPS while keeping user inputs instantaneous. */
+        if (!urgent_input && dirty != 0u && dirty != VSO_UI_ALL_STRIPS_MASK && (now - lastRenderMs) < 50u)
+        {
+            taskENTER_CRITICAL();
+            s_dirtyStrips |= dirty;
+            taskEXIT_CRITICAL();
+            continue;
         }
 
         /* Advance peak-hold ballistics and refresh Diagnostics page periodically. */
@@ -346,6 +374,7 @@ static void vDisplayTask(void *pvParameters)
 
             (void)vso_ui_render(&uiTarget, &s_app, &s_renderState, &s_renderDiag, dirty);
             vso_st7789_wait_idle();
+            lastRenderMs = now;
         }
     }
 }

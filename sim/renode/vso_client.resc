@@ -20,6 +20,12 @@ include @sim/renode/VsoFrontPanel.cs
 # Load the STM32F411CE Black Pill + GMT020-02 + Encoders hardware description
 machine LoadPlatformDescription @sim/renode/stm32f411ce_vso.repl
 
+# Silence benign STM32F4 DMA2 stub warnings to keep SPI1 strip flushes fast
+logLevel 3 sysbus.dma2
+logLevel 3 sysbus.flash_controller
+logLevel 3 sysbus.rcc
+logLevel 3 sysbus.timer1
+
 # Expose emulated USART1 (PA9/PA10) on a host TCP socket so `server` (or a bridge) can talk to it
 emulation CreateServerSocketTerminal $uartPort "usart1_sock" false
 connector Connect sysbus.usart1 usart1_sock

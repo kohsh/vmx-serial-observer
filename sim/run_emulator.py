@@ -79,8 +79,10 @@ class TcpBridge:
             s_srv = None
             try:
                 s_uart = socket.create_connection((self.uart_host, self.uart_port), timeout=1.0)
+                s_uart.settimeout(None)
                 s_uart.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 s_srv = socket.create_connection((self.server_host, self.server_port), timeout=1.0)
+                s_srv.settimeout(None)
                 s_srv.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
                 t1 = threading.Thread(target=self._pipe, args=(s_uart, s_srv), daemon=True)
@@ -129,7 +131,12 @@ def main() -> int:
 
     try:
         if not args.no_server:
-            srv_cmd = [args.server, "--tcp", f"127.0.0.1:{args.server_port}"]
+            srv_cmd = [
+                args.server,
+                "--tcp", str(args.server_port),
+                "--bind", "127.0.0.1",
+                "--heartbeatTimeout", "15000",
+            ]
             if args.mock_mixer:
                 srv_cmd.append("--mock-mixer")
             print(f"[emu] Starting server: {' '.join(srv_cmd)}")

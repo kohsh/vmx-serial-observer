@@ -20,7 +20,7 @@ extern TIM_HandleTypeDef g_vsoEnc2Tim;
 #define VSO_ENC_COUNTS_PER_DETENT   (4)
 
 /** @brief Pushbutton debounce duration and long-press threshold in milliseconds. */
-#define VSO_BTN_DEBOUNCE_MS         (30u)
+#define VSO_BTN_DEBOUNCE_MS         (20u)
 #define VSO_BTN_LONG_PRESS_MS       (700u)
 
 /** @brief Initializes TIM3 (Encoder 1), TIM4 (Encoder 2), and PB8/PB9 pushbuttons. */
