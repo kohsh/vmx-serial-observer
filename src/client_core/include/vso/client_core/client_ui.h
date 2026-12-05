@@ -1,7 +1,9 @@
 /**
  * @file client_ui.h
- * @ingroup vso_client_core
  * @brief Strip-buffered 320x240 landscape UI renderer with LVGL-compatible flush boundary.
+ *
+ * @addtogroup vso_client_ui
+ * @{
  */
 #pragma once
 
@@ -73,3 +75,5 @@ uint16_t vso_ui_peak_dirty_mask(vso_app_mode_t mode);
 #ifdef __cplusplus
 }
 #endif
+
+/** @} */ /* end of vso_client_ui */

@@ -1,5 +1,6 @@
 /**
  * @file stm32f4xx_hal_timebase_tim.c
+ * @ingroup vso_client_firmware
  * @brief Dedicated TIM11 1 kHz timebase for STM32 HAL so FreeRTOS owns SysTick.
  *
  * Overrides weak HAL timebase functions (`HAL_InitTick`, `HAL_SuspendTick`,

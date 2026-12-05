@@ -1,6 +1,9 @@
 /**
  * @file st7789.h
  * @brief GMT020-02 (ST7789VW, 320x240 landscape) SPI1 + DMA2 display driver with LVGL-ready flush API.
+ *
+ * @addtogroup vso_client_drivers
+ * @{
  */
 #pragma once
 
@@ -36,3 +39,5 @@ void vso_st7789_wait_idle(void);
 
 /** @brief Callback invoked by `HAL_SPI_TxCpltCallback` when a DMA strip completes. */
 void vso_st7789_on_tx_cplt_isr(void);
+
+/** @} */ /* end of vso_client_drivers */

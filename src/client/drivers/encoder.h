@@ -1,6 +1,9 @@
 /**
  * @file encoder.h
  * @brief Hardware quadrature encoder (TIM3/TIM4) and debounced pushbutton (PB8/PB9) driver.
+ *
+ * @addtogroup vso_client_drivers
+ * @{
  */
 #pragma once
 
@@ -40,3 +43,5 @@ size_t vso_encoder_poll(
     uint32_t           dt_ms,
     vso_input_event_t *out_events,
     size_t             max_events);
+
+/** @} */ /* end of vso_client_drivers */

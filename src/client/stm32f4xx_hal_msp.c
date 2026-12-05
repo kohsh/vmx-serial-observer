@@ -1,5 +1,6 @@
 /**
  * @file stm32f4xx_hal_msp.c
+ * @ingroup vso_client_firmware
  * @brief STM32F411CE HAL MSP (clock, GPIO AF, DMA2, and NVIC) initialization callbacks.
  */
 #include "board_pinout.h"

@@ -2,7 +2,7 @@
  * @file ITransport.h
  * @brief Platform- and bus-agnostic asynchronous byte-stream transport interface.
  *
- * @defgroup vso_server_transport VSO Transport Layer (C++20)
+ * @defgroup vso_server_transport Server Transport Layer (C++20)
  * @brief Standalone Asio TCP, serial/PTY, and in-memory byte transports behind `vso::server_transport::ITransport`.
  * @{
  */

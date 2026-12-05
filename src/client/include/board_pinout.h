@@ -5,6 +5,11 @@
  * All peripheral assignments preserve SWD (PA13/PA14), USB-C OTG FS (PA11/PA12),
  * onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2), and HSE/LSE crystals.
  * See `docs/wiring_diagram.svg` for the full visual schematic.
+ *
+ * @defgroup vso_client_firmware STM32F411CE FreeRTOS Client Firmware
+ * @brief Bare-metal FreeRTOS V11.3.3 application, Black Pill pinout, and HAL peripheral
+ *        drivers targeting the STM32F411CEU6 + GMT020-02 ST7789VW LCD + dual EC11 encoders.
+ * @{
  */
 #pragma once
 
@@ -89,3 +94,5 @@
 #define VSO_IRQ_PRIO_UART           ( 6u )
 #define VSO_IRQ_PRIO_UART_DMA       ( 6u )
 #define VSO_IRQ_PRIO_SPI_DMA        ( 7u )
+
+/** @} */ /* end of vso_client_firmware */

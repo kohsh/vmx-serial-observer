@@ -41,11 +41,12 @@ digraph testing_pyramid {
     }
 
     subgraph cluster_l2 {
-        label="Tier 2: Host Transport Abstraction & OS I/O Tests (GoogleTest)";
+        label="Tier 2: Host Transport Abstraction, OS I/O & Front-Panel Sim Core (GoogleTest)";
         style="rounded,dashed";
         color="#10b981";
         fontcolor="#6272a4";
         tr_test [label="TransportTest\nInMemoryTransport (chunking) | TcpServer/Client (come-and-go, auto-reconnect)\nSerialTransport (macOS PTY bidirectional stream)", fillcolor="#d1fae5", color="#059669", URL="\ref vso_server_transport"];
+        fp_test [label="ClientFrontPanelSimTest\nVF FrameStreamParser resync | FrontPanelInputController\nRenodeBridgeClient loopback TCP round-trip", fillcolor="#d1fae5", color="#059669", URL="\ref vso_client_front_panel_sim"];
     }
 
     subgraph cluster_l1 {
@@ -62,6 +63,7 @@ digraph testing_pyramid {
     }
 
     renode_e2e -> int_tcp   [style=dotted, arrowhead=none];
+    renode_e2e -> fp_test   [style=dotted, arrowhead=none];
     renode_e2e -> ccore_test [style=dotted, arrowhead=none];
     renode_e2e -> cui_test   [style=dotted, arrowhead=none];
     int_tcp -> srv_test     [style=dotted, arrowhead=none];
@@ -242,6 +244,7 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 | **1** | **ClientCoreTest** ([`tests/unit/ClientCoreTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientCoreTest.cpp)) | `vso_client_core` (`client_state.h`, `client_proto.h`, `client_app.h`) | Exercises `vso_client_state_apply_message()` default-first ordering and selection cursor persistence, `vso_client_state_tick_peaks()` dwell & decay, `vso_client_proto_request_volume()` 25 Hz coalescing, link timeout reconnect, read-only session guards, Settings actions, and long-press sleep/wake. |
 | **1** | **ClientUiTest** ([`tests/unit/ClientUiTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientUiTest.cpp)) | `vso_client_core` (`gfx.h`, `client_ui.h`) | Exercises `vso_ui_render()` with ping-pong strip buffers (`VSO_UI_STRIP_PIXELS`), verifying bounds safety, distinct 320×240 RGB565 frames across all 5 `vso_app_mode_t` modes, `vso_ui_peak_dirty_mask()` partial-strip culling, and all-black sleep blackout. |
 | **2** | **TransportTest** ([`tests/unit/TransportTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/TransportTest.cpp)) | `vso_server_transport` (`vso::server_transport`) | Exercises `vso::server_transport::InMemoryTransport` bidirectional delivery and 1-byte chunking; `vso::server_transport::TcpServerTransport` / `vso::server_transport::TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect; and `vso::server_transport::SerialTransport` bidirectional streaming over macOS POSIX PTYs. |
+| **2** | **ClientFrontPanelSimTest** ([`tests/unit/ClientFrontPanelSimTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientFrontPanelSimTest.cpp)) | `vso_client_front_panel_sim_core` (`vso::client_front_panel_sim`) | Exercises `vso::client_front_panel_sim::encodeEncoderCmd()`, `vso::client_front_panel_sim::encodeButtonCmd()`, `vso::client_front_panel_sim::parseFrameHeader()`, `vso::client_front_panel_sim::FrameStreamParser` chunked streaming & garbage resync, `vso::client_front_panel_sim::FrontPanelInputController` wheel/drag/click/long-press state machine, and `vso::client_front_panel_sim::RenodeBridgeClient` loopback TCP round-trip. |
 | **3** | **ServerSessionTest** ([`tests/unit/ServerSessionTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ServerSessionTest.cpp)) | `vso_server` (`vso::server`) | Exercises `vso::server::VmxBridge` and `vso::server::ServerSession` on `VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO` + snapshot (`vso::server::VmxBridge::buildSnapshot()`) under 1-byte chunking; live deltas; client commands (`vso::server::VmxBridge::executeCommand()`) with `VSO_MSG_ACK`/`VSO_MSG_NACK`; `VSO_MSG_PEAK_BATCH` coalescing; `VSO_MSG_PING`/`VSO_MSG_PONG`, heartbeat timeout, and reboot resync. |
 | **3** | **ClientModelTest** ([`tests/unit/ClientModelTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientModelTest.cpp)) | `vso_server_test_client` (`vso::server_test_client`) | Exercises `vso::server::ServerSession` ↔ `vso::server_test_client::ClientModel` end-to-end mirror synchronization (`vso::server_test_client::ClientSnapshot`), command round-trips, live peak meter updates, `vso::server_test_client::ClientModel::rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
 | **4** | **Integration.TwoProcessTcpLifecycle** ([`tests/integration/test_tcp_lifecycle.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_tcp_lifecycle.py)) | `server/main.cpp` + `server_test_client/main.cpp` | Real OS two-process lifecycle over ephemeral localhost TCP (`vso::server_transport::TcpServerTransport` ↔ `vso::server_transport::TcpClientTransport`): handshake, snapshot sync, device/session volume & mute commands, `vso::server_test_client::ClientModel::rehandshake()`, abrupt client `SIGKILL`, server survival, and clean second client launch (`epoch=2`). |

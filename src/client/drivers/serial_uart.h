@@ -1,6 +1,13 @@
 /**
  * @file serial_uart.h
  * @brief Interrupt-driven USART1 ring-buffer RX and non-blocking TX driver for FreeRTOS.
+ *
+ * @defgroup vso_client_drivers STM32F411CE Peripheral Drivers
+ * @ingroup vso_client_firmware
+ * @brief Thin STM32 HAL drivers isolating hardware peripherals (USART1, SPI1+DMA2 ST7789VW,
+ *        TIM3/TIM4 quadrature encoders + PB8/PB9 buttons, TIM1_CH1 PWM backlight) from
+ *        portable @ref vso_client_core logic.
+ * @{
  */
 #pragma once
 
@@ -39,3 +46,5 @@ bool vso_serial_uart_write(const uint8_t *data, size_t len);
 
 /** @brief USART1 ISR entry point (called by `USART1_IRQHandler` in `stm32f4xx_it.c`). */
 void vso_serial_uart_irq_handler(void);
+
+/** @} */ /* end of vso_client_drivers */

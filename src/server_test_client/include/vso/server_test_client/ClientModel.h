@@ -2,7 +2,7 @@
  * @file ClientModel.h
  * @brief Client-side VSO protocol state machine, audio state mirror, and command API.
  *
- * @defgroup vso_server_test_client VSO Test Client
+ * @defgroup vso_server_test_client Server Test Client (C++20)
  * @brief Host mock client core (`vso::server_test_client::ClientModel`), headless scripted CLI, and interactive FTXUI front-end.
  * @{
  */

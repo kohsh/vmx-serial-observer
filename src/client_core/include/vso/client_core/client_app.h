@@ -1,7 +1,12 @@
 /**
  * @file client_app.h
- * @ingroup vso_client_core
  * @brief Application mode state machine, settings model, and input event reducer.
+ *
+ * @defgroup vso_client_app Client Application & Mode Controller
+ * @ingroup vso_client_core
+ * @brief Five-mode UI controller (Mixer List, Focus Big VU, Console Fader Bank, Settings,
+ *        Link Diagnostics), rotary input reducer, read-only session guard, and display sleep.
+ * @{
  */
 #pragma once
 
@@ -115,3 +120,5 @@ const char *vso_app_mode_name(vso_app_mode_t mode);
 #ifdef __cplusplus
 }
 #endif
+
+/** @} */ /* end of vso_client_app */

@@ -1,7 +1,12 @@
 /**
  * @file client_proto.h
- * @ingroup vso_client_core
  * @brief Embedded client protocol session state machine, heartbeat, and volume coalescer.
+ *
+ * @defgroup vso_client_proto Client Protocol Engine
+ * @ingroup vso_client_core
+ * @brief Streaming COBS/CRC-16 frame client, handshake/reconnect FSM, keepalive PING/PONG
+ *        RTT tracking, optimistic local echo, and 40 ms volume command coalescing.
+ * @{
  */
 #pragma once
 
@@ -154,3 +159,5 @@ void vso_client_proto_get_diag(const vso_client_proto_t *proto, vso_client_diag_
 #ifdef __cplusplus
 }
 #endif
+
+/** @} */ /* end of vso_client_proto */

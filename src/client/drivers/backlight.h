@@ -1,6 +1,9 @@
 /**
  * @file backlight.h
  * @brief TIM1_CH1 (PA8) 20 kHz PWM backlight driver for the GMT020-02 LCD.
+ *
+ * @addtogroup vso_client_drivers
+ * @{
  */
 #pragma once
 
@@ -17,3 +20,5 @@ bool vso_backlight_init(uint8_t initial_pct);
 
 /** @brief Sets LCD backlight brightness percentage [0..100]. */
 void vso_backlight_set(uint8_t percent);
+
+/** @} */ /* end of vso_client_drivers */

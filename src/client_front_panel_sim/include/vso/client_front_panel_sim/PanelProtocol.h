@@ -21,7 +21,7 @@ namespace vso::client_front_panel_sim
 {
 
 /**
- * @defgroup vso_client_front_panel_sim Client Front-Panel Simulator
+ * @defgroup vso_client_front_panel_sim Client Front-Panel Simulator (C++20)
  * @brief SDL2-independent virtual front-panel core and optional SDL2 GUI for Renode STM32 emulation.
  *
  * Splits the virtual hardware enclosure into a portable, unit-tested C++20 core library

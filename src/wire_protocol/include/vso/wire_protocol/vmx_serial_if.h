@@ -6,7 +6,7 @@
  * Shared verbatim between the C++20 host applications (`server/main.cpp`, `server_test_client/main.cpp`)
  * and the bare-metal STM32F4 firmware (`client/main.c`), requiring zero dynamic allocation.
  *
- * @defgroup vso_wire_protocol VSO Wire Protocol (C11)
+ * @defgroup vso_wire_protocol Wire Protocol (C11)
  * @brief COBS-framed, CRC-16-verified, little-endian serial protocol for VMX audio state.
  * @{
  */

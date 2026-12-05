@@ -3,7 +3,7 @@
  * @brief Thread-safe adapter bridging [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
  *        observers and commands to @ref vso_wire_protocol messages.
  *
- * @defgroup vso_server VSO Host Server
+ * @defgroup vso_server Host Server (C++20)
  * @brief Host-side `vso::server::VmxBridge`, `vso::server::ServerSession`, and CLI daemon (`server/main.cpp`).
  * @{
  */

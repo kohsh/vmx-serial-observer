@@ -1,5 +1,6 @@
 /**
  * @file stm32f4xx_it.c
+ * @ingroup vso_client_firmware
  * @brief STM32F411CE exception and peripheral interrupt handlers (FreeRTOS owns SVC/PendSV/SysTick).
  */
 #include "drivers/serial_uart.h"

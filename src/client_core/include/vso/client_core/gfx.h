@@ -1,7 +1,12 @@
 /**
  * @file gfx.h
- * @ingroup vso_client_core
  * @brief Lean, zero-allocation RGB565 strip-clipped 2D graphics primitives and bitmap text.
+ *
+ * @defgroup vso_client_ui Client Strip-Buffered Graphics & UI
+ * @ingroup vso_client_core
+ * @brief 320x240 landscape RGB565 strip renderer (10 x 24 px bands), ping-pong DMA flush
+ *        abstraction (LVGL-compatible), 5x7 ASCII bitmap font, and multi-mode mixer views.
+ * @{
  */
 #pragma once
 
@@ -142,3 +147,5 @@ const uint8_t *vso_font5x7_glyph(char ch);
 #ifdef __cplusplus
 }
 #endif
+
+/** @} */ /* end of vso_client_ui */

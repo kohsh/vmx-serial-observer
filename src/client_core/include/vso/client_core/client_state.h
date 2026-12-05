@@ -2,9 +2,15 @@
  * @file client_state.h
  * @brief Fixed-capacity, zero-allocation audio mixer state mirror for the embedded client.
  *
- * @defgroup vso_client_core VSO Embedded Client Core (C11)
- * @brief Portable C11 protocol engine, audio state store, input controller, and 320x240 UI renderer
- *        shared between STM32F411CE firmware and host unit tests.
+ * @defgroup vso_client_core Embedded Client Core (Portable C11)
+ * @brief Zero-malloc C11 state mirror, protocol engine, application mode controller, and
+ *        320x240 strip-buffered UI renderer compiled identically for STM32F411CE firmware
+ *        and host GoogleTest suites.
+ *
+ * @defgroup vso_client_state Client Audio State Store
+ * @ingroup vso_client_core
+ * @brief Fixed-capacity device/session mirror, deterministic flattened navigation ordering,
+ *        selection cursor persistence, and ballistic peak-hold dwell/decay.
  * @{
  */
 #pragma once
@@ -159,4 +165,4 @@ vso_uq1_15_t vso_uq1_15_from_percent(uint8_t percent);
 }
 #endif
 
-/** @} */ /* end of vso_client_core */
+/** @} */ /* end of vso_client_state */
