@@ -132,17 +132,36 @@ def term_size() -> tuple[int, int]:
 
 
 class TuiScreen:
-    """Context manager for clean alternate-screen rendering with guaranteed restore."""
+    """Context manager for clean alternate-screen + raw-keyboard mode with guaranteed restore."""
 
     def __init__(self) -> None:
         self._active = False
+        self._old_termios = None
 
     def __enter__(self) -> "TuiScreen":
         if Style.tui_enabled:
+            if not IS_WINDOWS:
+                import termios
+                import tty
+                fd = sys.stdin.fileno()
+                self._old_termios = termios.tcgetattr(fd)
+                tty.setraw(fd)
             sys.stdout.write("\033[?1049h\033[?25l\033[2J\033[H")
             sys.stdout.flush()
             self._active = True
         return self
+
+    def suspend_raw(self) -> None:
+        """Temporarily restore cooked terminal mode for inline line editing."""
+        if not IS_WINDOWS and self._old_termios is not None:
+            import termios
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, self._old_termios)
+
+    def resume_raw(self) -> None:
+        """Re-enter raw keyboard mode after inline line editing."""
+        if not IS_WINDOWS and self._old_termios is not None:
+            import tty
+            tty.setraw(sys.stdin.fileno())
 
     def clear_home(self) -> None:
         if self._active:
@@ -165,10 +184,44 @@ class TuiScreen:
             sys.stdout.write("\033[?25h\033[?1049l")
             sys.stdout.flush()
             self._active = False
+        if not IS_WINDOWS and self._old_termios is not None:
+            import termios
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, self._old_termios)
+            self._old_termios = None
 
 
-def read_key() -> str:
-    """Cross-platform single keypress reader returning canonical key names."""
+def _parse_escape_seq(seq: bytes) -> str:
+    """Decode CSI (\x1b[...) and SS3 (\x1bO...) terminal key sequences."""
+    if not seq:
+        return "ESC"
+    # Application cursor mode (SS3): \x1bOA..D, \x1bOH, \x1bOF
+    if seq.startswith(b"O") and len(seq) >= 2:
+        code = seq[1:2]
+        return {b"A": "UP", b"B": "DOWN", b"C": "RIGHT", b"D": "LEFT", b"H": "HOME", b"F": "END"}.get(code, "")
+    # Standard CSI: \x1b[A..D, \x1b[1;...A..D, \x1b[5~, \x1b[6~
+    if seq.startswith(b"[") and len(seq) >= 2:
+        last = seq[-1:]
+        if last == b"A":
+            return "UP"
+        if last == b"B":
+            return "DOWN"
+        if last == b"C":
+            return "RIGHT"
+        if last == b"D":
+            return "LEFT"
+        if last == b"H":
+            return "HOME"
+        if last == b"F":
+            return "END"
+        if seq == b"[5~":
+            return "PGUP"
+        if seq == b"[6~":
+            return "PGDN"
+    return ""
+
+
+def read_key(already_raw: bool = True) -> str:
+    """Cross-platform single keypress reader supporting CSI and SS3 arrow sequences."""
     if IS_WINDOWS:
         import msvcrt
         ch = msvcrt.getwch()
@@ -192,9 +245,11 @@ def read_key() -> str:
     import tty
 
     fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
-    try:
+    old = None
+    if not already_raw:
+        old = termios.tcgetattr(fd)
         tty.setraw(fd)
+    try:
         b = os.read(fd, 1)
         if not b:
             return "ESC"
@@ -207,27 +262,29 @@ def read_key() -> str:
         if b == b" ":
             return "SPACE"
         if b == b"\x1b":
-            # Peek for ANSI escape sequence (arrows / page up / page down)
-            if select.select([fd], [], [], 0.03)[0]:
-                seq = os.read(fd, 1)
-                if seq == b"[" and select.select([fd], [], [], 0.03)[0]:
-                    code = os.read(fd, 1)
-                    if code == b"A":
-                        return "UP"
-                    if code == b"B":
-                        return "DOWN"
-                    if code == b"C":
-                        return "RIGHT"
-                    if code == b"D":
-                        return "LEFT"
-                    if code in (b"5", b"6") and select.select([fd], [], [], 0.03)[0]:
-                        _ = os.read(fd, 1)  # trailing '~'
-                        return "PGUP" if code == b"5" else "PGDN"
-                return ""
-            return "ESC"
+            # Wait up to 80 ms for the start of an escape sequence (CSI '[' or SS3 'O')
+            if not select.select([fd], [], [], 0.08)[0]:
+                return "ESC"
+            first = os.read(fd, 1)
+            seq = bytearray(first)
+            if first in (b"[", b"O"):
+                # Read parameter/final bytes until an ASCII letter or '~' (0x40..0x7E)
+                deadline = time.monotonic() + 0.08
+                while len(seq) < 12:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0 or not select.select([fd], [], [], rem)[0]:
+                        break
+                    nxt = os.read(fd, 1)
+                    if not nxt:
+                        break
+                    seq.extend(nxt)
+                    if 0x40 <= nxt[0] <= 0x7E:
+                        break
+            return _parse_escape_seq(bytes(seq))
         return b.decode("utf-8", errors="ignore")
     finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        if old is not None:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
 def pause_after_command() -> None:
@@ -239,7 +296,7 @@ def pause_after_command() -> None:
         sys.stdout.write(c_cyan("  Press any key to return to the workbench..."))
         sys.stdout.flush()
         try:
-            read_key()
+            read_key(already_raw=False)
         except Exception:
             pass
         print()
@@ -322,6 +379,7 @@ class CheckItem:
     detail: str
     checked: bool = False
     disabled: bool = False
+    locked_ok: bool = False
     status_badge: str = ""
 
 
@@ -336,7 +394,7 @@ def tui_multiselect(
         print(f"\n=== {title} ===")
         print(f"  {subtitle}")
         for idx, it in enumerate(items, 1):
-            mark = "x" if it.checked else " "
+            mark = "✓" if it.locked_ok else ("x" if it.checked else " ")
             tag = f" {it.status_badge}" if it.status_badge else ""
             print(f"  [{idx}] [{mark}] {it.label}{tag} — {it.detail}")
         try:
@@ -346,26 +404,26 @@ def tui_multiselect(
         if raw.lower() in ("c", "q"):
             return None
         if not raw:
-            return [it.key for it in items if it.checked and not it.disabled]
+            return [it.key for it in items if it.checked and not it.disabled and not it.locked_ok]
         chosen: list[str] = []
         for tok in raw.split(","):
             if tok.strip().isdigit():
                 i = int(tok.strip()) - 1
-                if 0 <= i < len(items) and not items[i].disabled:
+                if 0 <= i < len(items) and not items[i].disabled and not items[i].locked_ok:
                     chosen.append(items[i].key)
         return chosen
 
     cur = 0
     for i, it in enumerate(items):
-        if not it.disabled:
+        if not it.disabled and not it.locked_ok:
             cur = i
             break
 
     with TuiScreen() as scr:
         while True:
             w, h = term_size()
-            box_w = min(w - 2, 96)
-            selected_count = sum(1 for it in items if it.checked and not it.disabled)
+            box_w = min(w - 2, 108)
+            selected_count = sum(1 for it in items if it.checked and not it.disabled and not it.locked_ok)
             lines = [
                 " " + c_cyan("=" * box_w),
                 "  " + c_bold(title),
@@ -373,30 +431,53 @@ def tui_multiselect(
                 " " + c_cyan("=" * box_w),
                 "",
             ]
+            label_col_w = min(44, max((len(it.label) for it in items), default=24) + 2)
+            badge_col_w = min(15, max((len(it.status_badge) for it in items), default=8) + 1)
+
             for idx, it in enumerate(items):
                 is_cur = idx == cur
-                box = "[x]" if it.checked else "[ ]"
-                badge = f" {it.status_badge}" if it.status_badge else ""
-                left = f"  {box} {it.label}{badge}"
-                max_detail = max(12, box_w - len(left) - 5)
+                if it.locked_ok:
+                    box = " ✓ "
+                elif it.disabled:
+                    box = " - "
+                else:
+                    box = "[x]" if it.checked else "[ ]"
+
+                lbl_pad = clip_plain(it.label, label_col_w).ljust(label_col_w)
+                bdg_pad = it.status_badge.ljust(badge_col_w)
+                prefix_plain = f"  {box} {bdg_pad} {lbl_pad} "
+                max_detail = max(12, box_w - len(prefix_plain) - 1)
                 det = clip_plain(it.detail, max_detail)
-                plain_row = f"{left}  {det}"
+                plain_row = f"{prefix_plain}{det}"
                 padded = plain_row + " " * max(0, box_w - len(plain_row))
 
-                if it.disabled:
-                    row = Style.wrap(Style.BG_DIM + Style.GRAY, padded) if is_cur else c_gray(plain_row)
-                elif is_cur:
-                    row = Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, padded)
+                if is_cur:
+                    if it.disabled:
+                        row = Style.wrap(Style.BG_DIM + Style.GRAY, padded)
+                    else:
+                        row = Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, padded)
+                elif it.locked_ok:
+                    row = f"  {c_green(box)} {c_green(bdg_pad)} {lbl_pad} {c_dim(det)}"
+                elif it.disabled:
+                    row = c_gray(plain_row)
                 else:
                     box_col = c_green(box) if it.checked else c_dim(box)
-                    row = f"  {box_col} {c_bold(it.label)}{c_dim(badge)}  {c_dim(det)}"
+                    if "MISS" in it.status_badge:
+                        bdg_col = c_red(bdg_pad)
+                    elif "OPT" in it.status_badge:
+                        bdg_col = c_yellow(bdg_pad)
+                    elif "built" in it.status_badge and "not" not in it.status_badge:
+                        bdg_col = c_green(bdg_pad)
+                    else:
+                        bdg_col = c_dim(bdg_pad)
+                    row = f"  {box_col} {bdg_col} {c_bold(lbl_pad)} {c_dim(det)}"
                 lines.append(" " + row)
 
             lines += [
                 "",
                 " " + c_cyan("-" * box_w),
                 f"  Selected: {c_green(str(selected_count))} item(s)   "
-                + c_dim(f"↑/↓: move  |  Space: toggle  |  a: toggle all  |  Enter: {confirm_label}  |  Esc: back"),
+                + c_dim(f"↑/↓ (k↑ j↓): move  |  Space: toggle  |  a: toggle all  |  Enter: {confirm_label}  |  Esc: back"),
             ]
             scr.render(lines[:h])
 
@@ -406,15 +487,16 @@ def tui_multiselect(
             elif k in ("DOWN", "j"):
                 cur = (cur + 1) % len(items)
             elif k == "SPACE":
-                if not items[cur].disabled:
+                if not items[cur].disabled and not items[cur].locked_ok:
                     items[cur].checked = not items[cur].checked
             elif k in ("a", "A"):
-                enabled_items = [it for it in items if not it.disabled]
-                all_on = all(it.checked for it in enabled_items)
-                for it in enabled_items:
-                    it.checked = not all_on
+                toggleable = [it for it in items if not it.disabled and not it.locked_ok]
+                if toggleable:
+                    all_on = all(it.checked for it in toggleable)
+                    for it in toggleable:
+                        it.checked = not all_on
             elif k == "ENTER":
-                return [it.key for it in items if it.checked and not it.disabled]
+                return [it.key for it in items if it.checked and not it.disabled and not it.locked_ok]
             elif k in ("ESC", "q", "CTRL_C"):
                 return None
 
@@ -486,7 +568,7 @@ def tui_form(
                 "",
                 " " + c_cyan("-" * box_w),
                 "  " + c_dim(clip_plain(active_help, box_w - 2)),
-                "  " + c_dim("↑/↓: field  |  ←/→/Space: toggle option  |  Enter: edit / launch  |  Esc: back"),
+                "  " + c_dim("↑/↓ (k↑ j↓): field  |  ←/→/Space: toggle option  |  Enter: edit / launch  |  Esc: back"),
             ]
             scr.render(lines[:h])
 
@@ -508,7 +590,8 @@ def tui_form(
                     pos = f.choices.index(f.value) if f.value in f.choices else 0
                     f.value = f.choices[(pos + 1) % len(f.choices)]
                 else:
-                    # Temporarily reveal cursor on bottom line for clean native line editing
+                    # Temporarily restore cooked mode + visible cursor for clean native line editing
+                    scr.suspend_raw()
                     sys.stdout.write("\033[?25h\r\n")
                     sys.stdout.flush()
                     try:
@@ -521,6 +604,7 @@ def tui_form(
                         pass
                     sys.stdout.write("\033[?25l")
                     sys.stdout.flush()
+                    scr.resume_raw()
             elif k in ("ESC", "q", "CTRL_C"):
                 return None
 
@@ -708,14 +792,15 @@ def detect_linux_pkg_manager() -> Optional[str]:
 
 def check_all_prereqs() -> list[PrereqStatus]:
     results: list[PrereqStatus] = []
+    search_path = build_child_env().get("PATH", "")
 
-    git_p = shutil.which("git")
+    git_p = shutil.which("git", path=search_path)
     results.append(PrereqStatus(
         "git", "Git", "core", bool(git_p),
         path=git_p or "", version=cmd_version([git_p, "--version"]) if git_p else "",
     ))
 
-    cmake_p = shutil.which("cmake")
+    cmake_p = shutil.which("cmake", path=search_path)
     cmake_ver = cmd_version([cmake_p, "--version"]) if cmake_p else ""
     cmake_ok = bool(cmake_p)
     cmake_note = ""
@@ -1033,20 +1118,21 @@ def interactive_prereq_manager(statuses: list[PrereqStatus], auto_yes: bool = Fa
 
     items: list[CheckItem] = []
     for s in statuses:
-        badge = "[OK]" if s.found else ("[OPT]" if s.category == "optional" else "[MISSING]")
+        badge = "[OK]" if s.found else ("[OPT]" if s.category == "optional" else "[MISS]")
         det = s.version or s.path or s.note or "not installed"
         items.append(CheckItem(
             key=s.key,
             label=s.name,
             detail=det,
             checked=(not s.found and s.category != "optional"),
-            disabled=s.found,
+            disabled=False,
+            locked_ok=s.found,
             status_badge=badge,
         ))
 
     selected = tui_multiselect(
         "Prerequisites & Platform Auto-Installer",
-        f"Platform: {platform.system()} ({ARCH}) — already-installed tools are locked [OK]. Toggle missing items with Space.",
+        f"Platform: {platform.system()} ({ARCH}) — ✓ [OK] tools are already installed. Toggle [MISS]/[OPT] items with Space.",
         items,
         confirm_label="Install Selected",
     )
@@ -2203,7 +2289,7 @@ def run_tui_workbench(host_preset: str, fw_preset: str, statuses: list[PrereqSta
                 footer = [
                     " " + c_cyan("-" * box_w),
                     clip_plain(ANSI_RE.sub("", desc_line), box_w) if not Style.enabled else desc_line,
-                    "  " + c_dim("↑/↓ or j/k: navigate  |  Enter: run / build-on-demand  |  Tab: Debug↔Release  |  b: build  |  p: prereqs  |  q: quit"),
+                    "  " + c_dim("↑/↓ (k↑ j↓): navigate  |  Enter: run / build-on-demand  |  Tab: Debug↔Release  |  b: build  |  p: prereqs  |  q: quit"),
                 ]
 
                 avail_rows = max(5, h - len(header) - len(footer) - 1)
@@ -2227,6 +2313,10 @@ def run_tui_workbench(host_preset: str, fw_preset: str, statuses: list[PrereqSta
                     cur = (cur - 1) % len(items)
                 elif k in ("DOWN", "j"):
                     cur = (cur + 1) % len(items)
+                elif k == "HOME":
+                    cur = 0
+                elif k == "END":
+                    cur = len(items) - 1
                 elif k == "PGUP":
                     cur = max(0, cur - 5)
                 elif k == "PGDN":

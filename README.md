@@ -41,7 +41,7 @@ Run [`vso.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/vso.py) fr
 
 - **Unified Build & Launch View:** Build actions, independent Doxygen docs (no C/C++ build required), Renode emulation, paired TCP/Serial PTY sessions, standalone tools, and CTests live in one arrow-key workbench.
 - **Live Availability Gating:** Launch items whose required CMake targets or tools aren't ready yet appear **grayed out** with exact `[needs: ...]` badges — pressing `Enter` on any grayed-out item offers one-keystroke build-or-install on demand.
-- **Interactive TUI Controls:** `↑`/`↓` (`j`/`k`) navigate, `Enter` run/build-on-demand, `Tab` switch Debug ↔ Release presets live, `b` open the multi-select CMake preset checklist, `p` open the prerequisite auto-installer, and interactive forms configure paired TCP/Serial PTY, standalone, and CTest runs.
+- **Interactive TUI Controls:** `↑`/`↓` (`k↑`/`j↓`) navigate, `Enter` run/build-on-demand, `Tab` switch Debug ↔ Release presets live, `b` open the multi-select CMake preset checklist, `p` open the prerequisite auto-installer, and interactive forms configure paired TCP/Serial PTY, standalone, and CTest runs.
 
 ```console
 # Launch the unified keyboard TUI workbench (checks missing prereqs on startup)
