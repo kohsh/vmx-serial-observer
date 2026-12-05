@@ -1,0 +1,52 @@
+//
+// stm32f411ce_vso.repl — STM32F411CEU6 Black Pill + GMT020-02 ST7789VW LCD
+//                        + Dual Rotary Encoders platform for Renode.
+//
+using "platforms/cpus/stm32f4.repl"
+
+cpu:
+    cpuType: "cortex-m4f"
+
+nvic:
+    systickFrequency: 96000000
+
+// Match STM32F411CE actual Flash (512 KB) and SRAM (128 KB)
+flash:
+    size: 0x00080000
+
+sram:
+    size: 0x00020000
+
+// APB2 timers run at 96 MHz, APB1 timers run at 96 MHz (2x 48 MHz PCLK1)
+timer1:
+    frequency: 96000000
+
+timer3:
+    frequency: 96000000
+
+timer4:
+    frequency: 96000000
+
+timer11:
+    frequency: 96000000
+
+// Wire SPI1 TX DMA request to DMA2 Stream 3 (matching board_pinout.h)
+spi1:
+    DMASend -> dma2@3
+
+// Attach our custom ST7789VW + Front-Panel Bridge onto SPI1
+panel: Miscellaneous.VsoFrontPanel @ spi1
+    port: 9100
+    2 -> gpioPortB@8   // Encoder 1 SW -> PB8 (active-low)
+    5 -> gpioPortB@9   // Encoder 2 SW -> PB9 (active-low)
+
+// Wire LCD control pins and status LED into VsoFrontPanel
+gpioPortA:
+    4 -> panel@0       // PA4 -> LCD CS
+
+gpioPortB:
+    0 -> panel@1       // PB0 -> LCD DC
+    1 -> panel@2       // PB1 -> LCD RST
+
+gpioPortC:
+    13 -> panel@3      // PC13 -> Onboard Status LED

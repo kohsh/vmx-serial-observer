@@ -35,6 +35,7 @@ project(
 
 if(VSO_TARGET STREQUAL "host")
   option(VSO_BUILD_TEST_CLIENT "Build host test_client application" ON)
+  option(VSO_BUILD_FRONT_PANEL "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
   option(VSO_BUILD_TESTS       "Build host unit and integration tests" ON)
 endif()
 
