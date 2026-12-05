@@ -1,0 +1,143 @@
+/**
+ * @file RenodeBridgeClient.h
+ * @brief Thread-safe TCP bridge client connecting the virtual front panel to Renode's `VsoFrontPanel.cs`.
+ * @ingroup vso_client_front_panel_sim
+ */
+
+#ifndef VSO_CLIENT_FRONT_PANEL_SIM_RENODE_BRIDGE_CLIENT_H
+#define VSO_CLIENT_FRONT_PANEL_SIM_RENODE_BRIDGE_CLIENT_H
+
+#include <vso/client_front_panel_sim/KnobController.h>
+#include <vso/client_front_panel_sim/PanelProtocol.h>
+
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace vso::client_front_panel_sim
+{
+
+/**
+ * @addtogroup vso_client_front_panel_sim
+ * @{
+ */
+
+/**
+ * @brief Thread-safe snapshot of the latest emulated hardware telemetry and LCD pixels.
+ */
+struct PanelSnapshot
+{
+    bool                  connected     = false; ///< `true` when TCP link to `VsoFrontPanel.cs` is live.
+    bool                  led_on        = false; ///< Latest PC13 LED state.
+    uint8_t               backlight_pct = 100u;  ///< Latest TIM1_CH1 PWM backlight duty `[0..100]`.
+    uint64_t              frame_count   = 0u;    ///< Cumulative RGB565 frames received.
+    std::vector<uint16_t> framebuffer{};         ///< Latest 320x240 RGB565 pixel buffer.
+
+    PanelSnapshot() : framebuffer(kFramePixelCount, 0u) {}
+};
+
+/**
+ * @brief Background auto-reconnecting TCP client for `VsoFrontPanel.cs`.
+ *
+ * Continuously reads `VF` RGB565 frames via @ref FrameStreamParser on a dedicated
+ * receiver thread while allowing the UI (or unit test) thread to send 4-byte encoder
+ * and button commands safely.
+ */
+class RenodeBridgeClient
+{
+public:
+    /**
+     * @brief Construct a bridge client targeting @p host : @p port.
+     *
+     * @param host IPv4 address of the Renode front-panel server (typically `"127.0.0.1"`).
+     * @param port TCP port exposed by `VsoFrontPanel.cs` (default `9100`).
+     */
+    RenodeBridgeClient(std::string host, uint16_t port);
+
+    /// Stops the background worker thread and closes any open socket.
+    ~RenodeBridgeClient();
+
+    RenodeBridgeClient(const RenodeBridgeClient &)            = delete;
+    RenodeBridgeClient &operator=(const RenodeBridgeClient &) = delete;
+
+    /// Start the background auto-reconnecting receiver thread (idempotent).
+    void start();
+
+    /// Signal the receiver thread to terminate cleanly and join it (idempotent).
+    void stop();
+
+    /**
+     * @brief Send a rotary-encoder detent command over the active TCP connection.
+     *
+     * @param enc_id  Encoder channel (`1` or `2`).
+     * @param detents Signed mechanical detents (`0` is a no-op returning `false`).
+     * @return `true` if the 4-byte command was written to the socket.
+     */
+    bool sendEncoder(uint8_t enc_id, int8_t detents);
+
+    /**
+     * @brief Send a pushbutton state command over the active TCP connection.
+     *
+     * @param btn_id  Button channel (`1` or `2`).
+     * @param pressed `true` for pressed, `false` for released.
+     * @return `true` if the 4-byte command was written to the socket.
+     */
+    bool sendButton(uint8_t btn_id, bool pressed);
+
+    /**
+     * @brief Dispatch an abstract @ref PanelCommand over the active TCP connection.
+     *
+     * @param cmd Encoder or button command emitted by @ref FrontPanelInputController.
+     * @return `true` if the command was written to the socket.
+     */
+    bool sendCommand(const PanelCommand &cmd);
+
+    /**
+     * @brief Copy latest telemetry and (if dirty) framebuffer pixels into @p out.
+     *
+     * @param[out] out Destination snapshot updated with latest state.
+     * @return `true` if a new framebuffer arrived since the previous `consumeFrame()` call.
+     */
+    bool consumeFrame(PanelSnapshot &out);
+
+    /// Copy the current telemetry and full framebuffer snapshot without clearing the dirty flag.
+    PanelSnapshot snapshot() const;
+
+    /// Return `true` when currently connected to `VsoFrontPanel.cs`.
+    bool isConnected() const;
+
+    /// Return cumulative count of decoded RGB565 frames received on this client.
+    uint64_t frameCount() const;
+
+private:
+#ifdef _WIN32
+    using SocketHandle = uintptr_t;
+#else
+    using SocketHandle = int;
+#endif
+
+    bool sendRaw(const std::array<uint8_t, kCommandPacketSize> &cmd);
+    void rxLoop();
+    void sleepInterruptibleMs(int total_ms) const;
+
+    std::string        host_;
+    uint16_t           port_;
+    std::atomic<bool>  running_{ false };
+    std::thread        rx_thread_;
+
+    mutable std::mutex tx_mtx_;
+    SocketHandle       sock_;
+
+    mutable std::mutex state_mtx_;
+    PanelSnapshot      state_{};
+    bool               fb_dirty_ = false;
+};
+
+/** @} */
+
+} // namespace vso::client_front_panel_sim
+
+#endif // VSO_CLIENT_FRONT_PANEL_SIM_RENODE_BRIDGE_CLIENT_H

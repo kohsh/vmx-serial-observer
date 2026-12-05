@@ -1,270 +1,57 @@
 /**
  * @file client_front_panel_sim/main.cpp
  * @brief Interactive SDL2 Virtual Front-Panel GUI for Renode full-ELF STM32F411CE emulation.
+ * @ingroup vso_client_front_panel_sim
  *
- * Connects over localhost TCP to `VsoFrontPanel.cs` inside Renode, displays the live
+ * Thin SDL2 presentation shell backed by @ref vso::client_front_panel_sim::RenodeBridgeClient
+ * and @ref vso::client_front_panel_sim::FrontPanelInputController. Displays the live
  * 320x240 RGB565 ST7789VW LCD framebuffer (scaled 2x) with simulated TIM1 PWM backlight
  * dimming and PC13 LED state, and injects interactive rotary encoder detents and
  * pushbutton press/release events back into the emulated STM32.
  */
 
 #include <vso/client_core/gfx.h>
+#include <vso/client_front_panel_sim/KnobController.h>
+#include <vso/client_front_panel_sim/PanelProtocol.h>
+#include <vso/client_front_panel_sim/RenodeBridgeClient.h>
 
 #include <SDL.h>
 
-#include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
-
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <winsock2.h>
-#include <ws2tcpip.h>
-using socket_t = SOCKET;
-static constexpr socket_t kInvalidSocket = INVALID_SOCKET;
-static void closeSocket(socket_t s) { if (s != kInvalidSocket) closesocket(s); }
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <sys/socket.h>
-#include <unistd.h>
-using socket_t = int;
-static constexpr socket_t kInvalidSocket = -1;
-static void closeSocket(socket_t s) { if (s != kInvalidSocket) ::close(s); }
-#endif
 
 namespace
 {
 
-constexpr int kLcdW      = static_cast<int>(VSO_UI_WIDTH);
-constexpr int kLcdH      = static_cast<int>(VSO_UI_HEIGHT);
-constexpr int kScale     = 2;
-constexpr int kWinW      = 700;
-constexpr int kWinH      = 692;
-constexpr int kLcdX      = (kWinW - kLcdW * kScale) / 2;
-constexpr int kLcdY      = 36;
+using vso::client_front_panel_sim::backlightOverlayAlpha;
+using vso::client_front_panel_sim::FrontPanelInputController;
+using vso::client_front_panel_sim::kLcdHeight;
+using vso::client_front_panel_sim::kLcdWidth;
+using vso::client_front_panel_sim::KnobWidget;
+using vso::client_front_panel_sim::PanelCommand;
+using vso::client_front_panel_sim::PanelSnapshot;
+using vso::client_front_panel_sim::RenodeBridgeClient;
 
-struct KnobWidget
+constexpr int kLcdW  = static_cast<int>(kLcdWidth);
+constexpr int kLcdH  = static_cast<int>(kLcdHeight);
+constexpr int kScale = 2;
+constexpr int kWinW  = 700;
+constexpr int kWinH  = 692;
+constexpr int kLcdX  = (kWinW - kLcdW * kScale) / 2;
+constexpr int kLcdY  = 36;
+
+void dispatchCommands(RenodeBridgeClient &client, const std::vector<PanelCommand> &cmds)
 {
-    int         id;
-    int         cx;
-    int         cy;
-    int         radius;
-    const char *title;
-    const char *subtitle;
-    float       angle_rad = -1.5707963f;
-    bool        pressed   = false;
-    bool        dragging  = false;
-    int         drag_last_y = 0;
-    int         drag_accum  = 0;
-};
-
-struct PanelState
-{
-    std::mutex             mtx;
-    std::vector<uint16_t>  fb;
-    bool                   fb_dirty      = false;
-    bool                   connected     = false;
-    bool                   led_on        = false;
-    uint8_t                backlight_pct = 100u;
-
-    PanelState() : fb(static_cast<size_t>(kLcdW * kLcdH), 0u) {}
-};
-
-bool recvExact(socket_t sock, uint8_t *buf, size_t len)
-{
-    size_t got = 0;
-    while (got < len)
+    for (const auto &cmd : cmds)
     {
-#ifdef _WIN32
-        int n = ::recv(sock, reinterpret_cast<char *>(buf + got), static_cast<int>(len - got), 0);
-#else
-        ssize_t n = ::recv(sock, buf + got, len - got, 0);
-#endif
-        if (n <= 0)
-        {
-            return false;
-        }
-        got += static_cast<size_t>(n);
+        (void)client.sendCommand(cmd);
     }
-    return true;
 }
-
-bool sendAll(socket_t sock, const uint8_t *buf, size_t len)
-{
-    size_t sent = 0;
-    while (sent < len)
-    {
-#ifdef _WIN32
-        int n = ::send(sock, reinterpret_cast<const char *>(buf + sent), static_cast<int>(len - sent), 0);
-#else
-        ssize_t n = ::send(sock, buf + sent, len - sent, 0);
-#endif
-        if (n <= 0)
-        {
-            return false;
-        }
-        sent += static_cast<size_t>(n);
-    }
-    return true;
-}
-
-class RenodeClient
-{
-public:
-    RenodeClient(std::string host, uint16_t port, PanelState &state)
-        : host_(std::move(host)), port_(port), state_(state)
-    {
-    }
-
-    ~RenodeClient() { stop(); }
-
-    void start()
-    {
-        running_.store(true);
-        rx_thread_ = std::thread(&RenodeClient::rxLoop, this);
-    }
-
-    void stop()
-    {
-        running_.store(false);
-        {
-            std::lock_guard<std::mutex> lk(tx_mtx_);
-            closeSocket(sock_);
-            sock_ = kInvalidSocket;
-        }
-        if (rx_thread_.joinable())
-        {
-            rx_thread_.join();
-        }
-    }
-
-    void sendEncoder(uint8_t enc_id, int8_t detents)
-    {
-        if (detents == 0) return;
-        uint8_t cmd[4] = { static_cast<uint8_t>('E'), enc_id, static_cast<uint8_t>(detents), 0u };
-        sendCmd(cmd);
-    }
-
-    void sendButton(uint8_t btn_id, bool pressed)
-    {
-        uint8_t cmd[4] = { static_cast<uint8_t>('B'), btn_id, static_cast<uint8_t>(pressed ? 1u : 0u), 0u };
-        sendCmd(cmd);
-    }
-
-private:
-    void sendCmd(const uint8_t cmd[4])
-    {
-        std::lock_guard<std::mutex> lk(tx_mtx_);
-        if (sock_ != kInvalidSocket)
-        {
-            (void)sendAll(sock_, cmd, 4u);
-        }
-    }
-
-    void rxLoop()
-    {
-        std::vector<uint8_t> frame_buf(static_cast<size_t>(kLcdW * kLcdH * 2));
-        uint8_t hdr[8];
-
-        while (running_.load())
-        {
-            socket_t s = ::socket(AF_INET, SOCK_STREAM, 0);
-            if (s == kInvalidSocket)
-            {
-                std::this_thread::sleep_for(std::chrono::milliseconds(250));
-                continue;
-            }
-
-            sockaddr_in addr{};
-            addr.sin_family = AF_INET;
-            addr.sin_port   = htons(port_);
-            if (::inet_pton(AF_INET, host_.c_str(), &addr.sin_addr) != 1 ||
-                ::connect(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0)
-            {
-                closeSocket(s);
-                {
-                    std::lock_guard<std::mutex> lk(state_.mtx);
-                    state_.connected = false;
-                }
-                std::this_thread::sleep_for(std::chrono::milliseconds(300));
-                continue;
-            }
-
-            int one = 1;
-            setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&one), sizeof(one));
-
-            {
-                std::lock_guard<std::mutex> lk(tx_mtx_);
-                sock_ = s;
-            }
-            {
-                std::lock_guard<std::mutex> lk(state_.mtx);
-                state_.connected = true;
-            }
-
-            while (running_.load())
-            {
-                if (!recvExact(s, hdr, sizeof(hdr)))
-                {
-                    break;
-                }
-                if (hdr[0] != 'V' || hdr[1] != 'F')
-                {
-                    break;
-                }
-
-                uint16_t w = static_cast<uint16_t>(hdr[4] | (hdr[5] << 8));
-                uint16_t h = static_cast<uint16_t>(hdr[6] | (hdr[7] << 8));
-                if (w != kLcdW || h != kLcdH)
-                {
-                    break;
-                }
-
-                if (!recvExact(s, frame_buf.data(), frame_buf.size()))
-                {
-                    break;
-                }
-
-                std::lock_guard<std::mutex> lk(state_.mtx);
-                state_.led_on        = (hdr[2] != 0u);
-                state_.backlight_pct = hdr[3];
-                std::memcpy(state_.fb.data(), frame_buf.data(), frame_buf.size());
-                state_.fb_dirty = true;
-            }
-
-            {
-                std::lock_guard<std::mutex> lk(tx_mtx_);
-                if (sock_ == s)
-                {
-                    closeSocket(sock_);
-                    sock_ = kInvalidSocket;
-                }
-            }
-            {
-                std::lock_guard<std::mutex> lk(state_.mtx);
-                state_.connected = false;
-            }
-        }
-    }
-
-    std::string       host_;
-    uint16_t          port_;
-    PanelState       &state_;
-    std::atomic<bool> running_{ false };
-    std::mutex        tx_mtx_;
-    socket_t          sock_ = kInvalidSocket;
-    std::thread       rx_thread_;
-};
 
 void drawTextSdl(
     SDL_Renderer *ren,
@@ -315,13 +102,6 @@ void drawCircleOutline(SDL_Renderer *ren, int cx, int cy, int r, SDL_Color col)
         int    py  = cy + static_cast<int>(std::round(std::sin(rad) * r));
         SDL_RenderDrawPoint(ren, px, py);
     }
-}
-
-bool hitKnob(const KnobWidget &k, int mx, int my)
-{
-    int dx = mx - k.cx;
-    int dy = my - k.cy;
-    return (dx * dx + dy * dy) <= ((k.radius + 8) * (k.radius + 8));
 }
 
 void drawKnob(SDL_Renderer *ren, const KnobWidget &k, SDL_Color accent)
@@ -392,11 +172,6 @@ int main(int argc, char **argv)
         }
     }
 
-#ifdef _WIN32
-    WSADATA wsa{};
-    WSAStartup(MAKEWORD(2, 2), &wsa);
-#endif
-
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
     {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -433,27 +208,17 @@ int main(int argc, char **argv)
         kLcdW,
         kLcdH);
 
-    PanelState   state;
-    RenodeClient client(host, port, state);
+    RenodeBridgeClient        client(host, port);
+    FrontPanelInputController controls;
+    PanelSnapshot             snap;
+
     client.start();
-
-    KnobWidget knob1{ 1, 185, 586, 42, "K1: NAV", "W/S TURN  M/CLICK: MUTE" };
-    KnobWidget knob2{ 2, 515, 586, 42, "K2: VOL", "A/D TURN  TAB: MODE  L: SLEEP" };
-
-    /* Timed release helper for convenience long-press shortcut ('L' or right-click K2). */
-    bool     k2_timed_hold = false;
-    uint32_t k2_release_at = 0u;
 
     bool quit = false;
     while (!quit)
     {
-        uint32_t now_ms = SDL_GetTicks();
-        if (k2_timed_hold && now_ms >= k2_release_at)
-        {
-            k2_timed_hold = false;
-            knob2.pressed = false;
-            client.sendButton(2u, false);
-        }
+        const uint32_t now_ms = SDL_GetTicks();
+        dispatchCommands(client, controls.tick(now_ms));
 
         SDL_Event ev;
         while (SDL_PollEvent(&ev))
@@ -480,44 +245,35 @@ int main(int argc, char **argv)
                             break;
                         case SDLK_UP:
                         case SDLK_w:
-                            knob1.angle_rad -= 0.35f;
-                            client.sendEncoder(1u, -1);
+                            dispatchCommands(client, controls.rotateEncoder(1u, -1));
                             break;
                         case SDLK_DOWN:
                         case SDLK_s:
-                            knob1.angle_rad += 0.35f;
-                            client.sendEncoder(1u, 1);
+                            dispatchCommands(client, controls.rotateEncoder(1u, 1));
                             break;
                         case SDLK_LEFT:
                         case SDLK_a:
-                            knob2.angle_rad -= 0.35f;
-                            client.sendEncoder(2u, -1);
+                            dispatchCommands(client, controls.rotateEncoder(2u, -1));
                             break;
                         case SDLK_RIGHT:
                         case SDLK_d:
-                            knob2.angle_rad += 0.35f;
-                            client.sendEncoder(2u, 1);
+                            dispatchCommands(client, controls.rotateEncoder(2u, 1));
                             break;
                         case SDLK_m:
                         case SDLK_SPACE:
-                            knob1.pressed = true;
-                            client.sendButton(1u, true);
+                            dispatchCommands(client, controls.setButton(1u, true));
                             break;
                         case SDLK_TAB:
                         case SDLK_RETURN:
-                            knob2.pressed = true;
-                            client.sendButton(2u, true);
+                            dispatchCommands(client, controls.setButton(2u, true));
                             break;
                         case SDLK_l:
-                            knob2.pressed = true;
-                            k2_timed_hold = true;
-                            k2_release_at = SDL_GetTicks() + 850u;
-                            client.sendButton(2u, true);
+                            dispatchCommands(client, controls.triggerK2LongPress(SDL_GetTicks()));
                             break;
                         case SDLK_F12:
                         {
-                            std::lock_guard<std::mutex> lk(state.mtx);
-                            saveScreenshotBmp(state.fb, "vso_lcd_capture.bmp");
+                            const PanelSnapshot cur = client.snapshot();
+                            saveScreenshotBmp(cur.framebuffer, "vso_lcd_capture.bmp");
                             break;
                         }
                         default:
@@ -528,13 +284,11 @@ int main(int argc, char **argv)
                 case SDL_KEYUP:
                     if (ev.key.keysym.sym == SDLK_m || ev.key.keysym.sym == SDLK_SPACE)
                     {
-                        knob1.pressed = false;
-                        client.sendButton(1u, false);
+                        dispatchCommands(client, controls.setButton(1u, false));
                     }
                     else if (ev.key.keysym.sym == SDLK_TAB || ev.key.keysym.sym == SDLK_RETURN)
                     {
-                        knob2.pressed = false;
-                        client.sendButton(2u, false);
+                        dispatchCommands(client, controls.setButton(2u, false));
                     }
                     break;
 
@@ -542,99 +296,27 @@ int main(int argc, char **argv)
                 {
                     int mx = 0, my = 0;
                     SDL_GetMouseState(&mx, &my);
-                    int8_t step = (ev.wheel.y > 0) ? 1 : ((ev.wheel.y < 0) ? -1 : 0);
-                    if (step != 0)
-                    {
-                        if (hitKnob(knob1, mx, my))
-                        {
-                            knob1.angle_rad += static_cast<float>(-step) * 0.35f;
-                            client.sendEncoder(1u, static_cast<int8_t>(-step));
-                        }
-                        else if (hitKnob(knob2, mx, my))
-                        {
-                            knob2.angle_rad += static_cast<float>(step) * 0.35f;
-                            client.sendEncoder(2u, step);
-                        }
-                    }
+                    dispatchCommands(client, controls.onMouseWheel(mx, my, ev.wheel.y));
                     break;
                 }
 
                 case SDL_MOUSEBUTTONDOWN:
-                {
-                    int mx = ev.button.x;
-                    int my = ev.button.y;
-                    if (ev.button.button == SDL_BUTTON_LEFT)
-                    {
-                        if (hitKnob(knob1, mx, my))
-                        {
-                            knob1.pressed     = true;
-                            knob1.dragging    = true;
-                            knob1.drag_last_y = my;
-                            knob1.drag_accum  = 0;
-                            client.sendButton(1u, true);
-                        }
-                        else if (hitKnob(knob2, mx, my))
-                        {
-                            knob2.pressed     = true;
-                            knob2.dragging    = true;
-                            knob2.drag_last_y = my;
-                            knob2.drag_accum  = 0;
-                            client.sendButton(2u, true);
-                        }
-                    }
-                    else if (ev.button.button == SDL_BUTTON_RIGHT && hitKnob(knob2, mx, my))
-                    {
-                        knob2.pressed = true;
-                        k2_timed_hold = true;
-                        k2_release_at = SDL_GetTicks() + 850u;
-                        client.sendButton(2u, true);
-                    }
+                    dispatchCommands(
+                        client,
+                        controls.onMouseDown(
+                            ev.button.x,
+                            ev.button.y,
+                            ev.button.button == SDL_BUTTON_LEFT,
+                            ev.button.button == SDL_BUTTON_RIGHT,
+                            SDL_GetTicks()));
                     break;
-                }
 
                 case SDL_MOUSEMOTION:
-                {
-                    auto handleDrag = [&](KnobWidget &k, int sign) {
-                        if (!k.dragging) return;
-                        int dy = ev.motion.y - k.drag_last_y;
-                        k.drag_last_y = ev.motion.y;
-                        k.drag_accum += dy;
-                        if (std::abs(k.drag_accum) >= 12)
-                        {
-                            /* If user drags knob, release click first so it acts purely as rotation. */
-                            if (k.pressed)
-                            {
-                                k.pressed = false;
-                                client.sendButton(static_cast<uint8_t>(k.id), false);
-                            }
-                            int detents = (k.drag_accum / 12) * sign;
-                            k.drag_accum %= 12;
-                            k.angle_rad += static_cast<float>(detents) * 0.35f;
-                            client.sendEncoder(static_cast<uint8_t>(k.id), static_cast<int8_t>(detents));
-                        }
-                    };
-                    handleDrag(knob1, 1);
-                    handleDrag(knob2, -1);
+                    dispatchCommands(client, controls.onMouseMove(ev.motion.y));
                     break;
-                }
 
                 case SDL_MOUSEBUTTONUP:
-                    if (ev.button.button == SDL_BUTTON_LEFT)
-                    {
-                        if (knob1.pressed)
-                        {
-                            knob1.pressed = false;
-                            client.sendButton(1u, false);
-                        }
-                        knob1.dragging = false;
-
-                        if (knob2.pressed && !k2_timed_hold)
-                        {
-                            knob2.pressed = false;
-                            client.sendButton(2u, false);
-                        }
-                        knob2.dragging = false;
-                    }
+                    dispatchCommands(client, controls.onMouseUp(ev.button.button == SDL_BUTTON_LEFT));
                     break;
 
                 default:
@@ -642,20 +324,9 @@ int main(int argc, char **argv)
             }
         }
 
-        /* Pull latest framebuffer + LED/backlight telemetry. */
-        bool    connected = false;
-        bool    led_on    = false;
-        uint8_t bl_pct    = 100u;
+        if (client.consumeFrame(snap))
         {
-            std::lock_guard<std::mutex> lk(state.mtx);
-            connected = state.connected;
-            led_on    = state.led_on;
-            bl_pct    = state.backlight_pct;
-            if (state.fb_dirty)
-            {
-                SDL_UpdateTexture(lcd_tex, nullptr, state.fb.data(), kLcdW * 2);
-                state.fb_dirty = false;
-            }
+            SDL_UpdateTexture(lcd_tex, nullptr, snap.framebuffer.data(), kLcdW * 2);
         }
 
         /* Render enclosure background. */
@@ -666,20 +337,20 @@ int main(int argc, char **argv)
         drawTextSdl(ren, 30, 12, "STM32F411CE + GMT020-02 (RENODE ELF)", 1, SDL_Color{ 139, 148, 158, 255 });
 
         /* PC13 LED indicator. */
-        drawFilledCircle(ren, 455, 16, 5, led_on ? SDL_Color{ 56, 189, 248, 255 } : SDL_Color{ 30, 41, 59, 255 });
+        drawFilledCircle(ren, 455, 16, 5, snap.led_on ? SDL_Color{ 56, 189, 248, 255 } : SDL_Color{ 30, 41, 59, 255 });
         drawTextSdl(ren, 466, 12, "PC13", 1, SDL_Color{ 139, 148, 158, 255 });
 
         char bl_buf[16];
-        std::snprintf(bl_buf, sizeof(bl_buf), "BL:%3u%%", static_cast<unsigned>(bl_pct));
+        std::snprintf(bl_buf, sizeof(bl_buf), "BL:%3u%%", static_cast<unsigned>(snap.backlight_pct));
         drawTextSdl(ren, 512, 12, bl_buf, 1, SDL_Color{ 245, 158, 11, 255 });
 
         drawTextSdl(
             ren,
             584,
             12,
-            connected ? "EMU:LIVE" : "EMU:WAIT",
+            snap.connected ? "EMU:LIVE" : "EMU:WAIT",
             1,
-            connected ? SDL_Color{ 52, 211, 153, 255 } : SDL_Color{ 239, 68, 68, 255 });
+            snap.connected ? SDL_Color{ 52, 211, 153, 255 } : SDL_Color{ 239, 68, 68, 255 });
 
         /* LCD Bezel & 2x scaled RGB565 viewport. */
         SDL_Rect bezel{ kLcdX - 4, kLcdY - 4, kLcdW * kScale + 8, kLcdH * kScale + 8 };
@@ -690,20 +361,25 @@ int main(int argc, char **argv)
         SDL_RenderCopy(ren, lcd_tex, nullptr, &lcd_dst);
 
         /* Simulate TIM1_CH1 PWM backlight dimming overlay. */
-        if (bl_pct < 100u)
+        const uint8_t alpha = backlightOverlayAlpha(snap.backlight_pct);
+        if (alpha > 0u)
         {
-            uint8_t alpha = static_cast<uint8_t>(((100u - bl_pct) * 255u) / 100u);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, alpha);
             SDL_RenderFillRect(ren, &lcd_dst);
         }
 
         /* Draw interactive virtual encoder knobs. */
-        drawKnob(ren, knob1, SDL_Color{ 52, 211, 153, 255 });
-        drawKnob(ren, knob2, SDL_Color{ 167, 139, 250, 255 });
+        drawKnob(ren, controls.knob1(), SDL_Color{ 52, 211, 153, 255 });
+        drawKnob(ren, controls.knob2(), SDL_Color{ 167, 139, 250, 255 });
 
         /* Bottom hint bar. */
-        drawTextSdl(ren, 175, kWinH - 18, "WHEEL/DRAG: ROTATE   CLICK: PUSH   F12: SCREENSHOT", 1,
-                    SDL_Color{ 100, 116, 139, 255 });
+        drawTextSdl(
+            ren,
+            175,
+            kWinH - 18,
+            "WHEEL/DRAG: ROTATE   CLICK: PUSH   F12: SCREENSHOT",
+            1,
+            SDL_Color{ 100, 116, 139, 255 });
 
         SDL_RenderPresent(ren);
         SDL_Delay(16);
@@ -714,8 +390,5 @@ int main(int argc, char **argv)
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
-#ifdef _WIN32
-    WSACleanup();
-#endif
     return 0;
 }
