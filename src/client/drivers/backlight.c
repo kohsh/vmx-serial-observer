@@ -1,6 +1,6 @@
 /**
  * @file backlight.c
- * @brief TIM1_CH1 (PA8) 20 kHz PWM backlight dimming implementation.
+ * @brief TIM2_CH2 (PA1) 20 kHz PWM backlight dimming implementation.
  */
 #include "backlight.h"
 #include "board_pinout.h"
@@ -9,7 +9,7 @@ TIM_HandleTypeDef g_vsoBacklightTim = { 0 };
 
 bool vso_backlight_init(uint8_t initial_pct)
 {
-    /* APB2 timer clock = 96 MHz -> Prescaler = 47 -> 2 MHz -> Period = 99 -> 20 kHz PWM. */
+    /* APB1 timer clock = 96 MHz (2x 48 MHz PCLK1) -> Prescaler = 47 -> 2 MHz -> Period = 99 -> 20 kHz PWM. */
     g_vsoBacklightTim.Instance               = VSO_LCD_BL_TIM;
     g_vsoBacklightTim.Init.Prescaler         = 47u;
     g_vsoBacklightTim.Init.CounterMode       = TIM_COUNTERMODE_UP;

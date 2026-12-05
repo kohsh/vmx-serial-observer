@@ -1,6 +1,6 @@
 /**
  * @file encoder.h
- * @brief Hardware quadrature encoder (TIM3/TIM4) and debounced pushbutton (PB8/PB9) driver.
+ * @brief Hardware quadrature encoder (TIM3/TIM4) and debounced pushbutton (PB3/PB8) driver.
  *
  * @addtogroup vso_client_drivers
  * @{
@@ -26,7 +26,7 @@ extern TIM_HandleTypeDef g_vsoEnc2Tim;
 #define VSO_BTN_DEBOUNCE_MS         (20u)
 #define VSO_BTN_LONG_PRESS_MS       (700u)
 
-/** @brief Initializes TIM3 (Encoder 1), TIM4 (Encoder 2), and PB8/PB9 pushbuttons. */
+/** @brief Initializes TIM4 (Encoder 1), TIM3 (Encoder 2), and PB8/PB3 pushbuttons. */
 bool vso_encoder_init(void);
 
 /**

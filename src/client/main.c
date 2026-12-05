@@ -8,7 +8,7 @@
  * - `ProtocolTask` (priority +3): drains USART1 RX ring buffer, advances @ref vso_client_proto,
  *   consumes rotary/button input events, and updates link status LED (PC13).
  * - `InputTask` (priority +2): polls TIM3/TIM4 hardware quadrature encoders and debounced
- *   PB8/PB9 pushbuttons at 100 Hz via @ref vso_client_drivers.
+ *   PB3/PB8 pushbuttons at 100 Hz via @ref vso_client_drivers.
  * - `DisplayTask` (priority +1): snapshots state under mutex, advances peak-hold ballistics,
  *   and renders dirty 24 px RGB565 strips via @ref vso_client_ui over SPI1 + DMA2 ping-pong buffers.
  */

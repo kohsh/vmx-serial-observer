@@ -32,7 +32,7 @@ struct PanelSnapshot
 {
     bool                  connected     = false; ///< `true` when TCP link to `VsoFrontPanel.cs` is live.
     bool                  led_on        = false; ///< Latest PC13 LED state.
-    uint8_t               backlight_pct = 100u;  ///< Latest TIM1_CH1 PWM backlight duty `[0..100]`.
+    uint8_t               backlight_pct = 100u;  ///< Latest TIM2_CH2 PWM backlight duty `[0..100]`.
     uint64_t              frame_count   = 0u;    ///< Cumulative RGB565 frames received.
     std::vector<uint16_t> framebuffer{};         ///< Latest 320x240 RGB565 pixel buffer.
 

@@ -5,7 +5,7 @@
  *
  * Thin SDL2 presentation shell backed by @ref vso::client_front_panel_sim::RenodeBridgeClient
  * and @ref vso::client_front_panel_sim::FrontPanelInputController. Displays the live
- * 320x240 RGB565 ST7789VW LCD framebuffer (scaled 2x) with simulated TIM1 PWM backlight
+ * 320x240 RGB565 ST7789VW LCD framebuffer (scaled 2x) with simulated TIM2 PWM backlight
  * dimming and PC13 LED state, and injects interactive rotary encoder detents and
  * pushbutton press/release events back into the emulated STM32.
  */
@@ -360,7 +360,7 @@ int main(int argc, char **argv)
         SDL_Rect lcd_dst{ kLcdX, kLcdY, kLcdW * kScale, kLcdH * kScale };
         SDL_RenderCopy(ren, lcd_tex, nullptr, &lcd_dst);
 
-        /* Simulate TIM1_CH1 PWM backlight dimming overlay. */
+        /* Simulate TIM2_CH2 PWM backlight dimming overlay. */
         const uint8_t alpha = backlightOverlayAlpha(snap.backlight_pct);
         if (alpha > 0u)
         {

@@ -95,7 +95,7 @@ void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef *htim)
 {
     if (htim->Instance == VSO_LCD_BL_TIM)
     {
-        __HAL_RCC_TIM1_CLK_ENABLE();
+        __HAL_RCC_TIM2_CLK_ENABLE();
         __HAL_RCC_GPIOA_CLK_ENABLE();
 
         GPIO_InitTypeDef gpio = { 0 };
@@ -112,7 +112,7 @@ void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim)
 {
     if (htim->Instance == VSO_ENC1_TIM)
     {
-        __HAL_RCC_TIM3_CLK_ENABLE();
+        __HAL_RCC_TIM4_CLK_ENABLE();
         __HAL_RCC_GPIOB_CLK_ENABLE();
 
         GPIO_InitTypeDef gpio = { 0 };
@@ -125,7 +125,7 @@ void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim)
     }
     else if (htim->Instance == VSO_ENC2_TIM)
     {
-        __HAL_RCC_TIM4_CLK_ENABLE();
+        __HAL_RCC_TIM3_CLK_ENABLE();
         __HAL_RCC_GPIOB_CLK_ENABLE();
 
         GPIO_InitTypeDef gpio = { 0 };

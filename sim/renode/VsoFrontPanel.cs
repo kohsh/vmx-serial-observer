@@ -1,6 +1,6 @@
 //
 // VsoFrontPanel.cs — Custom Renode peripheral emulating the GMT020-02 (ST7789VW)
-// SPI1 LCD, two quadrature rotary encoders (TIM3/TIM4 + PB8/PB9), TIM1 PWM
+// SPI1 LCD, two quadrature rotary encoders (TIM3/TIM4 + PB3/PB8), TIM2_CH2 PWM
 // backlight readout, and PC13 LED, bridged over localhost TCP to client_front_panel_sim.
 //
 using System;
@@ -22,19 +22,19 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public const int LcdWidth  = 320;
         public const int LcdHeight = 240;
 
-        // Input GPIO indices (wired from STM32 GPIOA/B/C -> panel@N)
-        private const int PinCs  = 0; // PA4  (active-low)
-        private const int PinDc  = 1; // PB0  (0 = cmd, 1 = data)
-        private const int PinRst = 2; // PB1  (active-low)
+        // Input GPIO indices (wired from STM32 GPIOA/C -> panel@N)
+        private const int PinCs  = 0; // PA2  (active-low)
+        private const int PinDc  = 1; // PA3  (0 = cmd, 1 = data)
+        private const int PinRst = 2; // PA4  (active-low)
         private const int PinLed = 3; // PC13 (active-low)
 
         // Output GPIO indices (wired from panel@N -> timer3/4 & gpioPortB)
         public const int OutEnc1A  = 0; // -> timer3@0
         public const int OutEnc1B  = 1; // -> timer3@1
-        public const int OutEnc1Sw = 2; // -> gpioPortB@8 (active-low, idle HIGH)
+        public const int OutEnc1Sw = 2; // -> gpioPortB@3 (active-low, idle HIGH)
         public const int OutEnc2A  = 3; // -> timer4@0
         public const int OutEnc2B  = 4; // -> timer4@1
-        public const int OutEnc2Sw = 5; // -> gpioPortB@9 (active-low, idle HIGH)
+        public const int OutEnc2Sw = 5; // -> gpioPortB@8 (active-low, idle HIGH)
 
         // Standard Gray-code 4-state quadrature table (A, B)
         private static readonly bool[,] QuadTable = new bool[4, 2]
@@ -290,7 +290,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public void SetButton2(bool pressed)
         {
-            // Active-low pushbutton on PB9 (synchronized with emulation thread)
+            // Active-low pushbutton on PB3 (synchronized with emulation thread)
             machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
             {
                 Connections[OutEnc2Sw].Set(!pressed);
@@ -374,10 +374,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         {
             try
             {
-                // TIM1 base = 0x40010000, CCR1 offset = 0x34 (0..100 duty)
-                uint ccr1 = machine.SystemBus.ReadDoubleWord(0x40010034UL);
-                if (ccr1 > 100) ccr1 = 100;
-                return (byte)ccr1;
+                // TIM2 base = 0x40000000, CCR2 offset = 0x38 (0..100 duty on PA1 / TIM2_CH2)
+                uint ccr2 = machine.SystemBus.ReadDoubleWord(0x40000038UL);
+                if (ccr2 > 100) ccr2 = 100;
+                return (byte)ccr2;
             }
             catch
             {
@@ -397,7 +397,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 int steps = Math.Abs(detents) * 4;
                 int dir = detents > 0 ? 1 : -1;
 
-                uint timerCntAddr = (encId == 1) ? 0x40000424U : 0x40000824U;
+                // TIM4->CNT = 0x40000824 (Encoder 1), TIM3->CNT = 0x40000424 (Encoder 2)
+                uint timerCntAddr = (encId == 1) ? 0x40000824U : 0x40000424U;
                 try
                 {
                     uint cnt = machine.SystemBus.ReadDoubleWord(timerCntAddr);

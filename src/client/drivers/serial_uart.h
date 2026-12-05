@@ -5,7 +5,7 @@
  * @defgroup vso_client_drivers STM32F411CE Peripheral Drivers
  * @ingroup vso_client_firmware
  * @brief Thin STM32 HAL drivers isolating hardware peripherals (USART1, SPI1+DMA2 ST7789VW,
- *        TIM3/TIM4 quadrature encoders + PB8/PB9 buttons, TIM1_CH1 PWM backlight) from
+ *        TIM3/TIM4 quadrature encoders + PB3/PB8 buttons, TIM2_CH2 PWM backlight) from
  *        portable @ref vso_client_core logic.
  * @{
  */

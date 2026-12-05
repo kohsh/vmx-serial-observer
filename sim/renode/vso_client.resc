@@ -24,7 +24,7 @@ machine LoadPlatformDescription @sim/renode/stm32f411ce_vso.repl
 logLevel 3 sysbus.dma2
 logLevel 3 sysbus.flash_controller
 logLevel 3 sysbus.rcc
-logLevel 3 sysbus.timer1
+logLevel 3 sysbus.timer2
 
 # Expose emulated USART1 (PA9/PA10) on a host TCP socket so `server` (or a bridge) can talk to it
 emulation CreateServerSocketTerminal $uartPort "usart1_sock" false

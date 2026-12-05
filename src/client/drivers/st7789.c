@@ -139,7 +139,7 @@ bool vso_st7789_init(void)
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
 
-    /* Control pins: CS (PA4), DC (PB0), RST (PB1). */
+    /* Control pins: CS (PA2), DC (PA3), RST (PA4). */
     GPIO_InitTypeDef gpio = { 0 };
     gpio.Mode  = GPIO_MODE_OUTPUT_PP;
     gpio.Pull  = GPIO_NOPULL;
@@ -149,9 +149,12 @@ bool vso_st7789_init(void)
     HAL_GPIO_Init(VSO_LCD_CS_PORT, &gpio);
     cs_high();
 
-    gpio.Pin = VSO_LCD_DC_PIN | VSO_LCD_RST_PIN;
+    gpio.Pin = VSO_LCD_DC_PIN;
     HAL_GPIO_Init(VSO_LCD_DC_PORT, &gpio);
     dc_data();
+
+    gpio.Pin = VSO_LCD_RST_PIN;
+    HAL_GPIO_Init(VSO_LCD_RST_PORT, &gpio);
 
     /* SPI1 @ 24 MHz (APB2 96 MHz / 4), Mode 0, 8-bit TX-only master. */
     g_vsoSpi.Instance               = VSO_LCD_SPI;

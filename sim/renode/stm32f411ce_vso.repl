@@ -18,7 +18,7 @@ sram:
     size: 0x00020000
 
 // APB2 timers run at 96 MHz, APB1 timers run at 96 MHz (2x 48 MHz PCLK1)
-timer1:
+timer2:
     frequency: 96000000
 
 timer3:
@@ -38,15 +38,13 @@ spi1:
 panel: Miscellaneous.VsoFrontPanel @ spi1
     port: 9100
     2 -> gpioPortB@8   // Encoder 1 SW -> PB8 (active-low)
-    5 -> gpioPortB@9   // Encoder 2 SW -> PB9 (active-low)
+    5 -> gpioPortB@3   // Encoder 2 SW -> PB3 (active-low)
 
 // Wire LCD control pins and status LED into VsoFrontPanel
 gpioPortA:
-    4 -> panel@0       // PA4 -> LCD CS
-
-gpioPortB:
-    0 -> panel@1       // PB0 -> LCD DC
-    1 -> panel@2       // PB1 -> LCD RST
+    2 -> panel@0       // PA2 -> LCD CS
+    3 -> panel@1       // PA3 -> LCD DC
+    4 -> panel@2       // PA4 -> LCD RST
 
 gpioPortC:
     13 -> panel@3      // PC13 -> Onboard Status LED

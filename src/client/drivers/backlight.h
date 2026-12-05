@@ -1,6 +1,6 @@
 /**
  * @file backlight.h
- * @brief TIM1_CH1 (PA8) 20 kHz PWM backlight driver for the GMT020-02 LCD.
+ * @brief TIM2_CH2 (PA1) 20 kHz PWM backlight driver for the GMT020-02 LCD.
  *
  * @addtogroup vso_client_drivers
  * @{
@@ -12,10 +12,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/** @brief Global TIM1 handle for LCD backlight PWM. */
+/** @brief Global TIM2 handle for LCD backlight PWM. */
 extern TIM_HandleTypeDef g_vsoBacklightTim;
 
-/** @brief Initializes TIM1_CH1 (PA8) at 20 kHz PWM and sets initial brightness. */
+/** @brief Initializes TIM2_CH2 (PA1) at 20 kHz PWM and sets initial brightness. */
 bool vso_backlight_init(uint8_t initial_pct);
 
 /** @brief Sets LCD backlight brightness percentage [0..100]. */

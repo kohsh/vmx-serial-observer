@@ -59,7 +59,7 @@ inline constexpr size_t kCommandPacketSize = 4u;
 struct FrameHeader
 {
     bool     led_on        = false; ///< Active-low PC13 onboard LED state (`true` = illuminated).
-    uint8_t  backlight_pct = 100u;  ///< Simulated TIM1_CH1 PWM backlight brightness `[0..100]`.
+    uint8_t  backlight_pct = 100u;  ///< Simulated TIM2_CH2 PWM backlight brightness `[0..100]`.
     uint16_t width         = 0u;    ///< Frame width in pixels (must match @ref kLcdWidth).
     uint16_t height        = 0u;    ///< Frame height in pixels (must match @ref kLcdHeight).
 };
@@ -76,7 +76,7 @@ struct PanelFrame
 /**
  * @brief Encode a 4-byte rotary-encoder detent injection command (`'E'`, id, detents, 0).
  *
- * @param enc_id  Encoder channel (`1` = K1 NAV on TIM2, `2` = K2 VOL on TIM3).
+ * @param enc_id  Encoder channel (`1` = K1 NAV on TIM4, `2` = K2 VOL on TIM3).
  * @param detents Signed mechanical detents (`>0` clockwise, `<0` counter-clockwise).
  * @return Fixed 4-byte wire packet for `VsoFrontPanel.cs`.
  */
@@ -85,7 +85,7 @@ std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t enc_id, int8_t 
 /**
  * @brief Encode a 4-byte pushbutton state injection command (`'B'`, id, pressed, 0).
  *
- * @param btn_id  Button channel (`1` = K1 SW on PB1, `2` = K2 SW on PB10).
+ * @param btn_id  Button channel (`1` = K1 SW on PB8, `2` = K2 SW on PB3).
  * @param pressed `true` to assert the button (active-low in STM32 GPIO), `false` to release.
  * @return Fixed 4-byte wire packet for `VsoFrontPanel.cs`.
  */

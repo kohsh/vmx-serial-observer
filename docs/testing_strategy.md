@@ -19,7 +19,7 @@ digraph testing_pyramid {
         style="rounded,dashed";
         color="#ec4899";
         fontcolor="#6272a4";
-        renode_e2e [label="sim/renode/run_e2e.py (7 Automated E2E Checks) & sim/run_emulator.py (Interactive SDL2)\nExact ARM Cortex-M4F client.elf + FreeRTOS V11.3.3 <-> USART1 <-> server --mock-mixer\n(verifies NVIC, TIM11, SPI1+DMA2 ST7789VW, TIM3/4 encoders, PB8/9 debounce, TIM1 PWM, PC13 LED)", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
+        renode_e2e [label="sim/renode/run_e2e.py (7 Automated E2E Checks) & sim/run_emulator.py (Interactive SDL2)\nExact ARM Cortex-M4F client.elf + FreeRTOS V11.3.3 <-> USART1 <-> server --mock-mixer\n(verifies NVIC, TIM11, SPI1+DMA2 ST7789VW, TIM3/4 encoders, PB3/8 debounce, TIM2 PWM, PC13 LED)", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
     }
 
     subgraph cluster_l4 {
@@ -84,7 +84,7 @@ digraph testing_pyramid {
 | FreeRTOS `V11.3.3` scheduling, `SVC`/`PendSV`/`SysTick`, mutexes, task stack HWM | No (host has no RTOS) | **Yes** (real Cortex-M4F kernel execution) |
 | NVIC interrupt priority nesting (`>= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY`), `TIM11` HAL timebase | No | **Yes** (real NVIC & timer IRQs) |
 | `USART1` RXNE/TXE ISRs, `SPI1` + `DMA2_Stream3` + `__REV16` byte-swap, ST7789VW commands | No | **Yes** (real peripheral register & DMA path) |
-| `TIM3`/`TIM4` quadrature encoder counters, `PB8`/`PB9` debouncer, `TIM1_CH1` PWM backlight duty | No | **Yes** (real GPIO/timer reads & `CCR1` inspection) |
+| `TIM3`/`TIM4` quadrature encoder counters, `PB3`/`PB8` debouncer, `TIM2_CH2` PWM backlight duty | No | **Yes** (real GPIO/timer reads & `CCR2` inspection) |
 
 ---
 
@@ -190,7 +190,7 @@ branches) into [Renode](https://renode.io/). The emulated STM32F411CE executes r
 instructions, boots **FreeRTOS `V11.3.3`** (`ProtocolTask`, `InputTask`, `DisplayTask`), talks over
 emulated `USART1` (`PA9`/`PA10`) to the real host `server` executable, drives `SPI1` + `DMA2_Stream3`
 into a custom C# `ST7789VW` SPI peripheral (`VsoFrontPanel.cs`), reads hardware quadrature counters
-(`TIM3`/`TIM4`) and pushbuttons (`PB8`/`PB9`), and updates `TIM1_CH1` PWM (`PA8`) and `PC13`.
+(`TIM3`/`TIM4`) and pushbuttons (`PB3`/`PB8`), and updates `TIM2_CH2` PWM (`PA1`) and `PC13`.
 
 @dot "Tier 5 Full-ELF Renode Emulation Topology"
 digraph renode_hil {
@@ -209,7 +209,7 @@ digraph renode_hil {
 
         elf [label="Exact client.elf (ARM Cortex-M4F)\nFreeRTOS V11.3.3 | TIM11 | vso_client_core\nProtocolTask | InputTask | DisplayTask", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
         usart [label="STM32_UART (USART1)\nRXNE ring + TXE ISR", fillcolor="#ffedd5", color="#ea580c", URL="\ref serial_uart.h"];
-        hw [label="VsoFrontPanel.cs\nSPI1+DMA2 ST7789VW Decoder\nTIM3/4 Enc + PB8/9 + TIM1 CCR1 + PC13", fillcolor="#fef3c7", color="#d97706", URL="\ref st7789.h"];
+        hw [label="VsoFrontPanel.cs\nSPI1+DMA2 ST7789VW Decoder\nTIM3/4 Enc + PB3/8 + TIM2 CCR2 + PC13", fillcolor="#fef3c7", color="#d97706", URL="\ref st7789.h"];
 
         usart -> elf [label="IRQ 37", dir=both];
         elf -> hw [label="SPI1/DMA2/GPIO/TIM", dir=both];
@@ -223,13 +223,13 @@ digraph renode_hil {
 @enddot
 
 The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py) verifies 7 full-system assertions against `client.elf`:
-1. **FreeRTOS Boot & Initial Display Flush:** Confirms `client.elf` boots `vTaskStartScheduler()`, runs `vso_st7789_init()`, flushes all 10 ping-pong strips over `SPI1`+`DMA2_Stream3`, and powers `TIM1_CH1` backlight to `100%`.
+1. **FreeRTOS Boot & Initial Display Flush:** Confirms `client.elf` boots `vTaskStartScheduler()`, runs `vso_st7789_init()`, flushes all 10 ping-pong strips over `SPI1`+`DMA2_Stream3`, and powers `TIM2_CH2` backlight to `100%`.
 2. **Handshake & Snapshot Sync:** Connects the `USART1` relay to `server --mock-mixer`, confirms `VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO` → `VSO_MSG_SNAPSHOT_BEGIN`/`END`, asserts `PC13` LED turns solid ON, and confirms the LCD transitions from Waiting to synced Mixer List.
-3. **Hardware Encoder Volume Control:** Injects `+5` detents into `TIM4` (Encoder 2) and asserts the real `server` logs `RX SET_DEVICE_VOLUME -> ACK(OK)`.
+3. **Hardware Encoder Volume Control:** Injects `+5` detents into `TIM3` (Encoder 2) and asserts the real `server` logs `RX SET_DEVICE_VOLUME -> ACK(OK)`.
 4. **Hardware Pushbutton Mute Toggle:** Drives `PB8` low/high across the `20 ms` debouncer (`vso_encoder_poll()`) and asserts the real `server` logs `RX SET_DEVICE_MUTE -> ACK(OK)`.
-5. **Settings PWM Backlight Control:** Cycles to Settings mode, navigates to `LCD Backlight PWM`, turns Encoder 2 `-3` detents, and verifies real `TIM1->CCR1` drops from `100%` to `70%`.
+5. **Settings PWM Backlight Control:** Cycles to Settings mode, navigates to `LCD Backlight PWM`, turns Encoder 2 `-3` detents, and verifies real `TIM2->CCR2` drops from `100%` to `70%`.
 6. **All 5 Modes Distinctly Rendered:** Cycles through Mixer List, Focus Big VU, Console Fader Bank, Settings, and Link Diagnostics, verifying SHA-256 distinct 320×240 RGB565 framebuffers decoded off the `SPI1` wire.
-7. **Long-Press Sleep & Wake:** Holds `PB9` low past `VSO_BTN_LONG_PRESS_MS` (`700 ms`), asserts `TIM1->CCR1 == 0%` and an all-black framebuffer, then nudges Encoder 1 and verifies immediate wake back to `70%` backlight.
+7. **Long-Press Sleep & Wake:** Holds `PB3` low past `VSO_BTN_LONG_PRESS_MS` (`700 ms`), asserts `TIM2->CCR2 == 0%` and an all-black framebuffer, then nudges Encoder 1 and verifies immediate wake back to `70%` backlight.
 
 ---
 
@@ -249,7 +249,7 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 | **3** | **ClientModelTest** ([`tests/unit/ClientModelTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientModelTest.cpp)) | `vso_server_test_client` (`vso::server_test_client`) | Exercises `vso::server::ServerSession` ↔ `vso::server_test_client::ClientModel` end-to-end mirror synchronization (`vso::server_test_client::ClientSnapshot`), command round-trips, live peak meter updates, `vso::server_test_client::ClientModel::rehandshake()` epoch bump, and transport disconnect → reconnect state recovery. |
 | **4** | **Integration.TwoProcessTcpLifecycle** ([`tests/integration/test_tcp_lifecycle.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_tcp_lifecycle.py)) | `server/main.cpp` + `server_test_client/main.cpp` | Real OS two-process lifecycle over ephemeral localhost TCP (`vso::server_transport::TcpServerTransport` ↔ `vso::server_transport::TcpClientTransport`): handshake, snapshot sync, device/session volume & mute commands, `vso::server_test_client::ClientModel::rehandshake()`, abrupt client `SIGKILL`, server survival, and clean second client launch (`epoch=2`). |
 | **4** | **Integration.TwoProcessSerialPty** ([`tests/integration/test_serial_pty.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_serial_pty.py)) | `server/main.cpp` + `server_test_client/main.cpp` | macOS end-to-end `vso::server_transport::SerialTransport` verification across two bridged POSIX PTYs (`server --serial` ↔ `server_test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
-| **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)) | Exact `client.elf` + `server/main.cpp` | 7-check hardware-in-the-loop verification of the real STM32F411CE FreeRTOS binary inside Renode: boot & ST7789VW SPI1+DMA2 flush, `USART1` handshake/snapshot + `PC13` LED, `TIM4` encoder volume & `PB8` mute commands, `TIM1_CH1` PWM dimming, all 5 mode framebuffers, and long-press sleep/wake. |
+| **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)) | Exact `client.elf` + `server/main.cpp` | 7-check hardware-in-the-loop verification of the real STM32F411CE FreeRTOS binary inside Renode: boot & ST7789VW SPI1+DMA2 flush, `USART1` handshake/snapshot + `PC13` LED, `TIM3` encoder volume & `PB8` mute commands, `TIM2_CH2` PWM dimming, all 5 mode framebuffers, and long-press sleep/wake. |
 
 ---
 
@@ -263,5 +263,5 @@ automated Doxygen documentation check in [`.github/workflows/docs.yml`](https://
 | **Host Build & Test** | Ubuntu (GCC), macOS (AppleClang), Windows (MSVC) × `host-debug` & `host-release` | Zero warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow` / `/W4 /WX`) and all 46 Tier 1–4 unit + two-process integration tests passing. |
 | **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across `vso_wire_protocol`, `vso_client_core`, `vso_client_front_panel_sim_core`, `vso_server_transport`, `vso::server`, and `vso::server_test_client`. |
 | **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures `vso_wire_protocol`, `vso_client_core`, FreeRTOS-Kernel `V11.3.3`, and STM32F411CE firmware (`client/main.c` → `client.elf`) cross-compile cleanly with zero regressions. |
-| **Renode Full-ELF E2E** | Ubuntu (`renode v1.17.1` portable + `client.elf` + `server --mock-mixer`) | Runs the full 7-check Tier 5 headless emulation suite (`sim/renode/run_e2e.py`) against the artifacts built by `host-release` and `firmware-debug`, validating FreeRTOS, `USART1`, `SPI1`+`DMA2`, `TIM3`/`TIM4`, `PB8`/`PB9`, `TIM1_CH1` PWM, `PC13`, and all 5 UI modes on every push. |
+| **Renode Full-ELF E2E** | Ubuntu (`renode v1.17.1` portable + `client.elf` + `server --mock-mixer`) | Runs the full 7-check Tier 5 headless emulation suite (`sim/renode/run_e2e.py`) against the artifacts built by `host-release` and `firmware-debug`, validating FreeRTOS, `USART1`, `SPI1`+`DMA2`, `TIM3`/`TIM4`, `PB3`/`PB8`, `TIM2_CH2` PWM, `PC13`, and all 5 UI modes on every push. |
 | **Documentation** | Ubuntu (`doxygen` + `graphviz`) | Strict `WARN_AS_ERROR = FAIL_ON_WARNINGS` HTML build (including clickable Graphviz diagrams for all 5 tiers and all 13 module topics) and automatic deployment to GitHub Pages. |

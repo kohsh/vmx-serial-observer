@@ -10,7 +10,7 @@ presses over `VsoFrontPanel.cs`, and verifies:
   3. Knob 2 turn -> `SET_DEVICE_VOLUME` received by server
   4. Knob 1 push -> `SET_DEVICE_MUTE` received by server
   5. Mode cycling across all 5 modes with distinct 320x240 RGB565 framebuffers
-  6. Settings mode Backlight adjustment -> real TIM1_CH1 PWM duty drops 100% -> 70%
+  6. Settings mode Backlight adjustment -> real TIM2_CH2 PWM duty drops 100% -> 70%
   7. Long-press Knob 2 -> Display Sleep (0% PWM + all-black screen) & Wake (70% PWM)
 """
 
@@ -387,7 +387,7 @@ def main() -> int:
             "Settings cursor moved to Backlight row",
         )
         panel.turn_encoder(2, -3)
-        assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "TIM1 PWM backlight == 70%")
+        assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "TIM2_CH2 PWM backlight == 70%")
         time.sleep(0.4)
         _, _, _, fb_mode4 = panel.snapshot()
         h4 = hashlib.sha256(fb_mode4).hexdigest()
@@ -395,7 +395,7 @@ def main() -> int:
         mode_full_hashes.add(h4)
         if capture_dir:
             save_rgb565_ppm(fb_mode4, capture_dir / "mode4_settings.ppm")
-        print("[e2e] PASS 5/7: Settings Backlight adjusted real TIM1_CH1 PWM duty 100% -> 70%", flush=True)
+        print("[e2e] PASS 5/7: Settings Backlight adjusted real TIM2_CH2 PWM duty 100% -> 70%", flush=True)
 
         # Mode 5: Link Diagnostics
         panel.press_button(2, virtual_ms=80)

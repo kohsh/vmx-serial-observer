@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 960" width="1480" height="960" role="img" aria-label="STM32F411CE Black Pill to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and USART1 Wiring Diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 1154" width="1520" height="1154" role="img" aria-label="STM32F411CE Black Pill to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and USART1 Wiring Diagram">
   <defs>
     <style>
       .bg { fill: #0d1117; }
@@ -8,7 +8,7 @@
       .mod-sub { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #8b949e; }
       .pin-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: #e6edf3; }
       .pin-dim { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #6e7681; }
-      .net-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; }
+      .rail-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
       .legend-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #e6edf3; }
       .board-body { fill: #161b22; stroke: #30363d; stroke-width: 2; }
       .mcu-body { fill: #121821; stroke: #388bfd; stroke-width: 2; }
@@ -21,331 +21,352 @@
   </defs>
 
   <!-- Canvas Background -->
-  <rect width="1480" height="960" class="bg" rx="12"/>
-  <rect width="1480" height="960" fill="url(#smallGrid)" rx="12"/>
+  <rect width="1520" height="1154" class="bg" rx="12"/>
+  <rect width="1520" height="1154" fill="url(#smallGrid)" rx="12"/>
 
   <!-- Header -->
   <text x="36" y="42" class="title">VMX Serial Observer — STM32F411CE Hardware Wiring Schematic</text>
-  <text x="36" y="64" class="subtitle">WeAct Black Pill (STM32F411CEU6, 3.3 V logic) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + Dual 5-Pin Rotary Encoders + USART1 Host Link</text>
-  <line x1="36" y1="78" x2="1444" y2="78" stroke="#30363d" stroke-width="1"/>
+  <text x="36" y="64" class="subtitle">WeAct Black Pill (STM32F411CEU6, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + Dual 5-Pin Rotary Encoders + USART1 Host Link</text>
+  <line x1="36" y1="80" x2="1484" y2="80" stroke="#30363d" stroke-width="1"/>
 
-  <!-- ======================== WIRE ROUTING LAYER (33 automatic jump arcs) ========================= -->
+  <!-- Dedicated Outer Power Rail Zone Shading & Labels -->
+  <rect x="20" y="170" width="38" height="814" rx="6" fill="#94a3b8" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.16" stroke-dasharray="4 4"/>
+  <text x="34" y="585" text-anchor="middle" transform="rotate(-90 34 585)" class="rail-lbl" fill="#94a3b8">DEDICATED GND RAIL</text>
+
+  <rect x="1418" y="102" width="82" height="474" rx="6" fill="#ef4444" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.18" stroke-dasharray="4 4"/>
+  <text x="1433" y="340" text-anchor="middle" transform="rotate(-90 1433 340)" class="rail-lbl" fill="#ef4444">3.3V RAIL</text>
+  <text x="1489" y="340" text-anchor="middle" transform="rotate(-90 1489 340)" class="rail-lbl" fill="#94a3b8">GND RAIL</text>
+
+  <!-- ======================== WIRE ROUTING LAYER (4 total jumps; 1 signal crossing) == -->
   <!-- Layer 1: Vertical wire trunks -->
-  <path d="M 374 351 L 374 758" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 860 491 L 860 758" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 398 547 L 398 659" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 422 519 L 422 631" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 446 435 L 446 547" class="wire" stroke="#ec4899" stroke-width="2.6"/>
-  <path d="M 470 407 L 470 519" class="wire" stroke="#a855f7" stroke-width="2.6"/>
-  <path d="M 494 379 L 494 407" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
-  <path d="M 518 435 L 518 491" class="wire" stroke="#f97316" stroke-width="2.6"/>
-  <path d="M 542 463 L 542 491" class="wire" stroke="#84cc16" stroke-width="2.6"/>
-  <path d="M 1058 226 L 1058 631" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 1080 252 L 1080 659" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 882 239 L 882 405" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
-  <path d="M 904 211 L 904 379" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
-  <path d="M 926 155 L 926 353" class="wire" stroke="#fb923c" stroke-width="2.6"/>
-  <path d="M 948 148 L 948 183" class="wire" stroke="#e879f9" stroke-width="2.6"/>
-  <path d="M 970 174 L 970 267" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
-  <path d="M 992 200 L 992 295" class="wire" stroke="#22c55e" stroke-width="2.6"/>
-  <path d="M 1014 463 L 1014 562" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
-  <path d="M 1036 435 L 1036 594" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 48 186 L 48 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 616 114 L 616 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 1474 114 L 1474 560" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 920 560 L 920 584" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 616 186 L 616 234" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 1286 560 L 1286 584" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 576 136 L 576 214" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 1446 136 L 1446 538" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 810 538 L 810 584" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 576 214 L 576 266" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 1176 538 L 1176 584" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 532 330 L 532 354" class="wire" stroke="#84cc16" stroke-width="2.6"/>
+  <path d="M 556 298 L 556 410" class="wire" stroke="#f97316" stroke-width="2.6"/>
+  <path d="M 580 362 L 580 438" class="wire" stroke="#ec4899" stroke-width="2.6"/>
+  <path d="M 604 394 L 604 466" class="wire" stroke="#a855f7" stroke-width="2.6"/>
+  <path d="M 628 426 L 628 494" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
+  <path d="M 652 458 L 652 522" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
+  <path d="M 212 662 L 212 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
+  <path d="M 772 742 L 772 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
+  <path d="M 192 634 L 192 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
+  <path d="M 868 742 L 868 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
+  <path d="M 172 606 L 172 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
+  <path d="M 964 742 L 964 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
+  <path d="M 152 578 L 152 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
+  <path d="M 1134 742 L 1134 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
+  <path d="M 132 550 L 132 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
+  <path d="M 1230 742 L 1230 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
+  <path d="M 112 522 L 112 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
+  <path d="M 1326 742 L 1326 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
+  <path d="M 90 410 L 90 918" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 68 382 L 68 944" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
   <!-- Layer 2: Horizontal wires with automatic semicircular jump bridges -->
-  <path d="M 344 351 L 374 351" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 374 758 L 860 758" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 824 491 L 860 491" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
-  <path d="M 366 547 L 368 547 A 6 6 0 0 1 380 547 L 382 547" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
-  <path d="M 344 547 L 368 547 A 6 6 0 0 1 380 547 L 398 547" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 398 659 L 584 659" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 366 519 L 368 519 A 6 6 0 0 1 380 519 L 382 519" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
-  <path d="M 344 519 L 368 519 A 6 6 0 0 1 380 519 L 422 519" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 422 631 L 584 631" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 366 435 L 368 435 A 6 6 0 0 1 380 435 L 382 435" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 344 435 L 368 435 A 6 6 0 0 1 380 435 L 446 435" class="wire" stroke="#ec4899" stroke-width="2.6"/>
-  <path d="M 446 547 L 584 547" class="wire" stroke="#ec4899" stroke-width="2.6"/>
-  <path d="M 366 407 L 368 407 A 6 6 0 0 1 380 407 L 382 407" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 344 407 L 368 407 A 6 6 0 0 1 380 407 L 470 407" class="wire" stroke="#a855f7" stroke-width="2.6"/>
-  <path d="M 470 519 L 584 519" class="wire" stroke="#a855f7" stroke-width="2.6"/>
-  <path d="M 366 379 L 368 379 A 6 6 0 0 1 380 379 L 382 379" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 344 379 L 368 379 A 6 6 0 0 1 380 379 L 494 379" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
-  <path d="M 494 407 L 584 407" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
-  <path d="M 366 491 L 368 491 A 6 6 0 0 1 380 491 L 382 491" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 438 491 L 440 491 A 6 6 0 0 1 452 491 L 454 491" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 462 491 L 464 491 A 6 6 0 0 1 476 491 L 478 491" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 344 491 L 368 491 A 6 6 0 0 1 380 491 L 440 491 A 6 6 0 0 1 452 491 L 464 491 A 6 6 0 0 1 476 491 L 518 491" class="wire" stroke="#f97316" stroke-width="2.6"/>
-  <path d="M 518 435 L 584 435" class="wire" stroke="#f97316" stroke-width="2.6"/>
-  <path d="M 366 463 L 368 463 A 6 6 0 0 1 380 463 L 382 463" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 438 463 L 440 463 A 6 6 0 0 1 452 463 L 454 463" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 462 463 L 464 463 A 6 6 0 0 1 476 463 L 478 463" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 510 463 L 512 463 A 6 6 0 0 1 524 463 L 526 463" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 344 463 L 368 463 A 6 6 0 0 1 380 463 L 440 463 A 6 6 0 0 1 452 463 L 464 463 A 6 6 0 0 1 476 463 L 512 463 A 6 6 0 0 1 524 463 L 542 463" class="wire" stroke="#84cc16" stroke-width="2.6"/>
-  <path d="M 542 491 L 584 491" class="wire" stroke="#84cc16" stroke-width="2.6"/>
-  <path d="M 852 631 L 854 631 A 6 6 0 0 1 866 631 L 868 631" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
-  <path d="M 824 631 L 854 631 A 6 6 0 0 1 866 631 L 1058 631" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 1058 226 L 1124 226" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 1072 431 L 1074 431 A 6 6 0 0 1 1086 431 L 1088 431" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
-  <path d="M 1058 431 L 1074 431 A 6 6 0 0 1 1086 431 L 1124 431" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 852 659 L 854 659 A 6 6 0 0 1 866 659 L 868 659" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
-  <path d="M 824 659 L 854 659 A 6 6 0 0 1 866 659 L 1080 659" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 1080 252 L 1124 252" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 1080 457 L 1124 457" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 1080 626 L 1124 626" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 824 239 L 882 239" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
-  <path d="M 1050 405 L 1052 405 A 6 6 0 0 1 1064 405 L 1066 405" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1072 405 L 1074 405 A 6 6 0 0 1 1086 405 L 1088 405" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 882 405 L 1052 405 A 6 6 0 0 1 1064 405 L 1074 405 A 6 6 0 0 1 1086 405 L 1124 405" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
-  <path d="M 824 211 L 904 211" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
-  <path d="M 1050 379 L 1052 379 A 6 6 0 0 1 1064 379 L 1066 379" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1072 379 L 1074 379 A 6 6 0 0 1 1086 379 L 1088 379" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 904 379 L 1052 379 A 6 6 0 0 1 1064 379 L 1074 379 A 6 6 0 0 1 1086 379 L 1124 379" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
-  <path d="M 824 155 L 926 155" class="wire" stroke="#fb923c" stroke-width="2.6"/>
-  <path d="M 1050 353 L 1052 353 A 6 6 0 0 1 1064 353 L 1066 353" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1072 353 L 1074 353 A 6 6 0 0 1 1086 353 L 1088 353" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 926 353 L 1052 353 A 6 6 0 0 1 1064 353 L 1074 353 A 6 6 0 0 1 1086 353 L 1124 353" class="wire" stroke="#fb923c" stroke-width="2.6"/>
-  <path d="M 918 183 L 920 183 A 6 6 0 0 1 932 183 L 934 183" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 824 183 L 920 183 A 6 6 0 0 1 932 183 L 948 183" class="wire" stroke="#e879f9" stroke-width="2.6"/>
-  <path d="M 948 148 L 1124 148" class="wire" stroke="#e879f9" stroke-width="2.6"/>
-  <path d="M 874 267 L 876 267 A 6 6 0 0 1 888 267 L 890 267" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 896 267 L 898 267 A 6 6 0 0 1 910 267 L 912 267" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 918 267 L 920 267 A 6 6 0 0 1 932 267 L 934 267" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 824 267 L 876 267 A 6 6 0 0 1 888 267 L 898 267 A 6 6 0 0 1 910 267 L 920 267 A 6 6 0 0 1 932 267 L 970 267" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
-  <path d="M 970 174 L 1124 174" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
-  <path d="M 874 295 L 876 295 A 6 6 0 0 1 888 295 L 890 295" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 896 295 L 898 295 A 6 6 0 0 1 910 295 L 912 295" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 918 295 L 920 295 A 6 6 0 0 1 932 295 L 934 295" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 824 295 L 876 295 A 6 6 0 0 1 888 295 L 898 295 A 6 6 0 0 1 910 295 L 920 295 A 6 6 0 0 1 932 295 L 992 295" class="wire" stroke="#22c55e" stroke-width="2.6"/>
-  <path d="M 992 200 L 1124 200" class="wire" stroke="#22c55e" stroke-width="2.6"/>
-  <path d="M 824 463 L 1014 463" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
-  <path d="M 1028 562 L 1030 562 A 6 6 0 0 1 1042 562 L 1044 562" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1050 562 L 1052 562 A 6 6 0 0 1 1064 562 L 1066 562" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1072 562 L 1074 562 A 6 6 0 0 1 1086 562 L 1088 562" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1014 562 L 1030 562 A 6 6 0 0 1 1042 562 L 1052 562 A 6 6 0 0 1 1064 562 L 1074 562 A 6 6 0 0 1 1086 562 L 1124 562" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
-  <path d="M 824 435 L 1036 435" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
-  <path d="M 1050 594 L 1052 594 A 6 6 0 0 1 1064 594 L 1066 594" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1072 594 L 1074 594 A 6 6 0 0 1 1086 594 L 1088 594" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
-  <path d="M 1036 594 L 1052 594 A 6 6 0 0 1 1064 594 L 1074 594 A 6 6 0 0 1 1086 594 L 1124 594" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 48 186 L 252 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 48 970 L 148 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 568 186 L 570 186 A 6 6 0 0 1 582 186 L 584 186" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M 492 186 L 570 186 A 6 6 0 0 1 582 186 L 616 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 616 114 L 1474 114" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 1168 560 L 1170 560 A 6 6 0 0 1 1182 560 L 1184 560" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M 920 560 L 1170 560 A 6 6 0 0 1 1182 560 L 1474 560" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 616 234 L 704 234" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 492 214 L 576 214" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 608 136 L 610 136 A 6 6 0 0 1 622 136 L 624 136" fill="none" stroke="#0d1117" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M 576 136 L 610 136 A 6 6 0 0 1 622 136 L 1446 136" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 810 538 L 1446 538" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 576 266 L 704 266" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 492 354 L 532 354" class="wire" stroke="#84cc16" stroke-width="2.6"/>
+  <path d="M 548 330 L 550 330 A 6 6 0 0 1 562 330 L 564 330" fill="none" stroke="#0d1117" stroke-width="7.1" stroke-linecap="round"/>
+  <path d="M 532 330 L 550 330 A 6 6 0 0 1 562 330 L 704 330" class="wire" stroke="#84cc16" stroke-width="2.6"/>
+  <path d="M 492 410 L 556 410" class="wire" stroke="#f97316" stroke-width="2.6"/>
+  <path d="M 556 298 L 704 298" class="wire" stroke="#f97316" stroke-width="2.6"/>
+  <path d="M 492 438 L 580 438" class="wire" stroke="#ec4899" stroke-width="2.6"/>
+  <path d="M 580 362 L 704 362" class="wire" stroke="#ec4899" stroke-width="2.6"/>
+  <path d="M 492 466 L 604 466" class="wire" stroke="#a855f7" stroke-width="2.6"/>
+  <path d="M 604 394 L 704 394" class="wire" stroke="#a855f7" stroke-width="2.6"/>
+  <path d="M 492 494 L 628 494" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
+  <path d="M 628 426 L 704 426" class="wire" stroke="#38bdf8" stroke-width="2.6"/>
+  <path d="M 492 522 L 652 522" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
+  <path d="M 652 458 L 704 458" class="wire" stroke="#facc15" stroke-width="2.6" stroke-dasharray="8 4"/>
+  <path d="M 212 662 L 252 662" class="wire" stroke="#e879f9" stroke-width="2.6"/>
+  <path d="M 212 768 L 772 768" class="wire" stroke="#e879f9" stroke-width="2.6"/>
+  <path d="M 192 634 L 252 634" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
+  <path d="M 192 788 L 868 788" class="wire" stroke="#2dd4bf" stroke-width="2.6"/>
+  <path d="M 172 606 L 252 606" class="wire" stroke="#22c55e" stroke-width="2.6"/>
+  <path d="M 172 808 L 964 808" class="wire" stroke="#22c55e" stroke-width="2.6"/>
+  <path d="M 152 578 L 252 578" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
+  <path d="M 152 828 L 1134 828" class="wire" stroke="#a78bfa" stroke-width="2.6"/>
+  <path d="M 132 550 L 252 550" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
+  <path d="M 132 848 L 1230 848" class="wire" stroke="#3b82f6" stroke-width="2.6"/>
+  <path d="M 112 522 L 252 522" class="wire" stroke="#fb923c" stroke-width="2.6"/>
+  <path d="M 112 868 L 1326 868" class="wire" stroke="#fb923c" stroke-width="2.6"/>
+  <path d="M 90 410 L 252 410" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 90 918 L 148 918" class="wire" stroke="#06b6d4" stroke-width="2.6"/>
+  <path d="M 68 382 L 252 382" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
+  <path d="M 68 944 L 148 944" class="wire" stroke="#fbbf24" stroke-width="2.6"/>
   <!-- Layer 3: Electrical junction dots (connected T-nodes only) -->
-  <circle cx="1058" cy="431" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
-  <circle cx="1080" cy="457" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
-  <circle cx="1080" cy="626" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
+  <circle cx="616" cy="186" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
+  <circle cx="576" cy="214" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
+  <circle cx="1176" cy="538" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
+  <circle cx="1286" cy="560" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
 
-  <!-- ======================== MODULE 1: GMT020-02 LCD ==================== -->
-  <g id="lcd-module">
-    <rect x="36" y="120" width="308" height="475" rx="10" class="board-body"/>
-    <text x="54" y="148" class="mod-title">GMT020-02 2.0-inch IPS TFT LCD</text>
-    <text x="54" y="166" class="mod-sub">ST7789VW · 320×240 Landscape · 3.3 V SPI</text>
-
-    <!-- Mini Screen Bezel & UI Preview -->
-    <rect x="54" y="182" width="272" height="148" rx="6" fill="#090d13" stroke="#30363d" stroke-width="1.5"/>
-    <rect x="60" y="188" width="260" height="20" rx="2" fill="#16213e"/>
-    <text x="68" y="202" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#38bdf8">VMX MIXER</text>
-    <rect x="256" y="191" width="58" height="14" rx="3" fill="#065f46"/>
-    <text x="264" y="201" font-family="ui-monospace, monospace" font-size="9" fill="#6ee7b7">SYNCED</text>
-
-    <!-- Mock Mixer Rows inside Preview -->
-    <rect x="64" y="216" width="252" height="24" rx="3" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
-    <text x="72" y="232" font-family="ui-monospace, monospace" font-size="10" fill="#f8fafc">Speakers</text>
-    <rect x="148" y="222" width="120" height="10" rx="2" fill="#0f172a"/>
-    <rect x="148" y="222" width="88" height="10" rx="2" fill="#38bdf8"/>
-    <rect x="148" y="229" width="64" height="3" fill="#34d399"/>
-    <text x="276" y="232" font-family="ui-monospace, monospace" font-size="10" fill="#e2e8f0">73%</text>
-
-    <rect x="64" y="246" width="252" height="24" rx="3" fill="#111827"/>
-    <text x="72" y="262" font-family="ui-monospace, monospace" font-size="10" fill="#cbd5e1">Spotify</text>
-    <rect x="148" y="252" width="120" height="10" rx="2" fill="#0f172a"/>
-    <rect x="148" y="252" width="102" height="10" rx="2" fill="#818cf8"/>
-    <rect x="148" y="259" width="82" height="3" fill="#34d399"/>
-    <text x="276" y="262" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">85%</text>
-
-    <rect x="64" y="276" width="252" height="24" rx="3" fill="#111827"/>
-    <text x="72" y="292" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">Discord</text>
-    <rect x="148" y="282" width="120" height="10" rx="2" fill="#0f172a"/>
-    <rect x="148" y="282" width="54" height="10" rx="2" fill="#ef4444"/>
-    <text x="276" y="292" font-family="ui-monospace, monospace" font-size="9.5" fill="#f87171">MUTE</text>
-
-    <text x="64" y="320" font-family="ui-monospace, monospace" font-size="9" fill="#64748b">MODE 1/5: MIXER LIST   [K1:SEL/MUTE  K2:VOL/MODE]</text>
-
-    <!-- 8-Pin Header on LCD Right Edge -->
-    <g id="lcd-pins">
-      <circle cx="344" cy="351" r="5.5" fill="#facc15" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="355" text-anchor="end" class="pin-lbl">1  BL (PWM)</text>
-      <circle cx="344" cy="379" r="5.5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="383" text-anchor="end" class="pin-lbl">2  CS</text>
-      <circle cx="344" cy="407" r="5.5" fill="#a855f7" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="411" text-anchor="end" class="pin-lbl">3  DC / RS</text>
-      <circle cx="344" cy="435" r="5.5" fill="#ec4899" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="439" text-anchor="end" class="pin-lbl">4  RST</text>
-      <circle cx="344" cy="463" r="5.5" fill="#84cc16" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="467" text-anchor="end" class="pin-lbl">5  SDA (MOSI)</text>
-      <circle cx="344" cy="491" r="5.5" fill="#f97316" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="495" text-anchor="end" class="pin-lbl">6  SCL (SCK)</text>
-      <circle cx="344" cy="519" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="523" text-anchor="end" class="pin-lbl">7  VCC (3.3V)</text>
-      <circle cx="344" cy="547" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="331" y="551" text-anchor="end" class="pin-lbl">8  GND</text>
-    </g>
-    <text x="54" y="582" class="mod-sub">7-pin variant omits BL (tied to 3.3V)</text>
-  </g>
-
-  <!-- ======================== MODULE 2: STM32F411CE BLACK PILL =========== -->
+  <!-- ======================== TOP-LEFT: STM32F411CE BLACK PILL =========== -->
   <g id="mcu-board">
-    <rect x="572" y="108" width="264" height="608" rx="10" class="mcu-body"/>
-    <!-- USB-C Port -->
-    <rect x="674" y="94" width="60" height="24" rx="5" fill="#30363d" stroke="#8b949e" stroke-width="1.5"/>
-    <text x="704" y="110" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#e6edf3">USB-C</text>
-
-    <!-- Center QFN48 Chip Silhouette -->
-    <g transform="translate(696, 395) rotate(45)">
-      <rect x="-32" y="-32" width="64" height="64" rx="4" class="pcb-ic"/>
-    </g>
-    <text x="696" y="390" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#f0f6fc">STM32F411</text>
-    <text x="696" y="403" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#58a6ff">CEU6 · 96MHz</text>
-    <text x="696" y="415" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8.5" fill="#8b949e">512K / 128K</text>
+    <rect x="240" y="112" width="264" height="624" rx="10" class="mcu-body"/>
+    <!-- USB-C Port (Top) -->
+    <rect x="342" y="98" width="60" height="24" rx="5" fill="#30363d" stroke="#8b949e" stroke-width="1.5"/>
+    <text x="372" y="114" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#e6edf3">USB-C</text>
 
     <!-- Board Title -->
-    <text x="704" y="136" text-anchor="middle" class="mod-title">WeAct Black Pill</text>
+    <text x="372" y="140" text-anchor="middle" class="mod-title">WeAct Black Pill</text>
 
-    <!-- Onboard LED & SWD Footer -->
-    <circle cx="662" cy="662" r="4" fill="#38bdf8"/>
-    <text x="672" y="666" font-family="ui-monospace, monospace" font-size="9.5" fill="#38bdf8">LED (PC13)</text>
-    <rect x="656" y="688" width="96" height="20" rx="3" fill="#1f2937" stroke="#30363d"/>
-    <text x="704" y="702" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">SWD: PA13/14</text>
+    <!-- Center QFN48 Chip Silhouette -->
+    <g transform="translate(372, 312) rotate(45)">
+      <rect x="-27" y="-27" width="54" height="54" rx="4" class="pcb-ic"/>
+    </g>
+    <text x="372" y="307" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#f0f6fc">STM32F411</text>
+    <text x="372" y="319" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8.5" fill="#58a6ff">CEU6 · 96MHz</text>
+    <text x="372" y="330" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8" fill="#8b949e">512K / 128K</text>
 
-    <!-- Left 20-Pin Header (x = 584, y = 155..687 step 28) -->
+    <!-- Onboard LED (near PC13) & SWD Header (Bottom) -->
+    <circle cx="386" cy="662" r="4" fill="#38bdf8"/>
+    <text x="396" y="666" font-family="ui-monospace, monospace" font-size="9.5" fill="#38bdf8">LED</text>
+    <rect x="324" y="708" width="96" height="20" rx="3" fill="#1f2937" stroke="#30363d"/>
+    <text x="372" y="722" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">SWD: PA13/14</text>
+
+    <!-- Left 20-Pin Header (x = 252, y = 158..690 step 28) -->
     <g id="mcu-left-pins">
-      <circle cx="584" cy="155" r="4" fill="#30363d"/><text x="596" y="159" class="pin-dim">VBAT</text>
-      <circle cx="584" cy="183" r="4" fill="#38bdf8"/><text x="596" y="187" class="pin-dim">PC13</text>
-      <circle cx="584" cy="211" r="4" fill="#30363d"/><text x="596" y="215" class="pin-dim">PC14</text>
-      <circle cx="584" cy="239" r="4" fill="#30363d"/><text x="596" y="243" class="pin-dim">PC15</text>
-      <circle cx="584" cy="267" r="4" fill="#30363d"/><text x="596" y="271" class="pin-dim">NRST</text>
-      <circle cx="584" cy="295" r="4" fill="#30363d"/><text x="596" y="299" class="pin-dim">PA0 (KEY)</text>
-      <circle cx="584" cy="323" r="4" fill="#30363d"/><text x="596" y="327" class="pin-dim">PA1</text>
-      <circle cx="584" cy="351" r="4" fill="#30363d"/><text x="596" y="355" class="pin-dim">PA2</text>
-      <circle cx="584" cy="379" r="4" fill="#30363d"/><text x="596" y="383" class="pin-dim">PA3</text>
-      <circle cx="584" cy="407" r="5.5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="411" class="pin-lbl">PA4  CS</text>
-      <circle cx="584" cy="435" r="5.5" fill="#f97316" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="439" class="pin-lbl">PA5  SCK</text>
-      <circle cx="584" cy="463" r="4" fill="#30363d"/><text x="596" y="467" class="pin-dim">PA6</text>
-      <circle cx="584" cy="491" r="5.5" fill="#84cc16" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="495" class="pin-lbl">PA7  MOSI</text>
-      <circle cx="584" cy="519" r="5.5" fill="#a855f7" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="523" class="pin-lbl">PB0  DC</text>
-      <circle cx="584" cy="547" r="5.5" fill="#ec4899" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="551" class="pin-lbl">PB1  RST</text>
-      <circle cx="584" cy="575" r="4" fill="#30363d"/><text x="596" y="579" class="pin-dim">PB2</text>
-      <circle cx="584" cy="603" r="4" fill="#30363d"/><text x="596" y="607" class="pin-dim">PB10</text>
-      <circle cx="584" cy="631" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="635" class="pin-lbl">3V3</text>
-      <circle cx="584" cy="659" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="596" y="663" class="pin-lbl">GND</text>
-      <circle cx="584" cy="687" r="4" fill="#30363d"/><text x="596" y="691" class="pin-dim">5V</text>
+      <circle cx="252" cy="158" r="4" fill="#30363d"/><text x="264" y="162" class="pin-dim">5V</text>
+      <circle cx="252" cy="186" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="190" class="pin-lbl">GND</text>
+      <circle cx="252" cy="214" r="4" fill="#30363d"/><text x="264" y="218" class="pin-dim">3V3</text>
+      <circle cx="252" cy="242" r="4" fill="#30363d"/><text x="264" y="246" class="pin-dim">PB12</text>
+      <circle cx="252" cy="270" r="4" fill="#30363d"/><text x="264" y="274" class="pin-dim">PB13</text>
+      <circle cx="252" cy="298" r="4" fill="#30363d"/><text x="264" y="302" class="pin-dim">PB14</text>
+      <circle cx="252" cy="326" r="4" fill="#30363d"/><text x="264" y="330" class="pin-dim">PB15</text>
+      <circle cx="252" cy="354" r="4" fill="#30363d"/><text x="264" y="358" class="pin-dim">PA8</text>
+      <circle cx="252" cy="382" r="5.5" fill="#fbbf24" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="386" class="pin-lbl">PA9    U1_TX</text>
+      <circle cx="252" cy="410" r="5.5" fill="#06b6d4" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="414" class="pin-lbl">PA10   U1_RX</text>
+      <circle cx="252" cy="438" r="4" fill="#30363d"/><text x="264" y="442" class="pin-dim">PA11 (USB-)</text>
+      <circle cx="252" cy="466" r="4" fill="#30363d"/><text x="264" y="470" class="pin-dim">PA12 (USB+)</text>
+      <circle cx="252" cy="494" r="4" fill="#30363d"/><text x="264" y="498" class="pin-dim">PA15</text>
+      <circle cx="252" cy="522" r="5.5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="526" class="pin-lbl">PB3  ENC2_SW</text>
+      <circle cx="252" cy="550" r="5.5" fill="#3b82f6" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="554" class="pin-lbl">PB4   T3_CH1</text>
+      <circle cx="252" cy="578" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="582" class="pin-lbl">PB5   T3_CH2</text>
+      <circle cx="252" cy="606" r="5.5" fill="#22c55e" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="610" class="pin-lbl">PB6   T4_CH1</text>
+      <circle cx="252" cy="634" r="5.5" fill="#2dd4bf" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="638" class="pin-lbl">PB7   T4_CH2</text>
+      <circle cx="252" cy="662" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/><text x="264" y="666" class="pin-lbl">PB8  ENC1_SW</text>
+      <circle cx="252" cy="690" r="4" fill="#30363d"/><text x="264" y="694" class="pin-dim">PB9</text>
     </g>
 
-    <!-- Right 20-Pin Header (x = 824, y = 155..687 step 28) -->
+    <!-- Right 20-Pin Header (x = 492, y = 158..690 step 28) -->
     <g id="mcu-right-pins">
-      <circle cx="824" cy="155" r="5.5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="159" text-anchor="end" class="pin-lbl">ENC2_SW  PB9</text>
-      <circle cx="824" cy="183" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="187" text-anchor="end" class="pin-lbl">ENC1_SW  PB8</text>
-      <circle cx="824" cy="211" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="215" text-anchor="end" class="pin-lbl">T4_CH2   PB7</text>
-      <circle cx="824" cy="239" r="5.5" fill="#3b82f6" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="243" text-anchor="end" class="pin-lbl">T4_CH1   PB6</text>
-      <circle cx="824" cy="267" r="5.5" fill="#2dd4bf" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="271" text-anchor="end" class="pin-lbl">T3_CH2   PB5</text>
-      <circle cx="824" cy="295" r="5.5" fill="#22c55e" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="299" text-anchor="end" class="pin-lbl">T3_CH1   PB4</text>
-      <circle cx="824" cy="323" r="4" fill="#30363d"/><text x="812" y="327" text-anchor="end" class="pin-dim">PB3</text>
-      <circle cx="824" cy="351" r="4" fill="#30363d"/><text x="812" y="355" text-anchor="end" class="pin-dim">PA15</text>
-      <circle cx="824" cy="379" r="4" fill="#30363d"/><text x="812" y="383" text-anchor="end" class="pin-dim">PA12 (USB+)</text>
-      <circle cx="824" cy="407" r="4" fill="#30363d"/><text x="812" y="411" text-anchor="end" class="pin-dim">PA11 (USB-)</text>
-      <circle cx="824" cy="435" r="5.5" fill="#06b6d4" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="439" text-anchor="end" class="pin-lbl">U1_RX   PA10</text>
-      <circle cx="824" cy="463" r="5.5" fill="#fbbf24" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="467" text-anchor="end" class="pin-lbl">U1_TX    PA9</text>
-      <circle cx="824" cy="491" r="5.5" fill="#facc15" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="495" text-anchor="end" class="pin-lbl">T1_CH1   PA8</text>
-      <circle cx="824" cy="519" r="4" fill="#30363d"/><text x="812" y="523" text-anchor="end" class="pin-dim">PB15</text>
-      <circle cx="824" cy="547" r="4" fill="#30363d"/><text x="812" y="551" text-anchor="end" class="pin-dim">PB14</text>
-      <circle cx="824" cy="575" r="4" fill="#30363d"/><text x="812" y="579" text-anchor="end" class="pin-dim">PB13</text>
-      <circle cx="824" cy="603" r="4" fill="#30363d"/><text x="812" y="607" text-anchor="end" class="pin-dim">PB12</text>
-      <circle cx="824" cy="631" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="635" text-anchor="end" class="pin-lbl">3V3</text>
-      <circle cx="824" cy="659" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="812" y="663" text-anchor="end" class="pin-lbl">GND</text>
-      <circle cx="824" cy="687" r="4" fill="#30363d"/><text x="812" y="691" text-anchor="end" class="pin-dim">5V</text>
+      <circle cx="492" cy="158" r="4" fill="#30363d"/><text x="480" y="162" text-anchor="end" class="pin-dim">5V</text>
+      <circle cx="492" cy="186" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="190" text-anchor="end" class="pin-lbl">GND</text>
+      <circle cx="492" cy="214" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="218" text-anchor="end" class="pin-lbl">3V3</text>
+      <circle cx="492" cy="242" r="4" fill="#30363d"/><text x="480" y="246" text-anchor="end" class="pin-dim">PB10</text>
+      <circle cx="492" cy="270" r="4" fill="#30363d"/><text x="480" y="274" text-anchor="end" class="pin-dim">PB2</text>
+      <circle cx="492" cy="298" r="4" fill="#30363d"/><text x="480" y="302" text-anchor="end" class="pin-dim">PB1</text>
+      <circle cx="492" cy="326" r="4" fill="#30363d"/><text x="480" y="330" text-anchor="end" class="pin-dim">PB0</text>
+      <circle cx="492" cy="354" r="5.5" fill="#84cc16" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="358" text-anchor="end" class="pin-lbl">MOSI PA7</text>
+      <circle cx="492" cy="382" r="4" fill="#30363d"/><text x="480" y="386" text-anchor="end" class="pin-dim">PA6</text>
+      <circle cx="492" cy="410" r="5.5" fill="#f97316" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="414" text-anchor="end" class="pin-lbl">SCK  PA5</text>
+      <circle cx="492" cy="438" r="5.5" fill="#ec4899" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="442" text-anchor="end" class="pin-lbl">RST  PA4</text>
+      <circle cx="492" cy="466" r="5.5" fill="#a855f7" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="470" text-anchor="end" class="pin-lbl">DC   PA3</text>
+      <circle cx="492" cy="494" r="5.5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="498" text-anchor="end" class="pin-lbl">CS   PA2</text>
+      <circle cx="492" cy="522" r="5.5" fill="#facc15" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="526" text-anchor="end" class="pin-lbl">BL   PA1</text>
+      <circle cx="492" cy="550" r="4" fill="#30363d"/><text x="480" y="554" text-anchor="end" class="pin-dim">(KEY) PA0</text>
+      <circle cx="492" cy="578" r="4" fill="#30363d"/><text x="480" y="582" text-anchor="end" class="pin-dim">NRST</text>
+      <circle cx="492" cy="606" r="4" fill="#30363d"/><text x="480" y="610" text-anchor="end" class="pin-dim">PC15</text>
+      <circle cx="492" cy="634" r="4" fill="#30363d"/><text x="480" y="638" text-anchor="end" class="pin-dim">PC14</text>
+      <circle cx="492" cy="662" r="4" fill="#38bdf8"/><text x="480" y="666" text-anchor="end" class="pin-dim">PC13</text>
+      <circle cx="492" cy="690" r="4" fill="#30363d"/><text x="480" y="694" text-anchor="end" class="pin-dim">VBAT</text>
     </g>
   </g>
 
-  <!-- ======================== MODULE 3: ENCODER 1 (NAV / MUTE) =========== -->
+  <!-- ======================== TOP-RIGHT: GMT020-02 LCD =================== -->
+  <g id="lcd-module">
+    <rect x="704" y="160" width="692" height="352" rx="10" class="board-body"/>
+    <text x="724" y="188" class="mod-title">GMT020-02 2.0-inch IPS TFT LCD</text>
+    <text x="1374" y="188" text-anchor="end" class="mod-sub">ST7789VW · 320×240 Landscape · 3.3 V SPI1 (24 MHz DMA)</text>
+    <line x1="724" y1="200" x2="1374" y2="200" stroke="#262c36" stroke-width="1"/>
+
+    <!-- 8-Pin Header on LCD Left Edge (exact physical GMT020-02 order) -->
+    <g id="lcd-pins">
+      <circle cx="704" cy="234" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="238" class="pin-lbl">1  GND</text>
+      <circle cx="704" cy="266" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="270" class="pin-lbl">2  VCC (3.3V)</text>
+      <circle cx="704" cy="298" r="5.5" fill="#f97316" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="302" class="pin-lbl">3  SCL (SCK)</text>
+      <circle cx="704" cy="330" r="5.5" fill="#84cc16" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="334" class="pin-lbl">4  SDA (MOSI)</text>
+      <circle cx="704" cy="362" r="5.5" fill="#ec4899" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="366" class="pin-lbl">5  RST</text>
+      <circle cx="704" cy="394" r="5.5" fill="#a855f7" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="398" class="pin-lbl">6  DC / RS</text>
+      <circle cx="704" cy="426" r="5.5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="430" class="pin-lbl">7  CS</text>
+      <circle cx="704" cy="458" r="5.5" fill="#facc15" stroke="#0d1117" stroke-width="1.5"/><text x="718" y="462" class="pin-lbl">8  BL (PWM)</text>
+    </g>
+    <text x="722" y="484" class="mod-sub">TIM2_CH2 20 kHz PWM</text>
+    <text x="722" y="499" class="mod-sub">7-pin: omit BL (3.3V)</text>
+
+    <!-- Authentic Landscape Screen Bezel & UI Preview (Right Half of LCD Card) -->
+    <rect x="894" y="216" width="480" height="278" rx="8" fill="#090d13" stroke="#30363d" stroke-width="2"/>
+    <rect x="904" y="226" width="460" height="28" rx="3" fill="#16213e"/>
+    <text x="916" y="245" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#38bdf8">VMX SERIAL OBSERVER</text>
+    <rect x="1282" y="231" width="72" height="18" rx="4" fill="#065f46"/>
+    <text x="1318" y="244" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#6ee7b7">SYNCED</text>
+
+    <!-- Mock Mixer Rows inside Preview -->
+    <rect x="910" y="266" width="448" height="44" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="924" y="293" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#f8fafc">Speakers</text>
+    <rect x="1032" y="278" width="248" height="16" rx="3" fill="#0f172a"/>
+    <rect x="1032" y="278" width="181" height="16" rx="3" fill="#38bdf8"/>
+    <rect x="1032" y="290" width="142" height="4" fill="#34d399"/>
+    <text x="1344" y="293" text-anchor="end" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#e2e8f0">73%</text>
+
+    <rect x="910" y="320" width="448" height="44" rx="4" fill="#111827"/>
+    <text x="924" y="347" font-family="ui-monospace, monospace" font-size="12.5" fill="#cbd5e1">Spotify</text>
+    <rect x="1032" y="332" width="248" height="16" rx="3" fill="#0f172a"/>
+    <rect x="1032" y="332" width="211" height="16" rx="3" fill="#818cf8"/>
+    <rect x="1032" y="344" width="176" height="4" fill="#34d399"/>
+    <text x="1344" y="347" text-anchor="end" font-family="ui-monospace, monospace" font-size="12.5" fill="#94a3b8">85%</text>
+
+    <rect x="910" y="374" width="448" height="44" rx="4" fill="#111827"/>
+    <text x="924" y="401" font-family="ui-monospace, monospace" font-size="12.5" fill="#94a3b8">Discord</text>
+    <rect x="1032" y="386" width="248" height="16" rx="3" fill="#0f172a"/>
+    <rect x="1032" y="386" width="112" height="16" rx="3" fill="#ef4444"/>
+    <text x="1344" y="401" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#f87171">MUTE</text>
+
+    <rect x="910" y="428" width="448" height="32" rx="3" fill="#0d1526"/>
+    <text x="924" y="448" font-family="ui-monospace, monospace" font-size="11" fill="#94a3b8">Browser Audio</text>
+    <rect x="1032" y="438" width="248" height="12" rx="2" fill="#0f172a"/>
+    <rect x="1032" y="438" width="154" height="12" rx="2" fill="#38bdf8" fill-opacity="0.7"/>
+    <text x="1344" y="448" text-anchor="end" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">62%</text>
+
+    <text x="1134" y="482" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748b">MODE 1/5: MIXER LIST      [K1: SEL / MUTE   ·   K2: VOL / MODE]</text>
+  </g>
+
+  <!-- ======================== BOTTOM-RIGHT 1: ENCODER 1 (SELECT / MUTE) == -->
   <g id="enc1-module">
-    <rect x="1114" y="108" width="330" height="174" rx="10" class="board-body"/>
-    <text x="1134" y="132" class="mod-title">Encoder 1 — Select / Mute</text>
-    <text x="1352" y="132" class="mod-sub">TIM3 (AF2)</text>
+    <rect x="704" y="584" width="330" height="158" rx="10" class="board-body"/>
 
-    <!-- Visual Knob -->
-    <circle cx="1358" cy="198" r="34" fill="#1f2937" stroke="#22c55e" stroke-width="2.5"/>
-    <circle cx="1358" cy="198" r="21" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
-    <line x1="1358" y1="198" x2="1358" y2="177" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
-    <text x="1358" y="256" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8b949e">Turn: Sel · Push: Mute</text>
+    <!-- Top Power Pins -->
+    <circle cx="810" cy="584" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="810" y="602" text-anchor="middle" class="pin-lbl">+ 3.3V*</text>
+    <circle cx="920" cy="584" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="920" y="602" text-anchor="middle" class="pin-lbl">GND</text>
 
-    <!-- 5 Pins -->
-    <circle cx="1124" cy="148" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="152" class="pin-lbl">SW  (Push → PB8)</text>
-    <circle cx="1124" cy="174" r="5.5" fill="#2dd4bf" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="178" class="pin-lbl">DT  (Ch B → PB5)</text>
-    <circle cx="1124" cy="200" r="5.5" fill="#22c55e" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="204" class="pin-lbl">CLK (Ch A → PB4)</text>
-    <circle cx="1124" cy="226" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="230" class="pin-lbl">+   (3.3V pull-ups*)</text>
-    <circle cx="1124" cy="252" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="256" class="pin-lbl">GND</text>
+    <!-- Visual Knob & Card Info -->
+    <circle cx="756" cy="662" r="28" fill="#1f2937" stroke="#22c55e" stroke-width="2.5"/>
+    <circle cx="756" cy="662" r="17" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
+    <line x1="756" y1="662" x2="756" y2="644" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+
+    <text x="800" y="644" class="mod-title">Encoder 1 — Select / Mute</text>
+    <text x="800" y="663" class="mod-sub">TIM4 (AF2) · K1 (Left Knob)</text>
+    <text x="800" y="681" class="mod-sub">Turn: Select · Push: Mute</text>
+
+    <!-- Bottom 3 Signal Pins -->
+    <circle cx="772" cy="742" r="5.5" fill="#e879f9" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="772" y="730" text-anchor="middle" class="pin-lbl">SW (PB8)</text>
+
+    <circle cx="868" cy="742" r="5.5" fill="#2dd4bf" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="868" y="730" text-anchor="middle" class="pin-lbl">DT (PB7)</text>
+
+    <circle cx="964" cy="742" r="5.5" fill="#22c55e" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="964" y="730" text-anchor="middle" class="pin-lbl">CLK (PB6)</text>
   </g>
 
-  <!-- ======================== MODULE 4: ENCODER 2 (VOLUME / MODE) ======== -->
+  <!-- ======================== BOTTOM-RIGHT 2: ENCODER 2 (VOLUME / MODE) == -->
   <g id="enc2-module">
-    <rect x="1114" y="312" width="330" height="174" rx="10" class="board-body"/>
-    <text x="1134" y="336" class="mod-title">Encoder 2 — Volume / Mode</text>
-    <text x="1352" y="336" class="mod-sub">TIM4 (AF2)</text>
+    <rect x="1066" y="584" width="330" height="158" rx="10" class="board-body"/>
 
-    <!-- Visual Knob -->
-    <circle cx="1358" cy="402" r="34" fill="#1f2937" stroke="#3b82f6" stroke-width="2.5"/>
-    <circle cx="1358" cy="402" r="21" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
-    <line x1="1358" y1="402" x2="1375" y2="389" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>
-    <text x="1358" y="460" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8b949e">Turn: Vol · Push: Mode</text>
+    <!-- Top Power Pins -->
+    <circle cx="1176" cy="584" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="1176" y="602" text-anchor="middle" class="pin-lbl">+ 3.3V*</text>
+    <circle cx="1286" cy="584" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="1286" y="602" text-anchor="middle" class="pin-lbl">GND</text>
 
-    <!-- 5 Pins -->
-    <circle cx="1124" cy="353" r="5.5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="357" class="pin-lbl">SW  (Push → PB9)</text>
-    <circle cx="1124" cy="379" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="383" class="pin-lbl">DT  (Ch B → PB7)</text>
-    <circle cx="1124" cy="405" r="5.5" fill="#3b82f6" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="409" class="pin-lbl">CLK (Ch A → PB6)</text>
-    <circle cx="1124" cy="431" r="5.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="435" class="pin-lbl">+   (3.3V pull-ups*)</text>
-    <circle cx="1124" cy="457" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="461" class="pin-lbl">GND</text>
+    <!-- Visual Knob & Card Info -->
+    <circle cx="1118" cy="662" r="28" fill="#1f2937" stroke="#3b82f6" stroke-width="2.5"/>
+    <circle cx="1118" cy="662" r="17" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
+    <line x1="1118" y1="662" x2="1132" y2="651" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>
+
+    <text x="1162" y="644" class="mod-title">Encoder 2 — Volume / Mode</text>
+    <text x="1162" y="663" class="mod-sub">TIM3 (AF2) · K2 (Right Knob)</text>
+    <text x="1162" y="681" class="mod-sub">Vol · Push: Mode · Hold: Sleep</text>
+
+    <!-- Bottom 3 Signal Pins -->
+    <circle cx="1134" cy="742" r="5.5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="1134" y="730" text-anchor="middle" class="pin-lbl">DT (PB5)</text>
+
+    <circle cx="1230" cy="742" r="5.5" fill="#3b82f6" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="1230" y="730" text-anchor="middle" class="pin-lbl">CLK (PB4)</text>
+
+    <circle cx="1326" cy="742" r="5.5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="1326" y="730" text-anchor="middle" class="pin-lbl">SW (PB3)</text>
   </g>
 
-  <!-- ======================== MODULE 5: USB-TTL SERIAL ADAPTER =========== -->
+  <!-- ======================== BOTTOM-LEFT: USB-TTL SERIAL ADAPTER ======== -->
   <g id="uart-module">
-    <rect x="1114" y="516" width="330" height="142" rx="10" class="board-body"/>
-    <text x="1134" y="540" class="mod-title">Host USB-TTL Serial Adapter</text>
-    <text x="1348" y="540" class="mod-sub">3.3 V · 115200</text>
+    <rect x="148" y="892" width="440" height="98" rx="10" class="board-body"/>
 
-    <circle cx="1124" cy="562" r="5.5" fill="#fbbf24" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="566" class="pin-lbl">RXD  ← PA9  (USART1_TX)</text>
-    <circle cx="1124" cy="594" r="5.5" fill="#06b6d4" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="598" class="pin-lbl">TXD  → PA10 (USART1_RX)</text>
-    <circle cx="1124" cy="626" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="1138" y="630" class="pin-lbl">GND  — Common Ground</text>
-    <text x="1138" y="648" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#8b949e">Set adapter I/O jumper to 3.3 V (not 5 V)</text>
+    <!-- Left Pins -->
+    <circle cx="148" cy="918" r="5.5" fill="#06b6d4" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="162" y="922" class="pin-lbl">TXD → PA10 (USART1_RX)</text>
+
+    <circle cx="148" cy="944" r="5.5" fill="#fbbf24" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="162" y="948" class="pin-lbl">RXD ← PA9  (USART1_TX)</text>
+
+    <circle cx="148" cy="970" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/>
+    <text x="162" y="974" class="pin-lbl">GND — Common Ground</text>
+
+    <!-- Right Info Block -->
+    <line x1="362" y1="906" x2="362" y2="976" stroke="#262c36" stroke-width="1"/>
+    <text x="378" y="924" class="mod-title">USB-TTL Serial Adapter</text>
+    <text x="378" y="944" class="mod-sub">3.3 V Logic · 115200 8N1</text>
+    <text x="378" y="964" class="mod-sub">Set I/O jumper to 3.3 V</text>
   </g>
-
-  <!-- Inline Net Callout for Bottom PWM Wire -->
-  <rect x="572" y="747" width="264" height="22" rx="5" fill="#161b22" stroke="#facc15" stroke-width="1.2"/>
-  <text x="704" y="762" text-anchor="middle" class="net-lbl" fill="#facc15">LCD_BL · TIM1_CH1 20 kHz PWM (PA8)</text>
 
   <!-- ======================== LEGEND & SCHEMATIC SYMBOLS ================= -->
-  <rect x="36" y="790" width="1408" height="146" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
-  <text x="56" y="814" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#8b949e">PER-WIRE COLOR KEY &amp; SCHEMATIC CONVENTIONS</text>
+  <rect x="36" y="1008" width="1448" height="130" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+  <text x="56" y="1030" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#8b949e">PER-WIRE COLOR KEY &amp; SCHEMATIC CONVENTIONS</text>
 
-  <!-- Schematic Symbol Mini-Key (Top-Right of Legend Box) -->
-  <!-- Jump / Crossing (No Connection) -->
-  <line x1="990" y1="798" x2="990" y2="820" stroke="#64748b" stroke-width="2.2"/>
-  <path d="M 974 809 L 984 809 A 6 6 0 0 1 996 809 L 1006 809" fill="none" stroke="#0d1117" stroke-width="6"/>
-  <path d="M 974 809 L 984 809 A 6 6 0 0 1 996 809 L 1006 809" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
-  <text x="1014" y="813" class="legend-txt">Crossing (No Connection)</text>
+  <!-- Schematic Symbol Mini-Key -->
+  <line x1="1030" y1="1014" x2="1030" y2="1036" stroke="#64748b" stroke-width="2.2"/>
+  <path d="M 1014 1025 L 1024 1025 A 6 6 0 0 1 1036 1025 L 1046 1025" fill="none" stroke="#0d1117" stroke-width="6"/>
+  <path d="M 1014 1025 L 1024 1025 A 6 6 0 0 1 1036 1025 L 1046 1025" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="1054" y="1029" class="legend-txt">Crossing (No Connection)</text>
 
-  <!-- Connected Junction -->
-  <line x1="1220" y1="798" x2="1220" y2="820" stroke="#ef4444" stroke-width="2.5"/>
-  <line x1="1220" y1="809" x2="1238" y2="809" stroke="#ef4444" stroke-width="2.5"/>
-  <circle cx="1220" cy="809" r="4.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/>
-  <text x="1246" y="813" class="legend-txt">Connected Junction</text>
+  <line x1="1260" y1="1014" x2="1260" y2="1036" stroke="#ef4444" stroke-width="2.5"/>
+  <line x1="1260" y1="1025" x2="1278" y2="1025" stroke="#ef4444" stroke-width="2.5"/>
+  <circle cx="1260" cy="1025" r="4.5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/>
+  <text x="1286" y="1029" class="legend-txt">Connected Junction</text>
 
-  <line x1="56" y1="826" x2="1424" y2="826" stroke="#262c36" stroke-width="1"/>
+  <line x1="56" y1="1042" x2="1464" y2="1042" stroke="#262c36" stroke-width="1"/>
 
   <!-- Color Key Rows -->
-  <line x1="56" y1="848" x2="82" y2="848" class="wire" stroke="#f97316" stroke-width="3"/><text x="90" y="852" class="legend-txt">SCL / SCK (PA5)</text>
-  <line x1="288" y1="848" x2="314" y2="848" class="wire" stroke="#84cc16" stroke-width="3"/><text x="322" y="852" class="legend-txt">SDA / MOSI (PA7)</text>
-  <line x1="520" y1="848" x2="546" y2="848" class="wire" stroke="#38bdf8" stroke-width="3"/><text x="554" y="852" class="legend-txt">LCD CS (PA4)</text>
-  <line x1="752" y1="848" x2="778" y2="848" class="wire" stroke="#a855f7" stroke-width="3"/><text x="786" y="852" class="legend-txt">LCD DC (PB0)</text>
-  <line x1="984" y1="848" x2="1010" y2="848" class="wire" stroke="#ec4899" stroke-width="3"/><text x="1018" y="852" class="legend-txt">LCD RST (PB1)</text>
-  <line x1="1216" y1="848" x2="1242" y2="848" class="wire" stroke="#facc15" stroke-width="3" stroke-dasharray="6 3"/><text x="1250" y="852" class="legend-txt">BL PWM (PA8)</text>
-  <line x1="56" y1="876" x2="82" y2="876" class="wire" stroke="#22c55e" stroke-width="3"/><text x="90" y="880" class="legend-txt">Enc1 CLK (PB4)</text>
-  <line x1="288" y1="876" x2="314" y2="876" class="wire" stroke="#2dd4bf" stroke-width="3"/><text x="322" y="880" class="legend-txt">Enc1 DT (PB5)</text>
-  <line x1="520" y1="876" x2="546" y2="876" class="wire" stroke="#e879f9" stroke-width="3"/><text x="554" y="880" class="legend-txt">Enc1 SW (PB8)</text>
-  <line x1="752" y1="876" x2="778" y2="876" class="wire" stroke="#3b82f6" stroke-width="3"/><text x="786" y="880" class="legend-txt">Enc2 CLK (PB6)</text>
-  <line x1="984" y1="876" x2="1010" y2="876" class="wire" stroke="#a78bfa" stroke-width="3"/><text x="1018" y="880" class="legend-txt">Enc2 DT (PB7)</text>
-  <line x1="1216" y1="876" x2="1242" y2="876" class="wire" stroke="#fb923c" stroke-width="3"/><text x="1250" y="880" class="legend-txt">Enc2 SW (PB9)</text>
-  <line x1="56" y1="904" x2="82" y2="904" class="wire" stroke="#fbbf24" stroke-width="3"/><text x="90" y="908" class="legend-txt">USART1 TX (PA9→RXD)</text>
-  <line x1="288" y1="904" x2="314" y2="904" class="wire" stroke="#06b6d4" stroke-width="3"/><text x="322" y="908" class="legend-txt">USART1 RX (PA10←TXD)</text>
-  <line x1="520" y1="904" x2="546" y2="904" class="wire" stroke="#ef4444" stroke-width="3"/><text x="554" y="908" class="legend-txt">3.3 V Power</text>
-  <line x1="752" y1="904" x2="778" y2="904" class="wire" stroke="#94a3b8" stroke-width="3"/><text x="786" y="908" class="legend-txt">GND</text>
+  <line x1="56" y1="1062" x2="82" y2="1062" class="wire" stroke="#f97316" stroke-width="3"/><text x="90" y="1066" class="legend-txt">SCL / SCK (PA5)</text>
+  <line x1="296" y1="1062" x2="322" y2="1062" class="wire" stroke="#84cc16" stroke-width="3"/><text x="330" y="1066" class="legend-txt">SDA / MOSI (PA7)</text>
+  <line x1="536" y1="1062" x2="562" y2="1062" class="wire" stroke="#ec4899" stroke-width="3"/><text x="570" y="1066" class="legend-txt">LCD RST (PA4)</text>
+  <line x1="776" y1="1062" x2="802" y2="1062" class="wire" stroke="#a855f7" stroke-width="3"/><text x="810" y="1066" class="legend-txt">LCD DC (PA3)</text>
+  <line x1="1016" y1="1062" x2="1042" y2="1062" class="wire" stroke="#38bdf8" stroke-width="3"/><text x="1050" y="1066" class="legend-txt">LCD CS (PA2)</text>
+  <line x1="1256" y1="1062" x2="1282" y2="1062" class="wire" stroke="#facc15" stroke-width="3" stroke-dasharray="6 3"/><text x="1290" y="1066" class="legend-txt">BL PWM (PA1 TIM2)</text>
+  <line x1="56" y1="1086" x2="82" y2="1086" class="wire" stroke="#22c55e" stroke-width="3"/><text x="90" y="1090" class="legend-txt">Enc1 CLK (PB6 TIM4)</text>
+  <line x1="296" y1="1086" x2="322" y2="1086" class="wire" stroke="#2dd4bf" stroke-width="3"/><text x="330" y="1090" class="legend-txt">Enc1 DT (PB7 TIM4)</text>
+  <line x1="536" y1="1086" x2="562" y2="1086" class="wire" stroke="#e879f9" stroke-width="3"/><text x="570" y="1090" class="legend-txt">Enc1 SW (PB8)</text>
+  <line x1="776" y1="1086" x2="802" y2="1086" class="wire" stroke="#3b82f6" stroke-width="3"/><text x="810" y="1090" class="legend-txt">Enc2 CLK (PB4 TIM3)</text>
+  <line x1="1016" y1="1086" x2="1042" y2="1086" class="wire" stroke="#a78bfa" stroke-width="3"/><text x="1050" y="1090" class="legend-txt">Enc2 DT (PB5 TIM3)</text>
+  <line x1="1256" y1="1086" x2="1282" y2="1086" class="wire" stroke="#fb923c" stroke-width="3"/><text x="1290" y="1090" class="legend-txt">Enc2 SW (PB3)</text>
+  <line x1="56" y1="1110" x2="82" y2="1110" class="wire" stroke="#fbbf24" stroke-width="3"/><text x="90" y="1114" class="legend-txt">USART1 TX (PA9→RXD)</text>
+  <line x1="296" y1="1110" x2="322" y2="1110" class="wire" stroke="#06b6d4" stroke-width="3"/><text x="330" y="1114" class="legend-txt">USART1 RX (PA10←TXD)</text>
+  <line x1="536" y1="1110" x2="562" y2="1110" class="wire" stroke="#ef4444" stroke-width="3"/><text x="570" y="1114" class="legend-txt">3.3 V Power Rail</text>
+  <line x1="776" y1="1110" x2="802" y2="1110" class="wire" stroke="#94a3b8" stroke-width="3"/><text x="810" y="1114" class="legend-txt">GND Power Rail</text>
 
   <!-- Footer Note -->
-  <text x="1424" y="908" text-anchor="end" class="mod-sub">DMA2: Str2/7=USART1 · Str3=SPI1 | Timers: SysTick · TIM11 · TIM1 · TIM3 · TIM4</text>
-  <text x="56" y="927" class="mod-sub">*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on PB4–PB9).</text>
+  <text x="1464" y="1114" text-anchor="end" class="mod-sub">DMA2: Str2/7=USART1 · Str3=SPI1 | Timers: SysTick · TIM11 · TIM2 · TIM3 · TIM4</text>
+  <text x="56" y="1130" class="mod-sub">*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on PB3–PB8).</text>
 </svg>

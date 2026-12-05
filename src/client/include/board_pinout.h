@@ -21,9 +21,9 @@
 #define VSO_LCD_STRIP_HEIGHT        ( 24u )
 #define VSO_LCD_STRIP_COUNT         ( VSO_LCD_HEIGHT / VSO_LCD_STRIP_HEIGHT )
 
-/* ==== GMT020-02 LCD (SPI1 + GPIO Control + TIM1_CH1 PWM Backlight) ======= */
-/* Left Header: PA4 (CS), PA5 (SCL/SCK), PA7 (SDA/MOSI), PB0 (DC), PB1 (RST) */
-/* Right Header: PA8 (TIM1_CH1 PWM BL)                                       */
+/* ==== GMT020-02 LCD (SPI1 + GPIO Control + TIM2_CH2 PWM Backlight) ======= */
+/* Right Header (top-to-bottom): PA7 (SDA/MOSI), PA5 (SCL/SCK), PA4 (RST),   */
+/*                               PA3 (DC), PA2 (CS), PA1 (TIM2_CH2 PWM BL)   */
 #define VSO_LCD_SPI                 SPI1
 #define VSO_LCD_SCK_PORT            GPIOA
 #define VSO_LCD_SCK_PIN             GPIO_PIN_5
@@ -31,38 +31,38 @@
 #define VSO_LCD_MOSI_PIN            GPIO_PIN_7
 #define VSO_LCD_SPI_AF              GPIO_AF5_SPI1
 
+#define VSO_LCD_RST_PORT            GPIOA
+#define VSO_LCD_RST_PIN             GPIO_PIN_4
+#define VSO_LCD_DC_PORT             GPIOA
+#define VSO_LCD_DC_PIN              GPIO_PIN_3
 #define VSO_LCD_CS_PORT             GPIOA
-#define VSO_LCD_CS_PIN              GPIO_PIN_4
-#define VSO_LCD_DC_PORT             GPIOB
-#define VSO_LCD_DC_PIN              GPIO_PIN_0
-#define VSO_LCD_RST_PORT            GPIOB
-#define VSO_LCD_RST_PIN             GPIO_PIN_1
+#define VSO_LCD_CS_PIN              GPIO_PIN_2
 
-#define VSO_LCD_BL_TIM              TIM1
-#define VSO_LCD_BL_TIM_CHANNEL      TIM_CHANNEL_1
+#define VSO_LCD_BL_TIM              TIM2
+#define VSO_LCD_BL_TIM_CHANNEL      TIM_CHANNEL_2
 #define VSO_LCD_BL_PORT             GPIOA
-#define VSO_LCD_BL_PIN              GPIO_PIN_8
-#define VSO_LCD_BL_AF               GPIO_AF1_TIM1
+#define VSO_LCD_BL_PIN              GPIO_PIN_1
+#define VSO_LCD_BL_AF               GPIO_AF1_TIM2
 
-/* ==== Encoder 1: Select / Nav + Mute Toggle (Contiguous Right Header) ==== */
-#define VSO_ENC1_TIM                TIM3
+/* ==== Encoder 1: Select / Nav + Mute Toggle (Contiguous Left Header) ===== */
+#define VSO_ENC1_TIM                TIM4
 #define VSO_ENC1_A_PORT             GPIOB
-#define VSO_ENC1_A_PIN              GPIO_PIN_4   /* TIM3_CH1 (AF2) */
+#define VSO_ENC1_A_PIN              GPIO_PIN_6   /* TIM4_CH1 (AF2) */
 #define VSO_ENC1_B_PORT             GPIOB
-#define VSO_ENC1_B_PIN              GPIO_PIN_5   /* TIM3_CH2 (AF2) */
-#define VSO_ENC1_TIM_AF             GPIO_AF2_TIM3
+#define VSO_ENC1_B_PIN              GPIO_PIN_7   /* TIM4_CH2 (AF2) */
+#define VSO_ENC1_TIM_AF             GPIO_AF2_TIM4
 #define VSO_ENC1_SW_PORT            GPIOB
 #define VSO_ENC1_SW_PIN             GPIO_PIN_8   /* Active-low, internal pull-up */
 
-/* ==== Encoder 2: Volume + Mode Cycle (Contiguous Right Header) =========== */
-#define VSO_ENC2_TIM                TIM4
+/* ==== Encoder 2: Volume + Mode Cycle (Contiguous Left Header) ============ */
+#define VSO_ENC2_TIM                TIM3
 #define VSO_ENC2_A_PORT             GPIOB
-#define VSO_ENC2_A_PIN              GPIO_PIN_6   /* TIM4_CH1 (AF2) */
+#define VSO_ENC2_A_PIN              GPIO_PIN_4   /* TIM3_CH1 (AF2) */
 #define VSO_ENC2_B_PORT             GPIOB
-#define VSO_ENC2_B_PIN              GPIO_PIN_7   /* TIM4_CH2 (AF2) */
-#define VSO_ENC2_TIM_AF             GPIO_AF2_TIM4
+#define VSO_ENC2_B_PIN              GPIO_PIN_5   /* TIM3_CH2 (AF2) */
+#define VSO_ENC2_TIM_AF             GPIO_AF2_TIM3
 #define VSO_ENC2_SW_PORT            GPIOB
-#define VSO_ENC2_SW_PIN             GPIO_PIN_9   /* Active-low, internal pull-up */
+#define VSO_ENC2_SW_PIN             GPIO_PIN_3   /* Active-low, internal pull-up */
 
 /* ==== Host Serial Link: USART1 (PA9 TX / PA10 RX, 115200 8N1) ============ */
 #define VSO_UART_INSTANCE           USART1
