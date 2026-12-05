@@ -1528,8 +1528,8 @@ def recipe_flash_firmware(
     env = build_child_env()
 
     print(c_cyan("\n  STM32F411CE Black Pill Flashing Guide:"))
-    if probe in ("weact-openocd", "probe-rs", "pyocd"):
-        print("    Probe  : WeAct Studio Mini Debugger (CMSIS-DAP / DAPLink over USB)")
+    if probe in ("auto-openocd", "weact-openocd", "probe-rs", "pyocd"):
+        print("    Probe  : WeAct Studio Mini Debugger (ST-Link V2-1 or CMSIS-DAP over USB)")
         print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  |  3V3 -> 3V3*")
         print("    (*Omit 3V3 if Black Pill is already powered via USB-C; always connect GND)")
         print("    Bonus  : Built-in CDC UART TX -> PA10 (U1_RX), RX -> PA9 (U1_TX) @ 115200")
@@ -1541,12 +1541,34 @@ def recipe_flash_firmware(
         print("    Steps  : Hold BOOT0 -> Tap NRST -> Release BOOT0 (board enumerates as STM32 BOOTLOADER)")
     print(f"    Image  : {elf} ({elf.stat().st_size / 1024.0:.1f} KB)\n")
 
-    if probe in ("weact-openocd", "stlink-openocd"):
+    if probe in ("auto-openocd", "weact-openocd", "stlink-openocd"):
         openocd = tools.get("openocd")
         if not openocd:
             print(c_red("  `openocd` not found. Install via Prerequisites [p] (macOS: `brew install open-ocd`, Linux: `sudo apt install openocd`)."))
             return 1
-        iface_cfg = "interface/cmsis-dap.cfg" if probe == "weact-openocd" else "interface/stlink.cfg"
+
+        # Resolve ST-Link (hla_swd) vs CMSIS-DAP (swd)
+        resolved = probe
+        if probe == "auto-openocd":
+            # Quick non-destructive probe: try ST-Link first (WeAct Mini Debugger ST-Link V2-1),
+            # then fall back to CMSIS-DAP (WeAct Mini Debugger DAPLink).
+            resolved = "weact-openocd"
+            for cand, cfg, tr in (
+                ("stlink-openocd", "interface/stlink.cfg", "hla_swd"),
+                ("weact-openocd", "interface/cmsis-dap.cfg", "swd"),
+            ):
+                chk = subprocess.run(
+                    [openocd, "-f", cfg, "-c", f"transport select {tr}", "-f", "target/stm32f4x.cfg", "-c", "init; exit"],
+                    capture_output=True, text=True, timeout=8, env=env,
+                )
+                if chk.returncode == 0:
+                    resolved = cand
+                    label = "ST-Link V2/V2-1/V3 (hla_swd)" if cand == "stlink-openocd" else "CMSIS-DAP / DAPLink (swd)"
+                    print(c_green(f"  Auto-detected SWD probe: {label}\n"))
+                    break
+
+        iface_cfg = "interface/cmsis-dap.cfg" if resolved == "weact-openocd" else "interface/stlink.cfg"
+        transport = "swd" if resolved == "weact-openocd" else "hla_swd"
         elf_posix = elf.as_posix()  # OpenOCD prefers forward slashes even on Windows
         if verify_mode == "erase-flash-reset":
             prog_cmd = f"init; reset halt; stm32f2x mass_erase 0; program {elf_posix} verify reset exit"
@@ -1558,7 +1580,7 @@ def recipe_flash_firmware(
         cmd = [
             openocd,
             "-f", iface_cfg,
-            "-c", "transport select swd",
+            "-c", f"transport select {transport}",
             "-c", f"adapter speed {speed_khz}",
             "-f", "target/stm32f4x.cfg",
             "-c", prog_cmd,
@@ -1568,10 +1590,11 @@ def recipe_flash_firmware(
             print(c_green("\n  Flash + verify succeeded! STM32F411CE has been reset and is running client.elf."))
         else:
             print(c_yellow("\n  Flashing failed. Common checks:"))
-            print("    - Verify SWDIO (PA13), SWCLK (PA14), and GND wiring to the WeAct Mini Debugger")
+            print("    - Verify SWDIO (PA13), SWCLK (PA14), and GND wiring to the debug probe")
+            print("    - WeAct Mini Debugger ships in ST-Link V2-1 (hla_swd) or CMSIS-DAP (swd) variants")
             print("    - If firmware is in sleep/WFI or SWD pins locked, hold NRST while starting flash or try SWD speed 480 kHz")
             if IS_LINUX:
-                print("    - On Linux, ensure CMSIS-DAP udev rules are installed (see README.md)")
+                print("    - On Linux, ensure ST-Link / CMSIS-DAP udev rules are installed (see README.md)")
         return rc
 
     if probe == "probe-rs":
@@ -1975,18 +1998,20 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
             pause_after_command()
     elif k == "flash_hw":
         probe_choices = [
+            "Auto-Detect Probe (ST-Link / CMSIS-DAP OpenOCD)",
+            "ST-Link V2/V2-1/V3 (OpenOCD hla_swd)",
             "WeAct Mini Debugger (CMSIS-DAP / OpenOCD)",
-            "ST-Link V2/V3 (OpenOCD)",
             "CMSIS-DAP / SWD (probe-rs)",
             "CMSIS-DAP / SWD (pyocd)",
             "USB-C DFU Bootloader (dfu-util)",
         ]
         probe_map = {
-            probe_choices[0]: "weact-openocd",
+            probe_choices[0]: "auto-openocd",
             probe_choices[1]: "stlink-openocd",
-            probe_choices[2]: "probe-rs",
-            probe_choices[3]: "pyocd",
-            probe_choices[4]: "dfu-util",
+            probe_choices[2]: "weact-openocd",
+            probe_choices[3]: "probe-rs",
+            probe_choices[4]: "pyocd",
+            probe_choices[5]: "dfu-util",
         }
         verify_choices = [
             "Verify + Reset (Recommended)",
@@ -2370,7 +2395,7 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "emu-mock":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Mock Mixer)",      lambda hp, fp: recipe_renode_gui(hp, fp, "mock")),
     "emu-live":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",   lambda hp, fp: recipe_renode_gui(hp, fp, "live")),
     "e2e":                ("Headless 7-Check Full-ELF Renode E2E Test Suite",               lambda hp, fp: recipe_renode_e2e(hp, fp)),
-    "flash":              ("Flash client.elf via WeAct Mini Debugger (CMSIS-DAP/OpenOCD)",  lambda hp, fp: recipe_flash_firmware(fp, probe="weact-openocd")),
+    "flash":              ("Flash client.elf via SWD (Auto-Detect ST-Link / CMSIS-DAP)",   lambda hp, fp: recipe_flash_firmware(fp, probe="auto-openocd")),
     "flash-dfu":          ("Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",    lambda hp, fp: recipe_flash_firmware(fp, probe="dfu-util")),
     "paired-tcp-mock":    ("Paired Server (Mock Mixer) + Interactive TUI over TCP",         lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=True, headless=False)),
     "paired-tcp-live":    ("Paired Server (Live OS Audio) + Interactive TUI over TCP",      lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=False, headless=False)),

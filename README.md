@@ -145,7 +145,7 @@ All 5 application modes (**Mixer List**, **Focus Big VU**, **Console Fader Bank*
 
 ### Flashing Firmware to STM32F411CE Hardware (WeAct Studio Mini Debugger / SWD / DFU)
 
-The **WeAct Studio Mini Debugger** exposes a driverless standard ARM **CMSIS-DAP (DAPLink)** SWD interface over USB (plus an optional built-in **USB-to-UART CDC bridge**). Connect its 4-pin SWD header directly to the matching 4-pin bottom SWD header on the WeAct Black Pill:
+The **WeAct Studio Mini Debugger** ships in **ST-Link V2-1** (`STM32 STLink`, `0483:3752`) or **CMSIS-DAP (DAPLink)** SWD variants — both expose an SWD header plus a built-in **USB-to-UART CDC bridge** (e.g., `/dev/cu.usbmodem*` on macOS). Connect its 4-pin SWD header directly to the matching 4-pin bottom SWD header on the WeAct Black Pill:
 
 | WeAct Studio Mini Debugger Pin | WeAct Black Pill Pin | Function / Notes |
 | :--- | :--- | :--- |
@@ -162,7 +162,7 @@ The **WeAct Studio Mini Debugger** exposes a driverless standard ARM **CMSIS-DAP
 Open `python3 vso.py`, install **OpenOCD** via `[p]` if not already installed (`brew install open-ocd` on macOS, `sudo apt install openocd` on Ubuntu/Debian), and select **`Flash Firmware to Hardware...`** (or run directly from the CLI):
 
 ```console
-# Build firmware-debug and flash directly via WeAct Mini Debugger (CMSIS-DAP / OpenOCD)
+# Build firmware-debug and flash via SWD (auto-detects ST-Link V2-1 hla_swd or CMSIS-DAP)
 python3 vso.py --build firmware
 python3 vso.py --run flash
 
@@ -173,7 +173,12 @@ python3 vso.py --firmware-preset firmware-release --run flash
 #### Option B — Manual Flash Commands (OpenOCD, `probe-rs`, `pyocd`, or USB-C DFU)
 
 ```console
-# 1. OpenOCD + WeAct Studio Mini Debugger (CMSIS-DAP, 1000 kHz SWD)
+# 1a. OpenOCD + WeAct Studio Mini Debugger (ST-Link V2-1 variant, hla_swd)
+openocd -f interface/stlink.cfg -c "transport select hla_swd" -c "adapter speed 1000" \
+        -f target/stm32f4x.cfg \
+        -c "program build/firmware-debug/src/client/client.elf verify reset exit"
+
+# 1b. OpenOCD + WeAct Studio Mini Debugger (CMSIS-DAP variant, swd)
 openocd -f interface/cmsis-dap.cfg -c "transport select swd" -c "adapter speed 1000" \
         -f target/stm32f4x.cfg \
         -c "program build/firmware-debug/src/client/client.elf verify reset exit"
