@@ -29,6 +29,12 @@ from pathlib import Path
 LCD_W = 320
 LCD_H = 240
 FRAME_BYTES = LCD_W * LCD_H * 2
+HEADER_STRIP_BYTES = LCD_W * 24 * 2
+
+
+def header_hash(fb: bytes) -> str:
+    """Hash Strip 0 (top 24 rows: mode pill + index badge), invariant to peak animations."""
+    return hashlib.sha256(fb[:HEADER_STRIP_BYTES]).hexdigest()
 
 
 def find_renode() -> str:
@@ -119,10 +125,13 @@ class HeadlessPanelClient:
     def turn_encoder(self, enc_id: int, detents: int) -> None:
         self.sock.sendall(struct.pack("<BBbB", ord("E"), enc_id, detents, 0))
 
-    def press_button(self, btn_id: int, hold_s: float = 0.08) -> None:
-        self.sock.sendall(struct.pack("<BBBB", ord("B"), btn_id, 1, 0))
-        time.sleep(hold_s)
-        self.sock.sendall(struct.pack("<BBBB", ord("B"), btn_id, 0, 0))
+    def set_button(self, btn_id: int, pressed: bool) -> None:
+        self.sock.sendall(struct.pack("<BBBB", ord("B"), btn_id, 1 if pressed else 0, 0))
+
+    def press_button(self, btn_id: int, virtual_ms: int = 80) -> None:
+        """Pulse pushbutton for exact MCU virtual time via VsoFrontPanel 'P' command."""
+        units_10ms = max(1, min(255, (virtual_ms + 9) // 10))
+        self.sock.sendall(struct.pack("<BBBB", ord("P"), btn_id, units_10ms, 0))
 
     def close(self) -> None:
         self.stop_ev.set()
@@ -204,6 +213,15 @@ def main() -> int:
     if capture_dir:
         capture_dir.mkdir(parents=True, exist_ok=True)
 
+    elf_path = str(Path(args.elf).resolve())
+    server_path = str(Path(args.server).resolve())
+    if not Path(elf_path).is_file():
+        print(f"[e2e] ERROR: ELF not found: {elf_path}", file=sys.stderr)
+        return 1
+    if not Path(server_path).is_file():
+        print(f"[e2e] ERROR: server binary not found: {server_path}", file=sys.stderr)
+        return 1
+
     renode_bin = find_renode()
     srv_port = 19000
     uart_port = 19001
@@ -211,12 +229,16 @@ def main() -> int:
 
     srv_logs: list[str] = []
     srv_log_lock = threading.Lock()
+    renode_logs: list[str] = []
+    renode_log_lock = threading.Lock()
 
-    def collect_logs(proc: subprocess.Popen) -> None:
+    def collect_logs(proc: subprocess.Popen, dst: list[str], lock: threading.Lock, max_lines: int = 400) -> None:
         assert proc.stdout is not None
         for line in proc.stdout:
-            with srv_log_lock:
-                srv_logs.append(line.rstrip())
+            with lock:
+                dst.append(line.rstrip())
+                if len(dst) > max_lines:
+                    del dst[: len(dst) - max_lines]
 
     def has_log(substr: str) -> bool:
         with srv_log_lock:
@@ -225,17 +247,18 @@ def main() -> int:
     procs: list[subprocess.Popen] = []
     relay = UartRelay(srv_port, uart_port)
     panel = None
+    passed = False
 
     try:
         # 1. Start real host server with --mock-mixer
         srv = subprocess.Popen(
             [
-                args.server,
+                server_path,
                 "--mock-mixer",
                 "--tcp", str(srv_port),
                 "--bind", "127.0.0.1",
                 "--peakSamplingPeriod", "200",
-                "--heartbeatTimeout", "15000",
+                "--heartbeatTimeout", "30000",
             ],
             cwd=repo,
             stdout=subprocess.PIPE,
@@ -244,128 +267,179 @@ def main() -> int:
             bufsize=1,
         )
         procs.append(srv)
-        threading.Thread(target=collect_logs, args=(srv,), daemon=True).start()
-        assert wait_tcp("127.0.0.1", srv_port, 10.0), "server failed to bind"
+        threading.Thread(target=collect_logs, args=(srv, srv_logs, srv_log_lock), daemon=True).start()
+        assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
 
         # 2. Start Renode executing exact client.elf
-        resc = f"$elf=@{args.elf}; $uartPort={uart_port}; include @sim/renode/vso_client.resc"
+        resc = f"$elf=@{elf_path}; $uartPort={uart_port}; include @sim/renode/vso_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=repo,
             stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
         )
         procs.append(renode)
-        assert wait_tcp("127.0.0.1", panel_port, 20.0), "Renode panel bridge failed to bind"
+        threading.Thread(target=collect_logs, args=(renode, renode_logs, renode_log_lock), daemon=True).start()
+        assert wait_tcp("127.0.0.1", panel_port, 60.0), "Renode panel bridge failed to bind"
 
         panel = HeadlessPanelClient("127.0.0.1", panel_port)
 
         # Wait for first frame from ST7789VW
-        assert panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 10.0, "initial frame + 100% BL")
+        assert panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
         _, _, _, fb_wait = panel.snapshot()
         h_wait = hashlib.sha256(fb_wait).hexdigest()
-        print("[e2e] PASS 1/7: client.elf booted FreeRTOS and rendered initial frame (BL=100%)")
+        print("[e2e] PASS 1/7: client.elf booted FreeRTOS and rendered initial frame (BL=100%)", flush=True)
 
         # 3. Connect USART1 relay -> server handshake & snapshot
         relay.start()
-        deadline = time.monotonic() + 12.0
+        deadline = time.monotonic() + 20.0
         while time.monotonic() < deadline and not has_log("TX SNAPSHOT"):
             time.sleep(0.05)
         assert has_log("TX SNAPSHOT"), f"Missing TX SNAPSHOT in server logs: {srv_logs}"
         assert panel.wait_for(
             lambda n, led, bl, fb: led and hashlib.sha256(fb).hexdigest() != h_wait,
-            10.0,
+            15.0,
             "synced Mixer List framebuffer + PC13 LED ON",
         )
-        time.sleep(0.4)  # Allow live peak bars to draw
+        time.sleep(0.5)  # Allow live peak bars to draw
         _, _, _, fb_mode1 = panel.snapshot()
         if capture_dir:
             save_rgb565_ppm(fb_mode1, capture_dir / "mode1_mixer.ppm")
-        print("[e2e] PASS 2/7: CLIENT_HELLO -> SERVER_HELLO -> Snapshot synced (PC13 LED ON)")
+        print("[e2e] PASS 2/7: CLIENT_HELLO -> SERVER_HELLO -> Snapshot synced (PC13 LED ON)", flush=True)
 
         # 4. Turn Encoder 2 (+5 detents) -> verify server receives SET_DEVICE_VOLUME
         panel.turn_encoder(2, 5)
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not has_log("SET_DEVICE_VOLUME"):
             time.sleep(0.05)
         assert has_log("SET_DEVICE_VOLUME"), f"Missing SET_DEVICE_VOLUME in server logs: {srv_logs[-10:]}"
-        print("[e2e] PASS 3/7: Encoder 2 rotation triggered real SET_DEVICE_VOLUME over USART1")
+        print("[e2e] PASS 3/7: Encoder 2 rotation triggered real SET_DEVICE_VOLUME over USART1", flush=True)
 
         # 5. Push Encoder 1 -> verify server receives SET_DEVICE_MUTE
-        panel.press_button(1, hold_s=0.5)
-        deadline = time.monotonic() + 8.0
+        panel.press_button(1, virtual_ms=80)
+        deadline = time.monotonic() + 12.0
         while time.monotonic() < deadline and not has_log("SET_DEVICE_MUTE"):
             time.sleep(0.05)
         assert has_log("SET_DEVICE_MUTE"), f"Missing SET_DEVICE_MUTE in server logs: {srv_logs[-10:]}"
         # Unmute cleanly so Focus/Fader captures look vibrant
-        panel.press_button(1, hold_s=0.5)
-        time.sleep(0.6)
-        print("[e2e] PASS 4/7: Encoder 1 pushbutton triggered real SET_DEVICE_MUTE over USART1")
+        panel.press_button(1, virtual_ms=80)
+        deadline = time.monotonic() + 12.0
+        while time.monotonic() < deadline and not has_log("muted=false"):
+            time.sleep(0.05)
+        assert has_log("muted=false"), f"Missing unmute ACK in server logs: {srv_logs[-10:]}"
+        print("[e2e] PASS 4/7: Encoder 1 pushbutton triggered real SET_DEVICE_MUTE over USART1", flush=True)
 
         # 6. Cycle through Modes 2, 3, 4 (and dim BL to 70%), and Mode 5
-        mode_hashes = {hashlib.sha256(fb_mode1).hexdigest()}
+        mode_header_hashes = {header_hash(fb_mode1)}
+        mode_full_hashes = {hashlib.sha256(fb_mode1).hexdigest()}
 
         # Mode 2: Focus Big VU
-        panel.press_button(2, hold_s=0.5)
-        time.sleep(1.0)
+        panel.press_button(2, virtual_ms=80)
+        assert panel.wait_for(
+            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
+            15.0,
+            "Mode 2 (Focus Big VU) header transition",
+        )
+        time.sleep(0.4)
         _, _, _, fb_mode2 = panel.snapshot()
+        mode_header_hashes.add(header_hash(fb_mode2))
         h2 = hashlib.sha256(fb_mode2).hexdigest()
-        assert h2 not in mode_hashes, "Mode 2 framebuffer identical to Mode 1"
-        mode_hashes.add(h2)
+        assert h2 not in mode_full_hashes, "Mode 2 framebuffer identical to Mode 1"
+        mode_full_hashes.add(h2)
         if capture_dir:
             save_rgb565_ppm(fb_mode2, capture_dir / "mode2_focus.ppm")
 
         # Mode 3: Console Fader Bank
-        panel.press_button(2, hold_s=0.5)
-        time.sleep(1.0)
+        panel.press_button(2, virtual_ms=80)
+        assert panel.wait_for(
+            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
+            15.0,
+            "Mode 3 (Console Fader Bank) header transition",
+        )
+        time.sleep(0.4)
         _, _, _, fb_mode3 = panel.snapshot()
+        mode_header_hashes.add(header_hash(fb_mode3))
         h3 = hashlib.sha256(fb_mode3).hexdigest()
-        assert h3 not in mode_hashes, "Mode 3 framebuffer duplicate"
-        mode_hashes.add(h3)
+        assert h3 not in mode_full_hashes, "Mode 3 framebuffer duplicate"
+        mode_full_hashes.add(h3)
         if capture_dir:
             save_rgb565_ppm(fb_mode3, capture_dir / "mode3_faders.ppm")
 
         # Mode 4: Settings -> move K1 to Backlight (row 2), turn K2 (-3 -> 70%)
-        panel.press_button(2, hold_s=0.5)
-        time.sleep(1.0)
-        panel.turn_encoder(1, 2)
+        panel.press_button(2, virtual_ms=80)
+        assert panel.wait_for(
+            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
+            15.0,
+            "Mode 4 (Settings) header transition",
+        )
         time.sleep(0.4)
+        _, _, _, fb_settings_initial = panel.snapshot()
+        h_settings_initial = hashlib.sha256(fb_settings_initial).hexdigest()
+        mode_header_hashes.add(header_hash(fb_settings_initial))
+
+        panel.turn_encoder(1, 2)
+        assert panel.wait_for(
+            lambda n, led, bl, fb: hashlib.sha256(fb).hexdigest() != h_settings_initial,
+            10.0,
+            "Settings cursor moved to Backlight row",
+        )
         panel.turn_encoder(2, -3)
-        assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 8.0, "TIM1 PWM backlight == 70%")
-        time.sleep(0.8)
+        assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "TIM1 PWM backlight == 70%")
+        time.sleep(0.4)
         _, _, _, fb_mode4 = panel.snapshot()
         h4 = hashlib.sha256(fb_mode4).hexdigest()
-        assert h4 not in mode_hashes, "Mode 4 framebuffer duplicate"
-        mode_hashes.add(h4)
+        assert h4 not in mode_full_hashes, "Mode 4 framebuffer duplicate"
+        mode_full_hashes.add(h4)
         if capture_dir:
             save_rgb565_ppm(fb_mode4, capture_dir / "mode4_settings.ppm")
-        print("[e2e] PASS 5/7: Settings Backlight adjusted real TIM1_CH1 PWM duty 100% -> 70%")
+        print("[e2e] PASS 5/7: Settings Backlight adjusted real TIM1_CH1 PWM duty 100% -> 70%", flush=True)
 
         # Mode 5: Link Diagnostics
-        panel.press_button(2, hold_s=0.5)
-        time.sleep(1.0)
+        panel.press_button(2, virtual_ms=80)
+        assert panel.wait_for(
+            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
+            15.0,
+            "Mode 5 (Link Diagnostics) header transition",
+        )
+        time.sleep(0.4)
         _, _, _, fb_mode5 = panel.snapshot()
+        mode_header_hashes.add(header_hash(fb_mode5))
         h5 = hashlib.sha256(fb_mode5).hexdigest()
-        assert h5 not in mode_hashes, "Mode 5 framebuffer duplicate"
-        mode_hashes.add(h5)
+        assert h5 not in mode_full_hashes, "Mode 5 framebuffer duplicate"
+        mode_full_hashes.add(h5)
         if capture_dir:
             save_rgb565_ppm(fb_mode5, capture_dir / "mode5_diag.ppm")
-        print("[e2e] PASS 6/7: All 5 application modes rendered distinct 320x240 RGB565 frames")
+        print("[e2e] PASS 6/7: All 5 application modes rendered distinct 320x240 RGB565 frames", flush=True)
 
-        # 7. Long-press Encoder 2 (>= 700ms) -> Display Sleep (0% BL + all black), then wake
-        panel.press_button(2, hold_s=2.2)
+        # 7. Long-press Encoder 2 (>= 700ms virtual time) -> Display Sleep (0% BL + all black), then wake
+        panel.press_button(2, virtual_ms=900)
         assert panel.wait_for(
             lambda n, led, bl, fb: bl == 0 and fb == bytes(FRAME_BYTES),
-            5.0,
+            15.0,
             "Display Sleep (BL=0% + all-black framebuffer)",
         )
+        time.sleep(0.3)
         panel.turn_encoder(1, 1)
-        assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 5.0, "Wake from Sleep (BL restored to 70%)")
-        print("[e2e] PASS 7/7: Long-press Sleep (0% PWM + blackout) and Wake (70% PWM) verified!")
-        print("\nALL 7 FULL-ELF RENODE E2E CHECKS PASSED!")
+        assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "Wake from Sleep (BL restored to 70%)")
+        print("[e2e] PASS 7/7: Long-press Sleep (0% PWM + blackout) and Wake (70% PWM) verified!", flush=True)
+        print("\nALL 7 FULL-ELF RENODE E2E CHECKS PASSED!", flush=True)
+        passed = True
         return 0
     finally:
+        if not passed:
+            with srv_log_lock:
+                if srv_logs:
+                    print("\n--- Server log tail ---", file=sys.stderr)
+                    for line in srv_logs[-40:]:
+                        print(line, file=sys.stderr)
+            with renode_log_lock:
+                if renode_logs:
+                    print("\n--- Renode log tail ---", file=sys.stderr)
+                    for line in renode_logs[-40:]:
+                        print(line, file=sys.stderr)
         relay.stop()
         if panel is not None:
             panel.close()

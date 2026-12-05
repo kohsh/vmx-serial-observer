@@ -297,6 +297,20 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             });
         }
 
+        public void PulseButton(int btnId, int durationMs)
+        {
+            int pin = (btnId == 1) ? OutEnc1Sw : OutEnc2Sw;
+            if (durationMs < 10) durationMs = 10;
+            machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+            {
+                Connections[pin].Set(false);
+                machine.ScheduleAction(TimeInterval.FromMilliseconds((ulong)durationMs), __ =>
+                {
+                    Connections[pin].Set(true);
+                });
+            });
+        }
+
         public long GetSpiBytesRx() => spiBytesRx;
         public long GetPixelsWritten() => pixelsWritten;
         public long GetRamwrCount() => ramwrCount;
@@ -440,8 +454,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private void SyncIdleButtons()
         {
             // Ensure active-low buttons idle HIGH after Renode wires .repl GPIO connections.
-            Connections[OutEnc1Sw].Set(true);
-            Connections[OutEnc2Sw].Set(true);
+            machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+            {
+                Connections[OutEnc1Sw].Set(true);
+                Connections[OutEnc2Sw].Set(true);
+            });
         }
 
         private void AcceptLoop()
@@ -500,6 +517,16 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         bool pressed = (buf[2] != 0);
                         if (btnId == 1) SetButton1(pressed);
                         else if (btnId == 2) SetButton2(pressed);
+                    }
+                    else if (kind == (byte)'P')
+                    {
+                        // Deterministic virtual-time button pulse: buf[2] = duration in 10 ms units.
+                        int btnId = buf[1];
+                        int durationMs = buf[2] * 10;
+                        if (btnId == 1 || btnId == 2)
+                        {
+                            PulseButton(btnId, durationMs);
+                        }
                     }
                 }
             }
