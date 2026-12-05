@@ -21,7 +21,7 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI connecting OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to a come-and-go client via `vso::transport::TcpServerTransport` or `vso::transport::SerialTransport`. |
 | [`src/test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/test_client) | `vso_test_client_core` (`vso::test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__test__client.html): `vso::test_client::ClientModel`, `vso::test_client::ClientSnapshot`), shared by `test_client` and `vso_unit_tests`. |
 | [`src/test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/test_client) | `test_client` (`test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::test_client::runInteractive()`) and scripted `--headless` CLI (`vso::test_client::runHeadless()`). |
-| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | Bare-metal STM32F411CE embedded firmware linking `vso_protocol`, STM32CubeF4 HAL, and CMSIS. |
+| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS embedded firmware linking `vso_protocol`, FreeRTOS-Kernel (`GCC_ARM_CM4F`, `heap_4`), STM32CubeF4 HAL (TIM11 timebase), and CMSIS. |
 | [`tests/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests) | `vso_unit_tests` | Test Executable | **C++20** | `host` | GoogleTest/GoogleMock unit suite covering `vso_protocol`, `vso_transport`, `vso::server`, and `vso::test_client` (paired with Python 3 two-process CTest drivers in [`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)). |
 
 ## Prerequisites
@@ -31,7 +31,7 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 - **Firmware (`VSO_TARGET=firmware`, STM32F411CE):**
   - **[Arm GNU Toolchain](https://developer.arm.com/Tools%20and%20Software/GNU%20Toolchain)** (`arm-none-eabi-gcc`, `arm-none-eabi-objcopy`, `arm-none-eabi-size`, etc.)
   - Ensure the toolchain's `bin/` directory is on your `PATH` (e.g. on macOS: `/Applications/ArmGNUToolchain/<version>/arm-none-eabi/bin`), or pass `-DSTM32_TOOLCHAIN_PATH=<path/to/arm-none-eabi>`.
-  - *(STM32CubeF4 CMSIS and HAL sources are fetched automatically by `stm32-cmake` during configure.)*
+  - *(STM32CubeF4 CMSIS, HAL, and FreeRTOS-Kernel sources are fetched automatically via CMake `FetchContent` / `stm32-cmake` during configure.)*
 
 ## Building
 

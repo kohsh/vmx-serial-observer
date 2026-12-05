@@ -42,7 +42,9 @@ void HAL_UART_MspInit(UART_HandleTypeDef* huart)
         HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
         // USART1 interrupt Init
-        HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);
+        // Priority 6 >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY (5) so the
+        // RX callback can legally invoke FreeRTOS "...FromISR()" APIs.
+        HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
         HAL_NVIC_EnableIRQ(USART1_IRQn);
     }
 }

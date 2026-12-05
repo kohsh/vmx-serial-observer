@@ -1,13 +1,17 @@
+/**
+ * @file stm32f4xx_it.c
+ * @brief STM32F411CE exception and peripheral interrupt handlers (FreeRTOS owns SVC/PendSV/SysTick).
+ */
+
 /* ==== Includes =========================================================== */
 #include "stm32f4xx_hal.h"
 
 /* ==== External variables ================================================= */
 extern UART_HandleTypeDef uartHandle;
+extern TIM_HandleTypeDef  htim11;
 
 /* ==== Processor interrupt and exception handlers ========================= */
-/*!
- * @brief This function handles Non maskable interrupt.
- */
+
 void NMI_Handler(void)
 {
     while (1)
@@ -15,9 +19,6 @@ void NMI_Handler(void)
     }
 }
 
-/*!
- * @brief This function handles Hard fault interrupt.
- */
 void HardFault_Handler(void)
 {
     while (1)
@@ -25,9 +26,6 @@ void HardFault_Handler(void)
     }
 }
 
-/*!
- * @brief This function handles Memory management fault.
- */
 void MemManage_Handler(void)
 {
     while (1)
@@ -35,9 +33,6 @@ void MemManage_Handler(void)
     }
 }
 
-/*!
- * @brief This function handles Pre-fetch fault, memory access fault.
- */
 void BusFault_Handler(void)
 {
     while (1)
@@ -45,9 +40,6 @@ void BusFault_Handler(void)
     }
 }
 
-/*!
- * @brief This function handles Undefined instruction or illegal state.
- */
 void UsageFault_Handler(void)
 {
     while (1)
@@ -55,47 +47,23 @@ void UsageFault_Handler(void)
     }
 }
 
-/*!
- * @brief This function handles System service call via SWI instruction.
- */
-void SVC_Handler(void)
-{
-}
-
-/*!
- * @brief This function handles Debug monitor.
- */
 void DebugMon_Handler(void)
 {
 }
 
-/*!
- * @brief This function handles Pendable request for system service.
+/*
+ * Note: SVC_Handler, PendSV_Handler, and SysTick_Handler are provided directly
+ * by FreeRTOS port.c via the CMSIS vector mappings in FreeRTOSConfig.h.
  */
-void PendSV_Handler(void)
-{
-}
-
-/*!
- * @brief This function handles System tick timer.
- */
-void SysTick_Handler(void)
-{
-    HAL_IncTick();
-}
 
 /* ==== Peripheral interrupt handlers ====================================== */
 
-//
-// Add here the Interrupt Handlers for the used peripherals.
-// For the available peripheral interrupt handler names,
-// please refer to the startup file (startup_stm32f411xe.s).
-//
+void TIM1_TRG_COM_TIM11_IRQHandler(void)
+{
+    HAL_TIM_IRQHandler(&htim11);
+}
 
-/*!
- * @brief This function handles USART1 global interrupt.
- */
 void USART1_IRQHandler(void)
 {
-   HAL_UART_IRQHandler(&uartHandle);
+    HAL_UART_IRQHandler(&uartHandle);
 }

@@ -1,27 +1,38 @@
 /**
  * @file client/main.c
- * @brief STM32F411CE bare-metal client firmware entry point and UART bring-up.
+ * @brief STM32F411CE FreeRTOS client firmware entry point and UART bring-up.
  */
+
 /* ==== Application Includes =============================================== */
 #include <vso/protocol/vmx_serial_if.h>
+
 #include <stm32f4xx_hal.h>
-#include <stdio.h>
+#include <FreeRTOS.h>
+#include <queue.h>
+#include <task.h>
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+/* ==== Types & Constants ================================================== */
+typedef enum
+{
+    LED_CMD_TURN_OFF = 0,
+    LED_CMD_TURN_ON  = 1
+} led_command_t;
+
+#define LED_TASK_STACK_WORDS  ( 256u )
+#define LED_TASK_PRIORITY     ( tskIDLE_PRIORITY + 2u )
+#define LED_CMD_QUEUE_LEN     ( 8u )
 
 /* ==== Globals ============================================================ */
-UART_HandleTypeDef uartHandle =  { 0 };
-uint8_t uartRxByte = 0;
-uint8_t bReceived = 0;
+UART_HandleTypeDef uartHandle = { 0 };
 
-typedef enum LED_COMMAND
-{
-    NOTHING,
-    TURN_ON,
-    TURN_OFF
-} LED_COMMAND;
+static uint8_t       s_uartRxByte   = 0u;
+static QueueHandle_t s_ledCmdQueue  = NULL;
 
-LED_COMMAND ledCommand = NOTHING;
-
-/* ==== Functions ========================================================== */
+/* ==== Private Functions ================================================== */
 static void Error_Handler(void)
 {
     __disable_irq();
@@ -30,10 +41,15 @@ static void Error_Handler(void)
     }
 }
 
-static void initSystemClocks()
+static void uartWriteString(const char *str)
 {
-    RCC_OscInitTypeDef rccOscInit = {0};
-    RCC_ClkInitTypeDef rccClkInit = {0};
+    HAL_UART_Transmit(&uartHandle, (const uint8_t *)str, (uint16_t)strlen(str), 100u);
+}
+
+static void initSystemClocks(void)
+{
+    RCC_OscInitTypeDef rccOscInit = { 0 };
+    RCC_ClkInitTypeDef rccClkInit = { 0 };
 
     // Enable PWR clk
     __HAL_RCC_PWR_CLK_ENABLE();
@@ -41,7 +57,7 @@ static void initSystemClocks()
     // Configure the main internal regulator output voltage
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-    // Initialize RCC oscillators
+    // Initialize RCC oscillators (25 MHz HSE -> 96 MHz SYSCLK, 48 MHz PLLQ)
     rccOscInit.OscillatorType = RCC_OSCILLATORTYPE_HSE;
     rccOscInit.HSEState       = RCC_HSE_ON;
     rccOscInit.PLL.PLLState   = RCC_PLL_ON;
@@ -70,7 +86,7 @@ static void initSystemClocks()
     }
 }
 
-static void initGPIO()
+static void initGPIO(void)
 {
     GPIO_InitTypeDef gpioInit = { 0 };
 
@@ -79,6 +95,7 @@ static void initGPIO()
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_GPIOH_CLK_ENABLE();
 
+    // PC13 onboard LED (active-low on Black Pill)
     gpioInit.Pin   = GPIO_PIN_13;
     gpioInit.Mode  = GPIO_MODE_OUTPUT_PP;
     gpioInit.Pull  = GPIO_NOPULL;
@@ -104,73 +121,108 @@ static void initUART(UART_HandleTypeDef *pUARTHandle)
     }
 }
 
+static void vLedControlTask(void *pvParameters)
+{
+    (void)pvParameters;
+
+    // Power-on banner and initial LED state (active-low PC13 -> ON)
+    uartWriteString("\r\nDevice powered on (FreeRTOS)...\r\n\r\n");
+    HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+    uartWriteString("LED ON\r\n");
+
+    // Start interrupt-driven RX once scheduler and queue are live
+    HAL_UART_Receive_IT(&uartHandle, &s_uartRxByte, 1u);
+
+    led_command_t cmd = LED_CMD_TURN_ON;
+    for (;;)
+    {
+        if (xQueueReceive(s_ledCmdQueue, &cmd, portMAX_DELAY) == pdPASS)
+        {
+            if (cmd == LED_CMD_TURN_OFF)
+            {
+                HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+                uartWriteString("LED OFF\r\n");
+            }
+            else if (cmd == LED_CMD_TURN_ON)
+            {
+                HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+                uartWriteString("LED ON\r\n");
+            }
+        }
+    }
+}
+
+/* ==== HAL & FreeRTOS Callbacks =========================================== */
+
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-    if (uartRxByte == '1')
+    if (huart->Instance != USART1)
     {
-        ledCommand = TURN_OFF;
-        bReceived = 1;
+        return;
     }
-    else if (uartRxByte == '2')
-    {
-        ledCommand = TURN_ON;
-        bReceived = 1;
-    }
-    else
-    {
-        ledCommand = NOTHING;
-        bReceived = 0;
-    }
-    uartRxByte = '\0';
 
-    HAL_UART_Receive_IT(&uartHandle, &uartRxByte, 1);
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    if (s_ledCmdQueue != NULL)
+    {
+        led_command_t cmd;
+        if (s_uartRxByte == '1')
+        {
+            cmd = LED_CMD_TURN_OFF;
+            (void)xQueueSendFromISR(s_ledCmdQueue, &cmd, &xHigherPriorityTaskWoken);
+        }
+        else if (s_uartRxByte == '2')
+        {
+            cmd = LED_CMD_TURN_ON;
+            (void)xQueueSendFromISR(s_ledCmdQueue, &cmd, &xHigherPriorityTaskWoken);
+        }
+    }
+
+    HAL_UART_Receive_IT(&uartHandle, &s_uartRxByte, 1u);
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
+
+void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
+{
+    (void)xTask;
+    (void)pcTaskName;
+    Error_Handler();
+}
+
+void vApplicationMallocFailedHook(void)
+{
+    Error_Handler();
+}
+
+/* ==== Entry Point ======================================================== */
 
 int main(void)
 {
-    uint8_t msgOut[25] = { '\0' };
-    uint8_t numChars;
-
     HAL_Init();
     initSystemClocks();
     initGPIO();
     initUART(&uartHandle);
 
-    // Power on banner
-    numChars = sprintf((char *)msgOut, "\r\n");
-    HAL_UART_Transmit(&uartHandle, msgOut, numChars + 1, 100);
-    numChars = sprintf((char *)msgOut, "Device powered on...\r\n");
-    HAL_UART_Transmit(&uartHandle, msgOut, numChars + 1, 100);
-    numChars = sprintf((char *)msgOut, "\r\n");
-    HAL_UART_Transmit(&uartHandle, msgOut, numChars + 1, 100);
-
-    // Set initial led pin state
-    HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-    numChars = sprintf((char *)msgOut, "LED ON\r\n");
-    HAL_UART_Transmit(&uartHandle, msgOut, numChars + 1, 100);
-    HAL_UART_Receive_IT(&uartHandle, &uartRxByte, 1);
-
-    while (1)
+    s_ledCmdQueue = xQueueCreate(LED_CMD_QUEUE_LEN, sizeof(led_command_t));
+    if (s_ledCmdQueue == NULL)
     {
-        if (bReceived)
-        {
-            if (ledCommand == TURN_OFF)
-            {
-                HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
-                numChars = sprintf((char *)msgOut, "LED OFF\r\n");
-                HAL_UART_Transmit(&uartHandle, msgOut, numChars + 1, 100);
-            }
-            else if (ledCommand == TURN_ON)
-            {
-                HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-                numChars = sprintf((char *)msgOut, "LED ON\r\n");
-                HAL_UART_Transmit(&uartHandle, msgOut, numChars + 1, 100);
-            }
-
-            bReceived = 0;
-        }
-        HAL_Delay(50);
+        Error_Handler();
     }
 
+    BaseType_t created = xTaskCreate(
+        vLedControlTask,
+        "led_ctrl",
+        LED_TASK_STACK_WORDS,
+        NULL,
+        LED_TASK_PRIORITY,
+        NULL);
+    if (created != pdPASS)
+    {
+        Error_Handler();
+    }
+
+    vTaskStartScheduler();
+
+    /* Should never return unless the scheduler fails to allocate idle/timer resources. */
+    Error_Handler();
     return 0;
 }
