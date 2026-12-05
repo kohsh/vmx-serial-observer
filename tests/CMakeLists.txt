@@ -21,6 +21,7 @@ set(vso_unit_test_sources
   unit/TransportTest.cpp
   unit/FakeVmx.h
   unit/ServerSessionTest.cpp
+  unit/ClientCoreTest.cpp
 )
 
 if (VSO_BUILD_TEST_CLIENT)
@@ -33,6 +34,7 @@ add_executable(vso_unit_tests
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
+  PRIVATE vso::client_core
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )

@@ -1,0 +1,292 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="STM32F411CE Black Pill to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and USART1 Wiring Diagram">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .grid { stroke: #161b22; stroke-width: 1; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #f0f6fc; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #8b949e; }
+      .mod-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #f0f6fc; }
+      .mod-sub { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #8b949e; }
+      .pin-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: #e6edf3; }
+      .pin-dim { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #6e7681; }
+      .net-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 600; }
+      .legend-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #c9d1d9; }
+      .board-body { fill: #161b22; stroke: #30363d; stroke-width: 2; }
+      .mcu-body { fill: #121821; stroke: #388bfd; stroke-width: 2; }
+      .pcb-ic { fill: #1f2937; stroke: #484f58; stroke-width: 1.5; }
+      .wire { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-spi { stroke: #38bdf8; }
+      .wire-ctrl { stroke: #f59e0b; }
+      .wire-bl { stroke: #facc15; stroke-dasharray: 6 3; }
+      .wire-enc1 { stroke: #34d399; }
+      .wire-enc2 { stroke: #a78bfa; }
+      .wire-sw { stroke: #f472b6; }
+      .wire-uart { stroke: #fb923c; }
+      .wire-vcc { stroke: #ef4444; }
+      .wire-gnd { stroke: #94a3b8; }
+    </style>
+    <pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#161b22" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1280" height="860" class="bg" rx="12"/>
+  <rect width="1280" height="860" fill="url(#smallGrid)" rx="12"/>
+
+  <!-- Header -->
+  <text x="36" y="42" class="title">VMX Serial Observer — STM32F411CE Hardware Wiring Schematic</text>
+  <text x="36" y="64" class="subtitle">WeAct Black Pill (STM32F411CEU6, 3.3 V logic) + GMT020-02 2.0" IPS LCD (ST7789VW, 320x240) + Dual 5-Pin Rotary Encoders + USART1 Host Link</text>
+  <line x1="36" y1="78" x2="1244" y2="78" stroke="#30363d" stroke-width="1"/>
+
+  <!-- ======================== WIRE ROUTING LAYER ========================= -->
+
+  <!-- Left Side: GMT020-02 LCD -> Black Pill Left Header -->
+  <!-- BL (335, 351) -> around bottom -> PA8 (735, 491) -->
+  <path d="M 335 351 L 368 351 L 368 742 L 778 742 L 778 491 L 735 491" class="wire wire-bl"/>
+  <!-- CS (335, 379) -> PA4 (505, 407) -->
+  <path d="M 335 379 L 408 379 L 408 407 L 505 407" class="wire wire-ctrl"/>
+  <!-- DC (335, 407) -> PB0 (505, 519) -->
+  <path d="M 335 407 L 424 407 L 424 519 L 505 519" class="wire wire-ctrl"/>
+  <!-- RST (335, 435) -> PB1 (505, 547) -->
+  <path d="M 335 435 L 440 435 L 440 547 L 505 547" class="wire wire-ctrl"/>
+  <!-- SDA/MOSI (335, 463) -> PA7 (505, 491) -->
+  <path d="M 335 463 L 456 463 L 456 491 L 505 491" class="wire wire-spi"/>
+  <!-- SCL/SCK (335, 491) -> PA5 (505, 435) -->
+  <path d="M 335 491 L 472 491 L 472 435 L 505 435" class="wire wire-spi"/>
+  <!-- VCC 3V3 (335, 519) -> 3V3 (505, 631) -->
+  <path d="M 335 519 L 392 519 L 392 631 L 505 631" class="wire wire-vcc"/>
+  <!-- GND (335, 547) -> GND (505, 659) -->
+  <path d="M 335 547 L 380 547 L 380 659 L 505 659" class="wire wire-gnd"/>
+
+  <!-- Right Side: Black Pill Right Header -> Encoders & UART -->
+  <!-- Shared Right-side 3V3 Rail from Black Pill 3V3 (735, 631) -->
+  <path d="M 735 631 L 882 631 L 882 226 L 935 226" class="wire wire-vcc"/>
+  <path d="M 882 431 L 935 431" class="wire wire-vcc"/>
+  <circle cx="882" cy="431" r="4" fill="#ef4444"/>
+
+  <!-- Shared Right-side GND Rail from Black Pill GND (735, 659) -->
+  <path d="M 735 659 L 896 659 L 896 252 L 935 252" class="wire wire-gnd"/>
+  <path d="M 896 457 L 935 457" class="wire wire-gnd"/>
+  <path d="M 896 626 L 935 626" class="wire wire-gnd"/>
+  <circle cx="896" cy="457" r="4" fill="#94a3b8"/>
+  <circle cx="896" cy="626" r="4" fill="#94a3b8"/>
+
+  <!-- Encoder 1 (Nav / Mute): PB8 SW, PB5 DT, PB4 CLK -->
+  <path d="M 735 183 L 814 183 L 814 148 L 935 148" class="wire wire-sw"/>
+  <path d="M 735 267 L 830 267 L 830 174 L 935 174" class="wire wire-enc1"/>
+  <path d="M 735 295 L 846 295 L 846 200 L 935 200" class="wire wire-enc1"/>
+
+  <!-- Encoder 2 (Volume / Mode): PB9 SW, PB7 DT, PB6 CLK -->
+  <path d="M 735 155 L 864 155 L 864 353 L 935 353" class="wire wire-sw"/>
+  <path d="M 735 211 L 796 211 L 796 379 L 935 379" class="wire wire-enc2"/>
+  <path d="M 735 239 L 780 239 L 780 405 L 935 405" class="wire wire-enc2"/>
+
+  <!-- USART1 Host Link: PA9 TX -> RXD, PA10 RX -> TXD -->
+  <path d="M 735 463 L 816 463 L 816 562 L 935 562" class="wire wire-uart"/>
+  <path d="M 735 435 L 832 435 L 832 594 L 935 594" class="wire wire-uart"/>
+
+  <!-- ======================== MODULE 1: GMT020-02 LCD ==================== -->
+  <g id="lcd-module">
+    <rect x="36" y="120" width="308" height="475" rx="10" class="board-body"/>
+    <text x="54" y="148" class="mod-title">GMT020-02 2.0" IPS TFT LCD</text>
+    <text x="54" y="166" class="mod-sub">ST7789VW · 320×240 Landscape · 3.3 V SPI</text>
+
+    <!-- Mini Screen Bezel & UI Preview -->
+    <rect x="54" y="182" width="272" height="148" rx="6" fill="#090d13" stroke="#30363d" stroke-width="1.5"/>
+    <rect x="60" y="188" width="260" height="20" rx="2" fill="#16213e"/>
+    <text x="68" y="202" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#38bdf8">VMX MIXER</text>
+    <rect x="256" y="191" width="58" height="14" rx="3" fill="#065f46"/>
+    <text x="264" y="201" font-family="ui-monospace, monospace" font-size="9" fill="#6ee7b7">SYNCED</text>
+
+    <!-- Mock Mixer Rows inside Preview -->
+    <rect x="64" y="216" width="252" height="24" rx="3" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+    <text x="72" y="232" font-family="ui-monospace, monospace" font-size="10" fill="#f8fafc">Speakers</text>
+    <rect x="148" y="222" width="120" height="10" rx="2" fill="#0f172a"/>
+    <rect x="148" y="222" width="88" height="10" rx="2" fill="#38bdf8"/>
+    <rect x="148" y="229" width="64" height="3" fill="#34d399"/>
+    <text x="276" y="232" font-family="ui-monospace, monospace" font-size="10" fill="#e2e8f0">73%</text>
+
+    <rect x="64" y="246" width="252" height="24" rx="3" fill="#111827"/>
+    <text x="72" y="262" font-family="ui-monospace, monospace" font-size="10" fill="#cbd5e1">Spotify</text>
+    <rect x="148" y="252" width="120" height="10" rx="2" fill="#0f172a"/>
+    <rect x="148" y="252" width="102" height="10" rx="2" fill="#818cf8"/>
+    <rect x="148" y="259" width="82" height="3" fill="#34d399"/>
+    <text x="276" y="262" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">85%</text>
+
+    <rect x="64" y="276" width="252" height="24" rx="3" fill="#111827"/>
+    <text x="72" y="292" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">Discord</text>
+    <rect x="148" y="282" width="120" height="10" rx="2" fill="#0f172a"/>
+    <rect x="148" y="282" width="54" height="10" rx="2" fill="#ef4444"/>
+    <text x="276" y="292" font-family="ui-monospace, monospace" font-size="9.5" fill="#f87171">MUTE</text>
+
+    <text x="64" y="320" font-family="ui-monospace, monospace" font-size="9" fill="#64748b">MODE 1/5: MIXER LIST   [K1:SEL/MUTE  K2:VOL/MODE]</text>
+
+    <!-- 8-Pin Header on LCD Right Edge -->
+    <g id="lcd-pins">
+      <circle cx="335" cy="351" r="5" fill="#facc15" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="355" text-anchor="end" class="pin-lbl">1  BL (PWM)</text>
+      <circle cx="335" cy="379" r="5" fill="#f59e0b" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="383" text-anchor="end" class="pin-lbl">2  CS</text>
+      <circle cx="335" cy="407" r="5" fill="#f59e0b" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="411" text-anchor="end" class="pin-lbl">3  DC / RS</text>
+      <circle cx="335" cy="435" r="5" fill="#f59e0b" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="439" text-anchor="end" class="pin-lbl">4  RST</text>
+      <circle cx="335" cy="463" r="5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="467" text-anchor="end" class="pin-lbl">5  SDA (MOSI)</text>
+      <circle cx="335" cy="491" r="5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="495" text-anchor="end" class="pin-lbl">6  SCL (SCK)</text>
+      <circle cx="335" cy="519" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="523" text-anchor="end" class="pin-lbl">7  VCC (3.3V)</text>
+      <circle cx="335" cy="547" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/>
+      <text x="322" y="551" text-anchor="end" class="pin-lbl">8  GND</text>
+    </g>
+    <text x="54" y="582" class="mod-sub">Note: 7-pin variant omits BL (tied to 3.3V internally)</text>
+  </g>
+
+  <!-- ======================== MODULE 2: STM32F411CE BLACK PILL =========== -->
+  <g id="mcu-board">
+    <rect x="492" y="108" width="256" height="608" rx="10" class="mcu-body"/>
+    <!-- USB-C Port -->
+    <rect x="590" y="94" width="60" height="24" rx="5" fill="#30363d" stroke="#8b949e" stroke-width="1.5"/>
+    <text x="620" y="110" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#e6edf3">USB-C</text>
+
+    <!-- Center QFN48 Chip Silhouette -->
+    <g transform="translate(620, 395) rotate(45)">
+      <rect x="-42" y="-42" width="84" height="84" rx="4" class="pcb-ic"/>
+    </g>
+    <text x="620" y="388" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#f0f6fc">STM32F411</text>
+    <text x="620" y="403" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#58a6ff">CEU6 · 96 MHz</text>
+    <text x="620" y="418" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#8b949e">512K / 128K</text>
+
+    <!-- Board Title -->
+    <text x="620" y="138" text-anchor="middle" class="mod-title">WeAct Black Pill</text>
+
+    <!-- Onboard LED & SWD Footer -->
+    <circle cx="585" cy="183" r="4" fill="#38bdf8"/>
+    <text x="595" y="187" font-family="ui-monospace, monospace" font-size="9.5" fill="#38bdf8">LED (PC13)</text>
+    <rect x="572" y="688" width="96" height="20" rx="3" fill="#1f2937" stroke="#30363d"/>
+    <text x="620" y="702" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">SWD: PA13/14</text>
+
+    <!-- Left 20-Pin Header (x = 505, y = 155..687 step 28) -->
+    <g id="mcu-left-pins">
+      <circle cx="505" cy="155" r="4" fill="#30363d"/><text x="516" y="159" class="pin-dim">VBAT</text>
+      <circle cx="505" cy="183" r="4" fill="#38bdf8"/><text x="516" y="187" class="pin-dim">PC13</text>
+      <circle cx="505" cy="211" r="4" fill="#30363d"/><text x="516" y="215" class="pin-dim">PC14</text>
+      <circle cx="505" cy="239" r="4" fill="#30363d"/><text x="516" y="243" class="pin-dim">PC15</text>
+      <circle cx="505" cy="267" r="4" fill="#30363d"/><text x="516" y="271" class="pin-dim">NRST</text>
+      <circle cx="505" cy="295" r="4" fill="#30363d"/><text x="516" y="299" class="pin-dim">PA0 (KEY)</text>
+      <circle cx="505" cy="323" r="4" fill="#30363d"/><text x="516" y="327" class="pin-dim">PA1</text>
+      <circle cx="505" cy="351" r="4" fill="#30363d"/><text x="516" y="355" class="pin-dim">PA2</text>
+      <circle cx="505" cy="379" r="4" fill="#30363d"/><text x="516" y="383" class="pin-dim">PA3</text>
+      <circle cx="505" cy="407" r="5" fill="#f59e0b" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="411" class="pin-lbl">PA4  CS</text>
+      <circle cx="505" cy="435" r="5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="439" class="pin-lbl">PA5  SCK</text>
+      <circle cx="505" cy="463" r="4" fill="#30363d"/><text x="516" y="467" class="pin-dim">PA6</text>
+      <circle cx="505" cy="491" r="5" fill="#38bdf8" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="495" class="pin-lbl">PA7  MOSI</text>
+      <circle cx="505" cy="519" r="5" fill="#f59e0b" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="523" class="pin-lbl">PB0  DC</text>
+      <circle cx="505" cy="547" r="5" fill="#f59e0b" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="551" class="pin-lbl">PB1  RST</text>
+      <circle cx="505" cy="575" r="4" fill="#30363d"/><text x="516" y="579" class="pin-dim">PB2</text>
+      <circle cx="505" cy="603" r="4" fill="#30363d"/><text x="516" y="607" class="pin-dim">PB10</text>
+      <circle cx="505" cy="631" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="635" class="pin-lbl">3V3</text>
+      <circle cx="505" cy="659" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="516" y="663" class="pin-lbl">GND</text>
+      <circle cx="505" cy="687" r="4" fill="#30363d"/><text x="516" y="691" class="pin-dim">5V</text>
+    </g>
+
+    <!-- Right 20-Pin Header (x = 735, y = 155..687 step 28) -->
+    <g id="mcu-right-pins">
+      <circle cx="735" cy="155" r="5" fill="#f472b6" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="159" text-anchor="end" class="pin-lbl">ENC2_SW  PB9</text>
+      <circle cx="735" cy="183" r="5" fill="#f472b6" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="187" text-anchor="end" class="pin-lbl">ENC1_SW  PB8</text>
+      <circle cx="735" cy="211" r="5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="215" text-anchor="end" class="pin-lbl">T4_CH2  PB7</text>
+      <circle cx="735" cy="239" r="5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="243" text-anchor="end" class="pin-lbl">T4_CH1  PB6</text>
+      <circle cx="735" cy="267" r="5" fill="#34d399" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="271" text-anchor="end" class="pin-lbl">T3_CH2  PB5</text>
+      <circle cx="735" cy="295" r="5" fill="#34d399" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="299" text-anchor="end" class="pin-lbl">T3_CH1  PB4</text>
+      <circle cx="735" cy="323" r="4" fill="#30363d"/><text x="724" y="327" text-anchor="end" class="pin-dim">PB3</text>
+      <circle cx="735" cy="351" r="4" fill="#30363d"/><text x="724" y="355" text-anchor="end" class="pin-dim">PA15</text>
+      <circle cx="735" cy="379" r="4" fill="#30363d"/><text x="724" y="383" text-anchor="end" class="pin-dim">PA12 (USB+)</text>
+      <circle cx="735" cy="407" r="4" fill="#30363d"/><text x="724" y="411" text-anchor="end" class="pin-dim">PA11 (USB-)</text>
+      <circle cx="735" cy="435" r="5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="439" text-anchor="end" class="pin-lbl">U1_RX  PA10</text>
+      <circle cx="735" cy="463" r="5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="467" text-anchor="end" class="pin-lbl">U1_TX  PA9</text>
+      <circle cx="735" cy="491" r="5" fill="#facc15" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="495" text-anchor="end" class="pin-lbl">T1_CH1  PA8</text>
+      <circle cx="735" cy="519" r="4" fill="#30363d"/><text x="724" y="523" text-anchor="end" class="pin-dim">PB15</text>
+      <circle cx="735" cy="547" r="4" fill="#30363d"/><text x="724" y="551" text-anchor="end" class="pin-dim">PB14</text>
+      <circle cx="735" cy="575" r="4" fill="#30363d"/><text x="724" y="579" text-anchor="end" class="pin-dim">PB13</text>
+      <circle cx="735" cy="603" r="4" fill="#30363d"/><text x="724" y="607" text-anchor="end" class="pin-dim">PB12</text>
+      <circle cx="735" cy="631" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="635" text-anchor="end" class="pin-lbl">3V3</text>
+      <circle cx="735" cy="659" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="724" y="663" text-anchor="end" class="pin-lbl">GND</text>
+      <circle cx="735" cy="687" r="4" fill="#30363d"/><text x="724" y="691" text-anchor="end" class="pin-dim">5V</text>
+    </g>
+  </g>
+
+  <!-- ======================== MODULE 3: ENCODER 1 (NAV / MUTE) =========== -->
+  <g id="enc1-module">
+    <rect x="926" y="108" width="318" height="174" rx="10" class="board-body"/>
+    <text x="946" y="132" class="mod-title">Encoder 1 — Select / Mute</text>
+    <text x="1150" y="132" class="mod-sub">TIM3 (AF2)</text>
+
+    <!-- Visual Knob -->
+    <circle cx="1175" cy="204" r="38" fill="#1f2937" stroke="#34d399" stroke-width="2.5"/>
+    <circle cx="1175" cy="204" r="24" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
+    <line x1="1175" y1="204" x2="1175" y2="180" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+    <text x="1175" y="262" text-anchor="middle" class="mod-sub">Turn: Select · Push: Mute</text>
+
+    <!-- 5 Pins -->
+    <circle cx="935" cy="148" r="5" fill="#f472b6" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="152" class="pin-lbl">SW  (Push → PB8)</text>
+    <circle cx="935" cy="174" r="5" fill="#34d399" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="178" class="pin-lbl">DT  (Ch B → PB5)</text>
+    <circle cx="935" cy="200" r="5" fill="#34d399" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="204" class="pin-lbl">CLK (Ch A → PB4)</text>
+    <circle cx="935" cy="226" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="230" class="pin-lbl">+   (3.3V pull-ups*)</text>
+    <circle cx="935" cy="252" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="256" class="pin-lbl">GND</text>
+  </g>
+
+  <!-- ======================== MODULE 4: ENCODER 2 (VOLUME / MODE) ======== -->
+  <g id="enc2-module">
+    <rect x="926" y="312" width="318" height="174" rx="10" class="board-body"/>
+    <text x="946" y="336" class="mod-title">Encoder 2 — Volume / Mode</text>
+    <text x="1150" y="336" class="mod-sub">TIM4 (AF2)</text>
+
+    <!-- Visual Knob -->
+    <circle cx="1175" cy="408" r="38" fill="#1f2937" stroke="#a78bfa" stroke-width="2.5"/>
+    <circle cx="1175" cy="408" r="24" fill="#111827" stroke="#484f58" stroke-width="1.5"/>
+    <line x1="1175" y1="408" x2="1194" y2="394" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+    <text x="1175" y="466" text-anchor="middle" class="mod-sub">Turn: Vol · Push: Mode</text>
+
+    <!-- 5 Pins -->
+    <circle cx="935" cy="353" r="5" fill="#f472b6" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="357" class="pin-lbl">SW  (Push → PB9)</text>
+    <circle cx="935" cy="379" r="5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="383" class="pin-lbl">DT  (Ch B → PB7)</text>
+    <circle cx="935" cy="405" r="5" fill="#a78bfa" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="409" class="pin-lbl">CLK (Ch A → PB6)</text>
+    <circle cx="935" cy="431" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="435" class="pin-lbl">+   (3.3V pull-ups*)</text>
+    <circle cx="935" cy="457" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="461" class="pin-lbl">GND</text>
+  </g>
+
+  <!-- ======================== MODULE 5: USB-TTL SERIAL ADAPTER =========== -->
+  <g id="uart-module">
+    <rect x="926" y="516" width="318" height="142" rx="10" class="board-body"/>
+    <text x="946" y="540" class="mod-title">Host USB-TTL Serial Adapter</text>
+    <text x="1152" y="540" class="mod-sub">3.3 V · 115200</text>
+
+    <circle cx="935" cy="562" r="5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="566" class="pin-lbl">RXD  ← PA9  (USART1_TX)</text>
+    <circle cx="935" cy="594" r="5" fill="#fb923c" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="598" class="pin-lbl">TXD  → PA10 (USART1_RX)</text>
+    <circle cx="935" cy="626" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="948" y="630" class="pin-lbl">GND  — Common Ground</text>
+    <text x="948" y="649" class="mod-sub">Ensure adapter I/O jumper is set to 3.3 V (not 5 V)</text>
+  </g>
+
+  <!-- Inline Net Callout for Bottom PWM Wire -->
+  <rect x="518" y="732" width="204" height="20" rx="4" fill="#161b22" stroke="#facc15" stroke-width="1"/>
+  <text x="620" y="746" text-anchor="middle" class="net-lbl" fill="#facc15">LCD_BL · TIM1_CH1 20 kHz PWM (PA8)</text>
+
+  <!-- ======================== LEGEND & RESOURCE SUMMARY ================== -->
+  <rect x="36" y="772" width="1208" height="68" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Color Legend Row 1 -->
+  <line x1="56" y1="794" x2="80" y2="794" class="wire wire-spi"/><text x="88" y="798" class="legend-txt">SPI1 (24–48 MHz, DMA2 Str3 Ch3)</text>
+  <line x1="305" y1="794" x2="329" y2="794" class="wire wire-ctrl"/><text x="337" y="798" class="legend-txt">LCD Ctrl (CS/DC/RST)</text>
+  <line x1="490" y1="794" x2="514" y2="794" class="wire wire-bl"/><text x="522" y="798" class="legend-txt">Backlight PWM (TIM1_CH1)</text>
+  <line x1="705" y1="794" x2="729" y2="794" class="wire wire-enc1"/><text x="737" y="798" class="legend-txt">Enc 1 Quad (TIM3)</text>
+  <line x1="875" y1="794" x2="899" y2="794" class="wire wire-enc2"/><text x="907" y="798" class="legend-txt">Enc 2 Quad (TIM4)</text>
+  <line x1="1045" y1="794" x2="1069" y2="794" class="wire wire-sw"/><text x="1077" y="798" class="legend-txt">Pushbuttons (Pull-up)</text>
+
+  <!-- Legend Row 2 -->
+  <line x1="56" y1="822" x2="80" y2="822" class="wire wire-uart"/><text x="88" y="826" class="legend-txt">USART1 (DMA2 Str2/7 Ch4)</text>
+  <line x1="275" y1="822" x2="299" y2="822" class="wire wire-vcc"/><text x="307" y="826" class="legend-txt">3.3 V Power</text>
+  <line x1="405" y1="822" x2="429" y2="822" class="wire wire-gnd"/><text x="437" y="826" class="legend-txt">GND</text>
+  <text x="500" y="826" class="mod-sub">Timers: SysTick (FreeRTOS) · TIM11 (HAL 1 kHz) · TIM1 (BL PWM) · TIM3/TIM4 (Encoders) | *Omit encoder + if using bare EC11 (internal STM32 pull-ups enabled)</text>
+</svg>

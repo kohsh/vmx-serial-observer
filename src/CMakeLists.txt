@@ -1,5 +1,6 @@
-# Toolchain-agnostic C11 protocol library (compiled for both host and firmware)
+# Toolchain-agnostic C11 libraries (compiled for both host and firmware)
 add_subdirectory(protocol)
+add_subdirectory(client_core)
 
 if(VSO_TARGET STREQUAL "host")
   add_subdirectory(transport)
