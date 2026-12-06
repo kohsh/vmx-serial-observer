@@ -29,46 +29,42 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(freertos_kernel)
 # ------------------------------------------------------------------------------
 
-add_executable(client
+# Stateless STM32 HAL implementation library (zero globals, pointer-driven)
+add_subdirectory(hal)
+
+set(vso_client_app_sources
   main.c
-  stm32f4xx_hal_msp.c
-  stm32f4xx_hal_timebase_tim.c
+  system_context.c
   stm32f4xx_it.c
+  tasks/task_protocol.c
+  tasks/task_input.c
+  tasks/task_display.c
+)
+
+add_executable(client
+  ${vso_client_app_sources}
+  system_context.h
+  tasks/task_protocol.h
+  tasks/task_input.h
+  tasks/task_display.h
   syscalls.c
   sysmem.c
-  drivers/backlight.c
-  drivers/backlight.h
-  drivers/encoder.c
-  drivers/encoder.h
-  drivers/serial_uart.c
-  drivers/serial_uart.h
-  drivers/serial_usb.c
-  drivers/serial_usb.h
-  drivers/st7789.c
-  drivers/st7789.h
   include/board_pinout.h
   include/stm32_hal_conf/stm32f4xx_hal_conf.h
   include/freertos/FreeRTOSConfig.h
 )
 
+set_source_files_properties(${vso_client_app_sources}
+  PROPERTIES
+    COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wshadow"
+)
+
 target_link_libraries(client
   vso::wire_protocol
   vso::client_core
+  vso::client_drivers
+  vso::stm32_hal
   freertos_kernel
-  HAL::STM32::F4::CORTEX
-  HAL::STM32::F4::DMA
-  HAL::STM32::F4::EXTI
-  HAL::STM32::F4::FLASH
-  HAL::STM32::F4::GPIO
-  HAL::STM32::F4::LL_USB
-  HAL::STM32::F4::PCD
-  HAL::STM32::F4::PCDEx
-  HAL::STM32::F4::PWR
-  HAL::STM32::F4::RCC
-  HAL::STM32::F4::SPI
-  HAL::STM32::F4::TIM
-  HAL::STM32::F4::TIMEx
-  HAL::STM32::F4::UART
   CMSIS::STM32::F411CE
   STM32::NoSys
 )
@@ -80,5 +76,7 @@ target_include_directories(client
     include/stm32_hal_conf
     include/freertos
 )
+
+target_compile_features(client PRIVATE c_std_11)
 
 stm32_print_size_of_target(client)

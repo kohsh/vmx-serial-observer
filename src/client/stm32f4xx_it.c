@@ -1,15 +1,52 @@
 /**
  * @file stm32f4xx_it.c
  * @ingroup vso_client_firmware
- * @brief STM32F411CE exception and peripheral interrupt handlers (FreeRTOS owns SVC/PendSV/SysTick).
+ * @brief Thin Cortex-M4F NVIC vector & STM32CubeF4 weak tick bridge into `g_vso_system.hal`.
+ *
+ * ARM interrupt vectors and weak `HAL_InitTick` / `HAL_SuspendTick` / `HAL_ResumeTick`
+ * hooks have fixed C signatures; this file is the sole board-level bridge forwarding
+ * each interrupt immediately by pointer into the stateless `src/client/hal/` layer.
  */
-#include "drivers/serial_uart.h"
-#include "drivers/serial_usb.h"
-#include "drivers/st7789.h"
+#include "board_pinout.h"
+#include "system_context.h"
 
 #include <stm32f4xx_hal.h>
 
-extern TIM_HandleTypeDef htim11;
+/* ==== STM32CubeF4 Core MSP & TIM11 Tick Weak Overrides =================== */
+
+void HAL_MspInit(void)
+{
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    __HAL_RCC_PWR_CLK_ENABLE();
+}
+
+HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
+{
+    const vso_stm32_timebase_config_t tb_cfg = {
+        .instance = TIM11,
+        .irqn     = TIM1_TRG_COM_TIM11_IRQn,
+        .tick_hz  = 1000u
+    };
+    return vso_stm32_timebase_init(&g_vso_system.hal.timebase, &tb_cfg, TickPriority);
+}
+
+void HAL_SuspendTick(void)
+{
+    vso_stm32_timebase_suspend(&g_vso_system.hal.timebase);
+}
+
+void HAL_ResumeTick(void)
+{
+    vso_stm32_timebase_resume(&g_vso_system.hal.timebase);
+}
+
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim == &g_vso_system.hal.timebase.htim)
+    {
+        HAL_IncTick();
+    }
+}
 
 /* ==== Processor Exception Handlers ======================================= */
 
@@ -46,25 +83,25 @@ void DebugMon_Handler(void)
 
 void TIM1_TRG_COM_TIM11_IRQHandler(void)
 {
-    HAL_TIM_IRQHandler(&htim11);
+    vso_stm32_timebase_irq_handler(&g_vso_system.hal.timebase);
 }
 
 void USART1_IRQHandler(void)
 {
-    vso_serial_uart_irq_handler();
+    vso_stm32_uart_irq_handler(&g_vso_system.hal.uart);
 }
 
 void DMA2_Stream3_IRQHandler(void)
 {
-    HAL_DMA_IRQHandler(&g_vsoSpiTxDma);
+    vso_stm32_spi_dma_tx_irq_handler(&g_vso_system.hal.lcd_spi);
 }
 
 void SPI1_IRQHandler(void)
 {
-    HAL_SPI_IRQHandler(&g_vsoSpi);
+    vso_stm32_spi_irq_handler(&g_vso_system.hal.lcd_spi);
 }
 
 void OTG_FS_IRQHandler(void)
 {
-    HAL_PCD_IRQHandler(&g_vsoPcd);
+    vso_stm32_usb_pcd_irq_handler(&g_vso_system.hal.usb_pcd);
 }
