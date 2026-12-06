@@ -1661,15 +1661,16 @@ def recipe_flash_firmware(
     env = build_child_env()
     tools = find_flash_tools(env.get("PATH"))
 
-    print(c_cyan("\n  STM32F411CE Black Pill Flashing Guide:"))
+    print(c_cyan("\n  STM32F411CE Black Pill Two-Cable Development & Flashing Guide:"))
     if probe in ("auto-openocd", "weact-openocd", "probe-rs", "pyocd"):
-        print("    Probe  : WeAct Studio Mini Debugger (ST-Link V2-1 or CMSIS-DAP over USB)")
-        print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  |  3V3 -> 3V3*")
-        print("    (*Omit 3V3 if Black Pill is already powered via USB-C; always connect GND)")
-        print("    Bonus  : Built-in CDC UART TX -> PA10 (U1_RX), RX -> PA9 (U1_TX) @ 115200")
+        print("    Cable 1 (Prod)  : Black Pill USB-C -> Host (5V power + production VSO CDC link)")
+        print("    Cable 2 (Debug) : WeAct Mini Debugger -> SWDIO(PA13), SWCLK(PA14), GND(GND)")
+        print("                      *** LEAVE 3V3 UNPLUGGED when Black Pill USB-C is connected! ***")
+        print("    Debug Console   : Debugger TX -> PA10 (USART1_RX), RX -> PA9 (USART1_TX) @ 115200 8N1")
+        print("                      (USART1 is debug-log only; view via `python3 vso.py --run debug-uart`)")
     elif probe == "stlink-openocd":
         print("    Probe  : ST-Link V2/V3 SWD")
-        print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  |  3V3 -> 3V3*")
+        print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  (leave 3V3 unplugged if USB-C powered)")
     elif probe == "dfu-util":
         print("    Mode   : STM32 Built-in USB-C DFU Bootloader")
         print("    Steps  : Hold BOOT0 -> Tap NRST -> Release BOOT0 (board enumerates as STM32 BOOTLOADER)")
@@ -1798,6 +1799,83 @@ def recipe_flash_firmware(
 
     print(c_red(f"  Unknown probe backend: {probe}"))
     return 1
+
+
+def find_debug_uart_port(host_preset: str) -> Optional[str]:
+    """Auto-detect the WeAct Mini Debugger (ST-Link / CMSIS-DAP) CDC UART port for debug logs."""
+    srv = find_built_binary(host_preset, "src/server", "server")
+    if srv:
+        try:
+            out = subprocess.check_output([str(srv), "--list-ports"], text=True, timeout=5)
+            for line in out.splitlines():
+                low = line.lower()
+                if any(tok in low for tok in ("stlink", "st-link", "cmsis-dap", "0483:37")):
+                    return line.split()[0]
+        except Exception:
+            pass
+    ports = list_serial_ports()
+    return ports[0] if ports else None
+
+
+def recipe_debug_uart(host_preset: str, port: str = "", baud: int = 115200) -> int:
+    """Attach a zero-dependency 115200 8N1 console to the Mini Debugger debug UART (USART1)."""
+    target = port or find_debug_uart_port(host_preset) or ""
+    if not target:
+        print(c_red("  No Mini Debugger / serial debug UART port detected."))
+        print(c_dim("  Connect WeAct Mini Debugger (TX->PA10, RX->PA9, GND->GND; leave 3V3 unplugged when USB-C powered)."))
+        return 1
+
+    print(c_cyan(f"\n  STM32F411CE Firmware Debug Console (USART1 @ {baud} 8N1)"))
+    print(f"    Port   : {c_bold(target)}")
+    print("    Policy : Dedicated debug console (production VSO link runs exclusively on Black Pill USB-C)")
+    print("    Exit   : Press Ctrl-C to disconnect\n")
+
+    if IS_WINDOWS:
+        ps = (
+            f"$p = New-Object System.IO.Ports.SerialPort '{target}',{baud},'None',8,'One';"
+            "$p.ReadTimeout = 200; $p.Open();"
+            "try { while ($true) { try { [Console]::Write($p.ReadExisting()) } catch {} Start-Sleep -Milliseconds 20 } }"
+            "finally { $p.Close() }"
+        )
+        try:
+            return subprocess.run(["powershell", "-NoProfile", "-Command", ps]).returncode
+        except KeyboardInterrupt:
+            print()
+            return 0
+
+    import select
+    import termios
+
+    baud_const = getattr(termios, f"B{baud}", termios.B115200)
+    try:
+        fd = os.open(target, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError as exc:
+        print(c_red(f"  Failed to open {target}: {exc}"))
+        return 1
+
+    try:
+        attrs = termios.tcgetattr(fd)
+        attrs[0] = 0
+        attrs[1] = 0
+        attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+        attrs[3] = 0
+        attrs[4] = baud_const
+        attrs[5] = baud_const
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        while True:
+            r, _, _ = select.select([fd], [], [], 0.2)
+            if r:
+                data = os.read(fd, 1024)
+                if not data:
+                    break
+                sys.stdout.write(data.decode("utf-8", errors="replace"))
+                sys.stdout.flush()
+    except KeyboardInterrupt:
+        print()
+        return 0
+    finally:
+        os.close(fd)
+    return 0
 
 
 def recipe_doxygen(open_browser: bool = False) -> int:
@@ -1993,8 +2071,16 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         key="flash_hw",
         section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Flash Firmware to Hardware...  (WeAct Mini Debugger / SWD / DFU)",
-        description="Program client.elf onto a physical STM32F411CE Black Pill via CMSIS-DAP (OpenOCD/probe-rs/pyocd), ST-Link, or USB DFU.",
+        description="Two-cable dev setup: Black Pill USB-C (power + production link) + Mini Debugger SWD (leave 3V3 unplugged).",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="debug_uart",
+        section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
+        label="Firmware Debug Console...  (Mini Debugger USART1 @ 115200)",
+        description="Attach to the Mini Debugger CDC UART (PA9/PA10) for live STM32F411CE debug logs alongside native USB-C.",
+        enabled=True,
+        badge="ready",
     ))
 
     # --- Paired Server + Test Client ---
@@ -2206,6 +2292,22 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
                 speed_khz=form["speed"],
                 verify_mode=verify_map[form["verify"]],
             )
+            pause_after_command()
+    elif k == "debug_uart":
+        detected = find_debug_uart_port(hp) or ""
+        ports = ([detected] if detected else []) + [p for p in list_serial_ports() if p != detected]
+        default_port = ports[0] if ports else ("COM4" if IS_WINDOWS else "/dev/cu.usbmodem1102")
+        form = tui_form(
+            "Firmware Debug Console (Mini Debugger USART1)",
+            "Two-cable dev setup: USART1 (PA9/PA10) is dedicated to debug logs; Black Pill USB-C runs production VSO traffic.",
+            [
+                FormField("port", "Debugger Serial Port", default_port, choices=ports if len(ports) > 1 else [], help_text="Auto-selects ST-Link / CMSIS-DAP debugger CDC UART."),
+                FormField("baud", "Baud Rate", "115200", choices=["115200", "230400", "460800"]),
+            ],
+            submit_label="Open Debug Console",
+        )
+        if form:
+            recipe_debug_uart(hp, port=form["port"], baud=int(form["baud"]))
             pause_after_command()
     elif k == "paired_tcp_mock":
         recipe_paired_tcp(hp, mock_mixer=True, headless=False)
@@ -2557,6 +2659,7 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "e2e":                ("Headless 7-Check Full-ELF Renode E2E Test Suite",               lambda hp, fp: recipe_renode_e2e(hp, fp)),
     "flash":              ("Flash client.elf via SWD (Auto-Detect ST-Link / CMSIS-DAP)",   lambda hp, fp: recipe_flash_firmware(fp, probe="auto-openocd")),
     "flash-dfu":          ("Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",    lambda hp, fp: recipe_flash_firmware(fp, probe="dfu-util")),
+    "debug-uart":         ("Stream STM32F411CE debug logs from Mini Debugger USART1",       lambda hp, fp: recipe_debug_uart(hp)),
     "paired-tcp-mock":    ("Paired Server (Mock Mixer) + Interactive TUI over TCP",         lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=True, headless=False)),
     "paired-tcp-live":    ("Paired Server (Live OS Audio) + Interactive TUI over TCP",      lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=False, headless=False)),
     "paired-serial-mock": ("Paired Server (Mock Mixer) + Interactive TUI over Serial PTY",  lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=True, headless=False)),

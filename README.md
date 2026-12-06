@@ -29,7 +29,7 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | [`src/wire_protocol/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/wire_protocol) | `vso_wire_protocol` (`vso::wire_protocol`) | Static Library | **C11** | `host` & `firmware` | Zero-allocation wire ABI (`vmx_serial_if.h`), COBS (`vso_cobs_encode()`, `vso_cobs_decode()`), CRC-16 (`vso_crc16()`), streaming decoder (`vso_frame_decoder_t`, `vso_frame_encode()`, `vso_frame_decoder_feed()`), and little-endian codec (`vso_encode_message()`, `vso_decode_packet()`, `vso_uq1_15_t`). |
 | [`src/client_core/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_core) | `vso_client_core` (`vso::client_core`) | Static Library | **C11** | `host` & `firmware` | Portable zero-allocation embedded client core ([`vso_client_core`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__core.html)): audio state mirror ([`vso_client_state`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__state.html): `vso_client_state_t`), protocol engine ([`vso_client_proto`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__proto.html): `vso_client_proto_t`), 5-mode input controller ([`vso_client_app`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__app.html): `vso_client_app_t`), and lean 320×240 RGB565 strip-buffered UI renderer ([`vso_client_ui`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__ui.html): `vso_ui_render()`). |
-| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS (`V11.3.3`) embedded firmware ([`vso_client_firmware`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__firmware.html)) linking `vso::client_core`, `vso::wire_protocol`, and HAL peripheral drivers ([`vso_client_drivers`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__drivers.html): ST7789VW `SPI1`+DMA2 `st7789.h`, `TIM3`/`TIM4` encoders `encoder.h`, `TIM2` PWM `backlight.h`, `USART1` `serial_uart.h`, and `TIM11` timebase). |
+| [`src/client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client) | `client` (`client/main.c` → `client.elf`) | Firmware ELF | **C11** (+ ARM ASM) | `firmware` | STM32F411CE FreeRTOS (`V11.3.3`) embedded firmware ([`vso_client_firmware`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__firmware.html)) linking `vso::client_core`, `vso::wire_protocol`, and HAL peripheral drivers ([`vso_client_drivers`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__drivers.html): native USB-C CDC `serial_usb.h` for production comms, `USART1` `serial_uart.h` for debug console logs, ST7789VW `SPI1`+DMA2 `st7789.h`, `TIM3`/`TIM4` encoders `encoder.h`, `TIM2` PWM `backlight.h`, and `TIM11` timebase). |
 | [`src/server_transport/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_transport) | `vso_server_transport` (`vso::server_transport`) | Static Library | **C++20** | `host` | Standalone Asio byte-stream abstraction (`vso::server_transport::ITransport`, `vso::server_transport::TransportCallbacks`) with `vso::server_transport::TcpServerTransport`, `vso::server_transport::TcpClientTransport`, `vso::server_transport::SerialTransport` (Windows `COM*`, macOS `/dev/cu.*` & PTYs), and `vso::server_transport::InMemoryTransport`. |
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `vso_server_core` (`vso::server`) | Static Library | **C++20** | `host` | Reusable host server library ([`vso_server`](https://kohsh.github.io/vmx-serial-observer/group__vso__server.html)) bridging [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html) (`vso::server::VmxBridge`) and the protocol session state machine (`vso::server::ServerSession`). |
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI connecting OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to a come-and-go client via `vso::server_transport::TcpServerTransport` or `vso::server_transport::SerialTransport`. |
@@ -59,7 +59,8 @@ python3 vso.py --build standard        # Build host-debug + firmware-debug
 python3 vso.py --run docs              # Build Doxygen HTML directly (independent of C++ builds)
 python3 vso.py --run emu-mock          # Launch Renode + SDL2 front panel (--mock-mixer)
 python3 vso.py --run e2e               # Run headless 7-check Full-ELF Renode E2E suite
-python3 vso.py --run flash             # Flash client.elf via WeAct Mini Debugger (CMSIS-DAP)
+python3 vso.py --run flash             # Flash client.elf via WeAct Mini Debugger (SWD)
+python3 vso.py --run debug-uart        # Stream live STM32 debug logs from Mini Debugger USART1
 python3 vso.py --run paired-tcp-mock   # Launch paired server + FTXUI TUI over TCP
 python3 vso.py --run paired-serial-mock # Launch paired server + FTXUI TUI over bridged PTY
 python3 vso.py --plain                 # Force plain numbered-menu fallback (non-TUI)
@@ -144,28 +145,36 @@ All 5 application modes (**Mixer List**, **Focus Big VU**, **Console Fader Bank*
 
 ![STM32F411CE Firmware UI Modes](docs/firmware_modes.png)
 
-### Flashing Firmware to STM32F411CE Hardware (WeAct Studio Mini Debugger / SWD / DFU)
+### Flashing & Two-Cable Development Setup (WeAct Studio Mini Debugger + Native USB-C)
 
-The **WeAct Studio Mini Debugger** ships in **ST-Link V2-1** (`STM32 STLink`, `0483:3752`) or **CMSIS-DAP (DAPLink)** SWD variants — both expose an SWD header plus a built-in **USB-to-UART CDC bridge** (e.g., `/dev/cu.usbmodem*` on macOS). Connect its 4-pin SWD header directly to the matching 4-pin bottom SWD header on the WeAct Black Pill:
+On physical STM32F411CE hardware, **production host communication and debugging are strictly separated across two interfaces**:
+
+- **Production Link (Black Pill Native USB-C — `PA11`/`PA12`):** The **only** officially supported production transport. Provides 5 V board power and enumerates driverlessly as **`VSO Audio Controller`** (`0483:5740`, `VSO-<UID>`). On real STM32 silicon, the firmware never falls back to `USART1` for protocol traffic, and `server` auto-detection ignores debug probes.
+- **Development / Debug Link (WeAct Studio Mini Debugger — SWD + `USART1`):** Used **exclusively** for SWD flashing (`PA13`/`PA14`) and human-readable firmware debug console logging over `USART1` (`PA9`/`PA10` @ 115200 8N1). Development therefore uses **two USB cables** simultaneously — **leave the Mini Debugger `3V3` wire unplugged** so the Black Pill is powered cleanly from its own USB-C port (always keep `GND` connected).
+
+*(In Renode full-ELF emulation, where STM32 USB OTG FS silicon is absent, the same `client.elf` binary automatically detects `!vso_serial_usb_is_present()` and routes the VSO wire protocol over emulated `USART1`.)*
 
 | WeAct Studio Mini Debugger Pin | WeAct Black Pill Pin | Function / Notes |
 | :--- | :--- | :--- |
 | **`SWDIO`** | **`PA13` (`SWDIO`)** | SWD bidirectional data |
 | **`SWCLK`** | **`PA14` (`SWCLK`)** | SWD clock |
 | **`GND`** | **`GND`** | Common ground (always required) |
-| **`3V3`** | **`3V3`** | Target power *(omit if Black Pill is already powered via USB-C)* |
-| *`NRST` (optional)* | *`NRST`* | Optional hardware reset line (software `sysresetreq` works with 4-wire SWD) |
-| *`TX` (optional CDC UART)* | *`PA10` (`USART1_RX`)* | Lets the same Mini Debugger double as the 115200 baud VSO host serial link |
-| *`RX` (optional CDC UART)* | *`PA9` (`USART1_TX`)* | Lets the same Mini Debugger double as the 115200 baud VSO host serial link |
+| **`3V3`** | **Leave unplugged** | Omit when Black Pill is powered via its native USB-C port (never dual-power `3V3`) |
+| *`NRST` (optional)* | *`NRST`* | Optional hardware reset line (software `sysresetreq` works with 3-wire SWD) |
+| *`TX` (Debug Console)* | *`PA10` (`USART1_RX`)* | Mini Debugger CDC UART (115200 8N1) — reserved for firmware debug console |
+| *`RX` (Debug Console)* | *`PA9` (`USART1_TX`)* | Streams timestamped `[VSO]` firmware boot, USB-C, and link-state logs |
 
-#### Option A — Guided Flashing via `vso.py` (Recommended)
+#### Option A — Guided Flashing & Debug Console via `vso.py` (Recommended)
 
-Open `python3 vso.py`, install **OpenOCD** via `[p]` if not already installed (`brew install open-ocd` on macOS, `sudo apt install openocd` on Ubuntu/Debian), and select **`Flash Firmware to Hardware...`** (or run directly from the CLI):
+Open `python3 vso.py`, install **OpenOCD** via `[p]` if not already installed (`brew install open-ocd` on macOS, `sudo apt install openocd` on Ubuntu/Debian), and select **`Flash Firmware to Hardware...`** or **`Firmware Debug Console...`** (or run directly from the CLI):
 
 ```console
-# Build firmware-debug and flash via SWD (auto-detects ST-Link V2-1 hla_swd or CMSIS-DAP)
+# Build firmware-debug and flash via SWD (auto-detects ST-Link V2-1 or CMSIS-DAP)
 python3 vso.py --build firmware
 python3 vso.py --run flash
+
+# Stream timestamped STM32F411CE debug logs from the Mini Debugger UART (115200 8N1)
+python3 vso.py --run debug-uart
 
 # Or flash the size-optimized Release ELF
 python3 vso.py --firmware-preset firmware-release --run flash
@@ -200,15 +209,20 @@ dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
 
 ## Running Host Tools Locally
 
-### 1. Plug-and-Play STM32 Hardware Mode (USB-C CDC Auto-Detect — Windows, macOS & Linux)
+### 1. Plug-and-Play STM32 Hardware Mode (Native USB-C CDC Auto-Detect — Windows, macOS & Linux)
 
-Once flashed, plug the Black Pill's built-in **USB-C port** directly into your Windows PC, Mac, or Linux machine (no Mini Debugger or external USB-TTL adapter required!). It enumerates driverlessly as **`VSO Audio Controller`** (`0483:5740`, built-in `usbser.sys` on Windows 10/11, `AppleUSBCDC` on macOS, `cdc_acm` on Linux) and the host `server` auto-detects and hot-plug reconnects to it automatically:
+Once flashed, plug the Black Pill's built-in **USB-C port** directly into your Windows PC, Mac, or Linux machine. It enumerates driverlessly as **`VSO Audio Controller`** (`0483:5740`, built-in `usbser.sys` on Windows 10/11, `AppleUSBCDC` on macOS, `cdc_acm` on Linux), and the host `server` auto-detects and hot-plug reconnects to it exclusively (ignoring ST-Link / CMSIS-DAP debug probe UARTs).
+
+When `server` exits (Ctrl-C, `SIGTERM`, `SIGHUP`, Windows console close, or even `SIGKILL`/crash), the STM32 transitions back to **Waiting for Host** immediately via three layered mechanisms:
+1. **Explicit `VSO_MSG_SERVER_GOODBYE`** flushed before closing the port on orderly shutdown.
+2. **USB-C CDC hardware DTR drop (`CDC_REQ_SET_CONTROL_LINE_STATE`)** — asserted by `SerialTransport` on open and deasserted on close (or automatically by the OS kernel via `HUPCL` / `usbser.sys` even on `SIGKILL`).
+3. **Tightened keepalive timeout (`500 ms` PING / `1800 ms` link timeout)** as a resilient fallback for silent stalls.
 
 ```console
-# Auto-detect the Black Pill over USB-C (or fallback ST-Link UART) and stream live OS audio
+# Auto-detect the Black Pill over native USB-C and stream live OS audio
 ./build/host-debug/src/server/server
 
-# Inspect all detected serial/USB-C ports and auto-detection scores
+# Inspect all detected serial/USB-C ports and auto-detection scores (debugger ports score 0)
 ./build/host-debug/src/server/server --list-ports
 
 # Or specify an explicit port (Windows COM* or macOS/Linux /dev/cu.*)
