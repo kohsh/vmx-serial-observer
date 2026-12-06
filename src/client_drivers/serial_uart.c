@@ -37,7 +37,7 @@ bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_conf
     return true;
 }
 
-void vso_serial_uart_set_rx_task(vso_serial_uart_dev_t *dev, void *rx_notify_task)
+void vso_serial_uart_set_rx_task(vso_serial_uart_dev_t *dev, vso_os_task_t *rx_notify_task)
 {
     if (dev == NULL)
     {

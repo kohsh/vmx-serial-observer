@@ -19,14 +19,14 @@ namespace
 
 struct FakeOs
 {
-    bool     scheduler_running = false;
-    uint32_t total_delay_ms    = 0u;
-    int      critical_depth    = 0;
-    int      sem_count         = 0;
-    int      mutex_locks       = 0;
-    int      mutex_unlocks     = 0;
-    int      task_notifies     = 0;
-    void    *last_notified     = nullptr;
+    bool           scheduler_running = false;
+    uint32_t       total_delay_ms    = 0u;
+    int            critical_depth    = 0;
+    int            sem_count         = 0;
+    int            mutex_locks       = 0;
+    int            mutex_unlocks     = 0;
+    int            task_notifies     = 0;
+    vso_os_task_t *last_notified     = nullptr;
 
     std::function<void()> on_sem_take;
 
@@ -50,7 +50,7 @@ struct FakeOs
         static_cast<FakeOs *>(ctx)->critical_depth--;
     }
 
-    static bool semTake(void *ctx, void *sem, uint32_t timeout_ms)
+    static bool semTake(void *ctx, vso_os_sem_t *sem, uint32_t timeout_ms)
     {
         (void)sem;
         auto *self = static_cast<FakeOs *>(ctx);
@@ -66,19 +66,19 @@ struct FakeOs
         return false;
     }
 
-    static void semGive(void *ctx, void *sem)
+    static void semGive(void *ctx, vso_os_sem_t *sem)
     {
         (void)sem;
         static_cast<FakeOs *>(ctx)->sem_count++;
     }
 
-    static void semGiveFromIsr(void *ctx, void *sem)
+    static void semGiveFromIsr(void *ctx, vso_os_sem_t *sem)
     {
         (void)sem;
         static_cast<FakeOs *>(ctx)->sem_count++;
     }
 
-    static bool mutexLock(void *ctx, void *mutex, uint32_t timeout_ms)
+    static bool mutexLock(void *ctx, vso_os_mutex_t *mutex, uint32_t timeout_ms)
     {
         (void)mutex;
         (void)timeout_ms;
@@ -86,13 +86,13 @@ struct FakeOs
         return true;
     }
 
-    static void mutexUnlock(void *ctx, void *mutex)
+    static void mutexUnlock(void *ctx, vso_os_mutex_t *mutex)
     {
         (void)mutex;
         static_cast<FakeOs *>(ctx)->mutex_unlocks++;
     }
 
-    static void notifyTaskFromIsr(void *ctx, void *task)
+    static void notifyTaskFromIsr(void *ctx, vso_os_task_t *task)
     {
         auto *self = static_cast<FakeOs *>(ctx);
         self->task_notifies++;
@@ -102,16 +102,30 @@ struct FakeOs
     vso_hal_os_t asHal()
     {
         static const vso_hal_os_ops_t kOps = {
-            &FakeOs::delayMs,
             &FakeOs::isSchedulerRunning,
+            nullptr,
+            nullptr,
+            &FakeOs::delayMs,
+            nullptr,
             &FakeOs::enterCritical,
             &FakeOs::exitCritical,
+            nullptr,
             &FakeOs::semTake,
             &FakeOs::semGive,
             &FakeOs::semGiveFromIsr,
+            nullptr,
             &FakeOs::mutexLock,
             &FakeOs::mutexUnlock,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
             &FakeOs::notifyTaskFromIsr,
+            nullptr,
+            nullptr,
         };
         return vso_hal_os_t{ &kOps, this };
     }
@@ -509,6 +523,7 @@ TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
     FakeOs   os;
     os.scheduler_running = true;
     int fakeSemToken     = 1;
+    auto *fakeSem        = reinterpret_cast<vso_os_sem_t *>(&fakeSemToken);
 
     vso_st7789_dev_t lcd{};
     const vso_st7789_config_t cfg = {
@@ -517,7 +532,7 @@ TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
         dc.asHal(),
         rst.asHal(),
         os.asHal(),
-        &fakeSemToken,
+        fakeSem,
         VSO_ST7789_MADCTL_LANDSCAPE,
         VSO_ST7789_COLMOD_RGB565,
     };
@@ -561,17 +576,20 @@ TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
 {
     FakeUart hw;
     FakeOs   os;
-    int      fakeSem   = 1;
-    int      fakeMutex = 2;
-    int      fakeTask  = 3;
+    int             fakeSemTok   = 1;
+    int             fakeMutexTok = 2;
+    int             fakeTaskTok  = 3;
+    auto           *fakeSem      = reinterpret_cast<vso_os_sem_t *>(&fakeSemTok);
+    auto           *fakeMutex    = reinterpret_cast<vso_os_mutex_t *>(&fakeMutexTok);
+    auto           *fakeTask     = reinterpret_cast<vso_os_task_t *>(&fakeTaskTok);
 
     vso_serial_uart_dev_t dev{};
     const vso_serial_uart_config_t cfg = {
         hw.asHal(),
         os.asHal(),
-        &fakeSem,
-        &fakeMutex,
-        &fakeTask,
+        fakeSem,
+        fakeMutex,
+        fakeTask,
     };
     ASSERT_TRUE(vso_serial_uart_init(&dev, &cfg));
     EXPECT_TRUE(hw.rx_irq_enabled);
@@ -583,7 +601,7 @@ TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
         vso_serial_uart_on_rx_byte_isr(&dev, b);
     }
     EXPECT_EQ(os.task_notifies, 1);
-    EXPECT_EQ(os.last_notified, &fakeTask);
+    EXPECT_EQ(os.last_notified, fakeTask);
 
     uint8_t out[8]{};
     EXPECT_EQ(vso_serial_uart_read(&dev, out, sizeof(out)), sizeof(rxMsg));
@@ -631,17 +649,20 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
     FakeUsbPcd pcd;
     FakeOs     os;
     os.scheduler_running = true;
-    int fakeSem          = 1;
-    int fakeMutex        = 2;
-    int fakeTask         = 3;
+    int   fakeSemTok   = 1;
+    int   fakeMutexTok = 2;
+    int   fakeTaskTok  = 3;
+    auto *fakeSem      = reinterpret_cast<vso_os_sem_t *>(&fakeSemTok);
+    auto *fakeMutex    = reinterpret_cast<vso_os_mutex_t *>(&fakeMutexTok);
+    auto *fakeTask     = reinterpret_cast<vso_os_task_t *>(&fakeTaskTok);
 
     vso_serial_usb_dev_t dev{};
     const vso_serial_usb_config_t cfg = {
         pcd.asHal(),
         os.asHal(),
-        &fakeSem,
-        &fakeMutex,
-        &fakeTask,
+        fakeSem,
+        fakeMutex,
+        fakeTask,
         "VMX Serial Observer",
         "VSO Audio Controller",
         "VSO",

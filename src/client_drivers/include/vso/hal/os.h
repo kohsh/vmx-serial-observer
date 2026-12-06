@@ -1,9 +1,10 @@
 /**
  * @file os.h
- * @brief Portable RTOS synchronization, timing, and ISR notification interface for drivers.
+ * @brief Portable RTOS abstraction interface with opaque handle types.
  *
- * Isolates portable drivers from FreeRTOS headers and static handles; concrete RTOS
- * handles live in the application's global object tree and are injected as opaque pointers.
+ * Completely isolates both portable peripheral drivers and application tasks from
+ * any underlying RTOS headers (such as FreeRTOS), handle types, or syscalls. All OS
+ * objects are passed around strictly as strongly-typed opaque pointers.
  *
  * @addtogroup vso_hal_if
  * @{
@@ -18,27 +19,108 @@
 extern "C" {
 #endif
 
-/** @brief Operations table for OS delay, critical sections, semaphores, mutexes, and task wakeup. */
+/** @brief Sentinel timeout indicating an indefinite blocking wait. */
+#define VSO_OS_WAIT_FOREVER  (0xFFFFFFFFu)
+
+/** @name Strongly-Typed Opaque OS Handle Types
+ * Incomplete struct declarations hiding concrete RTOS handle implementations.
+ * @{ */
+typedef struct vso_os_mutex vso_os_mutex_t; /**< Opaque mutual-exclusion lock handle. */
+typedef struct vso_os_sem   vso_os_sem_t;   /**< Opaque binary semaphore handle. */
+typedef struct vso_os_queue vso_os_queue_t; /**< Opaque FIFO message queue handle. */
+typedef struct vso_os_task  vso_os_task_t;  /**< Opaque OS task/thread handle. */
+/** @} */
+
+/** @brief Portable task entry point signature. */
+typedef void (*vso_os_task_fn)(void *arg);
+
+/** @brief Portable OS heap telemetry snapshot. */
+typedef struct vso_os_heap_stats
+{
+    uint32_t free_bytes;          /**< Current free OS heap in bytes. */
+    uint32_t min_ever_free_bytes; /**< Minimum free OS heap recorded since boot. */
+} vso_os_heap_stats_t;
+
+/** @brief Operations table for OS scheduling, timing, synchronization, and telemetry. */
 typedef struct vso_hal_os_ops
 {
-    void (*delay_ms)(void *ctx, uint32_t ms);
-    bool (*is_scheduler_running)(void *ctx);
-    void (*enter_critical)(void *ctx);
-    void (*exit_critical)(void *ctx);
-    bool (*sem_take)(void *ctx, void *sem, uint32_t timeout_ms);
-    void (*sem_give)(void *ctx, void *sem);
-    void (*sem_give_from_isr)(void *ctx, void *sem);
-    bool (*mutex_lock)(void *ctx, void *mutex, uint32_t timeout_ms);
-    void (*mutex_unlock)(void *ctx, void *mutex);
-    void (*notify_task_from_isr)(void *ctx, void *task);
+    /* Timing & Scheduler */
+    bool     (*is_scheduler_running)(void *ctx);
+    void     (*start_scheduler)(void *ctx);
+    uint32_t (*now_ms)(void *ctx);
+    void     (*delay_ms)(void *ctx, uint32_t ms);
+    void     (*delay_until_ms)(void *ctx, uint32_t *last_wake_ms, uint32_t period_ms);
+    void     (*enter_critical)(void *ctx);
+    void     (*exit_critical)(void *ctx);
+
+    /* Binary Semaphores */
+    vso_os_sem_t *(*sem_create_binary)(void *ctx);
+    bool          (*sem_take)(void *ctx, vso_os_sem_t *sem, uint32_t timeout_ms);
+    void          (*sem_give)(void *ctx, vso_os_sem_t *sem);
+    void          (*sem_give_from_isr)(void *ctx, vso_os_sem_t *sem);
+
+    /* Mutexes */
+    vso_os_mutex_t *(*mutex_create)(void *ctx);
+    bool            (*mutex_lock)(void *ctx, vso_os_mutex_t *mutex, uint32_t timeout_ms);
+    void            (*mutex_unlock)(void *ctx, vso_os_mutex_t *mutex);
+
+    /* Queues */
+    vso_os_queue_t *(*queue_create)(void *ctx, size_t capacity, size_t item_size);
+    bool            (*queue_send)(void *ctx, vso_os_queue_t *queue, const void *item, uint32_t timeout_ms);
+    bool            (*queue_receive)(void *ctx, vso_os_queue_t *queue, void *item_out, uint32_t timeout_ms);
+
+    /* Tasks & Direct Notifications */
+    vso_os_task_t *(*task_create)(
+        void          *ctx,
+        vso_os_task_fn entry,
+        const char    *name,
+        uint32_t       stack_words,
+        void          *arg,
+        uint32_t       priority);
+    vso_os_task_t *(*task_current)(void *ctx);
+    uint32_t       (*task_notify_take)(void *ctx, uint32_t timeout_ms);
+    void           (*task_notify_give)(void *ctx, vso_os_task_t *task);
+    void           (*task_notify_give_from_isr)(void *ctx, vso_os_task_t *task);
+
+    /* Telemetry */
+    void     (*get_heap_stats)(void *ctx, vso_os_heap_stats_t *out);
+    uint16_t (*get_task_stack_hwm)(void *ctx, vso_os_task_t *task);
 } vso_hal_os_ops_t;
 
-/** @brief Bound OS operations handle (vtable + optional OS context pointer). */
+/** @brief Bound OS operations handle (vtable + optional OS implementation context). */
 typedef struct vso_hal_os
 {
     const vso_hal_os_ops_t *ops; /**< Operations vtable. */
     void                   *ctx; /**< Optional OS context pointer. */
 } vso_hal_os_t;
+
+/* ==== Inline Convenience Wrappers ======================================== */
+
+static inline bool vso_hal_os_is_scheduler_running(const vso_hal_os_t *os)
+{
+    if (os != NULL && os->ops != NULL && os->ops->is_scheduler_running != NULL)
+    {
+        return os->ops->is_scheduler_running(os->ctx);
+    }
+    return false;
+}
+
+static inline void vso_hal_os_start_scheduler(const vso_hal_os_t *os)
+{
+    if (os != NULL && os->ops != NULL && os->ops->start_scheduler != NULL)
+    {
+        os->ops->start_scheduler(os->ctx);
+    }
+}
+
+static inline uint32_t vso_hal_os_now_ms(const vso_hal_os_t *os)
+{
+    if (os != NULL && os->ops != NULL && os->ops->now_ms != NULL)
+    {
+        return os->ops->now_ms(os->ctx);
+    }
+    return 0u;
+}
 
 static inline void vso_hal_os_delay_ms(const vso_hal_os_t *os, uint32_t ms)
 {
@@ -48,13 +130,15 @@ static inline void vso_hal_os_delay_ms(const vso_hal_os_t *os, uint32_t ms)
     }
 }
 
-static inline bool vso_hal_os_is_scheduler_running(const vso_hal_os_t *os)
+static inline void vso_hal_os_delay_until_ms(
+    const vso_hal_os_t *os,
+    uint32_t           *last_wake_ms,
+    uint32_t            period_ms)
 {
-    if (os != NULL && os->ops != NULL && os->ops->is_scheduler_running != NULL)
+    if (os != NULL && os->ops != NULL && os->ops->delay_until_ms != NULL && last_wake_ms != NULL)
     {
-        return os->ops->is_scheduler_running(os->ctx);
+        os->ops->delay_until_ms(os->ctx, last_wake_ms, period_ms);
     }
-    return false;
 }
 
 static inline void vso_hal_os_enter_critical(const vso_hal_os_t *os)
@@ -73,7 +157,16 @@ static inline void vso_hal_os_exit_critical(const vso_hal_os_t *os)
     }
 }
 
-static inline bool vso_hal_os_sem_take(const vso_hal_os_t *os, void *sem, uint32_t timeout_ms)
+static inline vso_os_sem_t *vso_hal_os_sem_create_binary(const vso_hal_os_t *os)
+{
+    if (os != NULL && os->ops != NULL && os->ops->sem_create_binary != NULL)
+    {
+        return os->ops->sem_create_binary(os->ctx);
+    }
+    return NULL;
+}
+
+static inline bool vso_hal_os_sem_take(const vso_hal_os_t *os, vso_os_sem_t *sem, uint32_t timeout_ms)
 {
     if (os != NULL && os->ops != NULL && os->ops->sem_take != NULL && sem != NULL)
     {
@@ -82,7 +175,7 @@ static inline bool vso_hal_os_sem_take(const vso_hal_os_t *os, void *sem, uint32
     return false;
 }
 
-static inline void vso_hal_os_sem_give(const vso_hal_os_t *os, void *sem)
+static inline void vso_hal_os_sem_give(const vso_hal_os_t *os, vso_os_sem_t *sem)
 {
     if (os != NULL && os->ops != NULL && os->ops->sem_give != NULL && sem != NULL)
     {
@@ -90,7 +183,7 @@ static inline void vso_hal_os_sem_give(const vso_hal_os_t *os, void *sem)
     }
 }
 
-static inline void vso_hal_os_sem_give_from_isr(const vso_hal_os_t *os, void *sem)
+static inline void vso_hal_os_sem_give_from_isr(const vso_hal_os_t *os, vso_os_sem_t *sem)
 {
     if (os != NULL && os->ops != NULL && os->ops->sem_give_from_isr != NULL && sem != NULL)
     {
@@ -98,7 +191,16 @@ static inline void vso_hal_os_sem_give_from_isr(const vso_hal_os_t *os, void *se
     }
 }
 
-static inline bool vso_hal_os_mutex_lock(const vso_hal_os_t *os, void *mutex, uint32_t timeout_ms)
+static inline vso_os_mutex_t *vso_hal_os_mutex_create(const vso_hal_os_t *os)
+{
+    if (os != NULL && os->ops != NULL && os->ops->mutex_create != NULL)
+    {
+        return os->ops->mutex_create(os->ctx);
+    }
+    return NULL;
+}
+
+static inline bool vso_hal_os_mutex_lock(const vso_hal_os_t *os, vso_os_mutex_t *mutex, uint32_t timeout_ms)
 {
     if (os != NULL && os->ops != NULL && os->ops->mutex_lock != NULL && mutex != NULL)
     {
@@ -107,7 +209,7 @@ static inline bool vso_hal_os_mutex_lock(const vso_hal_os_t *os, void *mutex, ui
     return true;
 }
 
-static inline void vso_hal_os_mutex_unlock(const vso_hal_os_t *os, void *mutex)
+static inline void vso_hal_os_mutex_unlock(const vso_hal_os_t *os, vso_os_mutex_t *mutex)
 {
     if (os != NULL && os->ops != NULL && os->ops->mutex_unlock != NULL && mutex != NULL)
     {
@@ -115,12 +217,113 @@ static inline void vso_hal_os_mutex_unlock(const vso_hal_os_t *os, void *mutex)
     }
 }
 
-static inline void vso_hal_os_notify_task_from_isr(const vso_hal_os_t *os, void *task)
+static inline vso_os_queue_t *vso_hal_os_queue_create(
+    const vso_hal_os_t *os,
+    size_t              capacity,
+    size_t              item_size)
 {
-    if (os != NULL && os->ops != NULL && os->ops->notify_task_from_isr != NULL && task != NULL)
+    if (os != NULL && os->ops != NULL && os->ops->queue_create != NULL)
     {
-        os->ops->notify_task_from_isr(os->ctx, task);
+        return os->ops->queue_create(os->ctx, capacity, item_size);
     }
+    return NULL;
+}
+
+static inline bool vso_hal_os_queue_send(
+    const vso_hal_os_t *os,
+    vso_os_queue_t     *queue,
+    const void         *item,
+    uint32_t            timeout_ms)
+{
+    if (os != NULL && os->ops != NULL && os->ops->queue_send != NULL && queue != NULL)
+    {
+        return os->ops->queue_send(os->ctx, queue, item, timeout_ms);
+    }
+    return false;
+}
+
+static inline bool vso_hal_os_queue_receive(
+    const vso_hal_os_t *os,
+    vso_os_queue_t     *queue,
+    void               *item_out,
+    uint32_t            timeout_ms)
+{
+    if (os != NULL && os->ops != NULL && os->ops->queue_receive != NULL && queue != NULL)
+    {
+        return os->ops->queue_receive(os->ctx, queue, item_out, timeout_ms);
+    }
+    return false;
+}
+
+static inline vso_os_task_t *vso_hal_os_task_create(
+    const vso_hal_os_t *os,
+    vso_os_task_fn      entry,
+    const char         *name,
+    uint32_t            stack_words,
+    void               *arg,
+    uint32_t            priority)
+{
+    if (os != NULL && os->ops != NULL && os->ops->task_create != NULL)
+    {
+        return os->ops->task_create(os->ctx, entry, name, stack_words, arg, priority);
+    }
+    return NULL;
+}
+
+static inline vso_os_task_t *vso_hal_os_task_current(const vso_hal_os_t *os)
+{
+    if (os != NULL && os->ops != NULL && os->ops->task_current != NULL)
+    {
+        return os->ops->task_current(os->ctx);
+    }
+    return NULL;
+}
+
+static inline uint32_t vso_hal_os_task_notify_take(const vso_hal_os_t *os, uint32_t timeout_ms)
+{
+    if (os != NULL && os->ops != NULL && os->ops->task_notify_take != NULL)
+    {
+        return os->ops->task_notify_take(os->ctx, timeout_ms);
+    }
+    return 0u;
+}
+
+static inline void vso_hal_os_task_notify_give(const vso_hal_os_t *os, vso_os_task_t *task)
+{
+    if (os != NULL && os->ops != NULL && os->ops->task_notify_give != NULL && task != NULL)
+    {
+        os->ops->task_notify_give(os->ctx, task);
+    }
+}
+
+static inline void vso_hal_os_notify_task_from_isr(const vso_hal_os_t *os, vso_os_task_t *task)
+{
+    if (os != NULL && os->ops != NULL && os->ops->task_notify_give_from_isr != NULL && task != NULL)
+    {
+        os->ops->task_notify_give_from_isr(os->ctx, task);
+    }
+}
+
+static inline void vso_hal_os_get_heap_stats(const vso_hal_os_t *os, vso_os_heap_stats_t *out)
+{
+    if (out != NULL)
+    {
+        out->free_bytes          = 0u;
+        out->min_ever_free_bytes = 0u;
+    }
+    if (os != NULL && os->ops != NULL && os->ops->get_heap_stats != NULL && out != NULL)
+    {
+        os->ops->get_heap_stats(os->ctx, out);
+    }
+}
+
+static inline uint16_t vso_hal_os_get_task_stack_hwm(const vso_hal_os_t *os, vso_os_task_t *task)
+{
+    if (os != NULL && os->ops != NULL && os->ops->get_task_stack_hwm != NULL)
+    {
+        return os->ops->get_task_stack_hwm(os->ctx, task);
+    }
+    return 0u;
 }
 
 #ifdef __cplusplus

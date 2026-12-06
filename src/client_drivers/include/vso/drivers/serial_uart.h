@@ -32,10 +32,10 @@ extern "C" {
 typedef struct vso_serial_uart_config
 {
     vso_hal_uart_t uart;           /**< Bound UART HAL handle. */
-    vso_hal_os_t   os;             /**< OS sync/critical-section handle. */
-    void          *tx_done_sem;    /**< Pre-created binary semaphore for TX completion. */
-    void          *tx_mutex;       /**< Pre-created mutex serializing concurrent TX callers. */
-    void          *rx_notify_task; /**< Optional task handle notified on frame delimiters. */
+    vso_hal_os_t    os;             /**< OS sync/critical-section handle. */
+    vso_os_sem_t   *tx_done_sem;    /**< Pre-created opaque binary semaphore for TX completion. */
+    vso_os_mutex_t *tx_mutex;       /**< Pre-created opaque mutex serializing concurrent TX callers. */
+    vso_os_task_t  *rx_notify_task; /**< Optional opaque task handle notified on frame delimiters. */
 } vso_serial_uart_config_t;
 
 /** @brief Per-instance UART serial device object. */
@@ -43,9 +43,9 @@ typedef struct vso_serial_uart_dev
 {
     vso_hal_uart_t    uart;
     vso_hal_os_t      os;
-    void             *tx_done_sem;
-    void             *tx_mutex;
-    void             *rx_notify_task;
+    vso_os_sem_t     *tx_done_sem;
+    vso_os_mutex_t   *tx_mutex;
+    vso_os_task_t    *rx_notify_task;
 
     uint8_t           rx_ring[VSO_UART_RX_RING_SIZE];
     volatile uint32_t rx_head;
@@ -65,8 +65,8 @@ typedef struct vso_serial_uart_dev
  */
 bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_config_t *cfg);
 
-/** @brief Registers or updates the task handle notified when RX data arrives. */
-void vso_serial_uart_set_rx_task(vso_serial_uart_dev_t *dev, void *rx_notify_task);
+/** @brief Registers or updates the opaque task handle notified when RX data arrives. */
+void vso_serial_uart_set_rx_task(vso_serial_uart_dev_t *dev, vso_os_task_t *rx_notify_task);
 
 /**
  * @brief Reads up to @p max_len bytes from the lock-free RX ring buffer.

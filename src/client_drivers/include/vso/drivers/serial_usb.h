@@ -57,9 +57,9 @@ typedef struct vso_serial_usb_config
 {
     vso_hal_usb_pcd_t pcd;            /**< Bound USB Peripheral Controller HAL handle. */
     vso_hal_os_t      os;             /**< OS sync/critical-section/notification handle. */
-    void             *tx_done_sem;    /**< Pre-created binary semaphore for Bulk IN completion. */
-    void             *tx_mutex;       /**< Pre-created mutex serializing concurrent TX callers. */
-    void             *rx_notify_task; /**< Optional task handle notified on RX and link events. */
+    vso_os_sem_t     *tx_done_sem;    /**< Pre-created opaque binary semaphore for Bulk IN completion. */
+    vso_os_mutex_t   *tx_mutex;       /**< Pre-created opaque mutex serializing concurrent TX callers. */
+    vso_os_task_t    *rx_notify_task; /**< Optional opaque task handle notified on RX and link events. */
     const char       *manufacturer;   /**< USB iManufacturer string (NULL -> "VMX Serial Observer"). */
     const char       *product;        /**< USB iProduct string (NULL -> "VSO Audio Controller"). */
     const char       *serial_prefix;  /**< 3-char UID serial prefix (NULL -> "VSO"). */
@@ -70,9 +70,9 @@ typedef struct vso_serial_usb_dev
 {
     vso_hal_usb_pcd_t   pcd;
     vso_hal_os_t        os;
-    void               *tx_done_sem;
-    void               *tx_mutex;
-    void               *rx_notify_task;
+    vso_os_sem_t       *tx_done_sem;
+    vso_os_mutex_t     *tx_mutex;
+    vso_os_task_t      *rx_notify_task;
     const char         *manufacturer;
     const char         *product;
     const char         *serial_prefix;
@@ -109,8 +109,8 @@ typedef struct vso_serial_usb_dev
  */
 bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_t *cfg);
 
-/** @brief Updates the task handle notified upon incoming USB CDC RX bytes or link events. */
-void vso_serial_usb_set_rx_task(vso_serial_usb_dev_t *dev, void *rx_notify_task);
+/** @brief Updates the opaque task handle notified upon incoming USB CDC RX bytes or link events. */
+void vso_serial_usb_set_rx_task(vso_serial_usb_dev_t *dev, vso_os_task_t *rx_notify_task);
 
 /** @brief Returns true when USB device hardware is present (false on emulators lacking USB silicon). */
 bool vso_serial_usb_is_present(const vso_serial_usb_dev_t *dev);

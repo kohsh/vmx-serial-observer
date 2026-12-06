@@ -36,7 +36,7 @@ typedef struct vso_st7789_config
     vso_hal_gpio_t dc;           /**< Data (HIGH) / Command (LOW) GPIO. */
     vso_hal_gpio_t rst;          /**< Active-low hardware reset GPIO. */
     vso_hal_os_t   os;           /**< OS delay and semaphore operations. */
-    void          *dma_done_sem; /**< Pre-created binary semaphore (initially given), or NULL. */
+    vso_os_sem_t  *dma_done_sem; /**< Pre-created opaque binary semaphore, or NULL. */
     uint8_t        madctl;       /**< MADCTL register value (0 -> VSO_ST7789_MADCTL_LANDSCAPE). */
     uint8_t        colmod;       /**< COLMOD register value (0 -> VSO_ST7789_COLMOD_RGB565). */
 } vso_st7789_config_t;
@@ -49,7 +49,7 @@ typedef struct vso_st7789_dev
     vso_hal_gpio_t dc;
     vso_hal_gpio_t rst;
     vso_hal_os_t   os;
-    void          *dma_done_sem;
+    vso_os_sem_t  *dma_done_sem;
     uint8_t        madctl;
     uint8_t        colmod;
     volatile bool  dma_busy;
