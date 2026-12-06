@@ -1,48 +1,48 @@
 /**
  * @file hal_timebase.h
- * @brief Dedicated STM32 timer 1 kHz HAL tick timebase (zero globals, passed by pointer).
- *
- * Allows FreeRTOS to own Cortex-M SysTick while STM32CubeF4 HAL timeouts use a dedicated
- * hardware timer (e.g. TIM11) stored in the application's global object tree.
+ * @brief Opaque-handle dedicated hardware timer tick timebase interface (zero STM32 headers).
  *
  * @addtogroup vso_stm32_hal
  * @{
  */
 #pragma once
 
-#include <stm32f4xx_hal.h>
+#include "hal_types.h"
 
+#include <stdalign.h>
 #include <stdbool.h>
 #include <stdint.h>
 
-/** @brief Configuration for the dedicated HAL tick timer. */
-typedef struct vso_stm32_timebase_config
+/** @brief Opaque byte storage size for the concrete STM32 timebase HAL object. */
+#define VSO_HAL_TIMEBASE_STORAGE_SIZE  (96u)
+
+/** @brief Opaque handle representing an initialized HAL tick timebase timer. */
+typedef struct vso_hal_timebase_handle vso_hal_timebase_handle_t;
+
+/** @brief Caller-owned aligned storage for one opaque timebase instance (inside `vso_system_t`). */
+typedef struct vso_hal_timebase_storage
 {
-    TIM_TypeDef *instance; /**< Timer peripheral base (e.g. TIM11). */
-    IRQn_Type    irqn;     /**< NVIC IRQ number (e.g. TIM1_TRG_COM_TIM11_IRQn). */
-    uint32_t     tick_hz;  /**< Tick frequency in Hz (typically 1000). */
-} vso_stm32_timebase_config_t;
+    alignas(8) uint8_t opaque[VSO_HAL_TIMEBASE_STORAGE_SIZE];
+} vso_hal_timebase_storage_t;
 
-/** @brief Concrete STM32 timebase timer instance (lives inside the global object tree). */
-typedef struct vso_stm32_timebase
+/** @brief Platform-neutral configuration for the dedicated HAL tick timer. */
+typedef struct vso_hal_timebase_config
 {
-    TIM_HandleTypeDef htim;
-    IRQn_Type         irqn;
-} vso_stm32_timebase_t;
+    vso_timer_id_t timer;   /**< Hardware timer identifier (e.g. VSO_TIMER_11). */
+    uint32_t       tick_hz; /**< Tick interrupt frequency in Hz (typically 1000). */
+} vso_hal_timebase_config_t;
 
-/** @brief Configures and starts the dedicated HAL tick timer with @p tick_priority. */
-HAL_StatusTypeDef vso_stm32_timebase_init(
-    vso_stm32_timebase_t              *tb,
-    const vso_stm32_timebase_config_t *cfg,
-    uint32_t                           tick_priority);
+/**
+ * @brief Board-provided hook supplying caller-owned timebase storage and configuration.
+ *
+ * Allows the STM32CubeF4 `HAL_InitTick` / `HAL_SuspendTick` / `HAL_ResumeTick` hooks inside
+ * `hal_timebase.c` to operate with zero global state in the HAL layer.
+ */
+bool vso_board_get_timebase(
+    vso_hal_timebase_storage_t **out_storage,
+    vso_hal_timebase_config_t   *out_cfg);
 
-/** @brief Suspends HAL tick timer interrupts. */
-void vso_stm32_timebase_suspend(vso_stm32_timebase_t *tb);
-
-/** @brief Resumes HAL tick timer interrupts. */
-void vso_stm32_timebase_resume(vso_stm32_timebase_t *tb);
-
-/** @brief Handles timer update IRQ for @p tb. */
-void vso_stm32_timebase_irq_handler(vso_stm32_timebase_t *tb);
+/** @brief Handles the hardware timer update interrupt for @p storage. */
+void vso_hal_timebase_irq_handler(vso_hal_timebase_storage_t *storage);
 
 /** @} */ /* end of vso_stm32_hal */

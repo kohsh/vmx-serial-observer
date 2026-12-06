@@ -1,7 +1,7 @@
 /**
  * @file task_protocol.c
  * @ingroup vso_client_firmware
- * @brief FreeRTOS `ProtocolTask` implementation (zero global references; uses `vso_system_t *`).
+ * @brief `ProtocolTask` implementation (zero globals, zero STM32/FreeRTOS headers).
  */
 #include "task_protocol.h"
 #include "system_context.h"
@@ -34,15 +34,15 @@ static size_t link_rx_read(vso_system_t *sys, uint8_t *dst, size_t max_len)
 
 void vso_task_protocol(void *pvParameters)
 {
-    vso_system_t *sys = (vso_system_t *)pvParameters;
+    vso_system_t           *sys           = (vso_system_t *)pvParameters;
     uint8_t                 rxChunk[128];
     uint32_t                lastLedMs     = 0u;
     bool                    ledBlink      = false;
     vso_client_link_state_t prevLinkState = VSO_LINK_DISCONNECTED;
+    vso_os_task_t          *self_task     = vso_hal_os_task_current(&sys->hal.os);
 
-    /* Initialize USB-C CDC after FreeRTOS scheduler is live so OTG_FS IRQs
-     * can safely use FreeRTOS FromISR APIs (returns false cleanly in Renode). */
-    bool usb_ok = vso_system_start_usb(sys, xTaskGetCurrentTaskHandle());
+    /* Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely notify tasks. */
+    bool usb_ok = vso_system_start_usb(sys, self_task);
     if (vso_serial_usb_is_present(&sys->devices.serial_usb))
     {
         /* Dedicated separation on real hardware: USB-C CDC = production protocol,
@@ -50,19 +50,19 @@ void vso_task_protocol(void *pvParameters)
         vso_serial_uart_set_rx_task(&sys->devices.serial_uart, NULL);
         vso_system_debug_log(
             sys,
-            "STM32F411CE boot (96 MHz, FreeRTOS) | prod=USB-C CDC (%s) | debug=USART1 115200",
+            "STM32F411CE boot (96 MHz, RTOS) | prod=USB-C CDC (%s) | debug=USART1 115200",
             usb_ok ? "started" : "init-failed");
     }
     else
     {
-        vso_serial_uart_set_rx_task(&sys->devices.serial_uart, xTaskGetCurrentTaskHandle());
+        vso_serial_uart_set_rx_task(&sys->devices.serial_uart, self_task);
     }
 
     for (;;)
     {
         /* Wake immediately on USB/UART RX or USB lifecycle ISR notification, or every 25 ms for timers. */
-        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(25u));
-        uint32_t now = vso_system_now_ms();
+        (void)vso_hal_os_task_notify_take(&sys->hal.os, 25u);
+        uint32_t now = vso_hal_os_now_ms(&sys->hal.os);
 
         bool peak_only    = false;
         bool full_changed = false;
@@ -82,25 +82,25 @@ void vso_task_protocol(void *pvParameters)
                     sys,
                     "USB-C host closed/disconnected (%s) -> immediate link down",
                     ((usb_ev & VSO_USB_EVENT_DISCONNECTED) != 0u) ? "bus disconnect/suspend" : "DTR dropped");
-                if (xSemaphoreTake(sys->rtos.state_mutex, portMAX_DELAY) == pdTRUE)
+                if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
                 {
                     if (vso_client_proto_notify_link_down(&sys->core.proto, now))
                     {
                         link_changed = true;
                     }
-                    (void)xSemaphoreGive(sys->rtos.state_mutex);
+                    vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
                 }
             }
             if ((usb_ev & VSO_USB_EVENT_DTR_ASSERTED) != 0u)
             {
                 vso_system_debug_log(sys, "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO");
-                if (xSemaphoreTake(sys->rtos.state_mutex, portMAX_DELAY) == pdTRUE)
+                if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
                 {
                     if (vso_client_proto_request_hello_now(&sys->core.proto, now))
                     {
                         link_changed = true;
                     }
-                    (void)xSemaphoreGive(sys->rtos.state_mutex);
+                    vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
                 }
             }
         }
@@ -109,7 +109,7 @@ void vso_task_protocol(void *pvParameters)
         size_t n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
         while (n > 0u)
         {
-            if (xSemaphoreTake(sys->rtos.state_mutex, portMAX_DELAY) == pdTRUE)
+            if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
             {
                 uint32_t                rev_before = sys->core.audio_state.revision;
                 vso_client_link_state_t ls_before  = sys->core.proto.link_state;
@@ -125,7 +125,7 @@ void vso_task_protocol(void *pvParameters)
                         peak_only = true;
                     }
                 }
-                (void)xSemaphoreGive(sys->rtos.state_mutex);
+                vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
             }
             n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
         }
@@ -137,7 +137,7 @@ void vso_task_protocol(void *pvParameters)
         uint32_t                reconnects = 0u;
         size_t                  dev_count  = 0u;
         size_t                  sess_count = 0u;
-        if (xSemaphoreTake(sys->rtos.state_mutex, portMAX_DELAY) == pdTRUE)
+        if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
         {
             uint32_t rev_before = sys->core.audio_state.revision;
             if (vso_client_proto_tick(&sys->core.proto, now))
@@ -154,7 +154,7 @@ void vso_task_protocol(void *pvParameters)
             reconnects = sys->core.proto.diag.reconnects;
             dev_count  = sys->core.audio_state.device_count;
             sess_count = sys->core.audio_state.session_count;
-            (void)xSemaphoreGive(sys->rtos.state_mutex);
+            vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
         }
 
         if (link_state != prevLinkState)

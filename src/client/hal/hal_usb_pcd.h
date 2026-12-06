@@ -1,23 +1,33 @@
 /**
  * @file hal_usb_pcd.h
- * @brief STM32F4 USB OTG FS PCD HAL adapter implementing `vso_hal_usb_pcd_t` (zero globals).
+ * @brief Opaque-handle STM32 USB OTG FS PCD HAL interface (zero STM32 headers exposed).
  *
  * @addtogroup vso_stm32_hal
  * @{
  */
 #pragma once
 
-#include "hal_rcc_util.h"
+#include "hal_types.h"
 
 #include <vso/hal/usb_pcd.h>
 
-#include <stm32f4xx_hal.h>
-
-#include <stdbool.h>
+#include <stdalign.h>
 #include <stdint.h>
 
-/** @brief Event callback table dispatched from USB OTG FS ISR context. */
-typedef struct vso_stm32_usb_pcd_callbacks
+/** @brief Opaque byte storage size for one STM32 USB OTG FS PCD instance. */
+#define VSO_HAL_USB_PCD_STORAGE_SIZE  (1536u)
+
+/** @brief Opaque handle representing a configured USB device controller instance. */
+typedef struct vso_hal_usb_pcd_handle vso_hal_usb_pcd_handle_t;
+
+/** @brief Caller-owned aligned storage for one opaque USB PCD instance. */
+typedef struct vso_hal_usb_pcd_storage
+{
+    alignas(8) uint8_t opaque[VSO_HAL_USB_PCD_STORAGE_SIZE];
+} vso_hal_usb_pcd_storage_t;
+
+/** @brief Event callback table dispatched from USB controller ISR context. */
+typedef struct vso_hal_usb_pcd_callbacks
 {
     void (*on_reset)(void *ctx);
     void (*on_disconnect)(void *ctx);
@@ -25,35 +35,28 @@ typedef struct vso_stm32_usb_pcd_callbacks
     void (*on_setup)(void *ctx, const uint8_t setup[8]);
     void (*on_data_in)(void *ctx, uint8_t epnum);
     void (*on_data_out)(void *ctx, uint8_t epnum);
-} vso_stm32_usb_pcd_callbacks_t;
+} vso_hal_usb_pcd_callbacks_t;
 
-/** @brief Configuration for an STM32 USB OTG FS device controller instance. */
-typedef struct vso_stm32_usb_pcd_config
+/** @brief Platform-neutral configuration for a USB device controller instance. */
+typedef struct vso_hal_usb_pcd_config
 {
-    USB_OTG_GlobalTypeDef              *instance;   /**< USB OTG core base (e.g. USB_OTG_FS). */
-    vso_stm32_af_pin_t                  pin_dm;     /**< D- AF pin descriptor (e.g. PA11). */
-    vso_stm32_af_pin_t                  pin_dp;     /**< D+ AF pin descriptor (e.g. PA12). */
-    IRQn_Type                           irqn;       /**< NVIC IRQ number (e.g. OTG_FS_IRQn). */
-    uint32_t                            irq_prio;   /**< NVIC preemption priority. */
-    const vso_stm32_usb_pcd_callbacks_t *callbacks; /**< Driver ISR callbacks. */
-    void                               *cb_ctx;     /**< Context pointer passed to callbacks. */
-} vso_stm32_usb_pcd_config_t;
+    vso_usb_id_t                       usb;
+    vso_gpio_af_pin_t                  pin_dm;
+    vso_gpio_af_pin_t                  pin_dp;
+    uint32_t                           irq_prio;
+    const vso_hal_usb_pcd_callbacks_t *callbacks;
+    void                              *cb_ctx;
+} vso_hal_usb_pcd_config_t;
 
-/** @brief Concrete STM32 USB PCD instance (lives inside the global object tree). */
-typedef struct vso_stm32_usb_pcd
-{
-    PCD_HandleTypeDef                   hpcd;
-    vso_stm32_usb_pcd_config_t          cfg;
-    bool                                started;
-} vso_stm32_usb_pcd_t;
+/** @brief Binds USB controller configuration inside @p storage and returns its opaque handle. */
+vso_hal_usb_pcd_handle_t *vso_hal_usb_pcd_init(
+    vso_hal_usb_pcd_storage_t      *storage,
+    const vso_hal_usb_pcd_config_t *cfg);
 
-/** @brief Binds configuration and callbacks into @p hw (hardware starts when `start()` is invoked). */
-bool vso_stm32_usb_pcd_init(vso_stm32_usb_pcd_t *hw, const vso_stm32_usb_pcd_config_t *cfg);
+/** @brief Wraps an opaque USB PCD handle into the portable `vso_hal_usb_pcd_t` interface. */
+vso_hal_usb_pcd_t vso_hal_usb_pcd_as_interface(vso_hal_usb_pcd_handle_t *handle);
 
-/** @brief Returns a portable `vso_hal_usb_pcd_t` interface bound to @p hw. */
-vso_hal_usb_pcd_t vso_stm32_usb_pcd_as_hal(vso_stm32_usb_pcd_t *hw);
-
-/** @brief Dispatches the OTG_FS interrupt for @p hw. */
-void vso_stm32_usb_pcd_irq_handler(vso_stm32_usb_pcd_t *hw);
+/** @brief Dispatches the USB controller interrupt for opaque handle @p handle. */
+void vso_hal_usb_pcd_irq_handler(vso_hal_usb_pcd_handle_t *handle);
 
 /** @} */ /* end of vso_stm32_hal */

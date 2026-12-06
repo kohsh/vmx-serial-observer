@@ -29,13 +29,14 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(freertos_kernel)
 # ------------------------------------------------------------------------------
 
-# Stateless STM32 HAL implementation library (zero globals, pointer-driven)
+# Encapsulated STM32 HAL (PRIVATE STM32CubeF4 headers) and FreeRTOS OS (PRIVATE FreeRTOS headers)
 add_subdirectory(hal)
+add_subdirectory(os)
 
 set(vso_client_app_sources
   main.c
   system_context.c
-  stm32f4xx_it.c
+  board_irqs.c
   tasks/task_protocol.c
   tasks/task_input.c
   tasks/task_display.c
@@ -56,25 +57,26 @@ add_executable(client
 
 set_source_files_properties(${vso_client_app_sources}
   PROPERTIES
-    COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wshadow"
+    COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wshadow;-Wmissing-prototypes;-Wstrict-prototypes"
 )
 
+# Application links ONLY against opaque interfaces (`vso::stm32_hal`, `vso::freertos_os`) —
+# neither STM32CubeF4 HAL headers nor FreeRTOS headers are visible on client's include path!
 target_link_libraries(client
-  vso::wire_protocol
-  vso::client_core
-  vso::client_drivers
-  vso::stm32_hal
-  freertos_kernel
-  CMSIS::STM32::F411CE
-  STM32::NoSys
+  PRIVATE
+    vso::wire_protocol
+    vso::client_core
+    vso::client_drivers
+    vso::stm32_hal
+    vso::freertos_os
+    CMSIS::STM32::F411CE
+    STM32::NoSys
 )
 
 target_include_directories(client
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     include
-    include/stm32_hal_conf
-    include/freertos
 )
 
 target_compile_features(client PRIVATE c_std_11)

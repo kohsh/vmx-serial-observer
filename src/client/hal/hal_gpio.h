@@ -1,41 +1,49 @@
 /**
  * @file hal_gpio.h
- * @brief STM32F4 GPIO pin HAL adapter implementing `vso_hal_gpio_t` (zero globals).
+ * @brief Opaque-handle STM32 GPIO HAL interface (zero STM32 headers or defines exposed).
  *
  * @addtogroup vso_stm32_hal
  * @{
  */
 #pragma once
 
+#include "hal_types.h"
+
 #include <vso/hal/gpio.h>
 
-#include <stm32f4xx_hal.h>
-
+#include <stdalign.h>
 #include <stdbool.h>
 #include <stdint.h>
 
-/** @brief Configuration for initializing a single STM32 digital GPIO pin. */
-typedef struct vso_stm32_gpio_config
+/** @brief Opaque byte storage size for one STM32 GPIO pin instance. */
+#define VSO_HAL_GPIO_STORAGE_SIZE  (16u)
+
+/** @brief Opaque handle representing an initialized hardware GPIO pin. */
+typedef struct vso_hal_gpio_handle vso_hal_gpio_handle_t;
+
+/** @brief Caller-owned aligned storage for one opaque GPIO instance. */
+typedef struct vso_hal_gpio_storage
 {
-    GPIO_TypeDef *port;         /**< GPIO port base (e.g. GPIOA, GPIOB, GPIOC). */
-    uint16_t      pin;          /**< Single GPIO pin bitmask (e.g. GPIO_PIN_2). */
-    uint32_t      mode;         /**< GPIO mode (e.g. GPIO_MODE_OUTPUT_PP, GPIO_MODE_INPUT). */
-    uint32_t      pull;         /**< Pull resistor config (GPIO_NOPULL / GPIO_PULLUP / GPIO_PULLDOWN). */
-    uint32_t      speed;        /**< GPIO output speed (e.g. GPIO_SPEED_FREQ_HIGH). */
-    bool          initial_high; /**< Initial output logic state (applied when mode is output). */
-} vso_stm32_gpio_config_t;
+    alignas(8) uint8_t opaque[VSO_HAL_GPIO_STORAGE_SIZE];
+} vso_hal_gpio_storage_t;
 
-/** @brief Concrete STM32 GPIO pin instance (lives inside the global object tree). */
-typedef struct vso_stm32_gpio
+/** @brief Platform-neutral configuration for a digital GPIO pin. */
+typedef struct vso_hal_gpio_config
 {
-    GPIO_TypeDef *port;
-    uint16_t      pin;
-} vso_stm32_gpio_t;
+    vso_gpio_port_t  port;
+    uint8_t          pin;          /**< Pin number `0..15`. */
+    vso_gpio_mode_t  mode;
+    vso_gpio_pull_t  pull;
+    vso_gpio_speed_t speed;
+    bool             initial_high; /**< Applied before enabling output mode. */
+} vso_hal_gpio_config_t;
 
-/** @brief Enables GPIO port clock, configures the pin, and initializes @p hw. */
-bool vso_stm32_gpio_init(vso_stm32_gpio_t *hw, const vso_stm32_gpio_config_t *cfg);
+/** @brief Initializes a GPIO pin inside @p storage and returns its opaque handle (NULL on error). */
+vso_hal_gpio_handle_t *vso_hal_gpio_init(
+    vso_hal_gpio_storage_t      *storage,
+    const vso_hal_gpio_config_t *cfg);
 
-/** @brief Returns a portable `vso_hal_gpio_t` interface bound to @p hw. */
-vso_hal_gpio_t vso_stm32_gpio_as_hal(vso_stm32_gpio_t *hw);
+/** @brief Wraps an opaque GPIO handle into the portable `vso_hal_gpio_t` interface. */
+vso_hal_gpio_t vso_hal_gpio_as_interface(vso_hal_gpio_handle_t *handle);
 
 /** @} */ /* end of vso_stm32_hal */
