@@ -44,9 +44,9 @@ void vso_serial_uart_set_rx_task(vso_serial_uart_dev_t *dev, vso_os_task_t *rx_n
         return;
     }
 
-    vso_hal_os_enter_critical(&dev->os);
+    vso_os_enter_critical(&dev->os);
     dev->rx_notify_task = rx_notify_task;
-    vso_hal_os_exit_critical(&dev->os);
+    vso_os_exit_critical(&dev->os);
 }
 
 size_t vso_serial_uart_read(vso_serial_uart_dev_t *dev, uint8_t *dst, size_t max_len)
@@ -77,7 +77,7 @@ bool vso_serial_uart_write(vso_serial_uart_dev_t *dev, const uint8_t *data, size
         return false;
     }
 
-    if (!vso_hal_os_is_scheduler_running(&dev->os) ||
+    if (!vso_os_is_scheduler_running(&dev->os) ||
         dev->tx_done_sem == NULL ||
         dev->uart.ops->set_tx_irq == NULL)
     {
@@ -88,7 +88,7 @@ bool vso_serial_uart_write(vso_serial_uart_dev_t *dev, const uint8_t *data, size
         return dev->uart.ops->transmit_blocking(dev->uart.ctx, data, (uint16_t)len, UART_POLL_TMO_MS);
     }
 
-    if (!vso_hal_os_mutex_lock(&dev->os, dev->tx_mutex, UART_MUTEX_TMO_MS))
+    if (!vso_os_mutex_lock(&dev->os, dev->tx_mutex, UART_MUTEX_TMO_MS))
     {
         return false;
     }
@@ -98,17 +98,17 @@ bool vso_serial_uart_write(vso_serial_uart_dev_t *dev, const uint8_t *data, size
     dev->tx_len = (uint32_t)len;
 
     /* Ensure semaphore is clear before arming TXE interrupt. */
-    (void)vso_hal_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
+    (void)vso_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
     dev->uart.ops->set_tx_irq(dev->uart.ctx, true);
 
-    bool ok = vso_hal_os_sem_take(&dev->os, dev->tx_done_sem, UART_TX_TMO_MS);
+    bool ok = vso_os_sem_take(&dev->os, dev->tx_done_sem, UART_TX_TMO_MS);
     if (!ok)
     {
         dev->uart.ops->set_tx_irq(dev->uart.ctx, false);
         dev->tx_len = 0u;
     }
 
-    vso_hal_os_mutex_unlock(&dev->os, dev->tx_mutex);
+    vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
     return ok;
 }
 
@@ -167,7 +167,7 @@ void vso_serial_uart_on_rx_byte_isr(vso_serial_uart_dev_t *dev, uint8_t byte)
     if (dev->rx_notify_task != NULL &&
         (byte == VSO_FRAME_DELIMITER || ((dev->rx_head - dev->rx_tail) & 63u) == 0u))
     {
-        vso_hal_os_notify_task_from_isr(&dev->os, dev->rx_notify_task);
+        vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
     }
 }
 
@@ -188,6 +188,6 @@ void vso_serial_uart_on_tx_empty_isr(vso_serial_uart_dev_t *dev)
         {
             dev->uart.ops->set_tx_irq(dev->uart.ctx, false);
         }
-        vso_hal_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
+        vso_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
     }
 }

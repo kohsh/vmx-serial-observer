@@ -1,11 +1,11 @@
 /**
  * @file client/main.c
  * @ingroup vso_client_firmware
- * @brief Embedded audio-mixer controller entry point (zero STM32 or FreeRTOS headers).
+ * @brief Embedded audio-mixer controller entry point (zero MCU or RTOS headers).
  *
  * Instantiates the single global object tree (`g_vso_system`), initializes hardware and
- * OS primitives through opaque interfaces, spawns the three decoupled tasks
- * (`task_protocol`, `task_input`, `task_display`), and starts the OS scheduler.
+ * OS primitives through `vso::hal` and `vso::os` factories, spawns the three decoupled
+ * tasks (`task_protocol`, `task_input`, `task_display`), and starts the OS scheduler.
  */
 #include "system_context.h"
 #include "tasks/task_display.h"
@@ -51,24 +51,24 @@ int main(void)
         vso_system_fatal_halt(&g_vso_system, "\r\n[VSO][FATAL] System pre-scheduler init failed");
     }
 
-    g_vso_system.os_handles.protocol_task = vso_hal_os_task_create(
-        &g_vso_system.hal.os, vso_task_protocol, "proto",
+    g_vso_system.os.protocol_task = vso_os_task_create(
+        &g_vso_system.os.api, vso_task_protocol, "proto",
         VSO_PROTO_TASK_STACK_WORDS, &g_vso_system, VSO_PROTO_TASK_PRIORITY);
-    g_vso_system.os_handles.input_task = vso_hal_os_task_create(
-        &g_vso_system.hal.os, vso_task_input, "input",
+    g_vso_system.os.input_task = vso_os_task_create(
+        &g_vso_system.os.api, vso_task_input, "input",
         VSO_INPUT_TASK_STACK_WORDS, &g_vso_system, VSO_INPUT_TASK_PRIORITY);
-    g_vso_system.os_handles.display_task = vso_hal_os_task_create(
-        &g_vso_system.hal.os, vso_task_display, "display",
+    g_vso_system.os.display_task = vso_os_task_create(
+        &g_vso_system.os.api, vso_task_display, "display",
         VSO_DISPLAY_TASK_STACK_WORDS, &g_vso_system, VSO_DISPLAY_TASK_PRIORITY);
 
-    if (g_vso_system.os_handles.protocol_task == NULL ||
-        g_vso_system.os_handles.input_task == NULL ||
-        g_vso_system.os_handles.display_task == NULL)
+    if (g_vso_system.os.protocol_task == NULL ||
+        g_vso_system.os.input_task == NULL ||
+        g_vso_system.os.display_task == NULL)
     {
         vso_system_fatal_halt(&g_vso_system, "\r\n[VSO][FATAL] OS task creation failed");
     }
 
-    vso_hal_os_start_scheduler(&g_vso_system.hal.os);
+    vso_os_start_scheduler(&g_vso_system.os.api);
 
     vso_system_fatal_halt(&g_vso_system, "\r\n[VSO][FATAL] Scheduler returned");
     return 0;

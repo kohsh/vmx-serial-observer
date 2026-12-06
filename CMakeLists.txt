@@ -12,6 +12,9 @@ endif()
 # before declaring the project.
 #
 if(VSO_TARGET STREQUAL "firmware")
+  set(VSO_HAL_BACKEND "stm32f4" CACHE STRING "Firmware HAL backend implementation (stm32f4)")
+  set(VSO_OS_BACKEND  "freertos" CACHE STRING "Firmware OS backend implementation (freertos)")
+
   if(CMAKE_GENERATOR MATCHES "Visual Studio")
     include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoFirmwareVsBridge.cmake")
     vso_configure_firmware_vs_bridge()

@@ -1,7 +1,7 @@
 /**
  * @file task_protocol.h
  * @ingroup vso_client_firmware
- * @brief FreeRTOS `ProtocolTask` entry point (receives `vso_system_t *` via `pvParameters`).
+ * @brief OS `ProtocolTask` entry point (receives `vso_system_t *` via `pvParameters`).
  */
 #pragma once
 

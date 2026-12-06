@@ -99,9 +99,9 @@ struct FakeOs
         self->last_notified = task;
     }
 
-    vso_hal_os_t asHal()
+    vso_os_t asOs()
     {
-        static const vso_hal_os_ops_t kOps = {
+        static const vso_os_ops_t kOps = {
             &FakeOs::isSchedulerRunning,
             nullptr,
             nullptr,
@@ -127,7 +127,7 @@ struct FakeOs
             nullptr,
             nullptr,
         };
-        return vso_hal_os_t{ &kOps, this };
+        return vso_os_t{ &kOps, this };
     }
 };
 
@@ -531,7 +531,7 @@ TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
         cs.asHal(),
         dc.asHal(),
         rst.asHal(),
-        os.asHal(),
+        os.asOs(),
         fakeSem,
         VSO_ST7789_MADCTL_LANDSCAPE,
         VSO_ST7789_COLMOD_RGB565,
@@ -586,7 +586,7 @@ TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
     vso_serial_uart_dev_t dev{};
     const vso_serial_uart_config_t cfg = {
         hw.asHal(),
-        os.asHal(),
+        os.asOs(),
         fakeSem,
         fakeMutex,
         fakeTask,
@@ -637,7 +637,7 @@ TEST(ClientDriversTest, SerialUsbAbsentHardwareReturnsFalseCleanly)
     FakeOs os;
 
     vso_serial_usb_dev_t dev{};
-    const vso_serial_usb_config_t cfg = { pcd.asHal(), os.asHal(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
+    const vso_serial_usb_config_t cfg = { pcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
     EXPECT_FALSE(vso_serial_usb_init(&dev, &cfg));
     EXPECT_FALSE(vso_serial_usb_is_present(&dev));
     EXPECT_FALSE(vso_serial_usb_is_ready(&dev));
@@ -659,7 +659,7 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
     vso_serial_usb_dev_t dev{};
     const vso_serial_usb_config_t cfg = {
         pcd.asHal(),
-        os.asHal(),
+        os.asOs(),
         fakeSem,
         fakeMutex,
         fakeTask,

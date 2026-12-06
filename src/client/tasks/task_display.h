@@ -1,7 +1,7 @@
 /**
  * @file task_display.h
  * @ingroup vso_client_firmware
- * @brief FreeRTOS `DisplayTask` entry point (receives `vso_system_t *` via `pvParameters`).
+ * @brief OS `DisplayTask` entry point (receives `vso_system_t *` via `pvParameters`).
  */
 #pragma once
 

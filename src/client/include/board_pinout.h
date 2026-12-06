@@ -1,7 +1,7 @@
 /**
  * @file board_pinout.h
  * @brief Conflict-free WeAct Black Pill (STM32F411CEU6) board configuration using
- *        platform-neutral @ref vso_stm32_hal identifiers (zero STM32 headers or macros).
+ *        platform-neutral @ref vso_hal identifiers (zero MCU vendor headers or macros).
  *
  * All peripheral assignments preserve SWD (PA13/PA14), USB-C OTG FS (PA11/PA12),
  * onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2), and HSE/LSE crystals.
@@ -15,7 +15,7 @@
  */
 #pragma once
 
-#include "hal/hal_types.h"
+#include <vso/hal/types.h>
 
 #include <stdint.h>
 

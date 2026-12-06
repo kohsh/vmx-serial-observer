@@ -1,7 +1,7 @@
 /**
  * @file task_display.c
  * @ingroup vso_client_firmware
- * @brief `DisplayTask` implementation (zero globals, zero STM32/FreeRTOS headers).
+ * @brief `DisplayTask` implementation (zero globals, zero MCU/RTOS vendor headers).
  */
 #include "task_display.h"
 #include "system_context.h"
@@ -36,7 +36,7 @@ void vso_task_display(void *pvParameters)
         .user_data   = &sys->devices.display
     };
 
-    uint32_t lastTickMs   = vso_hal_os_now_ms(&sys->hal.os);
+    uint32_t lastTickMs   = vso_os_now_ms(&sys->os.api);
     uint32_t lastDiagMs   = lastTickMs;
     uint32_t lastRenderMs = lastTickMs;
 
@@ -44,9 +44,9 @@ void vso_task_display(void *pvParameters)
 
     for (;;)
     {
-        (void)vso_hal_os_task_notify_take(&sys->hal.os, VSO_DISPLAY_FRAME_PERIOD_MS);
+        (void)vso_os_task_notify_take(&sys->os.api, VSO_DISPLAY_FRAME_PERIOD_MS);
 
-        uint32_t now = vso_hal_os_now_ms(&sys->hal.os);
+        uint32_t now = vso_os_now_ms(&sys->os.api);
         uint32_t dt  = now - lastTickMs;
         lastTickMs   = now;
 
@@ -55,13 +55,13 @@ void vso_task_display(void *pvParameters)
 
         /* Drain all pending encoder/button events and apply under state mutex. */
         vso_input_event_t ev;
-        while (vso_hal_os_queue_receive(&sys->hal.os, sys->os_handles.input_queue, &ev, 0u))
+        while (vso_os_queue_receive(&sys->os.api, sys->os.input_queue, &ev, 0u))
         {
             vso_client_app_actions_t act = { 0 };
-            if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
+            if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
             {
                 act = vso_client_app_handle_input(&sys->core.app, &sys->core.proto, &ev, now);
-                vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
+                vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
             }
             if (act.backlight_changed)
             {
@@ -82,7 +82,7 @@ void vso_task_display(void *pvParameters)
         }
 
         /* Advance peak-hold ballistics and refresh Diagnostics page periodically. */
-        if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
+        if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
         {
             vso_client_app_sync_scroll(&sys->core.app, &sys->core.audio_state);
             if (vso_client_state_tick_peaks(&sys->core.audio_state, dt))
@@ -100,24 +100,24 @@ void vso_task_display(void *pvParameters)
                 sys->core.render_state = sys->core.audio_state;
                 vso_client_proto_get_diag(&sys->core.proto, &sys->core.render_diag);
             }
-            vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
+            vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
         }
 
         if (dirty != 0u)
         {
             /* Populate live OS telemetry via portable OS interface before rendering. */
             vso_os_heap_stats_t heap = { 0 };
-            vso_hal_os_get_heap_stats(&sys->hal.os, &heap);
+            vso_os_get_heap_stats(&sys->os.api, &heap);
 
             sys->core.render_diag.rtos_free_heap_bytes   = heap.free_bytes;
             sys->core.render_diag.rtos_min_heap_bytes    = heap.min_ever_free_bytes;
-            sys->core.render_diag.rtos_proto_stack_hwm   = (sys->os_handles.protocol_task != NULL)
-                                                               ? vso_hal_os_get_task_stack_hwm(&sys->hal.os, sys->os_handles.protocol_task)
+            sys->core.render_diag.rtos_proto_stack_hwm   = (sys->os.protocol_task != NULL)
+                                                               ? vso_os_get_task_stack_hwm(&sys->os.api, sys->os.protocol_task)
                                                                : 0u;
-            sys->core.render_diag.rtos_input_stack_hwm   = (sys->os_handles.input_task != NULL)
-                                                               ? vso_hal_os_get_task_stack_hwm(&sys->hal.os, sys->os_handles.input_task)
+            sys->core.render_diag.rtos_input_stack_hwm   = (sys->os.input_task != NULL)
+                                                               ? vso_os_get_task_stack_hwm(&sys->os.api, sys->os.input_task)
                                                                : 0u;
-            sys->core.render_diag.rtos_display_stack_hwm = vso_hal_os_get_task_stack_hwm(&sys->hal.os, NULL);
+            sys->core.render_diag.rtos_display_stack_hwm = vso_os_get_task_stack_hwm(&sys->os.api, NULL);
 
             (void)vso_ui_render(
                 &uiTarget, &sys->core.app, &sys->core.render_state, &sys->core.render_diag, dirty);

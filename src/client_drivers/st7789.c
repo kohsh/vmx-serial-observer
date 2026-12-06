@@ -129,7 +129,7 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
 
     if (dev->dma_done_sem != NULL)
     {
-        vso_hal_os_sem_give(&dev->os, dev->dma_done_sem);
+        vso_os_sem_give(&dev->os, dev->dma_done_sem);
     }
 
     cs_high(dev);
@@ -137,16 +137,16 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
 
     /* Hardware reset pulse. */
     vso_hal_gpio_write(&dev->rst, false);
-    vso_hal_os_delay_ms(&dev->os, 20u);
+    vso_os_delay_ms(&dev->os, 20u);
     vso_hal_gpio_write(&dev->rst, true);
-    vso_hal_os_delay_ms(&dev->os, 120u);
+    vso_os_delay_ms(&dev->os, 120u);
 
     /* ST7789VW initialization sequence. */
     write_cmd_only(dev, ST7789_CMD_SWRESET);
-    vso_hal_os_delay_ms(&dev->os, 120u);
+    vso_os_delay_ms(&dev->os, 120u);
 
     write_cmd_only(dev, ST7789_CMD_SLPOUT);
-    vso_hal_os_delay_ms(&dev->os, 120u);
+    vso_os_delay_ms(&dev->os, 120u);
 
     write_cmd_data(dev, ST7789_CMD_COLMOD, &dev->colmod, 1u);
     write_cmd_data(dev, ST7789_CMD_MADCTL, &dev->madctl, 1u);
@@ -154,7 +154,7 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
     write_cmd_only(dev, ST7789_CMD_INVON);
     write_cmd_only(dev, ST7789_CMD_NORON);
     write_cmd_only(dev, ST7789_CMD_DISPON);
-    vso_hal_os_delay_ms(&dev->os, 20u);
+    vso_os_delay_ms(&dev->os, 20u);
 
     dev->initialized = true;
     return true;
@@ -167,11 +167,11 @@ void vso_st7789_wait_idle(vso_st7789_dev_t *dev)
         return;
     }
 
-    if (dev->dma_busy && dev->dma_done_sem != NULL && vso_hal_os_is_scheduler_running(&dev->os))
+    if (dev->dma_busy && dev->dma_done_sem != NULL && vso_os_is_scheduler_running(&dev->os))
     {
-        (void)vso_hal_os_sem_take(&dev->os, dev->dma_done_sem, ST7789_DMA_TIMEOUT_MS);
+        (void)vso_os_sem_take(&dev->os, dev->dma_done_sem, ST7789_DMA_TIMEOUT_MS);
         dev->dma_busy = false;
-        vso_hal_os_sem_give(&dev->os, dev->dma_done_sem);
+        vso_os_sem_give(&dev->os, dev->dma_done_sem);
     }
 }
 
@@ -192,9 +192,9 @@ void vso_st7789_flush_rect(
     uint32_t byte_count  = pixel_count * 2u;
 
     /* Wait for previous DMA strip to finish before mutating SPI bus state. */
-    if (dev->dma_done_sem != NULL && vso_hal_os_is_scheduler_running(&dev->os))
+    if (dev->dma_done_sem != NULL && vso_os_is_scheduler_running(&dev->os))
     {
-        (void)vso_hal_os_sem_take(&dev->os, dev->dma_done_sem, ST7789_DMA_TIMEOUT_MS);
+        (void)vso_os_sem_take(&dev->os, dev->dma_done_sem, ST7789_DMA_TIMEOUT_MS);
     }
 
     /* Byte-swap native RGB565 into big-endian SPI wire order (2 pixels per iteration). */
@@ -213,7 +213,7 @@ void vso_st7789_flush_rect(
     set_address_window_cs_held(dev, x0, y0, x1, y1);
 
     if (dev->dma_done_sem != NULL &&
-        vso_hal_os_is_scheduler_running(&dev->os) &&
+        vso_os_is_scheduler_running(&dev->os) &&
         byte_count <= 0xFFFFu)
     {
         dev->dma_busy = true;
@@ -222,7 +222,7 @@ void vso_st7789_flush_rect(
             dev->dma_busy = false;
             (void)vso_hal_spi_transmit(&dev->spi, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
             cs_high(dev);
-            vso_hal_os_sem_give(&dev->os, dev->dma_done_sem);
+            vso_os_sem_give(&dev->os, dev->dma_done_sem);
         }
     }
     else
@@ -231,7 +231,7 @@ void vso_st7789_flush_rect(
         cs_high(dev);
         if (dev->dma_done_sem != NULL)
         {
-            vso_hal_os_sem_give(&dev->os, dev->dma_done_sem);
+            vso_os_sem_give(&dev->os, dev->dma_done_sem);
         }
     }
 }
@@ -247,6 +247,6 @@ void vso_st7789_on_tx_cplt_isr(vso_st7789_dev_t *dev)
     dev->dma_busy = false;
     if (dev->dma_done_sem != NULL)
     {
-        vso_hal_os_sem_give_from_isr(&dev->os, dev->dma_done_sem);
+        vso_os_sem_give_from_isr(&dev->os, dev->dma_done_sem);
     }
 }

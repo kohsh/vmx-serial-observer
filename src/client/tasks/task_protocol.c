@@ -39,7 +39,7 @@ void vso_task_protocol(void *pvParameters)
     uint32_t                lastLedMs     = 0u;
     bool                    ledBlink      = false;
     vso_client_link_state_t prevLinkState = VSO_LINK_DISCONNECTED;
-    vso_os_task_t          *self_task     = vso_hal_os_task_current(&sys->hal.os);
+    vso_os_task_t          *self_task     = vso_os_task_current(&sys->os.api);
 
     /* Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely notify tasks. */
     bool usb_ok = vso_system_start_usb(sys, self_task);
@@ -61,8 +61,8 @@ void vso_task_protocol(void *pvParameters)
     for (;;)
     {
         /* Wake immediately on USB/UART RX or USB lifecycle ISR notification, or every 25 ms for timers. */
-        (void)vso_hal_os_task_notify_take(&sys->hal.os, 25u);
-        uint32_t now = vso_hal_os_now_ms(&sys->hal.os);
+        (void)vso_os_task_notify_take(&sys->os.api, 25u);
+        uint32_t now = vso_os_now_ms(&sys->os.api);
 
         bool peak_only    = false;
         bool full_changed = false;
@@ -82,25 +82,25 @@ void vso_task_protocol(void *pvParameters)
                     sys,
                     "USB-C host closed/disconnected (%s) -> immediate link down",
                     ((usb_ev & VSO_USB_EVENT_DISCONNECTED) != 0u) ? "bus disconnect/suspend" : "DTR dropped");
-                if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
+                if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
                 {
                     if (vso_client_proto_notify_link_down(&sys->core.proto, now))
                     {
                         link_changed = true;
                     }
-                    vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
+                    vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
                 }
             }
             if ((usb_ev & VSO_USB_EVENT_DTR_ASSERTED) != 0u)
             {
                 vso_system_debug_log(sys, "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO");
-                if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
+                if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
                 {
                     if (vso_client_proto_request_hello_now(&sys->core.proto, now))
                     {
                         link_changed = true;
                     }
-                    vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
+                    vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
                 }
             }
         }
@@ -109,7 +109,7 @@ void vso_task_protocol(void *pvParameters)
         size_t n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
         while (n > 0u)
         {
-            if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
+            if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
             {
                 uint32_t                rev_before = sys->core.audio_state.revision;
                 vso_client_link_state_t ls_before  = sys->core.proto.link_state;
@@ -125,7 +125,7 @@ void vso_task_protocol(void *pvParameters)
                         peak_only = true;
                     }
                 }
-                vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
+                vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
             }
             n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
         }
@@ -137,7 +137,7 @@ void vso_task_protocol(void *pvParameters)
         uint32_t                reconnects = 0u;
         size_t                  dev_count  = 0u;
         size_t                  sess_count = 0u;
-        if (vso_hal_os_mutex_lock(&sys->hal.os, sys->os_handles.state_mutex, VSO_OS_WAIT_FOREVER))
+        if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
         {
             uint32_t rev_before = sys->core.audio_state.revision;
             if (vso_client_proto_tick(&sys->core.proto, now))
@@ -154,7 +154,7 @@ void vso_task_protocol(void *pvParameters)
             reconnects = sys->core.proto.diag.reconnects;
             dev_count  = sys->core.audio_state.device_count;
             sess_count = sys->core.audio_state.session_count;
-            vso_hal_os_mutex_unlock(&sys->hal.os, sys->os_handles.state_mutex);
+            vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
         }
 
         if (link_state != prevLinkState)

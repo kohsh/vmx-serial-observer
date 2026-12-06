@@ -1,12 +1,3 @@
-# Portable Hardware & OS Abstraction Interfaces (header-only C11)
-add_library(vso_hal_if INTERFACE)
-add_library(vso::hal_if ALIAS vso_hal_if)
-
-target_include_directories(vso_hal_if
-  INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
 if(VSO_TARGET STREQUAL "firmware")
   include(stm32/f4)
 endif()
@@ -55,7 +46,11 @@ add_library(vso_driver_st7789 STATIC
   include/vso/drivers/st7789.h
 )
 add_library(vso::driver_st7789 ALIAS vso_driver_st7789)
-target_link_libraries(vso_driver_st7789 PUBLIC vso::hal_if)
+target_link_libraries(vso_driver_st7789
+  PUBLIC
+    vso::hal_if
+    vso::os_if
+)
 vso_configure_driver_target(vso_driver_st7789)
 
 # 4. UART Ring-Buffer Serial Driver (standalone static library)
@@ -67,6 +62,7 @@ add_library(vso::driver_serial_uart ALIAS vso_driver_serial_uart)
 target_link_libraries(vso_driver_serial_uart
   PUBLIC
     vso::hal_if
+    vso::os_if
     vso::wire_protocol
 )
 vso_configure_driver_target(vso_driver_serial_uart)
@@ -80,6 +76,7 @@ add_library(vso::driver_serial_usb ALIAS vso_driver_serial_usb)
 target_link_libraries(vso_driver_serial_usb
   PUBLIC
     vso::hal_if
+    vso::os_if
     vso::wire_protocol
 )
 vso_configure_driver_target(vso_driver_serial_usb)

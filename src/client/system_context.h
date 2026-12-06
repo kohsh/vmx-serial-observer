@@ -2,23 +2,12 @@
  * @file system_context.h
  * @ingroup vso_client_firmware
  * @brief Single global firmware object tree (`vso_system_t`) owning all opaque HAL objects,
- *        portable driver devices, opaque OS handles, and client core state.
+ *        opaque OS handles, portable driver devices, and client core state.
  *
- * Exposes zero STM32 headers and zero FreeRTOS headers. Every HAL object, OS primitive,
- * driver device, and application model lives inside `vso_system_t` and is passed strictly
- * by pointer.
+ * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware (`vso::hal`) and
+ * OS (`vso::os`) abstractions are cleanly separated into distinct subtrees.
  */
 #pragma once
-
-#include "hal/hal_gpio.h"
-#include "hal/hal_pwm.h"
-#include "hal/hal_quad_timer.h"
-#include "hal/hal_spi.h"
-#include "hal/hal_system.h"
-#include "hal/hal_timebase.h"
-#include "hal/hal_uart.h"
-#include "hal/hal_usb_pcd.h"
-#include "os/os_freertos.h"
 
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
@@ -29,7 +18,15 @@
 #include <vso/drivers/serial_uart.h>
 #include <vso/drivers/serial_usb.h>
 #include <vso/drivers/st7789.h>
-#include <vso/hal/os.h>
+#include <vso/hal/gpio.h>
+#include <vso/hal/pwm.h>
+#include <vso/hal/quad_timer.h>
+#include <vso/hal/spi.h>
+#include <vso/hal/system.h>
+#include <vso/hal/timebase.h>
+#include <vso/hal/uart.h>
+#include <vso/hal/usb_pcd.h>
+#include <vso/os/os.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -48,7 +45,7 @@
 #define VSO_INPUT_POLL_PERIOD_MS        (10u)
 #define VSO_DISPLAY_FRAME_PERIOD_MS     (25u) /* Up to 40 FPS */
 
-/** @brief Opaque HAL storage blocks and initialized opaque handles owned by the system. */
+/** @brief Opaque HAL storage blocks and initialized opaque peripheral handles. */
 typedef struct vso_system_hal
 {
     vso_hal_timebase_storage_t    timebase_storage;
@@ -77,8 +74,23 @@ typedef struct vso_system_hal
     vso_hal_spi_handle_t         *lcd_spi;
     vso_hal_uart_handle_t        *uart;
     vso_hal_usb_pcd_handle_t     *usb_pcd;
-    vso_hal_os_t                  os;
 } vso_system_hal_t;
+
+/** @brief Bound OS backend interface and all opaque OS synchronization/task handles. */
+typedef struct vso_system_os
+{
+    vso_os_t        api;
+    vso_os_mutex_t *state_mutex;
+    vso_os_queue_t *input_queue;
+    vso_os_sem_t   *display_dma_sem;
+    vso_os_sem_t   *uart_tx_done_sem;
+    vso_os_mutex_t *uart_tx_mutex;
+    vso_os_sem_t   *usb_tx_done_sem;
+    vso_os_mutex_t *usb_tx_mutex;
+    vso_os_task_t  *protocol_task;
+    vso_os_task_t  *input_task;
+    vso_os_task_t  *display_task;
+} vso_system_os_t;
 
 /** @brief All portable driver device instances connected to the board. */
 typedef struct vso_system_devices
@@ -92,21 +104,6 @@ typedef struct vso_system_devices
     vso_serial_uart_dev_t serial_uart;
     vso_serial_usb_dev_t  serial_usb;
 } vso_system_devices_t;
-
-/** @brief All opaque OS handles owned by the application. */
-typedef struct vso_system_os_handles
-{
-    vso_os_mutex_t *state_mutex;
-    vso_os_queue_t *input_queue;
-    vso_os_sem_t   *display_dma_sem;
-    vso_os_sem_t   *uart_tx_done_sem;
-    vso_os_mutex_t *uart_tx_mutex;
-    vso_os_sem_t   *usb_tx_done_sem;
-    vso_os_mutex_t *usb_tx_mutex;
-    vso_os_task_t  *protocol_task;
-    vso_os_task_t  *input_task;
-    vso_os_task_t  *display_task;
-} vso_system_os_handles_t;
 
 /** @brief Shared portable client core state, render snapshots, and ping-pong strip buffers. */
 typedef struct vso_system_core
@@ -128,10 +125,10 @@ typedef struct vso_system_core
 /** @brief Root global object tree for the entire embedded client firmware. */
 typedef struct vso_system
 {
-    vso_system_hal_t        hal;
-    vso_system_devices_t    devices;
-    vso_system_os_handles_t os_handles;
-    vso_system_core_t       core;
+    vso_system_hal_t     hal;
+    vso_system_os_t      os;
+    vso_system_devices_t devices;
+    vso_system_core_t    core;
 } vso_system_t;
 
 /** @brief The single global system object tree (instantiated once in `main.c`). */
@@ -139,7 +136,7 @@ extern vso_system_t g_vso_system;
 
 /* ==== System Wiring & Runtime Helpers (All Take `vso_system_t *`) ======== */
 
-/** @brief Configures clocks, opaque OS objects, core state, LED, UART, encoders, and USB config. */
+/** @brief Configures clocks, OS primitives, core state, LED, UART, encoders, and USB config. */
 bool vso_system_init_pre_scheduler(vso_system_t *sys);
 
 /** @brief Starts native USB-C CDC (real silicon) or binds UART RX task (Renode). */

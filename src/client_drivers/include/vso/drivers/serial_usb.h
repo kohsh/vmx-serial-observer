@@ -5,15 +5,16 @@
  * Implements USB EP0 enumeration, CDC-ACM class requests (including DTR lifecycle
  * detection), lock-free Bulk OUT RX ring buffer, and Bulk IN framing with 64-byte ZLP
  * termination. Operates strictly on a caller-owned `vso_serial_usb_dev_t` instance
- * passed by pointer, interacting with USB controller silicon solely via @ref vso_hal_if.
+ * passed by pointer, interacting with USB controller silicon via @ref vso_hal and OS
+ * primitives via @ref vso_os.
  *
  * @addtogroup vso_client_drivers
  * @{
  */
 #pragma once
 
-#include <vso/hal/os.h>
 #include <vso/hal/usb_pcd.h>
+#include <vso/os/os.h>
 #include <vso/wire_protocol/vmx_serial_if.h>
 
 #include <stdbool.h>
@@ -56,7 +57,7 @@ typedef enum vso_usb_ep0_state
 typedef struct vso_serial_usb_config
 {
     vso_hal_usb_pcd_t pcd;            /**< Bound USB Peripheral Controller HAL handle. */
-    vso_hal_os_t      os;             /**< OS sync/critical-section/notification handle. */
+    vso_os_t          os;             /**< OS sync/critical-section/notification handle. */
     vso_os_sem_t     *tx_done_sem;    /**< Pre-created opaque binary semaphore for Bulk IN completion. */
     vso_os_mutex_t   *tx_mutex;       /**< Pre-created opaque mutex serializing concurrent TX callers. */
     vso_os_task_t    *rx_notify_task; /**< Optional opaque task handle notified on RX and link events. */
@@ -69,7 +70,7 @@ typedef struct vso_serial_usb_config
 typedef struct vso_serial_usb_dev
 {
     vso_hal_usb_pcd_t   pcd;
-    vso_hal_os_t        os;
+    vso_os_t            os;
     vso_os_sem_t       *tx_done_sem;
     vso_os_mutex_t     *tx_mutex;
     vso_os_task_t      *rx_notify_task;

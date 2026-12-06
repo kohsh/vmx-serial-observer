@@ -3,15 +3,15 @@
  * @brief Portable lock-free SPSC ring-buffer RX and interrupt-driven TX UART driver.
  *
  * Operates strictly on a caller-owned `vso_serial_uart_dev_t` instance passed by pointer
- * and accesses UART registers and RTOS primitives solely through @ref vso_hal_if.
+ * and accesses UART registers via @ref vso_hal and OS primitives via @ref vso_os.
  *
  * @addtogroup vso_client_drivers
  * @{
  */
 #pragma once
 
-#include <vso/hal/os.h>
 #include <vso/hal/uart.h>
+#include <vso/os/os.h>
 #include <vso/wire_protocol/vmx_serial_if.h>
 
 #include <stdbool.h>
@@ -32,7 +32,7 @@ extern "C" {
 typedef struct vso_serial_uart_config
 {
     vso_hal_uart_t uart;           /**< Bound UART HAL handle. */
-    vso_hal_os_t    os;             /**< OS sync/critical-section handle. */
+    vso_os_t        os;             /**< OS sync/critical-section handle. */
     vso_os_sem_t   *tx_done_sem;    /**< Pre-created opaque binary semaphore for TX completion. */
     vso_os_mutex_t *tx_mutex;       /**< Pre-created opaque mutex serializing concurrent TX callers. */
     vso_os_task_t  *rx_notify_task; /**< Optional opaque task handle notified on frame delimiters. */
@@ -42,7 +42,7 @@ typedef struct vso_serial_uart_config
 typedef struct vso_serial_uart_dev
 {
     vso_hal_uart_t    uart;
-    vso_hal_os_t      os;
+    vso_os_t          os;
     vso_os_sem_t     *tx_done_sem;
     vso_os_mutex_t   *tx_mutex;
     vso_os_task_t    *rx_notify_task;

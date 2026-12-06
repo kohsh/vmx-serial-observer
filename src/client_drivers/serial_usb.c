@@ -247,18 +247,18 @@ static void release_tx_waiter_from_isr(vso_serial_usb_dev_t *dev)
     bool was_busy     = dev->tx_busy;
     dev->tx_busy      = false;
     dev->tx_needs_zlp = false;
-    if (was_busy && dev->tx_done_sem != NULL && vso_hal_os_is_scheduler_running(&dev->os))
+    if (was_busy && dev->tx_done_sem != NULL && vso_os_is_scheduler_running(&dev->os))
     {
-        vso_hal_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
+        vso_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
     }
 }
 
 static void post_usb_event_from_isr(vso_serial_usb_dev_t *dev, uint32_t event_bits)
 {
     dev->usb_events |= event_bits;
-    if (dev->rx_notify_task != NULL && vso_hal_os_is_scheduler_running(&dev->os))
+    if (dev->rx_notify_task != NULL && vso_os_is_scheduler_running(&dev->os))
     {
-        vso_hal_os_notify_task_from_isr(&dev->os, dev->rx_notify_task);
+        vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
     }
 }
 
@@ -611,7 +611,7 @@ void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
 
         if (dev->rx_notify_task != NULL && (sawDelim || rxCount > 0u))
         {
-            vso_hal_os_notify_task_from_isr(&dev->os, dev->rx_notify_task);
+            vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
         }
     }
 }
@@ -658,9 +658,9 @@ void vso_serial_usb_set_rx_task(vso_serial_usb_dev_t *dev, vso_os_task_t *rx_not
         return;
     }
 
-    vso_hal_os_enter_critical(&dev->os);
+    vso_os_enter_critical(&dev->os);
     dev->rx_notify_task = rx_notify_task;
-    vso_hal_os_exit_critical(&dev->os);
+    vso_os_exit_critical(&dev->os);
 }
 
 bool vso_serial_usb_is_present(const vso_serial_usb_dev_t *dev)
@@ -685,10 +685,10 @@ uint32_t vso_serial_usb_take_events(vso_serial_usb_dev_t *dev)
         return 0u;
     }
 
-    vso_hal_os_enter_critical(&dev->os);
+    vso_os_enter_critical(&dev->os);
     uint32_t ev     = dev->usb_events;
     dev->usb_events = 0u;
-    vso_hal_os_exit_critical(&dev->os);
+    vso_os_exit_critical(&dev->os);
     return ev;
 }
 
@@ -720,28 +720,28 @@ bool vso_serial_usb_write(vso_serial_usb_dev_t *dev, const uint8_t *data, size_t
         return false;
     }
 
-    if (!vso_hal_os_is_scheduler_running(&dev->os))
+    if (!vso_os_is_scheduler_running(&dev->os))
     {
         return false;
     }
 
-    if (!vso_hal_os_mutex_lock(&dev->os, dev->tx_mutex, 50u))
+    if (!vso_os_mutex_lock(&dev->os, dev->tx_mutex, 50u))
     {
         return false;
     }
 
     if (!vso_serial_usb_is_ready(dev))
     {
-        vso_hal_os_mutex_unlock(&dev->os, dev->tx_mutex);
+        vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
         return false;
     }
 
     /* If a previous packet is still waiting in EP1 IN, wait briefly for it to drain. */
     if (dev->tx_busy)
     {
-        if (!vso_hal_os_sem_take(&dev->os, dev->tx_done_sem, 50u) || dev->tx_busy)
+        if (!vso_os_sem_take(&dev->os, dev->tx_done_sem, 50u) || dev->tx_busy)
         {
-            vso_hal_os_mutex_unlock(&dev->os, dev->tx_mutex);
+            vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
             return false;
         }
     }
@@ -750,16 +750,16 @@ bool vso_serial_usb_write(vso_serial_usb_dev_t *dev, const uint8_t *data, size_t
     dev->tx_needs_zlp = ((len % VSO_USB_CDC_DATA_MAX_PKT) == 0u);
     dev->tx_busy      = true;
 
-    (void)vso_hal_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
+    (void)vso_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
     if (!dev->pcd.ops->ep_transmit(dev->pcd.ctx, USB_EP_CDC_IN, dev->tx_buf, (uint32_t)len))
     {
         dev->tx_busy      = false;
         dev->tx_needs_zlp = false;
-        vso_hal_os_mutex_unlock(&dev->os, dev->tx_mutex);
+        vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
         return false;
     }
 
-    bool ok = vso_hal_os_sem_take(&dev->os, dev->tx_done_sem, 50u);
-    vso_hal_os_mutex_unlock(&dev->os, dev->tx_mutex);
+    bool ok = vso_os_sem_take(&dev->os, dev->tx_done_sem, 50u);
+    vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
     return ok;
 }

@@ -2,9 +2,9 @@
  * @file st7789.h
  * @brief Portable ST7789VW 320x240 SPI+DMA display driver with LVGL-ready flush API.
  *
- * Decoupled from MCU peripherals and RTOS globals via @ref vso_hal_if. All hardware
- * handles (SPI, CS, DC, RST) and the optional DMA completion semaphore are injected
- * into `vso_st7789_dev_t` at initialization time.
+ * Decoupled from MCU peripherals via @ref vso_hal and OS synchronization via @ref vso_os.
+ * All hardware handles (SPI, CS, DC, RST) and the optional DMA completion semaphore are
+ * injected into `vso_st7789_dev_t` at initialization time.
  *
  * @addtogroup vso_client_drivers
  * @{
@@ -12,8 +12,8 @@
 #pragma once
 
 #include <vso/hal/gpio.h>
-#include <vso/hal/os.h>
 #include <vso/hal/spi.h>
+#include <vso/os/os.h>
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -35,7 +35,7 @@ typedef struct vso_st7789_config
     vso_hal_gpio_t cs;           /**< Active-low chip-select GPIO. */
     vso_hal_gpio_t dc;           /**< Data (HIGH) / Command (LOW) GPIO. */
     vso_hal_gpio_t rst;          /**< Active-low hardware reset GPIO. */
-    vso_hal_os_t   os;           /**< OS delay and semaphore operations. */
+    vso_os_t       os;           /**< OS delay and semaphore operations. */
     vso_os_sem_t  *dma_done_sem; /**< Pre-created opaque binary semaphore, or NULL. */
     uint8_t        madctl;       /**< MADCTL register value (0 -> VSO_ST7789_MADCTL_LANDSCAPE). */
     uint8_t        colmod;       /**< COLMOD register value (0 -> VSO_ST7789_COLMOD_RGB565). */
@@ -48,7 +48,7 @@ typedef struct vso_st7789_dev
     vso_hal_gpio_t cs;
     vso_hal_gpio_t dc;
     vso_hal_gpio_t rst;
-    vso_hal_os_t   os;
+    vso_os_t       os;
     vso_os_sem_t  *dma_done_sem;
     uint8_t        madctl;
     uint8_t        colmod;

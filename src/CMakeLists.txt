@@ -1,6 +1,8 @@
 # Toolchain-agnostic C11 libraries (compiled for both host and firmware)
 add_subdirectory(wire_protocol)
 add_subdirectory(client_core)
+add_subdirectory(hal)
+add_subdirectory(os)
 add_subdirectory(client_drivers)
 
 if(VSO_TARGET STREQUAL "host")

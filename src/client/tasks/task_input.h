@@ -1,7 +1,7 @@
 /**
  * @file task_input.h
  * @ingroup vso_client_firmware
- * @brief FreeRTOS `InputTask` entry point (receives `vso_system_t *` via `pvParameters`).
+ * @brief OS `InputTask` entry point (receives `vso_system_t *` via `pvParameters`).
  */
 #pragma once
 
