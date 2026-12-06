@@ -12,6 +12,16 @@ endif()
 # before declaring the project.
 #
 if(VSO_TARGET STREQUAL "firmware")
+  if(CMAKE_GENERATOR MATCHES "Visual Studio")
+    message(FATAL_ERROR
+      "Visual Studio generator ('${CMAKE_GENERATOR}') cannot cross-compile STM32 firmware with arm-none-eabi-gcc.\n"
+      "Remove the existing build directory and re-configure with a compatible generator (Ninja, MinGW Makefiles, or NMake Makefiles), e.g.:\n"
+      "  cmake --preset firmware-debug -G Ninja\n"
+      "Or build via:\n"
+      "  python vso.py --build firmware"
+    )
+  endif()
+
   include(FetchContent)
   FetchContent_Declare(
     stm32-cmake

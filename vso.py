@@ -674,6 +674,8 @@ def find_arm_toolchain() -> tuple[Optional[str], Optional[str]]:
         ]
     elif IS_WINDOWS:
         search_globs += [
+            r"C:\Program Files (x86)\Arm GNU Toolchain *\*\bin\arm-none-eabi-gcc.exe",
+            r"C:\Program Files\Arm GNU Toolchain *\*\bin\arm-none-eabi-gcc.exe",
             r"C:\Program Files (x86)\Arm GNU Toolchain *\bin\arm-none-eabi-gcc.exe",
             r"C:\Program Files\Arm GNU Toolchain *\bin\arm-none-eabi-gcc.exe",
             r"C:\Program Files (x86)\GNU Arm Embedded Toolchain\*\bin\arm-none-eabi-gcc.exe",
@@ -781,6 +783,60 @@ def find_cxx_compiler() -> tuple[Optional[str], str]:
     return None, ""
 
 
+def find_windows_firmware_generator(env_path: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
+    """Find a CMake generator compatible with arm-none-eabi-gcc on Windows (non-Visual Studio)."""
+    search = env_path if env_path is not None else os.environ.get("PATH", "")
+    ninja = shutil.which("ninja", path=search)
+    if ninja:
+        return "Ninja", ninja
+
+    # Check Visual Studio's bundled Ninja installation if not already on PATH.
+    vswhere = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe")
+    if vswhere.is_file():
+        try:
+            vs_root = subprocess.check_output(
+                [str(vswhere), "-latest", "-products", "*", "-property", "installationPath"],
+                text=True,
+                timeout=5,
+            ).strip()
+            if vs_root:
+                vs_ninja = Path(vs_root) / "Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
+                if vs_ninja.is_file():
+                    return "Ninja", str(vs_ninja)
+        except Exception:
+            pass
+    for pattern in (
+        r"C:\Program Files\Microsoft Visual Studio\*\*\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe",
+        r"C:\Program Files (x86)\Microsoft Visual Studio\*\*\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe",
+    ):
+        matches = sorted(glob.glob(pattern), reverse=True)
+        if matches:
+            return "Ninja", matches[0]
+
+    for exe, gen in (
+        ("mingw32-make", "MinGW Makefiles"),
+        ("make", "Unix Makefiles"),
+        ("nmake", "NMake Makefiles"),
+    ):
+        found = shutil.which(exe, path=search)
+        if found:
+            return gen, found
+    return None, None
+
+
+def read_cached_cmake_generator(preset: str) -> Optional[str]:
+    cache_file = REPO_ROOT / "build" / preset / "CMakeCache.txt"
+    if not cache_file.is_file():
+        return None
+    try:
+        for line in cache_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("CMAKE_GENERATOR:INTERNAL="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
 def detect_linux_pkg_manager() -> Optional[str]:
     if not IS_LINUX:
         return None
@@ -827,6 +883,15 @@ def check_all_prereqs() -> list[PrereqStatus]:
         version=cmd_version([arm_gcc, "--version"]) if arm_gcc else "",
         note=f"STM32_TOOLCHAIN_PATH={arm_root}" if (arm_root and not shutil.which("arm-none-eabi-gcc")) else "",
     ))
+
+    if IS_WINDOWS:
+        fw_gen, fw_gen_path = find_windows_firmware_generator(search_path)
+        results.append(PrereqStatus(
+            "fw_gen", "Firmware Generator (Ninja / Make)", "firmware", bool(fw_gen),
+            path=fw_gen_path or "",
+            version=f"{fw_gen} ({fw_gen_path})" if fw_gen else "",
+            note="" if fw_gen else "Required on Windows (Visual Studio generator cannot cross-compile STM32)",
+        ))
 
     renode_p = find_renode()
     results.append(PrereqStatus(
@@ -1085,6 +1150,7 @@ def install_prereq_keys(keys: set[str]) -> None:
                 "git": "Git.Git",
                 "cmake": "Kitware.CMake",
                 "arm_gcc": "Arm.GnuArmEmbeddedToolchain",
+                "fw_gen": "Ninja-build.Ninja",
                 "cxx": "Microsoft.VisualStudio.2022.BuildTools",
                 "docs": "DimitriVanHeesch.Doxygen",
             }
@@ -1096,7 +1162,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "flash" in keys:
                 print(c_yellow("  Tip (Windows SWD Flasher): install OpenOCD via `choco install openocd` or `pip install pyocd` or `cargo install probe-rs-tools`."))
         elif choco:
-            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "docs": "doxygen.install", "flash": "openocd"}
+            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "fw_gen": "ninja", "docs": "doxygen.install", "flash": "openocd"}
             for k, pkg in choco_map.items():
                 if k in keys:
                     run_cmd_live([choco, "install", "-y", pkg])
@@ -1217,6 +1283,27 @@ def configure_and_build_preset(preset: str) -> bool:
             cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
 
     if preset.startswith("firmware-"):
+        if IS_WINDOWS:
+            fw_gen, fw_gen_path = find_windows_firmware_generator(env.get("PATH", ""))
+            if not fw_gen:
+                print(c_red(
+                    "  No compatible CMake generator found for Windows firmware cross-compilation "
+                    "(Visual Studio generators cannot invoke arm-none-eabi-gcc)."
+                ))
+                print(c_yellow(
+                    "  Install Ninja (e.g. `winget install --id Ninja-build.Ninja -e` or `choco install ninja`) and retry."
+                ))
+                return False
+            if fw_gen_path:
+                gen_dir = str(Path(fw_gen_path).parent)
+                if gen_dir.lower() not in env.get("PATH", "").lower():
+                    env["PATH"] = gen_dir + os.pathsep + env.get("PATH", "")
+            cached_gen = read_cached_cmake_generator(preset)
+            if cached_gen and cached_gen != fw_gen:
+                print(c_yellow(f"  Clearing incompatible cached CMake generator ({cached_gen} -> {fw_gen}) in build/{preset}..."))
+                shutil.rmtree(REPO_ROOT / "build" / preset, ignore_errors=True)
+            cfg_cmd += ["-G", fw_gen]
+
         _, arm_root = find_arm_toolchain()
         if arm_root and not shutil.which("arm-none-eabi-gcc"):
             cfg_cmd.append(f"-DSTM32_TOOLCHAIN_PATH={arm_root}")
