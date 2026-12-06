@@ -1,0 +1,17 @@
+name: Generator - Xcode
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  host:
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: macos-latest
+      preset: host-debug
+      generator: Xcode
+      run_tests: false

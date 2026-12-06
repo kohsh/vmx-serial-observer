@@ -1,0 +1,21 @@
+name: Sanitizers (ASan + TSan)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  sanitizers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest ]
+        preset: [ host-asan, host-tsan ]
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: ${{ matrix.os }}
+      preset: ${{ matrix.preset }}
+      run_tests: true

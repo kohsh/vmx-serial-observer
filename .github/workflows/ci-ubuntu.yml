@@ -1,0 +1,30 @@
+name: Ubuntu (Makefiles)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [ host-debug, host-release ]
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: ubuntu-latest
+      preset: ${{ matrix.preset }}
+      run_tests: true
+
+  firmware:
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [ firmware-debug, firmware-release ]
+    uses: ./.github/workflows/_reusable-firmware.yml
+    with:
+      os: ubuntu-latest
+      preset: ${{ matrix.preset }}

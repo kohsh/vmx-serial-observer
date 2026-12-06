@@ -1,0 +1,101 @@
+name: Sim - Renode Full-ELF E2E
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-server:
+    name: Build Linux Server (host-release)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure server (host-release)
+        run: >
+          cmake --preset host-release
+          -DVSO_BUILD_TESTS=OFF
+          -DVSO_BUILD_SERVER_TEST_CLIENT=OFF
+          -DVSO_BUILD_CLIENT_FRONT_PANEL_SIM=OFF
+
+      - name: Build server (host-release)
+        run: cmake --build --preset host-release --target server --parallel
+
+      - name: Upload Linux server binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: vso-server-linux
+          path: build/host-release/src/server/server
+          if-no-files-found: error
+          retention-days: 1
+
+  build-firmware:
+    name: Build STM32F411CE client.elf (firmware-debug)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure (firmware-debug)
+        run: cmake --preset firmware-debug
+
+      - name: Build (firmware-debug)
+        run: cmake --build --preset firmware-debug --parallel
+
+      - name: Upload STM32F411CE client.elf
+        uses: actions/upload-artifact@v4
+        with:
+          name: vso-client-elf
+          path: build/firmware-debug/src/client/client.elf
+          if-no-files-found: error
+          retention-days: 1
+
+  renode-e2e:
+    name: Renode Full-ELF E2E (STM32F411CE + mock-mixer)
+    needs: [ build-server, build-firmware ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Linux server artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vso-server-linux
+          path: ci-artifacts/server
+
+      - name: Download STM32F411CE client.elf artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vso-client-elf
+          path: ci-artifacts/firmware
+
+      - name: Cache Renode v1.17.1 portable runtime
+        id: cache-renode
+        uses: actions/cache@v4
+        with:
+          path: .renode-portable
+          key: renode-1.17.1-linux-portable-v1
+
+      - name: Install Renode v1.17.1 portable runtime
+        if: steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL -o /tmp/renode-portable.tar.gz \
+            https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz
+          mkdir -p .renode-portable
+          tar -xzf /tmp/renode-portable.tar.gz --strip-components=1 -C .renode-portable
+          rm -f /tmp/renode-portable.tar.gz
+
+      - name: Run headless 7-check Full-ELF Renode E2E suite
+        run: |
+          chmod +x ci-artifacts/server/server
+          export PATH="$PWD/.renode-portable:$PATH"
+          renode --version
+          python3 sim/renode/run_e2e.py \
+            --elf ci-artifacts/firmware/client.elf \
+            --server ci-artifacts/server/server

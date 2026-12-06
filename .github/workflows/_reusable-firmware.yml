@@ -1,0 +1,58 @@
+name: Reusable Firmware Build
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+      preset:
+        required: true
+        type: string
+      generator:
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  build:
+    name: ${{ inputs.os }} / ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
+    runs-on: ${{ inputs.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Ensure Ninja is installed
+        if: inputs.generator == 'Ninja'
+        shell: bash
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+              sudo apt-get update
+              sudo apt-get install -y ninja-build
+            elif [[ "${{ inputs.os }}" == macos-* ]]; then
+              brew install ninja
+            elif [[ "${{ inputs.os }}" == windows-* ]]; then
+              choco install -y ninja
+            fi
+          fi
+          ninja --version
+
+      - name: Configure (${{ inputs.preset }})
+        shell: bash
+        run: |
+          if [[ -n "${{ inputs.generator }}" ]]; then
+            cmake --preset "${{ inputs.preset }}" -G "${{ inputs.generator }}"
+          else
+            cmake --preset "${{ inputs.preset }}"
+          fi
+
+      - name: Build (${{ inputs.preset }})
+        run: cmake --build --preset ${{ inputs.preset }} --parallel
+
+      - name: Verify STM32F411CE client.elf (${{ inputs.preset }})
+        shell: bash
+        run: |
+          elf="build/${{ inputs.preset }}/src/client/client.elf"
+          test -s "${elf}"
+          ls -lh "${elf}"
