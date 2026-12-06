@@ -13,16 +13,18 @@ INPUT                  = README.md \
                          build/docs/testing_strategy.dox \
                          src/wire_protocol \
                          src/client_core \
+                         src/client_drivers \
                          src/client_front_panel_sim \
                          src/server_transport \
                          src/server \
                          src/server_test_client \
                          src/client/main.c \
-                         src/client/stm32f4xx_hal_timebase_tim.c \
-                         src/client/stm32f4xx_hal_msp.c \
+                         src/client/system_context.h \
+                         src/client/system_context.c \
                          src/client/stm32f4xx_it.c \
                          src/client/include/board_pinout.h \
-                         src/client/drivers
+                         src/client/hal \
+                         src/client/tasks
 FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */_deps/*
