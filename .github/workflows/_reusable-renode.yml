@@ -1,0 +1,93 @@
+name: Reusable Renode Full-ELF E2E
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+      server_artifact:
+        required: true
+        type: string
+      elf_artifact:
+        required: true
+        type: string
+
+jobs:
+  e2e:
+    name: Renode Full-ELF E2E (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download server artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.server_artifact }}
+          path: ci-artifacts/server
+
+      - name: Download STM32F411CE client.elf artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.elf_artifact }}
+          path: ci-artifacts/firmware
+
+      - name: Cache Renode v1.17.1 portable runtime
+        id: cache-renode
+        uses: actions/cache@v4
+        with:
+          path: .renode-portable
+          key: renode-1.17.1-${{ runner.os }}-${{ runner.arch }}-portable-v1
+
+      - name: Install Renode v1.17.1 portable runtime (Linux)
+        if: runner.os == 'Linux' && steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL -o /tmp/renode-portable.tar.gz \
+            https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz
+          mkdir -p .renode-portable
+          tar -xzf /tmp/renode-portable.tar.gz --strip-components=1 -C .renode-portable
+          rm -f /tmp/renode-portable.tar.gz
+
+      - name: Install Renode v1.17.1 portable runtime (macOS arm64)
+        if: runner.os == 'macOS' && steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL -o /tmp/renode-portable.dmg \
+            https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.osx-arm64-portable.dmg
+          mkdir -p /tmp/renode-mnt .renode-portable
+          hdiutil attach /tmp/renode-portable.dmg -mountpoint /tmp/renode-mnt -nobrowse -quiet
+          cp -R /tmp/renode-mnt/Renode.app .renode-portable/Renode.app
+          hdiutil detach /tmp/renode-mnt -quiet || true
+          xattr -dr com.apple.quarantine .renode-portable/Renode.app || true
+          rm -f /tmp/renode-portable.dmg
+
+      - name: Install Renode v1.17.1 portable runtime (Windows)
+        if: runner.os == 'Windows' && steps.cache-renode.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\renode-portable.zip"
+          Invoke-WebRequest -Uri "https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.windows-portable.zip" -OutFile $zip
+          New-Item -ItemType Directory -Force -Path ".renode-portable" | Out-Null
+          Expand-Archive -Path $zip -DestinationPath ".renode-portable" -Force
+          Remove-Item -Force $zip
+          $items = Get-ChildItem ".renode-portable"
+          if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
+            Get-ChildItem $items[0].FullName | Move-Item -Destination ".renode-portable"
+            Remove-Item -Force $items[0].FullName
+          }
+
+      - name: Run headless 7-check Full-ELF Renode E2E suite
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            server_bin="ci-artifacts/server/server.exe"
+            py_cmd="python"
+          else
+            server_bin="ci-artifacts/server/server"
+            chmod +x "${server_bin}"
+            py_cmd="python3"
+          fi
+          ${py_cmd} sim/renode/run_e2e.py \
+            --elf ci-artifacts/firmware/client.elf \
+            --server "${server_bin}"

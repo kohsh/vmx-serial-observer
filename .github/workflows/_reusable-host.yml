@@ -21,10 +21,14 @@ on:
         required: false
         type: boolean
         default: false
+      upload_server_artifact:
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build:
-    name: ${{ inputs.os }} / ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
+    name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
     runs-on: ${{ inputs.os }}
 
     steps:
@@ -93,3 +97,35 @@ jobs:
       - name: Test (${{ inputs.preset }})
         if: inputs.run_tests
         run: ctest --preset ${{ inputs.preset }}
+
+      - name: Stage server binary for Renode E2E
+        if: inputs.upload_server_artifact != ''
+        shell: bash
+        run: |
+          cfg=$([[ "${{ inputs.preset }}" == *release* ]] && echo "Release" || echo "Debug")
+          base="build/${{ inputs.preset }}/src/server"
+          mkdir -p ci-stage
+          if [[ "${{ inputs.os }}" == windows-* ]]; then
+            if [[ -f "${base}/${cfg}/server.exe" ]]; then
+              cp "${base}/${cfg}/server.exe" ci-stage/server.exe
+            else
+              cp "${base}/server.exe" ci-stage/server.exe
+            fi
+            ls -lh ci-stage/server.exe
+          else
+            if [[ -x "${base}/${cfg}/server" ]]; then
+              cp "${base}/${cfg}/server" ci-stage/server
+            else
+              cp "${base}/server" ci-stage/server
+            fi
+            ls -lh ci-stage/server
+          fi
+
+      - name: Upload server binary for Renode E2E
+        if: inputs.upload_server_artifact != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.upload_server_artifact }}
+          path: ci-stage/
+          if-no-files-found: error
+          retention-days: 1

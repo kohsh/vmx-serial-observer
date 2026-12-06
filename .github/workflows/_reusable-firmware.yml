@@ -13,10 +13,14 @@ on:
         required: false
         type: string
         default: ""
+      upload_elf_artifact:
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build:
-    name: ${{ inputs.os }} / ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
+    name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
     runs-on: ${{ inputs.os }}
 
     steps:
@@ -56,3 +60,12 @@ jobs:
           elf="build/${{ inputs.preset }}/src/client/client.elf"
           test -s "${elf}"
           ls -lh "${elf}"
+
+      - name: Upload STM32F411CE client.elf for Renode E2E
+        if: inputs.upload_elf_artifact != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.upload_elf_artifact }}
+          path: build/${{ inputs.preset }}/src/client/client.elf
+          if-no-files-found: error
+          retention-days: 1

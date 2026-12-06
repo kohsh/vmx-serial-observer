@@ -1,4 +1,4 @@
-name: Windows (Visual Studio)
+name: Windows CI
 
 on:
   push:
@@ -12,19 +12,53 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [ host-debug, host-release ]
+        include:
+          - preset: host-debug
+            generator: ""
+            use_msvc_env: false
+            upload_server_artifact: ""
+          - preset: host-release
+            generator: ""
+            use_msvc_env: false
+            upload_server_artifact: vso-server-windows
+          - preset: host-debug
+            generator: Ninja
+            use_msvc_env: true
+            upload_server_artifact: ""
     uses: ./.github/workflows/_reusable-host.yml
     with:
       os: windows-latest
       preset: ${{ matrix.preset }}
+      generator: ${{ matrix.generator }}
       run_tests: true
+      use_msvc_env: ${{ matrix.use_msvc_env }}
+      upload_server_artifact: ${{ matrix.upload_server_artifact }}
 
   firmware:
     strategy:
       fail-fast: false
       matrix:
-        preset: [ firmware-debug, firmware-release ]
+        include:
+          - preset: firmware-debug
+            generator: ""
+            upload_elf_artifact: vso-client-elf-windows
+          - preset: firmware-release
+            generator: ""
+            upload_elf_artifact: ""
+          - preset: firmware-debug
+            generator: Ninja
+            upload_elf_artifact: ""
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: windows-latest
       preset: ${{ matrix.preset }}
+      generator: ${{ matrix.generator }}
+      upload_elf_artifact: ${{ matrix.upload_elf_artifact }}
+
+  renode-e2e:
+    needs: [ host, firmware ]
+    uses: ./.github/workflows/_reusable-renode.yml
+    with:
+      os: windows-latest
+      server_artifact: vso-server-windows
+      elf_artifact: vso-client-elf-windows

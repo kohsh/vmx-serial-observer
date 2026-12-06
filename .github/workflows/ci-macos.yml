@@ -1,4 +1,4 @@
-name: macOS (Makefiles)
+name: macOS CI
 
 on:
   push:
@@ -12,19 +12,55 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [ host-debug, host-release ]
+        include:
+          - preset: host-debug
+            generator: ""
+            upload_server_artifact: ""
+          - preset: host-release
+            generator: ""
+            upload_server_artifact: vso-server-macos
+          - preset: host-asan
+            generator: ""
+            upload_server_artifact: ""
+          - preset: host-tsan
+            generator: ""
+            upload_server_artifact: ""
+          - preset: host-debug
+            generator: Ninja
+            upload_server_artifact: ""
     uses: ./.github/workflows/_reusable-host.yml
     with:
       os: macos-latest
       preset: ${{ matrix.preset }}
+      generator: ${{ matrix.generator }}
       run_tests: true
+      upload_server_artifact: ${{ matrix.upload_server_artifact }}
 
   firmware:
     strategy:
       fail-fast: false
       matrix:
-        preset: [ firmware-debug, firmware-release ]
+        include:
+          - preset: firmware-debug
+            generator: ""
+            upload_elf_artifact: vso-client-elf-macos
+          - preset: firmware-release
+            generator: ""
+            upload_elf_artifact: ""
+          - preset: firmware-debug
+            generator: Ninja
+            upload_elf_artifact: ""
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: macos-latest
       preset: ${{ matrix.preset }}
+      generator: ${{ matrix.generator }}
+      upload_elf_artifact: ${{ matrix.upload_elf_artifact }}
+
+  renode-e2e:
+    needs: [ host, firmware ]
+    uses: ./.github/workflows/_reusable-renode.yml
+    with:
+      os: macos-latest
+      server_artifact: vso-server-macos
+      elf_artifact: vso-client-elf-macos
