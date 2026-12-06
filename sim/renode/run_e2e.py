@@ -37,15 +37,22 @@ def header_hash(fb: bytes) -> str:
     return hashlib.sha256(fb[:HEADER_STRIP_BYTES]).hexdigest()
 
 
-def find_renode() -> str:
+def find_renode(repo: Path) -> str:
+    portable = repo / ".renode-portable"
     for c in (
         shutil.which("renode"),
+        shutil.which("Renode"),
+        str(portable / "renode"),
+        str(portable / "Renode.exe"),
+        str(portable / "bin" / "Renode.exe"),
+        str(portable / "Renode.app" / "Contents" / "MacOS" / "renode"),
         "/opt/homebrew/bin/renode",
         "/Applications/Renode.app/Contents/MacOS/renode",
+        r"C:\Program Files\Renode\bin\Renode.exe",
     ):
-        if c and Path(c).exists():
+        if c and Path(c).is_file():
             return c
-    raise FileNotFoundError("Renode not found on PATH or in /Applications/Renode.app")
+    raise FileNotFoundError("Renode not found on PATH, in .renode-portable/, or in standard install paths")
 
 
 def recv_exact(sock: socket.socket, n: int) -> bytes:
@@ -213,16 +220,16 @@ def main() -> int:
     if capture_dir:
         capture_dir.mkdir(parents=True, exist_ok=True)
 
-    elf_path = str(Path(args.elf).resolve())
-    server_path = str(Path(args.server).resolve())
-    if not Path(elf_path).is_file():
+    elf_path = Path(args.elf).resolve()
+    server_path = Path(args.server).resolve()
+    if not elf_path.is_file():
         print(f"[e2e] ERROR: ELF not found: {elf_path}", file=sys.stderr)
         return 1
-    if not Path(server_path).is_file():
+    if not server_path.is_file():
         print(f"[e2e] ERROR: server binary not found: {server_path}", file=sys.stderr)
         return 1
 
-    renode_bin = find_renode()
+    renode_bin = find_renode(repo)
     srv_port = 19000
     uart_port = 19001
     panel_port = 9100
@@ -253,7 +260,7 @@ def main() -> int:
         # 1. Start real host server with --mock-mixer
         srv = subprocess.Popen(
             [
-                server_path,
+                str(server_path),
                 "--mock-mixer",
                 "--tcp", str(srv_port),
                 "--bind", "127.0.0.1",
@@ -264,6 +271,8 @@ def main() -> int:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
         procs.append(srv)
@@ -271,7 +280,7 @@ def main() -> int:
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
 
         # 2. Start Renode executing exact client.elf
-        resc = f"$elf=@{elf_path}; $uartPort={uart_port}; include @sim/renode/vso_client.resc"
+        resc = f"$elf=@{elf_path.as_posix()}; $uartPort={uart_port}; include @sim/renode/vso_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=repo,
@@ -279,6 +288,8 @@ def main() -> int:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
         procs.append(renode)
