@@ -303,4 +303,49 @@ TEST(ClientCoreTest, AppModesSettingsReadOnlyGuardAndSleep)
     EXPECT_EQ(act.effective_backlight_pct, 80u);
 }
 
+TEST(ClientCoreTest, InstantDisconnectOnServerGoodbyeAndDtrDrop)
+{
+    vso_client_state_t state;
+    vso_client_state_init(&state);
+
+    CaptureTx tx;
+    vso_client_proto_t proto;
+    vso_client_proto_init(&proto, &state, &CaptureTx::txFn, &tx);
+
+    performHandshakeAndSnapshot(proto, tx, 100u);
+    ASSERT_EQ(proto.link_state, VSO_LINK_READY);
+    ASSERT_GT(state.device_count, 0u);
+    tx.sent.clear();
+
+    /* 1. Explicit SERVER_GOODBYE disconnects immediately and clears state without waiting for timeout. */
+    vso_message_t bye{};
+    bye.header.version  = VSO_PROTOCOL_VERSION;
+    bye.header.msg_type = VSO_MSG_SERVER_GOODBYE;
+    feedMessage(proto, bye, 150u);
+
+    EXPECT_EQ(proto.link_state, VSO_LINK_DISCONNECTED);
+    EXPECT_EQ(state.device_count, 0u);
+    EXPECT_EQ(proto.diag.reconnects, 1u);
+
+    /* Immediate hello request (e.g. USB DTR rising edge) sends CLIENT_HELLO right away. */
+    EXPECT_TRUE(vso_client_proto_request_hello_now(&proto, 155u));
+    EXPECT_EQ(proto.link_state, VSO_LINK_HANDSHAKING);
+    ASSERT_EQ(tx.sent.size(), 1u);
+    EXPECT_EQ(tx.sent[0].header.msg_type, VSO_MSG_CLIENT_HELLO);
+
+    /* 2. Re-sync, then simulate hardware DTR drop via vso_client_proto_notify_link_down(). */
+    performHandshakeAndSnapshot(proto, tx, 200u);
+    ASSERT_EQ(proto.link_state, VSO_LINK_READY);
+    ASSERT_GT(state.device_count, 0u);
+
+    EXPECT_TRUE(vso_client_proto_notify_link_down(&proto, 250u));
+    EXPECT_EQ(proto.link_state, VSO_LINK_DISCONNECTED);
+    EXPECT_EQ(state.device_count, 0u);
+    EXPECT_EQ(proto.diag.reconnects, 2u);
+
+    /* Idempotent when already disconnected. */
+    EXPECT_FALSE(vso_client_proto_notify_link_down(&proto, 260u));
+    EXPECT_EQ(proto.diag.reconnects, 2u);
+}
+
 } // namespace

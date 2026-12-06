@@ -122,6 +122,7 @@ const char *msgTypeToString(uint8_t msgType)
     case VSO_MSG_SNAPSHOT_END:       return "SNAPSHOT_END";
     case VSO_MSG_ACK:                return "ACK";
     case VSO_MSG_NACK:               return "NACK";
+    case VSO_MSG_SERVER_GOODBYE:     return "SERVER_GOODBYE";
     case VSO_MSG_DEVICE_ADDED:       return "DEVICE_ADDED";
     case VSO_MSG_DEVICE_REMOVED:     return "DEVICE_REMOVED";
     case VSO_MSG_DEVICE_UPDATED:     return "DEVICE_UPDATED";
@@ -537,6 +538,20 @@ ClientModel::handleMessage(const vso_message_t &msg)
             "ref_seq=" + std::to_string(msg.body.ack.ref_seq) +
                 " msg=" + msgTypeToString(msg.body.ack.ref_msg_type) +
                 " status=" + statusToString(msg.body.ack.status));
+        notifyModelUpdated();
+        break;
+    }
+
+    case VSO_MSG_SERVER_GOODBYE:
+    {
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_devices.clear();
+            m_sessions.clear();
+            m_stats.lastRttMs = -1;
+        }
+        setState(ClientState::Disconnected);
+        recordEvent("RX", "SERVER_GOODBYE", "server shutting down");
         notifyModelUpdated();
         break;
     }

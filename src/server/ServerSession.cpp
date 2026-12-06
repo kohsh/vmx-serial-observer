@@ -46,6 +46,7 @@ const char *msgTypeToString(uint8_t msgType)
     case VSO_MSG_SNAPSHOT_END:       return "SNAPSHOT_END";
     case VSO_MSG_ACK:                return "ACK";
     case VSO_MSG_NACK:               return "NACK";
+    case VSO_MSG_SERVER_GOODBYE:     return "SERVER_GOODBYE";
     case VSO_MSG_DEVICE_ADDED:       return "DEVICE_ADDED";
     case VSO_MSG_DEVICE_REMOVED:     return "DEVICE_REMOVED";
     case VSO_MSG_DEVICE_UPDATED:     return "DEVICE_UPDATED";
@@ -164,6 +165,12 @@ ServerSession::stop()
     m_stopping.store(true, std::memory_order_release);
     m_housekeepingCv.notify_all();
 
+    if (m_bridge)
+    {
+        m_bridge->setEventCallback(nullptr);
+        m_bridge->setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
+    }
+
     if (m_housekeepingThread.joinable())
     {
         m_housekeepingThread.join();
@@ -171,13 +178,21 @@ ServerSession::stop()
 
     if (m_transport)
     {
+        if (isSessionConnected() && m_transport->isConnected())
+        {
+            vso_message_t bye{};
+            bye.header.msg_type = VSO_MSG_SERVER_GOODBYE;
+            if (sendMessage(bye))
+            {
+                log("TX SERVER_GOODBYE (orderly shutdown)");
+                m_transport->flush(std::chrono::milliseconds(150));
+            }
+        }
         m_transport->stop();
     }
 
     if (m_bridge)
     {
-        m_bridge->setEventCallback(nullptr);
-        m_bridge->setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
         m_bridge->stop();
     }
 

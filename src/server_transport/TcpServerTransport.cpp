@@ -8,6 +8,7 @@
 
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <optional>
@@ -41,6 +42,10 @@ struct TcpServerTransport::Impl
     std::atomic<bool>     stopping{false};
     std::atomic<bool>     connected{false};
 
+    mutable std::mutex      flushMutex;
+    std::condition_variable flushCv;
+    size_t                  pendingWrites = 0u;
+
     mutable std::mutex cbMutex;
     TransportCallbacks callbacks;
     std::thread        ioThread;
@@ -55,6 +60,32 @@ struct TcpServerTransport::Impl
     {
         std::lock_guard<std::mutex> lock(cbMutex);
         return callbacks;
+    }
+
+    void clearPendingWritesAndNotify()
+    {
+        {
+            std::lock_guard<std::mutex> lock(flushMutex);
+            pendingWrites = 0u;
+        }
+        flushCv.notify_all();
+    }
+
+    void decrementPendingWrite()
+    {
+        bool empty = false;
+        {
+            std::lock_guard<std::mutex> lock(flushMutex);
+            if (pendingWrites > 0u)
+            {
+                pendingWrites--;
+            }
+            empty = (pendingWrites == 0u);
+        }
+        if (empty)
+        {
+            flushCv.notify_all();
+        }
     }
 
     void closeAllOnIoThread()
@@ -73,6 +104,7 @@ struct TcpServerTransport::Impl
         writeQueue.clear();
         writeInFlight = false;
         connected.store(false, std::memory_order_release);
+        clearPendingWritesAndNotify();
         workGuard.reset();
     }
 
@@ -92,6 +124,7 @@ struct TcpServerTransport::Impl
 
         writeQueue.clear();
         writeInFlight = false;
+        clearPendingWritesAndNotify();
 
         if (!stopping.load(std::memory_order_acquire))
         {
@@ -208,6 +241,7 @@ struct TcpServerTransport::Impl
             [this, activeBuf](const asio::error_code &ec, size_t /*bytesTransferred*/)
             {
                 writeInFlight = false;
+                decrementPendingWrite();
 
                 if (stopping.load(std::memory_order_acquire))
                 {
@@ -341,6 +375,11 @@ TcpServerTransport::send(std::span<const uint8_t> data)
         return true;
     }
 
+    {
+        std::lock_guard<std::mutex> lock(m_impl->flushMutex);
+        m_impl->pendingWrites++;
+    }
+
     std::vector<uint8_t> payload(data.begin(), data.end());
     asio::post(
         m_impl->io,
@@ -349,10 +388,12 @@ TcpServerTransport::send(std::span<const uint8_t> data)
             if (m_impl->stopping.load(std::memory_order_acquire) ||
                 !m_impl->connected.load(std::memory_order_acquire))
             {
+                m_impl->decrementPendingWrite();
                 return;
             }
             if (m_impl->writeQueue.size() >= kMaxQueuedWrites)
             {
+                m_impl->decrementPendingWrite();
                 return;
             }
             m_impl->writeQueue.push_back(std::move(bytes));
@@ -360,6 +401,31 @@ TcpServerTransport::send(std::span<const uint8_t> data)
         });
 
     return true;
+}
+
+void
+TcpServerTransport::flush(std::chrono::milliseconds timeout)
+{
+    if (!m_impl->running.load(std::memory_order_acquire) ||
+        !m_impl->connected.load(std::memory_order_acquire))
+    {
+        return;
+    }
+    if (m_impl->ioThread.joinable() && (std::this_thread::get_id() == m_impl->ioThread.get_id()))
+    {
+        return;
+    }
+
+    std::unique_lock<std::mutex> lock(m_impl->flushMutex);
+    (void)m_impl->flushCv.wait_for(
+        lock,
+        timeout,
+        [this]()
+        {
+            return (m_impl->pendingWrites == 0u) ||
+                   m_impl->stopping.load(std::memory_order_acquire) ||
+                   !m_impl->connected.load(std::memory_order_acquire);
+        });
 }
 
 bool

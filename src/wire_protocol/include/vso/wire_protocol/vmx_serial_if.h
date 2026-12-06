@@ -122,6 +122,7 @@ typedef enum vso_msg_type
     VSO_MSG_SNAPSHOT_END       = 0x07u, /**< Server -> Client: closes a full device/session snapshot. */
     VSO_MSG_ACK                = 0x08u, /**< Command accepted and applied. */
     VSO_MSG_NACK               = 0x09u, /**< Command rejected; see `vso_ack_t::status`. */
+    VSO_MSG_SERVER_GOODBYE     = 0x0Au, /**< Server -> Client: orderly host shutdown notification (0-byte payload). */
 
     /* Server -> Client VMX State Notifications (0x10 - 0x2F) */
     VSO_MSG_DEVICE_ADDED       = 0x10u, /**< Audio endpoint discovered or enumerated in snapshot. */

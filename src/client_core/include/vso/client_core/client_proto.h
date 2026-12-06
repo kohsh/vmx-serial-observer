@@ -63,9 +63,9 @@ typedef struct vso_client_diag
 } vso_client_diag_t;
 
 /** @brief Tuning constants for handshake, heartbeat, and volume rate limiting. */
-#define VSO_CLIENT_HELLO_RETRY_MS        (1000u)
-#define VSO_CLIENT_PING_INTERVAL_MS      (2000u)
-#define VSO_CLIENT_LINK_TIMEOUT_MS       (6000u)
+#define VSO_CLIENT_HELLO_RETRY_MS        (500u)
+#define VSO_CLIENT_PING_INTERVAL_MS      (500u)
+#define VSO_CLIENT_LINK_TIMEOUT_MS       (1800u)
 #define VSO_CLIENT_VOL_COALESCE_MS       (40u)   /**< Max ~25 Hz volume TX rate. */
 #define VSO_CLIENT_DEFAULT_PEAK_MS       (50u)   /**< Default 20 Hz peak stream. */
 
@@ -124,6 +124,23 @@ bool vso_client_proto_feed_bytes(
  * @return true if link state changed.
  */
 bool vso_client_proto_tick(vso_client_proto_t *proto, uint32_t now_ms);
+
+/**
+ * @brief Immediately marks the session disconnected (e.g. on USB DTR drop or host goodbye).
+ *
+ * Clears the local audio mirror, resets the streaming decoder, increments reconnect count
+ * when transitioning out of an active session, and primes the next `CLIENT_HELLO`.
+ *
+ * @return true if the link state transitioned to `VSO_LINK_DISCONNECTED`.
+ */
+bool vso_client_proto_notify_link_down(vso_client_proto_t *proto, uint32_t now_ms);
+
+/**
+ * @brief Immediately transmits a `CLIENT_HELLO` if currently disconnected or handshaking
+ *        (e.g. right when USB DTR transitions HIGH after host port open).
+ * @return true if a hello frame was transmitted or link state changed.
+ */
+bool vso_client_proto_request_hello_now(vso_client_proto_t *proto, uint32_t now_ms);
 
 /**
  * @brief Queues a coalesced volume update and applies it optimistically to local state.

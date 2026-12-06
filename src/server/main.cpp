@@ -33,6 +33,13 @@
 #include <fmt/core.h>
 #include <vmx/VolumeMixer.h>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 namespace
 {
 
@@ -43,6 +50,25 @@ handleSignal(int /*sig*/)
 {
     g_stopRequested.store(true, std::memory_order_release);
 }
+
+#if defined(_WIN32)
+BOOL WINAPI
+handleWindowsConsoleCtrl(DWORD ctrlType)
+{
+    switch (ctrlType)
+    {
+    case CTRL_C_EVENT:
+    case CTRL_BREAK_EVENT:
+    case CTRL_CLOSE_EVENT:
+    case CTRL_LOGOFF_EVENT:
+    case CTRL_SHUTDOWN_EVENT:
+        g_stopRequested.store(true, std::memory_order_release);
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+#endif
 
 std::string
 currentTimestamp()
@@ -389,6 +415,12 @@ throwableMain
     g_stopRequested.store(false, std::memory_order_release);
     std::signal(SIGINT, handleSignal);
     std::signal(SIGTERM, handleSignal);
+#if defined(SIGHUP)
+    std::signal(SIGHUP, handleSignal);
+#endif
+#if defined(_WIN32)
+    (void)::SetConsoleCtrlHandler(handleWindowsConsoleCtrl, TRUE);
+#endif
 
     if (!session.start())
     {
@@ -402,10 +434,13 @@ throwableMain
 
     while (!g_stopRequested.load(std::memory_order_acquire))
     {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
     session.stop();
+#if defined(_WIN32)
+    (void)::SetConsoleCtrlHandler(handleWindowsConsoleCtrl, FALSE);
+#endif
     return EXIT_SUCCESS;
 }
 

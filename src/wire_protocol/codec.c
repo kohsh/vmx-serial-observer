@@ -283,6 +283,7 @@ vso_encode_packet(
         break;
 
     case VSO_MSG_REQUEST_SNAPSHOT:
+    case VSO_MSG_SERVER_GOODBYE:
         ok = true;
         break;
 
@@ -538,6 +539,7 @@ vso_decode_packet(
         break;
 
     case VSO_MSG_REQUEST_SNAPSHOT:
+    case VSO_MSG_SERVER_GOODBYE:
         ok = true;
         break;
 

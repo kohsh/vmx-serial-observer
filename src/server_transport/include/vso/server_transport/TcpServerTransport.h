@@ -39,6 +39,7 @@ public:
     bool start() override;
     void stop() override;
     bool send(std::span<const uint8_t> data) override;
+    void flush(std::chrono::milliseconds timeout = std::chrono::milliseconds(150)) override;
     bool isConnected() const override;
     std::string endpointDescription() const override;
 

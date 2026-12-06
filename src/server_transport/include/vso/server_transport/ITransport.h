@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -68,6 +69,17 @@ public:
      * @return true if accepted for transmission, false if not connected or queue full.
      */
     virtual bool send(std::span<const uint8_t> data) = 0;
+
+    /**
+     * @brief Waits briefly for queued outbound writes to be handed to the OS transport.
+     *
+     * Used during orderly shutdown (e.g. flushing `VSO_MSG_SERVER_GOODBYE` before closing).
+     * Never blocks longer than @p timeout. Default implementation is a no-op.
+     */
+    virtual void flush(std::chrono::milliseconds timeout = std::chrono::milliseconds(150))
+    {
+        (void)timeout;
+    }
 
     /**
      * @brief Returns true if a peer link is currently active. Thread-safe.

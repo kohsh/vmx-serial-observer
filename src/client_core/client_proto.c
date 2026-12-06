@@ -136,6 +136,11 @@ static void on_decoded_frame(const uint8_t *packet, size_t packet_len, void *use
             proto->diag.nacks++;
             break;
 
+        case VSO_MSG_SERVER_GOODBYE:
+            (void)vso_client_proto_notify_link_down(proto, ctx->now_ms);
+            proto->state_dirty = true;
+            break;
+
         case VSO_MSG_SNAPSHOT_BEGIN:
             if (proto->state != NULL && vso_client_state_apply_message(proto->state, &msg))
             {
@@ -236,16 +241,7 @@ bool vso_client_proto_tick(vso_client_proto_t *proto, uint32_t now_ms)
     /* Connected (SYNCING or READY): check link timeout. */
     if (proto->rx_seen && (now_ms - proto->last_rx_ms) >= VSO_CLIENT_LINK_TIMEOUT_MS)
     {
-        proto->link_state      = VSO_LINK_DISCONNECTED;
-        proto->diag.link_state = VSO_LINK_DISCONNECTED;
-        proto->diag.reconnects++;
-        proto->vol_pending     = false;
-        proto->rx_seen         = false;
-        vso_frame_decoder_reset(&proto->decoder);
-        if (proto->state != NULL)
-        {
-            vso_client_state_clear(proto->state);
-        }
+        (void)vso_client_proto_notify_link_down(proto, now_ms);
         (void)send_client_hello(proto, now_ms);
         return true;
     }
@@ -265,6 +261,54 @@ bool vso_client_proto_tick(vso_client_proto_t *proto, uint32_t now_ms)
     }
 
     return proto->state_dirty;
+}
+
+bool vso_client_proto_notify_link_down(vso_client_proto_t *proto, uint32_t now_ms)
+{
+    if (proto == NULL)
+    {
+        return false;
+    }
+
+    bool was_active = (proto->link_state == VSO_LINK_SYNCING || proto->link_state == VSO_LINK_READY);
+    bool changed    = (proto->link_state != VSO_LINK_DISCONNECTED);
+
+    proto->link_state      = VSO_LINK_DISCONNECTED;
+    proto->diag.link_state = VSO_LINK_DISCONNECTED;
+    if (was_active)
+    {
+        proto->diag.reconnects++;
+    }
+    proto->vol_pending      = false;
+    proto->rx_seen          = false;
+    /* Pace next automatic CLIENT_HELLO retry cleanly from now_ms. */
+    proto->last_hello_tx_ms = now_ms;
+    vso_frame_decoder_reset(&proto->decoder);
+    if (proto->state != NULL)
+    {
+        vso_client_state_clear(proto->state);
+    }
+    if (changed)
+    {
+        proto->state_dirty = true;
+    }
+    return changed;
+}
+
+bool vso_client_proto_request_hello_now(vso_client_proto_t *proto, uint32_t now_ms)
+{
+    if (proto == NULL)
+    {
+        return false;
+    }
+    if (proto->link_state != VSO_LINK_DISCONNECTED &&
+        proto->link_state != VSO_LINK_HANDSHAKING)
+    {
+        return false;
+    }
+    proto->state_dirty = false;
+    bool sent = send_client_hello(proto, now_ms);
+    return sent || proto->state_dirty;
 }
 
 void vso_client_proto_request_volume(

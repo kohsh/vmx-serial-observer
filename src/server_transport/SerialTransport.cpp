@@ -20,6 +20,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <optional>
@@ -93,6 +94,10 @@ struct SerialTransport::Impl
     std::atomic<bool> stopping{false};
     std::atomic<bool> connected{false};
 
+    mutable std::mutex      flushMutex;
+    std::condition_variable flushCv;
+    size_t                  pendingWrites = 0u;
+
     mutable std::mutex cbMutex;
     TransportCallbacks callbacks;
     std::thread        ioThread;
@@ -128,18 +133,63 @@ struct SerialTransport::Impl
         return callbacks;
     }
 
+    void clearPendingWritesAndNotify()
+    {
+        {
+            std::lock_guard<std::mutex> lock(flushMutex);
+            pendingWrites = 0u;
+        }
+        flushCv.notify_all();
+    }
+
+    void decrementPendingWrite()
+    {
+        bool empty = false;
+        {
+            std::lock_guard<std::mutex> lock(flushMutex);
+            if (pendingWrites > 0u)
+            {
+                pendingWrites--;
+            }
+            empty = (pendingWrites == 0u);
+        }
+        if (empty)
+        {
+            flushCv.notify_all();
+        }
+    }
+
+    void deassertModemLines()
+    {
+        if (!serial.is_open())
+        {
+            return;
+        }
+#if defined(_WIN32)
+        HANDLE h = serial.native_handle();
+        (void)::EscapeCommFunction(h, CLRDTR);
+        (void)::EscapeCommFunction(h, CLRRTS);
+#else
+        const int fd = serial.native_handle();
+        int modemBits = TIOCM_DTR | TIOCM_RTS;
+        (void)::ioctl(fd, TIOCMBIC, &modemBits);
+#endif
+    }
+
     void closeAllOnIoThread()
     {
         asio::error_code ec;
         reconnectTimer.cancel();
         if (serial.is_open())
         {
+            deassertModemLines();
             serial.cancel(ec);
             serial.close(ec);
         }
         writeQueue.clear();
         writeInFlight = false;
         connected.store(false, std::memory_order_release);
+        clearPendingWritesAndNotify();
         workGuard.reset();
     }
 
@@ -175,6 +225,7 @@ struct SerialTransport::Impl
 
         writeQueue.clear();
         writeInFlight = false;
+        clearPendingWritesAndNotify();
 
         if (wasConnected && !stopping.load(std::memory_order_acquire))
         {
@@ -229,12 +280,14 @@ struct SerialTransport::Impl
         (void)::EscapeCommFunction(h, SETRTS);
         (void)::PurgeComm(h, PURGE_RXCLEAR);
 #else
-        // Ensure raw binary mode on POSIX TTYs/PTYs, assert DTR/RTS for USB CDC, and flush stale RX bytes.
+        // Ensure raw binary mode on POSIX TTYs/PTYs, enable HUPCL so OS drops DTR even on
+        // SIGKILL/crash, assert DTR/RTS for USB CDC, and flush stale RX bytes.
         const int fd = serial.native_handle();
         struct termios tio{};
         if (::tcgetattr(fd, &tio) == 0)
         {
             ::cfmakeraw(&tio);
+            tio.c_cflag |= HUPCL;
             (void)::tcsetattr(fd, TCSANOW, &tio);
         }
         int modemBits = TIOCM_DTR | TIOCM_RTS;
@@ -375,6 +428,7 @@ struct SerialTransport::Impl
             [this, activeBuf](const asio::error_code &ec, size_t /*bytesTransferred*/)
             {
                 writeInFlight = false;
+                decrementPendingWrite();
 
                 if (stopping.load(std::memory_order_acquire))
                 {
@@ -478,6 +532,11 @@ SerialTransport::send(std::span<const uint8_t> data)
         return true;
     }
 
+    {
+        std::lock_guard<std::mutex> lock(m_impl->flushMutex);
+        m_impl->pendingWrites++;
+    }
+
     std::vector<uint8_t> payload(data.begin(), data.end());
     asio::post(
         m_impl->io,
@@ -486,10 +545,12 @@ SerialTransport::send(std::span<const uint8_t> data)
             if (m_impl->stopping.load(std::memory_order_acquire) ||
                 !m_impl->connected.load(std::memory_order_acquire))
             {
+                m_impl->decrementPendingWrite();
                 return;
             }
             if (m_impl->writeQueue.size() >= kMaxQueuedWrites)
             {
+                m_impl->decrementPendingWrite();
                 return;
             }
             m_impl->writeQueue.push_back(std::move(bytes));
@@ -497,6 +558,31 @@ SerialTransport::send(std::span<const uint8_t> data)
         });
 
     return true;
+}
+
+void
+SerialTransport::flush(std::chrono::milliseconds timeout)
+{
+    if (!m_impl->running.load(std::memory_order_acquire) ||
+        !m_impl->connected.load(std::memory_order_acquire))
+    {
+        return;
+    }
+    if (m_impl->ioThread.joinable() && (std::this_thread::get_id() == m_impl->ioThread.get_id()))
+    {
+        return;
+    }
+
+    std::unique_lock<std::mutex> lock(m_impl->flushMutex);
+    (void)m_impl->flushCv.wait_for(
+        lock,
+        timeout,
+        [this]()
+        {
+            return (m_impl->pendingWrites == 0u) ||
+                   m_impl->stopping.load(std::memory_order_acquire) ||
+                   !m_impl->connected.load(std::memory_order_acquire);
+        });
 }
 
 bool

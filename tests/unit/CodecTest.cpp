@@ -155,6 +155,15 @@ TEST(CodecTest, LinkControlMessagesRoundTrip)
 
     {
         vso_message_t tx{};
+        tx.header.msg_type = VSO_MSG_SERVER_GOODBYE;
+        tx.header.seq      = 9u;
+        auto rx = roundTripViaFrame(tx);
+        EXPECT_EQ(rx.header.msg_type, VSO_MSG_SERVER_GOODBYE);
+        EXPECT_EQ(rx.header.payload_len, 0u);
+    }
+
+    {
+        vso_message_t tx{};
         tx.header.msg_type = VSO_MSG_SNAPSHOT_BEGIN;
         tx.header.seq      = 5u;
         tx.body.snapshot_begin.snapshot_id   = 7u;
