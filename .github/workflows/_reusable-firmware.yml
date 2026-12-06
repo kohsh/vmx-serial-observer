@@ -63,7 +63,7 @@ jobs:
 
       - name: Upload STM32F411CE client.elf for Renode E2E
         if: inputs.upload_elf_artifact != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.upload_elf_artifact }}
           path: build/${{ inputs.preset }}/src/client/client.elf
