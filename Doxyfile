@@ -21,9 +21,10 @@ INPUT                  = README.md \
                          src/client/main.c \
                          src/client/system_context.h \
                          src/client/system_context.c \
-                         src/client/stm32f4xx_it.c \
+                         src/client/board_irqs.c \
                          src/client/include/board_pinout.h \
                          src/client/hal \
+                         src/client/os \
                          src/client/tasks
 FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
 RECURSIVE              = YES
