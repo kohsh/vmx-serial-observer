@@ -23,6 +23,7 @@ set(vso_unit_test_sources
   unit/ServerSessionTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiTest.cpp
+  unit/ClientDriversTest.cpp
 )
 
 if (VSO_BUILD_SERVER_TEST_CLIENT)
@@ -40,6 +41,7 @@ add_executable(vso_unit_tests
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
   PRIVATE vso::client_core
+  PRIVATE vso::client_drivers
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )
