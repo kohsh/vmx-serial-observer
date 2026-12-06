@@ -98,7 +98,8 @@
     },
     {
       "name": "firmware-debug",
-      "configurePreset": "firmware-debug"
+      "configurePreset": "firmware-debug",
+      "configuration": "Debug"
     },
     {
       "name": "firmware-release",
