@@ -12,6 +12,8 @@ ALLOW_UNICODE_NAMES    = YES
 INPUT                  = README.md \
                          build/docs/testing_strategy.dox \
                          src/wire_protocol \
+                         src/hal \
+                         src/os \
                          src/client_core \
                          src/client_drivers \
                          src/client_front_panel_sim \
@@ -23,12 +25,10 @@ INPUT                  = README.md \
                          src/client/system_context.c \
                          src/client/board_irqs.c \
                          src/client/include/board_pinout.h \
-                         src/client/hal \
-                         src/client/os \
                          src/client/tasks
 FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */_deps/*
+EXCLUDE_PATTERNS       = */_deps/* */config/*
 USE_MDFILE_AS_MAINPAGE = README.md
 IMAGE_PATH             = . docs
 STRIP_FROM_PATH        = .
