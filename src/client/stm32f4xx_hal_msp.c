@@ -137,3 +137,33 @@ void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim)
         HAL_GPIO_Init(VSO_ENC2_A_PORT, &gpio);
     }
 }
+
+void HAL_PCD_MspInit(PCD_HandleTypeDef *hpcd)
+{
+    if (hpcd->Instance == USB_OTG_FS)
+    {
+        __HAL_RCC_GPIOA_CLK_ENABLE();
+        __HAL_RCC_USB_OTG_FS_CLK_ENABLE();
+
+        GPIO_InitTypeDef gpio = { 0 };
+        gpio.Pin       = VSO_USB_DM_PIN | VSO_USB_DP_PIN;
+        gpio.Mode      = GPIO_MODE_AF_PP;
+        gpio.Pull      = GPIO_NOPULL;
+        gpio.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+        gpio.Alternate = VSO_USB_AF;
+        HAL_GPIO_Init(VSO_USB_PORT, &gpio);
+
+        HAL_NVIC_SetPriority(OTG_FS_IRQn, VSO_IRQ_PRIO_USB, 0u);
+        HAL_NVIC_EnableIRQ(OTG_FS_IRQn);
+    }
+}
+
+void HAL_PCD_MspDeInit(PCD_HandleTypeDef *hpcd)
+{
+    if (hpcd->Instance == USB_OTG_FS)
+    {
+        __HAL_RCC_USB_OTG_FS_CLK_DISABLE();
+        HAL_GPIO_DeInit(VSO_USB_PORT, VSO_USB_DM_PIN | VSO_USB_DP_PIN);
+        HAL_NVIC_DisableIRQ(OTG_FS_IRQn);
+    }
+}

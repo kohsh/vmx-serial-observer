@@ -4,6 +4,7 @@
  * @brief STM32F411CE exception and peripheral interrupt handlers (FreeRTOS owns SVC/PendSV/SysTick).
  */
 #include "drivers/serial_uart.h"
+#include "drivers/serial_usb.h"
 #include "drivers/st7789.h"
 
 #include <stm32f4xx_hal.h>
@@ -61,4 +62,9 @@ void DMA2_Stream3_IRQHandler(void)
 void SPI1_IRQHandler(void)
 {
     HAL_SPI_IRQHandler(&g_vsoSpi);
+}
+
+void OTG_FS_IRQHandler(void)
+{
+    HAL_PCD_IRQHandler(&g_vsoPcd);
 }

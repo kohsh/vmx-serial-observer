@@ -42,6 +42,8 @@ add_executable(client
   drivers/encoder.h
   drivers/serial_uart.c
   drivers/serial_uart.h
+  drivers/serial_usb.c
+  drivers/serial_usb.h
   drivers/st7789.c
   drivers/st7789.h
   include/board_pinout.h
@@ -58,6 +60,9 @@ target_link_libraries(client
   HAL::STM32::F4::EXTI
   HAL::STM32::F4::FLASH
   HAL::STM32::F4::GPIO
+  HAL::STM32::F4::LL_USB
+  HAL::STM32::F4::PCD
+  HAL::STM32::F4::PCDEx
   HAL::STM32::F4::PWR
   HAL::STM32::F4::RCC
   HAL::STM32::F4::SPI

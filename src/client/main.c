@@ -18,6 +18,7 @@
 #include "drivers/backlight.h"
 #include "drivers/encoder.h"
 #include "drivers/serial_uart.h"
+#include "drivers/serial_usb.h"
 #include "drivers/st7789.h"
 
 #include <vso/client_core/client_app.h>
@@ -106,10 +107,27 @@ static uint16_t take_dirty_strips(void)
     return mask;
 }
 
-static bool uart_tx_adapter(const uint8_t *frame, size_t len, void *user_data)
+static bool link_tx_adapter(const uint8_t *frame, size_t len, void *user_data)
 {
     (void)user_data;
+    if (vso_serial_usb_is_ready())
+    {
+        return vso_serial_usb_write(frame, len);
+    }
     return vso_serial_uart_write(frame, len);
+}
+
+static size_t link_rx_read(uint8_t *dst, size_t max_len)
+{
+    if (vso_serial_usb_is_ready())
+    {
+        size_t n = vso_serial_usb_read(dst, max_len);
+        if (n > 0u)
+        {
+            return n;
+        }
+    }
+    return vso_serial_uart_read(dst, max_len);
 }
 
 static void lcd_flush_adapter(
@@ -187,10 +205,13 @@ static void vProtocolTask(void *pvParameters)
     bool     ledBlink  = false;
 
     vso_serial_uart_set_rx_task(xTaskGetCurrentTaskHandle());
+    /* Initialize USB-C CDC after FreeRTOS scheduler is live so OTG_FS IRQs
+     * can safely use FreeRTOS FromISR APIs (skipped cleanly in Renode). */
+    (void)vso_serial_usb_init(xTaskGetCurrentTaskHandle());
 
     for (;;)
     {
-        /* Wake immediately on UART RX notification or every 25 ms for protocol timers. */
+        /* Wake immediately on USB/UART RX notification or every 25 ms for protocol timers. */
         (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(25u));
         uint32_t now = rtos_now_ms();
 
@@ -198,8 +219,8 @@ static void vProtocolTask(void *pvParameters)
         bool full_changed  = false;
         bool link_changed  = false;
 
-        /* Drain all queued serial bytes into the protocol decoder. */
-        size_t n = vso_serial_uart_read(rxChunk, sizeof(rxChunk));
+        /* Drain all queued serial bytes (USB-C CDC preferred when enumerated, else USART1). */
+        size_t n = link_rx_read(rxChunk, sizeof(rxChunk));
         while (n > 0u)
         {
             if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
@@ -219,7 +240,7 @@ static void vProtocolTask(void *pvParameters)
                 }
                 (void)xSemaphoreGive(s_stateMutex);
             }
-            n = vso_serial_uart_read(rxChunk, sizeof(rxChunk));
+            n = link_rx_read(rxChunk, sizeof(rxChunk));
         }
 
         /* Advance handshake retry, keepalive PING, link timeout, and volume coalescer. */
@@ -421,7 +442,7 @@ int main(void)
 
     vso_client_state_init(&s_audioState);
     vso_client_app_init(&s_app);
-    vso_client_proto_init(&s_proto, &s_audioState, uart_tx_adapter, NULL);
+    vso_client_proto_init(&s_proto, &s_audioState, link_tx_adapter, NULL);
 
     s_stateMutex = xSemaphoreCreateMutex();
     s_inputQueue = xQueueCreate(INPUT_QUEUE_LENGTH, sizeof(vso_input_event_t));

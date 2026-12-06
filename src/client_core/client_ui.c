@@ -105,7 +105,7 @@ static void draw_waiting_overlay(vso_gfx_t *g, const vso_client_diag_t *diag)
     (void)snprintf(
         status_line,
         sizeof(status_line),
-        "Link: %s  (USART1 115200)",
+        "Link: %s  (USB-C / USART1)",
         link_state_short(ls));
     vso_gfx_draw_text(g, 42, 116, status_line, 38u, VSO_COL_TEXT, 1u);
     vso_gfx_draw_text(g, 42, 134, "Sending CLIENT_HELLO every 1.0s...", 38u, VSO_COL_TEXT_DIM, 1u);

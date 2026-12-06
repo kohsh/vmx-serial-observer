@@ -64,7 +64,12 @@
 #define VSO_ENC2_SW_PORT            GPIOB
 #define VSO_ENC2_SW_PIN             GPIO_PIN_3   /* Active-low, internal pull-up */
 
-/* ==== Host Serial Link: USART1 (PA9 TX / PA10 RX, 115200 8N1) ============ */
+/* ==== Host Serial Links: USB-C OTG FS CDC (PA11/PA12) + USART1 Fallback == */
+#define VSO_USB_PORT                GPIOA
+#define VSO_USB_DM_PIN              GPIO_PIN_11
+#define VSO_USB_DP_PIN              GPIO_PIN_12
+#define VSO_USB_AF                  GPIO_AF10_OTG_FS
+
 #define VSO_UART_INSTANCE           USART1
 #define VSO_UART_BAUDRATE           ( 115200u )
 #define VSO_UART_TX_PORT            GPIOA
@@ -91,6 +96,7 @@
 #define VSO_UART_TX_DMA_IRQn        DMA2_Stream7_IRQn
 
 /* ==== NVIC Preemption Priorities (>= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY = 5) */
+#define VSO_IRQ_PRIO_USB            ( 6u )
 #define VSO_IRQ_PRIO_UART           ( 6u )
 #define VSO_IRQ_PRIO_UART_DMA       ( 6u )
 #define VSO_IRQ_PRIO_SPI_DMA        ( 7u )
