@@ -68,11 +68,6 @@ bool startsWithCaseInsensitive(const std::string &str, const std::string &prefix
     return true;
 }
 
-bool isStLinkCdcPid(uint16_t pid)
-{
-    return pid == 0x374Bu || pid == 0x374Eu || pid == 0x374Fu || pid == 0x3752u || pid == 0x3753u || pid == 0x3754u;
-}
-
 #if defined(_WIN32)
 
 std::string wideToUtf8(const std::wstring &ws)
@@ -532,15 +527,8 @@ int scoreVsoSerialPort(const SerialPortInfo &info)
         return 50;
     }
 
-    // Tier 4: ST-Link V2-1 / V3 or CMSIS-DAP debug probe CDC UART bridge fallback
-    if ((info.vid == kVsoUsbVendorId && isStLinkCdcPid(info.pid)) ||
-        containsCaseInsensitive(info.product, "STLink") ||
-        containsCaseInsensitive(info.product, "ST-Link") ||
-        containsCaseInsensitive(info.product, "CMSIS-DAP"))
-    {
-        return 25;
-    }
-
+    // Debugger serial ports (ST-Link / CMSIS-DAP) are reserved exclusively for
+    // firmware debug console logs and must never be auto-selected for production VSO traffic.
     return 0;
 }
 

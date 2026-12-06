@@ -137,6 +137,26 @@ bool vso_serial_uart_write(const uint8_t *data, size_t len)
     return (ok == pdTRUE);
 }
 
+void vso_serial_uart_write_str(const char *str)
+{
+    if (str == NULL)
+    {
+        return;
+    }
+    size_t len = strlen(str);
+    size_t off = 0u;
+    while (off < len)
+    {
+        size_t chunk = len - off;
+        if (chunk > TX_BUF_SIZE)
+        {
+            chunk = TX_BUF_SIZE;
+        }
+        (void)vso_serial_uart_write((const uint8_t *)&str[off], chunk);
+        off += chunk;
+    }
+}
+
 void vso_serial_uart_irq_handler(void)
 {
     USART_TypeDef *uart = g_vsoUart.Instance;

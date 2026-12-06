@@ -44,6 +44,14 @@ size_t vso_serial_uart_read(uint8_t *dst, size_t max_len);
  */
 bool vso_serial_uart_write(const uint8_t *data, size_t len);
 
+/**
+ * @brief Transmits a NUL-terminated debug log string over USART1 (chunked, thread-safe).
+ *
+ * Uses interrupt-driven TX when FreeRTOS is running, or polling HAL TX during early boot
+ * / fault handlers so debug diagnostics always reach the Mini Debugger console.
+ */
+void vso_serial_uart_write_str(const char *str);
+
 /** @brief USART1 ISR entry point (called by `USART1_IRQHandler` in `stm32f4xx_it.c`). */
 void vso_serial_uart_irq_handler(void);
 

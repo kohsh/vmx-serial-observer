@@ -49,8 +49,8 @@ std::vector<SerialPortInfo> enumerateSerialPorts();
  * - `100`: Exact VSO USB-C CDC match (`0483:5740` + `"VSO"` product/manufacturer/serial).
  * - `80`:  VSO product/serial match regardless of VID/PID.
  * - `50`:  Generic STM32 Virtual COM Port (`0483:5740`).
- * - `25`:  ST-Link V2-1 / V3 or CMSIS-DAP CDC UART bridge fallback.
- * - `0`:   Unrelated port (Bluetooth, debug console, etc.).
+ * - `0`:   Unrelated port or debugger UART (ST-Link, CMSIS-DAP, Bluetooth, debug console) —
+ *          debugger serial ports are reserved exclusively for firmware debug logs.
  *
  * @param info Port metadata to evaluate.
  * @return Priority score (`0` = ignore).

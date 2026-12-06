@@ -150,6 +150,7 @@ PCD_HandleTypeDef g_vsoPcd = { 0 };
 static volatile bool     s_usbPresent    = false;
 static volatile bool     s_usbConfigured = false;
 static volatile bool     s_usbDtr        = false;
+static volatile uint32_t s_usbEvents     = 0u;
 
 static ep0_state_t       s_ep0State      = EP0_IDLE;
 static uint8_t           s_ep0Buf[128];
@@ -299,6 +300,17 @@ static void release_tx_waiter_from_isr(void)
     }
 }
 
+static void post_usb_event_from_isr(uint32_t event_bits)
+{
+    s_usbEvents |= event_bits;
+    if (s_rxTask != NULL && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
+    {
+        BaseType_t woken = pdFALSE;
+        vTaskNotifyGiveFromISR(s_rxTask, &woken);
+        portYIELD_FROM_ISR(woken);
+    }
+}
+
 /* ==== HAL PCD Callbacks (executed in OTG_FS_IRQHandler context) ========== */
 
 void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd)
@@ -308,10 +320,16 @@ void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd)
         return;
     }
 
+    bool was_active = s_usbConfigured || s_usbDtr;
     s_usbConfigured = false;
     s_usbDtr        = false;
     s_ep0State      = EP0_IDLE;
+    (void)HAL_PCD_EP_Flush(hpcd, USB_EP_CDC_IN);
     release_tx_waiter_from_isr();
+    if (was_active)
+    {
+        post_usb_event_from_isr(VSO_USB_EVENT_DISCONNECTED);
+    }
 
     (void)HAL_PCD_EP_Open(hpcd, 0x00u, USB_EP0_MAX_PKT, EP_TYPE_CTRL);
     (void)HAL_PCD_EP_Open(hpcd, 0x80u, USB_EP0_MAX_PKT, EP_TYPE_CTRL);
@@ -326,7 +344,27 @@ void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd)
 
     s_usbConfigured = false;
     s_usbDtr        = false;
+    (void)HAL_PCD_EP_Flush(hpcd, USB_EP_CDC_IN);
     release_tx_waiter_from_isr();
+    post_usb_event_from_isr(VSO_USB_EVENT_DISCONNECTED);
+}
+
+void HAL_PCD_SuspendCallback(PCD_HandleTypeDef *hpcd)
+{
+    if (hpcd->Instance != USB_OTG_FS)
+    {
+        return;
+    }
+
+    bool was_active = s_usbConfigured || s_usbDtr;
+    s_usbConfigured = false;
+    s_usbDtr        = false;
+    (void)HAL_PCD_EP_Flush(hpcd, USB_EP_CDC_IN);
+    release_tx_waiter_from_isr();
+    if (was_active)
+    {
+        post_usb_event_from_isr(VSO_USB_EVENT_DISCONNECTED);
+    }
 }
 
 void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef *hpcd)
@@ -413,16 +451,19 @@ void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef *hpcd)
                     s_txBusy        = false;
                     s_txNeedsZlp    = false;
                     ep0_send_status_in(hpcd);
+                    post_usb_event_from_isr(VSO_USB_EVENT_CONFIGURED);
                 }
                 else if ((wValue & 0xFFu) == 0u)
                 {
                     s_usbConfigured = false;
                     s_usbDtr        = false;
+                    (void)HAL_PCD_EP_Flush(hpcd, USB_EP_CDC_IN);
                     release_tx_waiter_from_isr();
                     (void)HAL_PCD_EP_Close(hpcd, USB_EP_CDC_IN);
                     (void)HAL_PCD_EP_Close(hpcd, USB_EP_CDC_OUT);
                     (void)HAL_PCD_EP_Close(hpcd, USB_EP_CDC_CMD);
                     ep0_send_status_in(hpcd);
+                    post_usb_event_from_isr(VSO_USB_EVENT_DISCONNECTED);
                 }
                 else
                 {
@@ -495,9 +536,25 @@ void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef *hpcd)
                 return;
 
             case CDC_REQ_SET_CONTROL_LINE_STATE:
-                s_usbDtr = ((wValue & 0x01u) != 0u);
+            {
+                bool prev_dtr = s_usbDtr;
+                bool new_dtr  = ((wValue & 0x01u) != 0u);
+                s_usbDtr      = new_dtr;
                 ep0_send_status_in(hpcd);
+                if (new_dtr && !prev_dtr)
+                {
+                    post_usb_event_from_isr(VSO_USB_EVENT_DTR_ASSERTED);
+                }
+                else if (!new_dtr && prev_dtr)
+                {
+                    /* Host closed the Virtual COM Port (graceful close or SIGKILL/crash):
+                     * flush any queued Bulk IN packet and wake ProtocolTask immediately. */
+                    (void)HAL_PCD_EP_Flush(hpcd, USB_EP_CDC_IN);
+                    release_tx_waiter_from_isr();
+                    post_usb_event_from_isr(VSO_USB_EVENT_DTR_DROPPED);
+                }
                 return;
+            }
 
             case CDC_REQ_SEND_BREAK:
                 ep0_send_status_in(hpcd);
@@ -618,6 +675,7 @@ bool vso_serial_usb_init(TaskHandle_t rx_notify_task)
     s_rxTail        = 0u;
     s_usbConfigured = false;
     s_usbDtr        = false;
+    s_usbEvents     = 0u;
     s_txBusy        = false;
     s_txNeedsZlp    = false;
     s_rxTask        = rx_notify_task;
@@ -680,6 +738,11 @@ void vso_serial_usb_set_rx_task(TaskHandle_t rx_notify_task)
     taskEXIT_CRITICAL();
 }
 
+bool vso_serial_usb_is_present(void)
+{
+    return s_usbPresent;
+}
+
 bool vso_serial_usb_is_ready(void)
 {
     return s_usbPresent && s_usbConfigured;
@@ -688,6 +751,15 @@ bool vso_serial_usb_is_ready(void)
 bool vso_serial_usb_is_dtr_active(void)
 {
     return s_usbPresent && s_usbConfigured && s_usbDtr;
+}
+
+uint32_t vso_serial_usb_take_events(void)
+{
+    taskENTER_CRITICAL();
+    uint32_t ev = s_usbEvents;
+    s_usbEvents = 0u;
+    taskEXIT_CRITICAL();
+    return ev;
 }
 
 size_t vso_serial_usb_read(uint8_t *dst, size_t max_len)

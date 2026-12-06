@@ -356,7 +356,15 @@ TEST(TransportTest, SerialDiscoveryScoringAndSelection)
     stlink.vid     = 0x0483u;
     stlink.pid     = 0x3752u;
     stlink.product = "STM32 STLink";
-    EXPECT_EQ(scoreVsoSerialPort(stlink), 25);
+    // Debugger serial ports (ST-Link / CMSIS-DAP) are debug-only and must never be auto-selected.
+    EXPECT_EQ(scoreVsoSerialPort(stlink), 0);
+
+    SerialPortInfo cmsisDap{};
+    cmsisDap.port    = "COM8";
+    cmsisDap.vid     = 0x0D28u;
+    cmsisDap.pid     = 0x0204u;
+    cmsisDap.product = "CMSIS-DAP";
+    EXPECT_EQ(scoreVsoSerialPort(cmsisDap), 0);
 
     SerialPortInfo genericVcp{};
     genericVcp.port    = "COM6";
@@ -381,15 +389,13 @@ TEST(TransportTest, SerialDiscoveryScoringAndSelection)
     vsoExact.serialNumber = "VSO-112233445566";
     EXPECT_EQ(scoreVsoSerialPort(vsoExact), 100);
 
-    // Exact VSO USB-C firmware beats ST-Link, generic VCP, and unrelated ports.
-    const auto best1 = findBestVsoSerialPort({bt, stlink, genericVcp, vsoBySerial, vsoExact});
+    // Exact VSO USB-C firmware beats generic VCP, debugger ports, and unrelated ports.
+    const auto best1 = findBestVsoSerialPort({bt, stlink, cmsisDap, genericVcp, vsoBySerial, vsoExact});
     ASSERT_TRUE(best1.has_value());
     EXPECT_EQ(best1->port, "COM5");
 
-    // Falls back cleanly to ST-Link CDC UART when direct USB-C isn't plugged in.
-    const auto best2 = findBestVsoSerialPort({bt, stlink});
-    ASSERT_TRUE(best2.has_value());
-    EXPECT_EQ(best2->port, "COM4");
+    // Never falls back to ST-Link or CMSIS-DAP debugger UART when native USB-C isn't plugged in.
+    EXPECT_FALSE(findBestVsoSerialPort({bt, stlink, cmsisDap}).has_value());
 
     // Returns empty when only unrelated ports exist.
     EXPECT_FALSE(findBestVsoSerialPort({bt}).has_value());

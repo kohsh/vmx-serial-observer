@@ -5,8 +5,11 @@
  *
  * Coordinates three statically prioritized FreeRTOS tasks sharing a mutex-protected
  * @ref vso_client_core model:
- * - `ProtocolTask` (priority +3): drains USART1 RX ring buffer, advances @ref vso_client_proto,
- *   consumes rotary/button input events, and updates link status LED (PC13).
+ * - `ProtocolTask` (priority +3): drives the production USB-C CDC link (`PA11`/`PA12`) on
+ *   real STM32F411CE hardware (with `USART1` dedicated exclusively to debug logs via the
+ *   WeAct Mini Debugger), or falls back to `USART1` only on emulators lacking USB OTG FS
+ *   silicon (such as Renode). Advances @ref vso_client_proto, reacts immediately to USB DTR
+ *   drops and `VSO_MSG_SERVER_GOODBYE`, and updates link status LED (`PC13`).
  * - `InputTask` (priority +2): polls TIM3/TIM4 hardware quadrature encoders and debounced
  *   PB3/PB8 pushbuttons at 100 Hz via @ref vso_client_drivers.
  * - `DisplayTask` (priority +1): snapshots state under mutex, advances peak-hold ballistics,
@@ -32,12 +35,14 @@
 #include <semphr.h>
 #include <task.h>
 
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 /* ==== Task Sizing & Timing Constants ===================================== */
-#define PROTO_TASK_STACK_WORDS      (512u)
+#define PROTO_TASK_STACK_WORDS      (640u)
 #define INPUT_TASK_STACK_WORDS      (256u)
 #define DISPLAY_TASK_STACK_WORDS    (640u)
 
@@ -70,10 +75,92 @@ static TaskHandle_t      s_displayTask  = NULL;
 
 static volatile uint16_t s_dirtyStrips  = VSO_UI_ALL_STRIPS_MASK;
 
+/* ==== Debug Console Logging (Dedicated USART1 on Real Hardware) ========== */
+
+static void debug_uart_puts_polling(const char *msg)
+{
+    if (!vso_serial_usb_is_present() || msg == NULL)
+    {
+        return;
+    }
+    size_t len = strlen(msg);
+    if (len > 0u && g_vsoUart.Instance != NULL)
+    {
+        (void)HAL_UART_Transmit(&g_vsoUart, (const uint8_t *)msg, (uint16_t)len, 100u);
+    }
+}
+
+static void vso_debug_log(const char *fmt, ...)
+{
+    if (!vso_serial_usb_is_present())
+    {
+        /* In Renode emulation (no OTG_FS silicon), USART1 carries binary VSO frames. */
+        return;
+    }
+
+    char    line[160];
+    uint32_t ms = (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
+                      ? (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS)
+                      : HAL_GetTick();
+    int prefix_len = snprintf(line, sizeof(line), "[%lu ms][VSO] ", (unsigned long)ms);
+    if (prefix_len < 0)
+    {
+        return;
+    }
+    size_t pos = ((size_t)prefix_len < sizeof(line)) ? (size_t)prefix_len : (sizeof(line) - 1u);
+
+    va_list ap;
+    va_start(ap, fmt);
+    int body_len = vsnprintf(&line[pos], sizeof(line) - pos, fmt, ap);
+    va_end(ap);
+    if (body_len > 0)
+    {
+        pos += ((size_t)body_len < (sizeof(line) - pos)) ? (size_t)body_len : (sizeof(line) - pos - 1u);
+    }
+
+    if ((pos + 2u) < sizeof(line))
+    {
+        line[pos++] = '\r';
+        line[pos++] = '\n';
+        line[pos]   = '\0';
+    }
+    else
+    {
+        line[sizeof(line) - 3u] = '\r';
+        line[sizeof(line) - 2u] = '\n';
+        line[sizeof(line) - 1u] = '\0';
+    }
+
+    vso_serial_uart_write_str(line);
+}
+
+static const char *link_state_name(vso_client_link_state_t st)
+{
+    switch (st)
+    {
+        case VSO_LINK_DISCONNECTED: return "DISCONNECTED";
+        case VSO_LINK_HANDSHAKING:  return "HANDSHAKING";
+        case VSO_LINK_SYNCING:      return "SYNCING";
+        case VSO_LINK_READY:        return "READY";
+        default:                    return "UNKNOWN";
+    }
+}
+
+int __io_putchar(int ch)
+{
+    if (vso_serial_usb_is_present())
+    {
+        uint8_t b = (uint8_t)ch;
+        (void)vso_serial_uart_write(&b, 1u);
+    }
+    return ch;
+}
+
 /* ==== Private Helpers ==================================================== */
 
 static void Error_Handler(void)
 {
+    debug_uart_puts_polling("\r\n[VSO][FATAL] Error_Handler halted\r\n");
     __disable_irq();
     while (1) {}
 }
@@ -110,22 +197,21 @@ static uint16_t take_dirty_strips(void)
 static bool link_tx_adapter(const uint8_t *frame, size_t len, void *user_data)
 {
     (void)user_data;
-    if (vso_serial_usb_is_ready())
+    if (vso_serial_usb_is_present())
     {
+        /* Real STM32F411CE hardware: production VSO protocol runs exclusively over USB-C CDC. */
         return vso_serial_usb_write(frame, len);
     }
+    /* Emulators without USB OTG FS silicon (e.g. Renode): use emulated USART1. */
     return vso_serial_uart_write(frame, len);
 }
 
 static size_t link_rx_read(uint8_t *dst, size_t max_len)
 {
-    if (vso_serial_usb_is_ready())
+    if (vso_serial_usb_is_present())
     {
-        size_t n = vso_serial_usb_read(dst, max_len);
-        if (n > 0u)
-        {
-            return n;
-        }
+        /* Real STM32F411CE hardware: USART1 is debug-only; never consume protocol bytes from it. */
+        return vso_serial_usb_read(dst, max_len);
     }
     return vso_serial_uart_read(dst, max_len);
 }
@@ -200,18 +286,30 @@ static void initStatusLed(void)
 static void vProtocolTask(void *pvParameters)
 {
     (void)pvParameters;
-    uint8_t  rxChunk[128];
-    uint32_t lastLedMs = 0u;
-    bool     ledBlink  = false;
+    uint8_t                 rxChunk[128];
+    uint32_t                lastLedMs      = 0u;
+    bool                    ledBlink       = false;
+    vso_client_link_state_t prevLinkState  = VSO_LINK_DISCONNECTED;
 
-    vso_serial_uart_set_rx_task(xTaskGetCurrentTaskHandle());
     /* Initialize USB-C CDC after FreeRTOS scheduler is live so OTG_FS IRQs
-     * can safely use FreeRTOS FromISR APIs (skipped cleanly in Renode). */
-    (void)vso_serial_usb_init(xTaskGetCurrentTaskHandle());
+     * can safely use FreeRTOS FromISR APIs (returns false cleanly in Renode). */
+    bool usb_ok = vso_serial_usb_init(xTaskGetCurrentTaskHandle());
+    if (vso_serial_usb_is_present())
+    {
+        /* Dedicated separation on real hardware: USB-C CDC = production protocol,
+         * USART1 (Mini Debugger) = debug console exclusively. */
+        vso_serial_uart_set_rx_task(NULL);
+        vso_debug_log("STM32F411CE boot (96 MHz, FreeRTOS) | prod=USB-C CDC (%s) | debug=USART1 115200",
+                      usb_ok ? "started" : "init-failed");
+    }
+    else
+    {
+        vso_serial_uart_set_rx_task(xTaskGetCurrentTaskHandle());
+    }
 
     for (;;)
     {
-        /* Wake immediately on USB/UART RX notification or every 25 ms for protocol timers. */
+        /* Wake immediately on USB/UART RX or USB lifecycle ISR notification, or every 25 ms for timers. */
         (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(25u));
         uint32_t now = rtos_now_ms();
 
@@ -219,7 +317,42 @@ static void vProtocolTask(void *pvParameters)
         bool full_changed  = false;
         bool link_changed  = false;
 
-        /* Drain all queued serial bytes (USB-C CDC preferred when enumerated, else USART1). */
+        /* Handle hardware USB CDC lifecycle events immediately (sub-10 ms disconnect/reconnect). */
+        if (vso_serial_usb_is_present())
+        {
+            uint32_t usb_ev = vso_serial_usb_take_events();
+            if ((usb_ev & VSO_USB_EVENT_CONFIGURED) != 0u)
+            {
+                vso_debug_log("USB-C CDC configured by host");
+            }
+            if ((usb_ev & (VSO_USB_EVENT_DTR_DROPPED | VSO_USB_EVENT_DISCONNECTED)) != 0u)
+            {
+                vso_debug_log("USB-C host closed/disconnected (%s) -> immediate link down",
+                              ((usb_ev & VSO_USB_EVENT_DISCONNECTED) != 0u) ? "bus disconnect/suspend" : "DTR dropped");
+                if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
+                {
+                    if (vso_client_proto_notify_link_down(&s_proto, now))
+                    {
+                        link_changed = true;
+                    }
+                    (void)xSemaphoreGive(s_stateMutex);
+                }
+            }
+            if ((usb_ev & VSO_USB_EVENT_DTR_ASSERTED) != 0u)
+            {
+                vso_debug_log("USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO");
+                if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
+                {
+                    if (vso_client_proto_request_hello_now(&s_proto, now))
+                    {
+                        link_changed = true;
+                    }
+                    (void)xSemaphoreGive(s_stateMutex);
+                }
+            }
+        }
+
+        /* Drain all queued protocol bytes (USB-C CDC on real hardware; USART1 only in Renode). */
         size_t n = link_rx_read(rxChunk, sizeof(rxChunk));
         while (n > 0u)
         {
@@ -246,6 +379,10 @@ static void vProtocolTask(void *pvParameters)
         /* Advance handshake retry, keepalive PING, link timeout, and volume coalescer. */
         vso_client_link_state_t link_state = VSO_LINK_DISCONNECTED;
         vso_app_mode_t          cur_mode   = VSO_APP_MODE_MIXER_LIST;
+        uint32_t                epoch      = 0u;
+        uint32_t                reconnects = 0u;
+        size_t                  dev_count  = 0u;
+        size_t                  sess_count = 0u;
         if (xSemaphoreTake(s_stateMutex, portMAX_DELAY) == pdTRUE)
         {
             uint32_t rev_before = s_audioState.revision;
@@ -259,7 +396,31 @@ static void vProtocolTask(void *pvParameters)
             }
             link_state = s_proto.link_state;
             cur_mode   = s_app.mode;
+            epoch      = s_proto.diag.session_epoch;
+            reconnects = s_proto.diag.reconnects;
+            dev_count  = s_audioState.device_count;
+            sess_count = s_audioState.session_count;
             (void)xSemaphoreGive(s_stateMutex);
+        }
+
+        if (link_state != prevLinkState)
+        {
+            vso_debug_log("Link: %s -> %s (epoch=%lu devs=%u sess=%u reconnects=%lu)",
+                          link_state_name(prevLinkState),
+                          link_state_name(link_state),
+                          (unsigned long)epoch,
+                          (unsigned)dev_count,
+                          (unsigned)sess_count,
+                          (unsigned long)reconnects);
+            prevLinkState = link_state;
+            link_changed  = true;
+            if (link_state != VSO_LINK_READY)
+            {
+                /* Immediately extinguish solid-ON LED when leaving READY so disconnect is visible at once. */
+                ledBlink  = false;
+                lastLedMs = now;
+                HAL_GPIO_WritePin(VSO_LED_PORT, VSO_LED_PIN, GPIO_PIN_SET);
+            }
         }
 
         if (link_changed || full_changed)
@@ -423,12 +584,15 @@ void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
 {
     (void)xTask;
-    (void)pcTaskName;
+    debug_uart_puts_polling("\r\n[VSO][FATAL] Stack overflow in task: ");
+    debug_uart_puts_polling(pcTaskName != NULL ? pcTaskName : "?");
+    debug_uart_puts_polling("\r\n");
     Error_Handler();
 }
 
 void vApplicationMallocFailedHook(void)
 {
+    debug_uart_puts_polling("\r\n[VSO][FATAL] FreeRTOS heap allocation failed\r\n");
     Error_Handler();
 }
 
