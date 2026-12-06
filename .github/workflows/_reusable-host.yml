@@ -56,6 +56,8 @@ jobs:
               }
             }
           }
+          Add-Content -Path $env:GITHUB_ENV -Value "CC=cl"
+          Add-Content -Path $env:GITHUB_ENV -Value "CXX=cl"
 
       - name: Ensure Ninja is installed
         if: inputs.generator == 'Ninja'
