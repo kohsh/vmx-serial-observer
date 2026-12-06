@@ -97,7 +97,17 @@ function(vso_resolve_arm_toolchain)
   # 4. Fallback: fetch the official Arm GNU Toolchain archive via FetchContent.
   if(NOT _resolved_root)
     set(_vso_arm_ver "13.2.rel1")
-    string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" _host_arch)
+    # CMAKE_HOST_SYSTEM_PROCESSOR is not populated until project() on Unix; fall back to `uname -m`.
+    set(_host_arch "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+    if(NOT _host_arch AND NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
+      execute_process(
+        COMMAND uname -m
+        OUTPUT_VARIABLE _host_arch
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+      )
+    endif()
+    string(TOLOWER "${_host_arch}" _host_arch)
 
     if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
       if(_host_arch MATCHES "^(aarch64|arm64)$")
@@ -118,7 +128,7 @@ function(vso_resolve_arm_toolchain)
     if(NOT _arm_archive)
       message(FATAL_ERROR
         "arm-none-eabi-gcc not found locally and no prebuilt Arm GNU Toolchain archive is configured "
-        "for host ${CMAKE_HOST_SYSTEM_NAME}/${CMAKE_HOST_SYSTEM_PROCESSOR}. "
+        "for host ${CMAKE_HOST_SYSTEM_NAME}/${_host_arch}. "
         "Install arm-none-eabi-gcc and set STM32_TOOLCHAIN_PATH."
       )
     endif()
