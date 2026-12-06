@@ -413,7 +413,7 @@ TEST(ServerSessionTest, PeakBatchCoalescing)
 
     // Orderly stop() must deliver SERVER_GOODBYE to the connected client before closing transport.
     session.stop();
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SERVER_GOODBYE); }));
+    ASSERT_TRUE(client.waitUntil([](const auto &byeMsgs) { return hasMsgType(byeMsgs, VSO_MSG_SERVER_GOODBYE); }));
     client.stop();
 }
 
