@@ -41,6 +41,8 @@ from typing import Callable, Optional
 REPO_ROOT = Path(__file__).resolve().parent
 RENODE_VERSION = "1.17.1"
 RENODE_PORTABLE_DIR = REPO_ROOT / ".renode-portable"
+SDL2_VERSION = "2.32.10"
+SDL2_PORTABLE_DIR = REPO_ROOT / ".sdl2-portable"
 
 IS_MACOS = sys.platform == "darwin"
 IS_LINUX = sys.platform.startswith("linux")
@@ -715,6 +717,26 @@ def find_renode() -> Optional[str]:
     return None
 
 
+def find_sdl2_cmake_dir() -> Optional[Path]:
+    """Locate an SDL2 CMake config directory on Windows (portable, SDL2_DIR, or vcpkg)."""
+    if not IS_WINDOWS:
+        return None
+    candidates: list[Path] = [
+        SDL2_PORTABLE_DIR / "cmake",
+        SDL2_PORTABLE_DIR,
+    ]
+    sdl_env = os.environ.get("SDL2_DIR")
+    if sdl_env:
+        p = Path(sdl_env)
+        candidates += [p, p / "cmake"]
+    for root in filter(None, [os.environ.get("VCPKG_ROOT"), r"C:\vcpkg"]):
+        candidates.append(Path(root) / "installed/x64-windows/share/sdl2")
+    for cand in candidates:
+        if (cand / "sdl2-config.cmake").is_file() or (cand / "SDL2Config.cmake").is_file():
+            return cand
+    return None
+
+
 def find_sdl2() -> tuple[bool, str]:
     if IS_MACOS:
         prefix = find_brew_prefix()
@@ -731,9 +753,98 @@ def find_sdl2() -> tuple[bool, str]:
     for inc in ("/usr/include/SDL2/SDL.h", "/usr/local/include/SDL2/SDL.h"):
         if Path(inc).exists():
             return True, str(Path(inc).parent)
-    if IS_WINDOWS and os.environ.get("SDL2_DIR"):
-        return True, os.environ["SDL2_DIR"]
+    if IS_WINDOWS:
+        cmake_dir = find_sdl2_cmake_dir()
+        if cmake_dir:
+            return True, str(cmake_dir.parent if cmake_dir.name.lower() == "cmake" else cmake_dir)
+        if (SDL2_PORTABLE_DIR / "include/SDL.h").is_file():
+            return True, str(SDL2_PORTABLE_DIR)
+        sdl_env = os.environ.get("SDL2_DIR")
+        if sdl_env and Path(sdl_env).exists():
+            return True, sdl_env
     return False, ""
+
+
+def find_doxygen(search_path: Optional[str] = None) -> Optional[str]:
+    p = shutil.which("doxygen", path=search_path)
+    if p:
+        return p
+    if IS_MACOS:
+        for cand in ("/opt/homebrew/bin/doxygen", "/usr/local/bin/doxygen"):
+            if Path(cand).is_file():
+                return cand
+    elif IS_WINDOWS:
+        local = os.environ.get("LOCALAPPDATA", "")
+        prog_data = os.environ.get("ProgramData", "")
+        candidates = [
+            r"C:\Program Files\doxygen\bin\doxygen.exe",
+            r"C:\Program Files (x86)\doxygen\bin\doxygen.exe",
+        ]
+        if local:
+            candidates.append(str(Path(local) / "Programs/doxygen/bin/doxygen.exe"))
+        if prog_data:
+            candidates.append(str(Path(prog_data) / "chocolatey/bin/doxygen.exe"))
+        for cand in candidates:
+            if Path(cand).is_file():
+                return cand
+    return None
+
+
+def find_graphviz_dot(search_path: Optional[str] = None) -> Optional[str]:
+    p = shutil.which("dot", path=search_path)
+    if p:
+        return p
+    if IS_MACOS:
+        for cand in ("/opt/homebrew/bin/dot", "/usr/local/bin/dot"):
+            if Path(cand).is_file():
+                return cand
+    elif IS_WINDOWS:
+        local = os.environ.get("LOCALAPPDATA", "")
+        prog_data = os.environ.get("ProgramData", "")
+        candidates = [
+            r"C:\Program Files\Graphviz\bin\dot.exe",
+            r"C:\Program Files (x86)\Graphviz\bin\dot.exe",
+        ]
+        if local:
+            candidates.append(str(Path(local) / "Programs/Graphviz/bin/dot.exe"))
+        if prog_data:
+            candidates.append(str(Path(prog_data) / "chocolatey/bin/dot.exe"))
+        for cand in candidates:
+            if Path(cand).is_file():
+                return cand
+        for pattern in (
+            r"C:\Program Files\Graphviz*\bin\dot.exe",
+            r"C:\Program Files (x86)\Graphviz*\bin\dot.exe",
+        ):
+            matches = sorted(glob.glob(pattern), reverse=True)
+            if matches:
+                return matches[0]
+    return None
+
+
+def get_windows_registry_path() -> list[str]:
+    """Read Machine + User PATH entries from the Windows Registry (picks up freshly installed tools)."""
+    if not IS_WINDOWS:
+        return []
+    import winreg
+    dirs: list[str] = []
+    seen: set[str] = set()
+    reg_locations = (
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        (winreg.HKEY_CURRENT_USER, r"Environment"),
+    )
+    for hive, subkey in reg_locations:
+        try:
+            with winreg.OpenKey(hive, subkey) as key:
+                val, _ = winreg.QueryValueEx(key, "Path")
+                for raw in str(val).split(os.pathsep):
+                    expanded = os.path.expandvars(raw.strip())
+                    if expanded and expanded.lower() not in seen and Path(expanded).is_dir():
+                        seen.add(expanded.lower())
+                        dirs.append(expanded)
+        except OSError:
+            pass
+    return dirs
 
 
 def find_flash_tools() -> dict[str, str]:
@@ -907,12 +1018,8 @@ def check_all_prereqs() -> list[PrereqStatus]:
         note="" if sdl_ok else "Optional (headless E2E & unit tests run without SDL2)",
     ))
 
-    dox_p = shutil.which("doxygen")
-    if not dox_p and IS_MACOS and Path("/opt/homebrew/bin/doxygen").exists():
-        dox_p = "/opt/homebrew/bin/doxygen"
-    dot_p = shutil.which("dot")
-    if not dot_p and IS_MACOS and Path("/opt/homebrew/bin/dot").exists():
-        dot_p = "/opt/homebrew/bin/dot"
+    dox_p = find_doxygen(search_path)
+    dot_p = find_graphviz_dot(search_path)
     results.append(PrereqStatus(
         "docs", "Doxygen + Graphviz (HTML docs)", "optional", bool(dox_p and dot_p),
         path=dox_p or "",
@@ -958,12 +1065,37 @@ def build_child_env() -> dict[str, str]:
         prefix = find_brew_prefix()
         if prefix:
             extra_paths.append(str(Path(prefix) / "bin"))
+    if IS_WINDOWS:
+        sdl_lib = SDL2_PORTABLE_DIR / ("lib/x86" if ARCH in ("x86", "i386") else "lib/x64")
+        if sdl_lib.is_dir():
+            extra_paths.append(str(sdl_lib))
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            wg_links = Path(local) / "Microsoft/WinGet/Links"
+            if wg_links.is_dir():
+                extra_paths.append(str(wg_links))
+        for reg_dir in get_windows_registry_path():
+            extra_paths.append(reg_dir)
     arm_gcc, _ = find_arm_toolchain()
     if arm_gcc:
         extra_paths.append(str(Path(arm_gcc).parent))
+    dox_p = find_doxygen()
+    if dox_p:
+        extra_paths.append(str(Path(dox_p).parent))
+    dot_p = find_graphviz_dot()
+    if dot_p:
+        extra_paths.append(str(Path(dot_p).parent))
     if extra_paths:
         sep = os.pathsep
-        env["PATH"] = sep.join(extra_paths) + sep + env.get("PATH", "")
+        existing = env.get("PATH", "")
+        existing_lower = {p.lower() for p in existing.split(sep) if p}
+        deduped: list[str] = []
+        for p in extra_paths:
+            if p and p.lower() not in existing_lower:
+                existing_lower.add(p.lower())
+                deduped.append(p)
+        if deduped:
+            env["PATH"] = sep.join(deduped) + (sep + existing if existing else "")
     return env
 
 
@@ -1070,6 +1202,38 @@ def install_renode_portable() -> bool:
     return False
 
 
+def install_sdl2_portable_windows() -> bool:
+    """Download and extract official SDL2 VC development package into .sdl2-portable/ on Windows."""
+    if not IS_WINDOWS:
+        return False
+    asset = f"SDL2-devel-{SDL2_VERSION}-VC.zip"
+    url = f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL2_VERSION}/{asset}"
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / asset
+        try:
+            download_file(url, archive, asset)
+        except Exception as exc:
+            print(c_red(f"  Failed to download {asset}: {exc}"))
+            return False
+        if SDL2_PORTABLE_DIR.exists():
+            shutil.rmtree(SDL2_PORTABLE_DIR)
+        SDL2_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
+        print(f"  Extracting into {SDL2_PORTABLE_DIR}...")
+        with zipfile.ZipFile(archive, "r") as zf:
+            zf.extractall(SDL2_PORTABLE_DIR)
+        children = list(SDL2_PORTABLE_DIR.iterdir())
+        if len(children) == 1 and children[0].is_dir():
+            nested = children[0]
+            for item in nested.iterdir():
+                shutil.move(str(item), str(SDL2_PORTABLE_DIR / item.name))
+            nested.rmdir()
+    if find_sdl2_cmake_dir():
+        print(c_green(f"  Installed portable SDL2 {SDL2_VERSION} to {SDL2_PORTABLE_DIR}"))
+        return True
+    print(c_red(f"  Extracted {asset}, but sdl2-config.cmake was not found under {SDL2_PORTABLE_DIR}"))
+    return False
+
+
 def install_prereq_keys(keys: set[str]) -> None:
     if not keys:
         return
@@ -1152,24 +1316,31 @@ def install_prereq_keys(keys: set[str]) -> None:
                 "arm_gcc": "Arm.GnuArmEmbeddedToolchain",
                 "fw_gen": "Ninja-build.Ninja",
                 "cxx": "Microsoft.VisualStudio.2022.BuildTools",
-                "docs": "DimitriVanHeesch.Doxygen",
             }
             for k, pkg_id in wg_map.items():
                 if k in keys:
                     run_cmd_live([winget, "install", "--id", pkg_id, "-e", "--accept-source-agreements", "--accept-package-agreements"])
             if "docs" in keys:
-                run_cmd_live([winget, "install", "--id", "Graphviz.Graphviz", "-e", "--accept-source-agreements", "--accept-package-agreements"])
+                if not find_doxygen():
+                    run_cmd_live([winget, "install", "--id", "DimitriVanHeesch.Doxygen", "-e", "--accept-source-agreements", "--accept-package-agreements"])
+                if not find_graphviz_dot():
+                    run_cmd_live([winget, "install", "--id", "Graphviz.Graphviz", "-e", "--accept-source-agreements", "--accept-package-agreements"])
             if "flash" in keys:
                 print(c_yellow("  Tip (Windows SWD Flasher): install OpenOCD via `choco install openocd` or `pip install pyocd` or `cargo install probe-rs-tools`."))
         elif choco:
-            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "fw_gen": "ninja", "docs": "doxygen.install", "flash": "openocd"}
+            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "fw_gen": "ninja", "flash": "openocd"}
             for k, pkg in choco_map.items():
                 if k in keys:
                     run_cmd_live([choco, "install", "-y", pkg])
+            if "docs" in keys:
+                if not find_doxygen():
+                    run_cmd_live([choco, "install", "-y", "doxygen.install"])
+                if not find_graphviz_dot():
+                    run_cmd_live([choco, "install", "-y", "graphviz"])
         else:
             print(c_yellow("  Neither winget nor choco found; install CMake / Arm GNU Toolchain manually."))
         if "sdl2" in keys:
-            print(c_yellow("  Tip (Windows SDL2): install via `vcpkg install sdl2` (optional for GUI)."))
+            install_sdl2_portable_windows()
         if "renode" in keys:
             install_renode_portable()
 
@@ -1281,6 +1452,10 @@ def configure_and_build_preset(preset: str) -> bool:
         prefix = find_brew_prefix()
         if prefix:
             cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
+    elif preset.startswith("host-") and IS_WINDOWS:
+        sdl_cmake = find_sdl2_cmake_dir()
+        if sdl_cmake:
+            cfg_cmd.append(f"-DSDL2_DIR={sdl_cmake}")
 
     if preset.startswith("firmware-"):
         if IS_WINDOWS:
