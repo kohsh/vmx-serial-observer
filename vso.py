@@ -43,6 +43,8 @@ RENODE_VERSION = "1.17.1"
 RENODE_PORTABLE_DIR = REPO_ROOT / ".renode-portable"
 SDL2_VERSION = "2.32.10"
 SDL2_PORTABLE_DIR = REPO_ROOT / ".sdl2-portable"
+OPENOCD_VERSION = "0.12.0-7"
+OPENOCD_PORTABLE_DIR = REPO_ROOT / ".openocd-portable"
 
 IS_MACOS = sys.platform == "darwin"
 IS_LINUX = sys.platform.startswith("linux")
@@ -847,13 +849,23 @@ def get_windows_registry_path() -> list[str]:
     return dirs
 
 
-def find_flash_tools() -> dict[str, str]:
+def find_flash_tools(search_path: Optional[str] = None) -> dict[str, str]:
     """Discover installed STM32 flashing backends (OpenOCD, probe-rs, pyocd, dfu-util)."""
-    env_path = os.environ.get("PATH", "")
+    env_path = search_path if search_path is not None else os.environ.get("PATH", "")
     if IS_MACOS:
         prefix = find_brew_prefix()
         if prefix:
             env_path = f"{prefix}/bin{os.pathsep}{env_path}"
+    elif IS_WINDOWS:
+        extra: list[str] = [
+            str(OPENOCD_PORTABLE_DIR / "bin"),
+            r"C:\Program Files\OpenOCD\bin",
+            r"C:\Program Files (x86)\OpenOCD\bin",
+        ]
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            extra.append(str(Path(local) / "Microsoft/WinGet/Links"))
+        env_path = os.pathsep.join([*[d for d in extra if Path(d).is_dir()], env_path])
     found: dict[str, str] = {}
     for tool in ("openocd", "probe-rs", "pyocd", "dfu-util"):
         p = shutil.which(tool, path=env_path)
@@ -1027,7 +1039,7 @@ def check_all_prereqs() -> list[PrereqStatus]:
                 + (", graphviz OK" if dot_p else ", missing dot"),
     ))
 
-    flash_tools = find_flash_tools()
+    flash_tools = find_flash_tools(search_path)
     results.append(PrereqStatus(
         "flash", "SWD Flasher (OpenOCD for WeAct Mini Debugger)", "optional", bool(flash_tools),
         path=next(iter(flash_tools.values()), ""),
@@ -1066,6 +1078,9 @@ def build_child_env() -> dict[str, str]:
         if prefix:
             extra_paths.append(str(Path(prefix) / "bin"))
     if IS_WINDOWS:
+        openocd_bin = OPENOCD_PORTABLE_DIR / "bin"
+        if openocd_bin.is_dir():
+            extra_paths.append(str(openocd_bin))
         sdl_lib = SDL2_PORTABLE_DIR / ("lib/x86" if ARCH in ("x86", "i386") else "lib/x64")
         if sdl_lib.is_dir():
             extra_paths.append(str(sdl_lib))
@@ -1234,6 +1249,39 @@ def install_sdl2_portable_windows() -> bool:
     return False
 
 
+def install_openocd_portable_windows() -> bool:
+    """Download and extract xPack OpenOCD into .openocd-portable/ on Windows."""
+    if not IS_WINDOWS:
+        return False
+    asset = f"xpack-openocd-{OPENOCD_VERSION}-win32-x64.zip"
+    url = f"https://github.com/xpack-dev-tools/openocd-xpack/releases/download/v{OPENOCD_VERSION}/{asset}"
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / asset
+        try:
+            download_file(url, archive, asset)
+        except Exception as exc:
+            print(c_red(f"  Failed to download {asset}: {exc}"))
+            return False
+        if OPENOCD_PORTABLE_DIR.exists():
+            shutil.rmtree(OPENOCD_PORTABLE_DIR)
+        OPENOCD_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
+        print(f"  Extracting into {OPENOCD_PORTABLE_DIR}...")
+        with zipfile.ZipFile(archive, "r") as zf:
+            zf.extractall(OPENOCD_PORTABLE_DIR)
+        children = list(OPENOCD_PORTABLE_DIR.iterdir())
+        if len(children) == 1 and children[0].is_dir():
+            nested = children[0]
+            for item in nested.iterdir():
+                shutil.move(str(item), str(OPENOCD_PORTABLE_DIR / item.name))
+            nested.rmdir()
+    exe = OPENOCD_PORTABLE_DIR / "bin/openocd.exe"
+    if exe.is_file():
+        print(c_green(f"  Installed portable OpenOCD {OPENOCD_VERSION} to {exe}"))
+        return True
+    print(c_red(f"  Extracted {asset}, but bin/openocd.exe was not found under {OPENOCD_PORTABLE_DIR}"))
+    return False
+
+
 def install_prereq_keys(keys: set[str]) -> None:
     if not keys:
         return
@@ -1326,7 +1374,10 @@ def install_prereq_keys(keys: set[str]) -> None:
                 if not find_graphviz_dot():
                     run_cmd_live([winget, "install", "--id", "Graphviz.Graphviz", "-e", "--accept-source-agreements", "--accept-package-agreements"])
             if "flash" in keys:
-                print(c_yellow("  Tip (Windows SWD Flasher): install OpenOCD via `choco install openocd` or `pip install pyocd` or `cargo install probe-rs-tools`."))
+                if not install_openocd_portable_windows():
+                    rc = run_cmd_live([sys.executable, "-m", "pip", "install", "--user", "pyocd"])
+                    if rc != 0:
+                        print(c_yellow("  Tip (Windows SWD Flasher): install OpenOCD via `choco install openocd` or `pip install pyocd` or `cargo install probe-rs-tools`."))
         elif choco:
             choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "fw_gen": "ninja", "flash": "openocd"}
             for k, pkg in choco_map.items():
@@ -1339,6 +1390,8 @@ def install_prereq_keys(keys: set[str]) -> None:
                     run_cmd_live([choco, "install", "-y", "graphviz"])
         else:
             print(c_yellow("  Neither winget nor choco found; install CMake / Arm GNU Toolchain manually."))
+            if "flash" in keys:
+                install_openocd_portable_windows()
         if "sdl2" in keys:
             install_sdl2_portable_windows()
         if "renode" in keys:
@@ -1786,8 +1839,8 @@ def recipe_flash_firmware(
         print(c_red(f"  Firmware ELF not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
         return 1
 
-    tools = find_flash_tools()
     env = build_child_env()
+    tools = find_flash_tools(env.get("PATH"))
 
     print(c_cyan("\n  STM32F411CE Black Pill Flashing Guide:"))
     if probe in ("auto-openocd", "weact-openocd", "probe-rs", "pyocd"):
@@ -1805,39 +1858,69 @@ def recipe_flash_firmware(
 
     if probe in ("auto-openocd", "weact-openocd", "stlink-openocd"):
         openocd = tools.get("openocd")
+        if not openocd and IS_WINDOWS:
+            print(c_yellow("  `openocd` not found; installing portable xPack OpenOCD for Windows..."))
+            if install_openocd_portable_windows():
+                env = build_child_env()
+                tools = find_flash_tools(env.get("PATH"))
+                openocd = tools.get("openocd")
         if not openocd:
+            if probe == "auto-openocd" and tools.get("probe-rs"):
+                print(c_yellow("  `openocd` not found; falling back to `probe-rs`."))
+                return recipe_flash_firmware(fw_preset, probe="probe-rs", speed_khz=speed_khz, verify_mode=verify_mode)
             print(c_red("  `openocd` not found. Install via Prerequisites [p] (macOS: `brew install open-ocd`, Linux: `sudo apt install openocd`)."))
             return 1
 
-        # Resolve ST-Link (hla_swd) vs CMSIS-DAP (swd)
+        # Resolve ST-Link (swd / hla_swd) vs CMSIS-DAP (swd)
+        # Note: OpenOCD 0.12+ dev (e.g. xPack 0.12.0-7) uses `swd` (dapdirect) for interface/stlink.cfg,
+        # while older OpenOCD 0.12 builds require `hla_swd`. Probe both cleanly.
         resolved = probe
+        resolved_transport: Optional[str] = None
         if probe == "auto-openocd":
-            # Quick non-destructive probe: try ST-Link first (WeAct Mini Debugger ST-Link V2-1),
-            # then fall back to CMSIS-DAP (WeAct Mini Debugger DAPLink).
             resolved = "weact-openocd"
-            for cand, cfg, tr in (
-                ("stlink-openocd", "interface/stlink.cfg", "hla_swd"),
-                ("weact-openocd", "interface/cmsis-dap.cfg", "swd"),
+            resolved_transport = "swd"
+            for cand, cfg, tr, label in (
+                ("stlink-openocd", "interface/stlink.cfg", "swd", "ST-Link V2/V2-1/V3 (swd)"),
+                ("stlink-openocd", "interface/stlink.cfg", "hla_swd", "ST-Link V2/V2-1/V3 (hla_swd)"),
+                ("weact-openocd", "interface/cmsis-dap.cfg", "swd", "CMSIS-DAP / DAPLink (swd)"),
             ):
-                chk = subprocess.run(
-                    [openocd, "-f", cfg, "-c", f"transport select {tr}", "-f", "target/stm32f4x.cfg", "-c", "init; exit"],
-                    capture_output=True, text=True, timeout=8, env=env,
-                )
+                try:
+                    chk = subprocess.run(
+                        [openocd, "-f", cfg, "-c", f"transport select {tr}", "-f", "target/stm32f4x.cfg", "-c", "init; exit"],
+                        capture_output=True, text=True, timeout=8, env=env,
+                    )
+                except subprocess.TimeoutExpired:
+                    continue
                 if chk.returncode == 0:
                     resolved = cand
-                    label = "ST-Link V2/V2-1/V3 (hla_swd)" if cand == "stlink-openocd" else "CMSIS-DAP / DAPLink (swd)"
+                    resolved_transport = tr
                     print(c_green(f"  Auto-detected SWD probe: {label}\n"))
                     break
+        elif probe == "stlink-openocd":
+            resolved_transport = "swd"
+            for tr in ("swd", "hla_swd"):
+                try:
+                    chk = subprocess.run(
+                        [openocd, "-f", "interface/stlink.cfg", "-c", f"transport select {tr}", "-c", "exit"],
+                        capture_output=True, text=True, timeout=5, env=env,
+                    )
+                except subprocess.TimeoutExpired:
+                    continue
+                if chk.returncode == 0:
+                    resolved_transport = tr
+                    break
+        else:
+            resolved_transport = "swd"
 
         iface_cfg = "interface/cmsis-dap.cfg" if resolved == "weact-openocd" else "interface/stlink.cfg"
-        transport = "swd" if resolved == "weact-openocd" else "hla_swd"
+        transport = resolved_transport or "swd"
         elf_posix = elf.as_posix()  # OpenOCD prefers forward slashes even on Windows
         if verify_mode == "erase-flash-reset":
-            prog_cmd = f"init; reset halt; stm32f2x mass_erase 0; program {elf_posix} verify reset exit"
+            prog_cmd = f"init; reset halt; stm32f2x mass_erase 0; program {{{elf_posix}}} verify reset exit"
         elif verify_mode == "verify-only":
-            prog_cmd = f"program {elf_posix} verify exit"
+            prog_cmd = f"program {{{elf_posix}}} verify exit"
         else:
-            prog_cmd = f"program {elf_posix} verify reset exit"
+            prog_cmd = f"program {{{elf_posix}}} verify reset exit"
 
         cmd = [
             openocd,
