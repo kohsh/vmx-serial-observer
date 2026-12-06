@@ -1913,6 +1913,16 @@ def recipe_doxygen(open_browser: bool = False) -> int:
     return rc
 
 
+def recipe_media_check() -> int:
+    """Check whether UI/CLI source files have changed since README GIFs were last captured."""
+    return run_cmd_live([sys.executable, str(REPO_ROOT / "tools/media/refresh_media.py"), "--check"])
+
+
+def recipe_media_refresh() -> int:
+    """Re-capture all README demo GIFs from live top-of-tree binaries and update docs/.media-manifest.json."""
+    return run_cmd_live([sys.executable, str(REPO_ROOT / "tools/media/refresh_media.py"), "--all"], env=build_child_env())
+
+
 # ==============================================================================
 # Unified Workbench Menu (Stages 2 & 3 Combined with Live Availability Gating)
 # ==============================================================================
@@ -2129,7 +2139,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         key="ctest_quick",
         section="STANDALONE TOOLS & AUTOMATED TESTS",
         label=f"Run Host CTest Suite ({hp})",
-        description="Runs all 46 GoogleTest unit tests + two-process integration tests for the active host preset.",
+        description="Runs all GoogleTest unit tests + two-process integration tests for the active host preset.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
     items.append(WorkbenchItem(
@@ -2666,6 +2676,8 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "paired-serial-live": ("Paired Server (Live OS Audio) + Interactive TUI over Serial PTY", lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=False, headless=False)),
     "ctest":              ("Run Host CTest Suite (all unit & integration tests)",           lambda hp, fp: recipe_ctest(hp)),
     "docs":               ("Build Strict Doxygen HTML Documentation (no C++ build needed)", lambda hp, fp: recipe_doxygen(open_browser=False)),
+    "check-media":        ("Check README demo GIF freshness against docs/.media-manifest.json", lambda hp, fp: recipe_media_check()),
+    "refresh-media":      ("Re-capture all README demo GIFs from live top-of-tree binaries",    lambda hp, fp: recipe_media_refresh()),
 }
 
 

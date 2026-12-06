@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check README media freshness (advisory)
+        run: python3 tools/media/refresh_media.py --check --github-warning
+
       - name: Install Doxygen and Graphviz
         run: |
           sudo apt-get update

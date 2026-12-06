@@ -57,6 +57,8 @@ python3 vso.py
 python3 vso.py --check                 # Check platform prerequisites only
 python3 vso.py --build standard        # Build host-debug + firmware-debug
 python3 vso.py --run docs              # Build Doxygen HTML directly (independent of C++ builds)
+python3 vso.py --run check-media       # Check if README demo GIFs are stale vs. top-of-tree code
+python3 vso.py --run refresh-media     # Re-capture all README demo GIFs & update manifest
 python3 vso.py --run emu-mock          # Launch Renode + SDL2 front panel (--mock-mixer)
 python3 vso.py --run e2e               # Run headless 7-check Full-ELF Renode E2E suite
 python3 vso.py --run flash             # Flash client.elf via WeAct Mini Debugger (SWD)
@@ -315,3 +317,20 @@ python3 sim/renode/run_e2e.py
 ```
 
 See the [Testing Strategy](https://kohsh.github.io/vmx-serial-observer/group__testing__strategy.html) topic in the hosted HTML docs (source: [`docs/testing_strategy.md`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/testing_strategy.md)) for clickable five-tier architecture diagrams, Tier 1 vs. Tier 5 coverage matrix, and the full test inventory.
+
+## Documentation & Demo Media Maintenance
+
+All README demo GIFs (`docs/demo.gif`, `docs/workbench_demo.gif`, and `docs/emulator_demo.gif`) are generated from checked-in capture scripts under [`tools/media/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tools/media) and tracked by [`docs/.media-manifest.json`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/.media-manifest.json):
+
+```console
+# Check whether UI/CLI-facing source files changed since the GIFs were last captured (zero deps)
+python3 vso.py --run check-media
+
+# Re-capture all 3 README demo GIFs from live top-of-tree binaries and update the manifest
+python3 vso.py --run refresh-media
+
+# Acknowledge a non-visual refactor to a watched file without re-recording
+python3 tools/media/refresh_media.py --ack <demo|workbench|emulator>
+```
+
+The `Docs` workflow runs `check-media` as a non-blocking advisory check so drift is surfaced automatically without paying the cost of regenerating GIFs in CI. See [`tools/media/README.md`](https://github.com/kohsh/vmx-serial-observer/blob/main/tools/media/README.md) for capture prerequisites (`tmux`, `agg`, Renode, Pillow).
