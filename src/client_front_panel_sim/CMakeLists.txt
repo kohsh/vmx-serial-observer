@@ -41,16 +41,79 @@ else()
   )
 endif()
 
-# Optional interactive SDL2 desktop application wrapping the core library.
-find_package(SDL2 QUIET
-  HINTS
-    "${CMAKE_SOURCE_DIR}/.sdl2-portable"
-    "${CMAKE_SOURCE_DIR}/.sdl2-portable/cmake"
-)
+# Interactive SDL2 desktop application wrapping the core library.
+# Reuse an existing system SDL2 installation when available; otherwise fetch
+# SDL2 automatically via CMake FetchContent so client_front_panel_sim always
+# builds on Linux, macOS, and Windows without manual dependency installation.
+find_package(SDL2 QUIET)
 
 if(NOT SDL2_FOUND)
-  message(STATUS "SDL2 not found; built vso_client_front_panel_sim_core only (install sdl2 to build GUI).")
-  return()
+  include(FetchContent)
+
+  set(_vso_sdl2_version "2.32.10")
+  set(_vso_fc_ts_args "")
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
+    set(_vso_fc_ts_args DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  endif()
+
+  if(WIN32)
+    message(STATUS "SDL2 not found locally; fetching prebuilt SDL2 ${_vso_sdl2_version} (VC) via FetchContent.")
+    FetchContent_Declare(
+      sdl2_prebuilt
+      URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vso_sdl2_version}/SDL2-devel-${_vso_sdl2_version}-VC.zip"
+      ${_vso_fc_ts_args}
+    )
+    FetchContent_MakeAvailable(sdl2_prebuilt)
+
+    find_package(SDL2 REQUIRED CONFIG
+      PATHS
+        "${sdl2_prebuilt_SOURCE_DIR}/cmake"
+        "${sdl2_prebuilt_SOURCE_DIR}"
+      NO_DEFAULT_PATH
+    )
+  else()
+    message(STATUS "SDL2 not found locally; fetching and building static SDL2 ${_vso_sdl2_version} via FetchContent.")
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
+    set(SDL2_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
+    set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
+    set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
+    set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
+    set(SDL_DISKAUDIO OFF CACHE BOOL "" FORCE)
+    set(SDL_DUMMYAUDIO OFF CACHE BOOL "" FORCE)
+    set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+    set(SDL_VIRTUAL_JOYSTICK OFF CACHE BOOL "" FORCE)
+    set(SDL_VULKAN OFF CACHE BOOL "" FORCE)
+    set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
+    set(SDL_DIRECTX OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+      sdl2
+      URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vso_sdl2_version}/SDL2-${_vso_sdl2_version}.tar.gz"
+      ${_vso_fc_ts_args}
+    )
+    FetchContent_MakeAvailable(sdl2)
+
+    if(TARGET SDL2-static)
+      get_target_property(_vso_sdl2_inc SDL2-static INTERFACE_INCLUDE_DIRECTORIES)
+      if(_vso_sdl2_inc)
+        set_target_properties(SDL2-static PROPERTIES
+          INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_vso_sdl2_inc}"
+        )
+      endif()
+    endif()
+  endif()
+endif()
+
+if(TARGET SDL2::SDL2)
+  set(_vso_sdl2_target SDL2::SDL2)
+elseif(TARGET SDL2::SDL2-static)
+  set(_vso_sdl2_target SDL2::SDL2-static)
+else()
+  message(FATAL_ERROR "SDL2 target (SDL2::SDL2 or SDL2::SDL2-static) not available.")
 endif()
 
 add_executable(client_front_panel_sim
@@ -60,7 +123,7 @@ add_executable(client_front_panel_sim
 target_link_libraries(client_front_panel_sim
   PRIVATE
     vso::client_front_panel_sim
-    SDL2::SDL2
+    ${_vso_sdl2_target}
 )
 
 if(TARGET SDL2::SDL2main)

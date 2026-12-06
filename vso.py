@@ -41,8 +41,6 @@ from typing import Callable, Optional
 REPO_ROOT = Path(__file__).resolve().parent
 RENODE_VERSION = "1.17.1"
 RENODE_PORTABLE_DIR = REPO_ROOT / ".renode-portable"
-SDL2_VERSION = "2.32.10"
-SDL2_PORTABLE_DIR = REPO_ROOT / ".sdl2-portable"
 OPENOCD_VERSION = "0.12.0-7"
 OPENOCD_PORTABLE_DIR = REPO_ROOT / ".openocd-portable"
 
@@ -719,54 +717,6 @@ def find_renode() -> Optional[str]:
     return None
 
 
-def find_sdl2_cmake_dir() -> Optional[Path]:
-    """Locate an SDL2 CMake config directory on Windows (portable, SDL2_DIR, or vcpkg)."""
-    if not IS_WINDOWS:
-        return None
-    candidates: list[Path] = [
-        SDL2_PORTABLE_DIR / "cmake",
-        SDL2_PORTABLE_DIR,
-    ]
-    sdl_env = os.environ.get("SDL2_DIR")
-    if sdl_env:
-        p = Path(sdl_env)
-        candidates += [p, p / "cmake"]
-    for root in filter(None, [os.environ.get("VCPKG_ROOT"), r"C:\vcpkg"]):
-        candidates.append(Path(root) / "installed/x64-windows/share/sdl2")
-    for cand in candidates:
-        if (cand / "sdl2-config.cmake").is_file() or (cand / "SDL2Config.cmake").is_file():
-            return cand
-    return None
-
-
-def find_sdl2() -> tuple[bool, str]:
-    if IS_MACOS:
-        prefix = find_brew_prefix()
-        if prefix:
-            for rel in ("opt/sdl2", "opt/sdl2-compat", "include/SDL2"):
-                p = Path(prefix) / rel
-                if p.exists():
-                    return True, str(p)
-    pkg = shutil.which("pkg-config")
-    if pkg:
-        res = subprocess.run([pkg, "--modversion", "sdl2"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        if res.returncode == 0 and res.stdout.strip():
-            return True, f"pkg-config sdl2 {res.stdout.strip()}"
-    for inc in ("/usr/include/SDL2/SDL.h", "/usr/local/include/SDL2/SDL.h"):
-        if Path(inc).exists():
-            return True, str(Path(inc).parent)
-    if IS_WINDOWS:
-        cmake_dir = find_sdl2_cmake_dir()
-        if cmake_dir:
-            return True, str(cmake_dir.parent if cmake_dir.name.lower() == "cmake" else cmake_dir)
-        if (SDL2_PORTABLE_DIR / "include/SDL.h").is_file():
-            return True, str(SDL2_PORTABLE_DIR)
-        sdl_env = os.environ.get("SDL2_DIR")
-        if sdl_env and Path(sdl_env).exists():
-            return True, sdl_env
-    return False, ""
-
-
 def find_doxygen(search_path: Optional[str] = None) -> Optional[str]:
     p = shutil.which("doxygen", path=search_path)
     if p:
@@ -1023,13 +973,6 @@ def check_all_prereqs() -> list[PrereqStatus]:
         version=cmd_version([renode_p, "--version"]) if renode_p else "",
     ))
 
-    sdl_ok, sdl_info = find_sdl2()
-    results.append(PrereqStatus(
-        "sdl2", "SDL2 (virtual front-panel GUI)", "emulation", sdl_ok,
-        path=sdl_info,
-        note="" if sdl_ok else "Optional (headless E2E & unit tests run without SDL2)",
-    ))
-
     dox_p = find_doxygen(search_path)
     dot_p = find_graphviz_dot(search_path)
     results.append(PrereqStatus(
@@ -1081,9 +1024,6 @@ def build_child_env() -> dict[str, str]:
         openocd_bin = OPENOCD_PORTABLE_DIR / "bin"
         if openocd_bin.is_dir():
             extra_paths.append(str(openocd_bin))
-        sdl_lib = SDL2_PORTABLE_DIR / ("lib/x86" if ARCH in ("x86", "i386") else "lib/x64")
-        if sdl_lib.is_dir():
-            extra_paths.append(str(sdl_lib))
         local = os.environ.get("LOCALAPPDATA")
         if local:
             wg_links = Path(local) / "Microsoft/WinGet/Links"
@@ -1217,38 +1157,6 @@ def install_renode_portable() -> bool:
     return False
 
 
-def install_sdl2_portable_windows() -> bool:
-    """Download and extract official SDL2 VC development package into .sdl2-portable/ on Windows."""
-    if not IS_WINDOWS:
-        return False
-    asset = f"SDL2-devel-{SDL2_VERSION}-VC.zip"
-    url = f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL2_VERSION}/{asset}"
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = Path(tmp) / asset
-        try:
-            download_file(url, archive, asset)
-        except Exception as exc:
-            print(c_red(f"  Failed to download {asset}: {exc}"))
-            return False
-        if SDL2_PORTABLE_DIR.exists():
-            shutil.rmtree(SDL2_PORTABLE_DIR)
-        SDL2_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
-        print(f"  Extracting into {SDL2_PORTABLE_DIR}...")
-        with zipfile.ZipFile(archive, "r") as zf:
-            zf.extractall(SDL2_PORTABLE_DIR)
-        children = list(SDL2_PORTABLE_DIR.iterdir())
-        if len(children) == 1 and children[0].is_dir():
-            nested = children[0]
-            for item in nested.iterdir():
-                shutil.move(str(item), str(SDL2_PORTABLE_DIR / item.name))
-            nested.rmdir()
-    if find_sdl2_cmake_dir():
-        print(c_green(f"  Installed portable SDL2 {SDL2_VERSION} to {SDL2_PORTABLE_DIR}"))
-        return True
-    print(c_red(f"  Extracted {asset}, but sdl2-config.cmake was not found under {SDL2_PORTABLE_DIR}"))
-    return False
-
-
 def install_openocd_portable_windows() -> bool:
     """Download and extract xPack OpenOCD into .openocd-portable/ on Windows."""
     if not IS_WINDOWS:
@@ -1302,7 +1210,6 @@ def install_prereq_keys(keys: set[str]) -> None:
             casks: list[str] = []
             if "git" in keys:     formulae.append("git")
             if "cmake" in keys:   formulae.append("cmake")
-            if "sdl2" in keys:    formulae.append("sdl2")
             if "docs" in keys:    formulae += ["doxygen", "graphviz"]
             if "flash" in keys:   formulae.append("open-ocd")
             if "arm_gcc" in keys: casks.append("gcc-arm-embedded")
@@ -1323,7 +1230,6 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "cmake" in keys:   pkgs.append("cmake")
             if "cxx" in keys:     pkgs.append("build-essential")
             if "arm_gcc" in keys: pkgs += ["gcc-arm-none-eabi", "libnewlib-arm-none-eabi"]
-            if "sdl2" in keys:    pkgs.append("libsdl2-dev")
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
             if pkgs:
@@ -1334,7 +1240,6 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "cmake" in keys:   pkgs.append("cmake")
             if "cxx" in keys:     pkgs += ["gcc-c++", "make"]
             if "arm_gcc" in keys: pkgs += ["arm-none-eabi-gcc-cs", "arm-none-eabi-newlib"]
-            if "sdl2" in keys:    pkgs.append("SDL2-devel")
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
             if pkgs:
@@ -1344,7 +1249,6 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "cmake" in keys:   pkgs.append("cmake")
             if "cxx" in keys:     pkgs.append("base-devel")
             if "arm_gcc" in keys: pkgs += ["arm-none-eabi-gcc", "arm-none-eabi-newlib"]
-            if "sdl2" in keys:    pkgs.append("sdl2")
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
             if pkgs:
@@ -1392,8 +1296,6 @@ def install_prereq_keys(keys: set[str]) -> None:
             print(c_yellow("  Neither winget nor choco found; install CMake / Arm GNU Toolchain manually."))
             if "flash" in keys:
                 install_openocd_portable_windows()
-        if "sdl2" in keys:
-            install_sdl2_portable_windows()
         if "renode" in keys:
             install_renode_portable()
 
@@ -1470,8 +1372,6 @@ class WorkspaceState:
     @property
     def has_renode(self) -> bool:   return self.prereqs["renode"].found
     @property
-    def has_sdl2(self) -> bool:     return self.prereqs["sdl2"].found
-    @property
     def has_docs_tools(self) -> bool: return self.prereqs["docs"].found
     @property
     def has_flash_tool(self) -> bool: return self.prereqs["flash"].found
@@ -1505,10 +1405,6 @@ def configure_and_build_preset(preset: str) -> bool:
         prefix = find_brew_prefix()
         if prefix:
             cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
-    elif preset.startswith("host-") and IS_WINDOWS:
-        sdl_cmake = find_sdl2_cmake_dir()
-        if sdl_cmake:
-            cfg_cmd.append(f"-DSDL2_DIR={sdl_cmake}")
 
     if preset.startswith("firmware-"):
         if IS_WINDOWS:
@@ -2058,9 +1954,6 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         if need_flash_tool and not ws.has_flash_tool:
             m_tools.append("flash")
             reasons.append("OpenOCD/SWD flasher")
-        if need_panel and not ws.has_sdl2:
-            m_tools.append("sdl2")
-            reasons.append("SDL2")
         if need_docs_tools and not ws.has_docs_tools:
             m_tools.append("docs")
             reasons.append("Doxygen+Graphviz")
@@ -2068,7 +1961,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         need_host_build = (
             (need_server and not ws.server_bin)
             or (need_test_client and not ws.test_client_bin)
-            or (need_panel and ws.has_sdl2 and not ws.front_panel_bin)
+            or (need_panel and not ws.front_panel_bin)
             or (need_ctest and not ws.ctest_ready)
         )
         if need_host_build:
@@ -2523,7 +2416,6 @@ def render_status_strip(ws: WorkspaceState) -> tuple[str, str]:
         pill("C++20", ws.has_cxx),
         pill("ArmGCC", ws.has_arm),
         pill("Renode", ws.has_renode),
-        pill("SDL2", ws.has_sdl2, opt=True),
         pill("SWD", ws.has_flash_tool, opt=True),
         pill("Doxygen", ws.has_docs_tools, opt=True),
     ])

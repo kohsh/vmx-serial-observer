@@ -3,7 +3,6 @@ build/
 
 # Local portable tools pulled by vso.py / CI
 .renode-portable/
-.sdl2-portable/
 .openocd-portable/
 
 # macOS metadata
