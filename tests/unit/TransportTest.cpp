@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <vso/server_transport/InMemoryTransport.h>
+#include <vso/server_transport/SerialDiscovery.h>
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpClientTransport.h>
 #include <vso/server_transport/TcpServerTransport.h>
@@ -335,6 +336,112 @@ TEST(TransportTest, SerialTransportOverMacOSPty)
     ASSERT_TRUE(rec.waitDisconnects(1));
     EXPECT_FALSE(serial.isConnected());
 
+    serial.stop();
+}
+#endif
+
+/* ==== SerialDiscovery Auto-Detection Unit Tests ========================== */
+
+TEST(TransportTest, SerialDiscoveryScoringAndSelection)
+{
+    using namespace vso::server_transport;
+
+    SerialPortInfo bt{};
+    bt.port    = "/dev/cu.Bluetooth-Incoming-Port";
+    bt.product = "Bluetooth";
+    EXPECT_EQ(scoreVsoSerialPort(bt), 0);
+
+    SerialPortInfo stlink{};
+    stlink.port    = "COM4";
+    stlink.vid     = 0x0483u;
+    stlink.pid     = 0x3752u;
+    stlink.product = "STM32 STLink";
+    EXPECT_EQ(scoreVsoSerialPort(stlink), 25);
+
+    SerialPortInfo genericVcp{};
+    genericVcp.port    = "COM6";
+    genericVcp.vid     = 0x0483u;
+    genericVcp.pid     = 0x5740u;
+    genericVcp.product = "USB Serial Device";
+    EXPECT_EQ(scoreVsoSerialPort(genericVcp), 50);
+
+    SerialPortInfo vsoBySerial{};
+    vsoBySerial.port         = "COM7";
+    vsoBySerial.vid          = 0x1209u;
+    vsoBySerial.pid          = 0x0001u;
+    vsoBySerial.serialNumber = "VSO-AABBCCDDEEFF";
+    EXPECT_EQ(scoreVsoSerialPort(vsoBySerial), 80);
+
+    SerialPortInfo vsoExact{};
+    vsoExact.port         = "COM5";
+    vsoExact.vid          = kVsoUsbVendorId;
+    vsoExact.pid          = kVsoUsbProductId;
+    vsoExact.manufacturer = "VMX Serial Observer";
+    vsoExact.product      = "VSO Audio Controller";
+    vsoExact.serialNumber = "VSO-112233445566";
+    EXPECT_EQ(scoreVsoSerialPort(vsoExact), 100);
+
+    // Exact VSO USB-C firmware beats ST-Link, generic VCP, and unrelated ports.
+    const auto best1 = findBestVsoSerialPort({bt, stlink, genericVcp, vsoBySerial, vsoExact});
+    ASSERT_TRUE(best1.has_value());
+    EXPECT_EQ(best1->port, "COM5");
+
+    // Falls back cleanly to ST-Link CDC UART when direct USB-C isn't plugged in.
+    const auto best2 = findBestVsoSerialPort({bt, stlink});
+    ASSERT_TRUE(best2.has_value());
+    EXPECT_EQ(best2->port, "COM4");
+
+    // Returns empty when only unrelated ports exist.
+    EXPECT_FALSE(findBestVsoSerialPort({bt}).has_value());
+
+    // Human-readable formatting includes port, VID:PID, product, and serial.
+    const std::string desc = formatSerialPortInfo(vsoExact);
+    EXPECT_NE(desc.find("COM5"), std::string::npos);
+    EXPECT_NE(desc.find("0483:5740"), std::string::npos);
+    EXPECT_NE(desc.find("VSO Audio Controller"), std::string::npos);
+    EXPECT_NE(desc.find("VSO-112233445566"), std::string::npos);
+}
+
+#if defined(__APPLE__)
+TEST(TransportTest, SerialTransportDynamicPortResolverHotplug)
+{
+    int masterFd = -1;
+    int slaveFd  = -1;
+    char slaveName[128]{};
+    ASSERT_EQ(::openpty(&masterFd, &slaveFd, slaveName, nullptr, nullptr), 0);
+
+    struct termios tio{};
+    ASSERT_EQ(::tcgetattr(masterFd, &tio), 0);
+    ::cfmakeraw(&tio);
+    ASSERT_EQ(::tcsetattr(masterFd, TCSANOW, &tio), 0);
+
+    // Simulate device absent on first 2 probes, then hot-plugged on probe 3.
+    std::atomic<int> probes{0};
+    SerialConfig cfg;
+    cfg.port              = "auto";
+    cfg.baudRate          = 115200u;
+    cfg.autoReconnect     = true;
+    cfg.reconnectInterval = 30ms;
+    cfg.portResolver      = [&probes, path = std::string(slaveName)]() -> std::optional<std::string>
+    {
+        if (probes.fetch_add(1) < 2)
+        {
+            return std::nullopt;
+        }
+        return path;
+    };
+
+    SerialTransport  serial(cfg);
+    EndpointRecorder rec;
+    serial.setCallbacks(rec.makeCallbacks());
+
+    ASSERT_TRUE(serial.start());
+    ASSERT_TRUE(rec.waitConnects(1, 3s));
+    EXPECT_GE(probes.load(), 3);
+    EXPECT_NE(serial.endpointDescription().find(slaveName), std::string::npos);
+
+    ::close(slaveFd);
+    ::close(masterFd);
     serial.stop();
 }
 #endif

@@ -8,6 +8,7 @@
 /* ==== Application Includes =============================================== */
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
+#include <vso/server_transport/SerialDiscovery.h>
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpServerTransport.h>
 
@@ -244,11 +245,12 @@ throwableMain
     uint16_t     peakSamplingPeriodMillis = 125u;
     uint32_t     heartbeatTimeoutMillis   = 3000u;
     bool         mockMixer                = false;
+    bool         listPorts                = false;
     bool         verbose                  = false;
     bool         quiet                    = false;
 
-    auto *tcpOpt    = cli.add_option("--tcp", tcpPort, "TCP port to listen on (0 for ephemeral port; default: 9000)");
-    auto *serialOpt = cli.add_option("-s,--serial", serialPort, "Serial device path (e.g. /dev/cu.usbmodem*, COM3)");
+    auto *tcpOpt    = cli.add_option("--tcp", tcpPort, "TCP port to listen on (0 for ephemeral port; e.g. --tcp 9000)");
+    auto *serialOpt = cli.add_option("-s,--serial", serialPort, "Serial device path (e.g. /dev/cu.usbmodem*, COM3) or 'auto' (default when neither --tcp nor --serial is given)");
     tcpOpt->excludes(serialOpt);
 
     cli.add_option("--bind", bindAddr, "TCP bind address (default: 127.0.0.1)");
@@ -256,10 +258,32 @@ throwableMain
     cli.add_option("-p,--peakSamplingPeriod", peakSamplingPeriodMillis, "Default peak meter sampling period in ms; 0 disables sampling");
     cli.add_option("--heartbeatTimeout", heartbeatTimeoutMillis, "Client heartbeat timeout in ms; 0 disables timeout");
     cli.add_flag("--mock-mixer", mockMixer, "Use synthetic mock audio devices/sessions instead of OS mixer");
+    cli.add_flag("--list-ports", listPorts, "List detected serial/USB-C ports and VSO auto-detect scores, then exit");
     cli.add_flag("-v,--verbose", verbose, "Include vmx DEBUG logs");
     cli.add_flag("-q,--quiet", quiet, "Suppress live server & vmx diagnostic logs");
 
     CLI11_PARSE(cli, argc, argv);
+
+    if (listPorts)
+    {
+        const auto ports = vso::server_transport::enumerateSerialPorts();
+        const auto best  = vso::server_transport::findBestVsoSerialPort(ports);
+        if (ports.empty())
+        {
+            fmt::print("No serial ports detected.\n");
+            return EXIT_SUCCESS;
+        }
+        for (const auto &p : ports)
+        {
+            const int  score   = vso::server_transport::scoreVsoSerialPort(p);
+            const bool isBest  = best.has_value() && (best->port == p.port);
+            fmt::print("{}  score={:<3}{}\n",
+                       vso::server_transport::formatSerialPortInfo(p),
+                       score,
+                       isBest ? "  <-- auto-select" : "");
+        }
+        return EXIT_SUCCESS;
+    }
 
     struct ScopedLogGuard
     {
@@ -283,19 +307,62 @@ throwableMain
             });
     }
 
-    // Build concrete transport (serial or localhost TCP)
+    // Build concrete transport: explicit --tcp, explicit --serial <port>, or auto-detect VSO USB-C/Serial
     std::shared_ptr<vso::server_transport::ITransport> transport;
-    if (!serialPort.empty())
+    const bool useTcp        = (tcpOpt->count() > 0u);
+    const bool useAutoSerial = (!useTcp) && (serialPort.empty() || serialPort == "auto");
+
+    if (useTcp)
+    {
+        transport = std::make_shared<vso::server_transport::TcpServerTransport>(bindAddr, tcpPort);
+    }
+    else if (useAutoSerial)
+    {
+        auto lastLoggedPort = std::make_shared<std::string>();
+        auto warnedWaiting  = std::make_shared<bool>(false);
+
+        vso::server_transport::SerialConfig cfg;
+        cfg.port          = "auto";
+        cfg.baudRate      = baudRate;
+        cfg.autoReconnect = true;
+        cfg.portResolver  = [&logMutex, quiet, lastLoggedPort, warnedWaiting]() -> std::optional<std::string>
+        {
+            const auto detected = vso::server_transport::detectVsoSerialPort();
+            if (!detected.has_value())
+            {
+                if (!quiet && !(*warnedWaiting))
+                {
+                    *warnedWaiting = true;
+                    lastLoggedPort->clear();
+                    std::lock_guard<std::mutex> lock(logMutex);
+                    fmt::print(stderr, "[{}][server] Waiting for VSO USB-C / serial device...\n", currentTimestamp());
+                    std::fflush(stderr);
+                }
+                return std::nullopt;
+            }
+            *warnedWaiting = false;
+            if (*lastLoggedPort != detected->port)
+            {
+                *lastLoggedPort = detected->port;
+                if (!quiet)
+                {
+                    std::lock_guard<std::mutex> lock(logMutex);
+                    fmt::print(stderr, "[{}][server] Auto-detected VSO device: {}\n",
+                               currentTimestamp(), vso::server_transport::formatSerialPortInfo(*detected));
+                    std::fflush(stderr);
+                }
+            }
+            return detected->port;
+        };
+        transport = std::make_shared<vso::server_transport::SerialTransport>(std::move(cfg));
+    }
+    else
     {
         vso::server_transport::SerialConfig cfg;
         cfg.port          = serialPort;
         cfg.baudRate      = baudRate;
         cfg.autoReconnect = true;
         transport         = std::make_shared<vso::server_transport::SerialTransport>(std::move(cfg));
-    }
-    else
-    {
-        transport = std::make_shared<vso::server_transport::TcpServerTransport>(bindAddr, tcpPort);
     }
 
     // Initialize VMX mixer (OS backend or synthetic mock mixer), bridge, and protocol session

@@ -30,11 +30,13 @@ add_library(vso_server_transport STATIC
   InMemoryTransport.cpp
   TcpServerTransport.cpp
   TcpClientTransport.cpp
+  SerialDiscovery.cpp
   SerialTransport.cpp
   include/vso/server_transport/ITransport.h
   include/vso/server_transport/InMemoryTransport.h
   include/vso/server_transport/TcpServerTransport.h
   include/vso/server_transport/TcpClientTransport.h
+  include/vso/server_transport/SerialDiscovery.h
   include/vso/server_transport/SerialTransport.h
 )
 
@@ -49,6 +51,12 @@ target_link_libraries(vso_server_transport
   PRIVATE asio_standalone
   PRIVATE Threads::Threads
 )
+
+if (WIN32)
+  target_link_libraries(vso_server_transport PRIVATE setupapi)
+elseif (APPLE)
+  target_link_libraries(vso_server_transport PRIVATE "-framework IOKit" "-framework CoreFoundation")
+endif()
 
 target_compile_features(vso_server_transport
   PUBLIC cxx_std_20

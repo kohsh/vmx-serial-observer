@@ -9,7 +9,9 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace vso::server_transport
@@ -18,10 +20,11 @@ namespace vso::server_transport
 /** @brief Configuration options for SerialTransport. */
 struct SerialConfig
 {
-    std::string               port;                                               /**< Device path (e.g. `COM3`, `/dev/cu.usbmodem*`, `/dev/ttys*`). */
-    uint32_t                  baudRate          = 115200u;                        /**< Serial baud rate in bps (ignored gracefully on POSIX PTYs). */
+    std::string               port;                                               /**< Device path (`COM3`, `/dev/cu.usbmodem*`, `/dev/ttys*`), or empty / `"auto"` when `portResolver` is set. */
+    uint32_t                  baudRate          = 115200u;                        /**< Serial baud rate in bps (ignored gracefully on USB CDC / POSIX PTYs). */
     bool                      autoReconnect     = true;                           /**< Reopen port automatically if missing or unplugged. */
     std::chrono::milliseconds reconnectInterval = std::chrono::milliseconds(500); /**< Delay between reopen attempts when `SerialConfig::autoReconnect` is true. */
+    std::function<std::optional<std::string>()> portResolver;                     /**< Optional dynamic port resolver invoked before each open (supports USB-C hot-plug auto-detection). */
 };
 
 /**

@@ -2075,15 +2075,14 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
                 recipe_paired_tcp(hp, mock_mixer=mock, headless=headless)
             pause_after_command()
     elif k == "standalone_server":
-        ports = list_serial_ports()
-        default_port = ports[0] if ports else ("COM3" if IS_WINDOWS else "/dev/cu.usbserial-0001")
+        ports = ["auto"] + list_serial_ports()
         form = tui_form(
             "Standalone Host Server",
-            "Run `server` directly for physical STM32 hardware or external clients (Ctrl-C to stop).",
+            "Run `server` directly for physical STM32 USB-C / serial hardware or TCP clients (Ctrl-C to stop).",
             [
-                FormField("transport", "Transport", "TCP", choices=["TCP", "Serial"], help_text="Listen on TCP socket or open physical USB-TTL serial port."),
+                FormField("transport", "Transport", "Auto-Detect USB-C / Serial", choices=["Auto-Detect USB-C / Serial", "Serial (Manual Port)", "TCP"], help_text="Auto-detect Black Pill USB-C CDC, open an explicit serial port, or listen on TCP."),
                 FormField("tcp_port", "TCP Port (TCP mode)", "9000", help_text="TCP listen port on 127.0.0.1."),
-                FormField("serial", "Serial Device (Serial mode)", default_port, choices=ports if len(ports) > 1 else [], help_text="Detected USB-TTL ports or enter custom path."),
+                FormField("serial", "Serial Device (Manual Serial)", ports[0], choices=ports if len(ports) > 1 else [], help_text="Use 'auto' or pick a specific serial device path."),
                 FormField("baud", "Baud Rate (Serial mode)", "115200", choices=["115200", "230400", "460800", "921600"]),
                 FormField("mixer", "Audio Backend", "Synthetic --mock-mixer" if IS_LINUX else "Live OS Audio", choices=["Live OS Audio", "Synthetic --mock-mixer"]),
                 FormField("log", "Log Verbosity", "Normal", choices=["Normal", "Verbose (-v)", "Quiet (-q)"]),
@@ -2094,7 +2093,9 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
             srv = find_built_binary(hp, "src/server", "server")
             if srv:
                 cmd = [str(srv)]
-                if form["transport"] == "Serial":
+                if form["transport"].startswith("Auto-Detect"):
+                    cmd += ["--serial", "auto", "--baud", form["baud"]]
+                elif form["transport"].startswith("Serial"):
                     cmd += ["--serial", form["serial"], "--baud", form["baud"]]
                 else:
                     cmd += ["--tcp", form["tcp_port"], "--bind", "127.0.0.1"]

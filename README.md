@@ -199,17 +199,32 @@ dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
 
 ## Running Host Tools Locally
 
-Open two terminals side by side to observe the live protocol between `server` and `server_test_client`.
+### 1. Plug-and-Play STM32 Hardware Mode (USB-C CDC Auto-Detect — Windows, macOS & Linux)
 
-### 1. TCP Mode (Real OS Audio Mixer or Synthetic Mock Mixer)
+Once flashed, plug the Black Pill's built-in **USB-C port** directly into your Windows PC, Mac, or Linux machine (no Mini Debugger or external USB-TTL adapter required!). It enumerates driverlessly as **`VSO Audio Controller`** (`0483:5740`, built-in `usbser.sys` on Windows 10/11, `AppleUSBCDC` on macOS, `cdc_acm` on Linux) and the host `server` auto-detects and hot-plug reconnects to it automatically:
+
+```console
+# Auto-detect the Black Pill over USB-C (or fallback ST-Link UART) and stream live OS audio
+./build/host-debug/src/server/server
+
+# Inspect all detected serial/USB-C ports and auto-detection scores
+./build/host-debug/src/server/server --list-ports
+
+# Or specify an explicit port (Windows COM* or macOS/Linux /dev/cu.*)
+./build/host-debug/src/server/server --serial COM5
+```
+
+### 2. TCP Mode (Host Server + Interactive Test Client)
+
+Open two terminals side by side to observe the live protocol between `server` and `server_test_client`.
 
 **Terminal 1 — Host Server (`server/main.cpp`):**
 ```console
 # Live macOS CoreAudio / Windows WASAPI mixer on 127.0.0.1:9000
-./build/host-debug/src/server/server
+./build/host-debug/src/server/server --tcp 9000
 
 # Or use synthetic animated devices/sessions (works on Linux too, or when no audio is playing)
-./build/host-debug/src/server/server --mock-mixer
+./build/host-debug/src/server/server --tcp 9000 --mock-mixer
 ```
 *Add `-v` to include `vmx:DEBUG` logs, or `-q` to silence diagnostic logs.*
 

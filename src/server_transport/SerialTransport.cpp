@@ -6,8 +6,14 @@
 
 #include <asio.hpp>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <cerrno>
+#include <sys/ioctl.h>
 #include <termios.h>
 #endif
 
@@ -72,6 +78,9 @@ struct SerialTransport::Impl
     SerialConfig config;
     std::string  normalizedPort;
 
+    mutable std::mutex portMutex;
+    std::string        activePort;
+
     asio::io_context io;
     std::optional<asio::executor_work_guard<asio::io_context::executor_type>> workGuard;
     asio::serial_port                    serial{io};
@@ -91,7 +100,26 @@ struct SerialTransport::Impl
     explicit Impl(SerialConfig cfg)
         : config(std::move(cfg))
         , normalizedPort(normalizeSerialPortPath(config.port))
+        , activePort(config.port.empty() ? "auto" : config.port)
     {
+    }
+
+    bool usesDynamicResolver() const
+    {
+        return static_cast<bool>(config.portResolver) &&
+               (config.port.empty() || config.port == "auto");
+    }
+
+    void setActivePort(std::string port)
+    {
+        std::lock_guard<std::mutex> lock(portMutex);
+        activePort = std::move(port);
+    }
+
+    std::string getActivePort() const
+    {
+        std::lock_guard<std::mutex> lock(portMutex);
+        return activePort;
     }
 
     TransportCallbacks copyCallbacks() const
@@ -194,14 +222,24 @@ struct SerialTransport::Impl
             return false;
         }
 
-#if !defined(_WIN32)
-        // Ensure raw binary mode on POSIX TTYs/PTYs (no echo or CR/LF translation).
+#if defined(_WIN32)
+        // Assert DTR + RTS for USB CDC Virtual COM Ports (usbser.sys) and clear stale RX bytes.
+        HANDLE h = serial.native_handle();
+        (void)::EscapeCommFunction(h, SETDTR);
+        (void)::EscapeCommFunction(h, SETRTS);
+        (void)::PurgeComm(h, PURGE_RXCLEAR);
+#else
+        // Ensure raw binary mode on POSIX TTYs/PTYs, assert DTR/RTS for USB CDC, and flush stale RX bytes.
+        const int fd = serial.native_handle();
         struct termios tio{};
-        if (::tcgetattr(serial.native_handle(), &tio) == 0)
+        if (::tcgetattr(fd, &tio) == 0)
         {
             ::cfmakeraw(&tio);
-            (void)::tcsetattr(serial.native_handle(), TCSANOW, &tio);
+            (void)::tcsetattr(fd, TCSANOW, &tio);
         }
+        int modemBits = TIOCM_DTR | TIOCM_RTS;
+        (void)::ioctl(fd, TIOCMBIS, &modemBits);
+        (void)::tcflush(fd, TCIFLUSH);
 #endif
 
         return true;
@@ -214,8 +252,33 @@ struct SerialTransport::Impl
             return;
         }
 
+        std::string targetPort = normalizedPort;
+        if (usesDynamicResolver())
+        {
+            const auto resolved = config.portResolver();
+            if (!resolved.has_value() || resolved->empty())
+            {
+                setActivePort("auto");
+                if (config.autoReconnect)
+                {
+                    scheduleReconnect();
+                }
+                else
+                {
+                    auto cb = copyCallbacks();
+                    if (cb.onDisconnected)
+                    {
+                        cb.onDisconnected("no VSO serial device found");
+                    }
+                }
+                return;
+            }
+            setActivePort(*resolved);
+            targetPort = normalizeSerialPortPath(*resolved);
+        }
+
         asio::error_code ec;
-        serial.open(normalizedPort, ec);
+        serial.open(targetPort, ec);
         if (ec)
         {
             if (config.autoReconnect)
@@ -354,7 +417,7 @@ SerialTransport::start()
         return true;
     }
 
-    if (m_impl->config.port.empty())
+    if (m_impl->config.port.empty() && !m_impl->config.portResolver)
     {
         return false;
     }
@@ -445,7 +508,7 @@ SerialTransport::isConnected() const
 std::string
 SerialTransport::endpointDescription() const
 {
-    return "serial://" + m_impl->config.port + "@" + std::to_string(m_impl->config.baudRate);
+    return "serial://" + m_impl->getActivePort() + "@" + std::to_string(m_impl->config.baudRate);
 }
 
 } // namespace vso::server_transport
