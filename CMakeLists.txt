@@ -22,6 +22,9 @@ if(VSO_TARGET STREQUAL "firmware")
     )
   endif()
 
+  include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoArmToolchain.cmake")
+  vso_resolve_arm_toolchain()
+
   include(FetchContent)
   FetchContent_Declare(
     stm32-cmake

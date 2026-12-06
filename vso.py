@@ -694,6 +694,15 @@ def find_arm_toolchain() -> tuple[Optional[str], Optional[str]]:
             p = Path(matches[0])
             root = str(p.parent.parent) if p.parent.name == "bin" else None
             return str(p), root
+
+    # Also check toolchains already fetched by CMake FetchContent under build/.
+    exe_name = "arm-none-eabi-gcc.exe" if IS_WINDOWS else "arm-none-eabi-gcc"
+    for fetched in sorted(
+        glob.glob(str(REPO_ROOT / "build" / "firmware-*" / "_deps" / "arm_gnu_toolchain-src" / "bin" / exe_name)),
+        reverse=True,
+    ):
+        p = Path(fetched)
+        return str(p), str(p.parent.parent)
     return None, None
 
 
@@ -951,10 +960,14 @@ def check_all_prereqs() -> list[PrereqStatus]:
 
     arm_gcc, arm_root = find_arm_toolchain()
     results.append(PrereqStatus(
-        "arm_gcc", "Arm GNU Toolchain (arm-none-eabi-gcc)", "firmware", bool(arm_gcc),
+        "arm_gcc", "Arm GNU Toolchain (arm-none-eabi-gcc)", "optional", bool(arm_gcc),
         path=arm_gcc or "",
         version=cmd_version([arm_gcc, "--version"]) if arm_gcc else "",
-        note=f"STM32_TOOLCHAIN_PATH={arm_root}" if (arm_root and not shutil.which("arm-none-eabi-gcc")) else "",
+        note=(
+            f"STM32_TOOLCHAIN_PATH={arm_root}"
+            if (arm_root and not shutil.which("arm-none-eabi-gcc"))
+            else ("" if arm_gcc else "Auto-fetched by CMake FetchContent if not installed")
+        ),
     ))
 
     if IS_WINDOWS:
@@ -1428,10 +1441,6 @@ def configure_and_build_preset(preset: str) -> bool:
                 shutil.rmtree(REPO_ROOT / "build" / preset, ignore_errors=True)
             cfg_cmd += ["-G", fw_gen]
 
-        _, arm_root = find_arm_toolchain()
-        if arm_root and not shutil.which("arm-none-eabi-gcc"):
-            cfg_cmd.append(f"-DSTM32_TOOLCHAIN_PATH={arm_root}")
-
     if run_cmd_live(cfg_cmd, env=env) != 0:
         print(c_red(f"  Configure failed for {preset}"))
         return False
@@ -1464,9 +1473,9 @@ def resolve_build_bundle(bundle: str) -> list[str]:
 def interactive_build_checklist(ws: WorkspaceState) -> bool:
     preset_meta = [
         ("host-debug",       "Host Debug (server, server_test_client, vso_unit_tests, SDL2 GUI)",     bool(find_built_binary("host-debug", "src/server", "server")),       ws.has_cmake and ws.has_cxx),
-        ("firmware-debug",   "STM32F411CE Debug ELF (FreeRTOS + vso_client_core -> client.elf)",      bool(find_built_binary("firmware-debug", "src/client", "client.elf")), ws.has_cmake and ws.has_arm),
+        ("firmware-debug",   "STM32F411CE Debug ELF (FreeRTOS + vso_client_core -> client.elf)",      bool(find_built_binary("firmware-debug", "src/client", "client.elf")), ws.has_cmake),
         ("host-release",     "Host Release (-O3 optimized server, test client, unit tests)",          bool(find_built_binary("host-release", "src/server", "server")),     ws.has_cmake and ws.has_cxx),
-        ("firmware-release", "STM32F411CE Release ELF (-Os size-optimized client.elf)",               bool(find_built_binary("firmware-release", "src/client", "client.elf")), ws.has_cmake and ws.has_arm),
+        ("firmware-release", "STM32F411CE Release ELF (-Os size-optimized client.elf)",               bool(find_built_binary("firmware-release", "src/client", "client.elf")), ws.has_cmake),
     ]
     if not IS_WINDOWS:
         preset_meta += [
@@ -2191,8 +2200,7 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
     # Dispatch active action
     k = item.key
     if k == "build_standard":
-        targets = [hp] + ([fp] if ws.has_arm else [])
-        for p in targets:
+        for p in (hp, fp):
             configure_and_build_preset(p)
         pause_after_command()
     elif k == "build_checklist":
@@ -2414,7 +2422,7 @@ def render_status_strip(ws: WorkspaceState) -> tuple[str, str]:
     tools_line = "  Tools:     " + "  ".join([
         pill("CMake", ws.has_cmake),
         pill("C++20", ws.has_cxx),
-        pill("ArmGCC", ws.has_arm),
+        pill("ArmGCC", ws.has_arm, opt=True),
         pill("Renode", ws.has_renode),
         pill("SWD", ws.has_flash_tool, opt=True),
         pill("Doxygen", ws.has_docs_tools, opt=True),
