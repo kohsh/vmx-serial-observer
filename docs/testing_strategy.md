@@ -255,13 +255,13 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 
 ## Continuous Integration & Sanitizers
 
-Every push and pull request runs 13 CI jobs in [`.github/workflows/ci.yml`](https://github.com/kohsh/vmx-serial-observer/blob/main/.github/workflows/ci.yml) plus the
+Every push and pull request runs 17 CI jobs in [`.github/workflows/ci.yml`](https://github.com/kohsh/vmx-serial-observer/blob/main/.github/workflows/ci.yml) plus the
 automated Doxygen documentation check in [`.github/workflows/docs.yml`](https://github.com/kohsh/vmx-serial-observer/blob/main/.github/workflows/docs.yml):
 
 | CI Job Group | Platforms / Presets | What It Enforces |
 | :--- | :--- | :--- |
-| **Host Build & Test** | Ubuntu (GCC), macOS (AppleClang), Windows (MSVC) × `host-debug` & `host-release` | Zero warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow` / `/W4 /WX`) and all 46 Tier 1–4 unit + two-process integration tests passing. |
-| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across `vso_wire_protocol`, `vso_client_core`, `vso_client_front_panel_sim_core`, `vso_server_transport`, `vso::server`, and `vso::server_test_client`. |
-| **Firmware Build** | Ubuntu (`arm-none-eabi-gcc`) × `firmware-debug` & `firmware-release` | Ensures `vso_wire_protocol`, `vso_client_core`, FreeRTOS-Kernel `V11.3.3`, and STM32F411CE firmware (`client/main.c` → `client.elf`) cross-compile cleanly with zero regressions. |
+| **Host Build & Test** | Ubuntu (GCC), macOS (AppleClang), Windows (MSVC) × `host-debug` & `host-release` | Zero warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow` / `/W4 /WX`), `client_front_panel_sim` GUI built via CMake `FetchContent` SDL2 (plus `SDL2.dll` staging on Windows), and all 48 Tier 1–4 unit + two-process integration tests passing. |
+| **Sanitizers** | Ubuntu & macOS × `host-asan` (ASan + UBSan) & `host-tsan` (TSan) | Memory safety, undefined-behavior freedom, and race-free concurrency across `vso_wire_protocol`, `vso_client_core`, `vso_client_front_panel_sim_core`, `client_front_panel_sim`, `vso_server_transport`, `vso::server`, and `vso::server_test_client`. |
+| **Firmware Build** | Ubuntu, macOS, Windows (Visual Studio Ninja bridge) × `firmware-debug` & `firmware-release` | Verifies zero-prerequisite CMake `FetchContent` Arm GNU Toolchain resolution, Visual Studio firmware bridging on Windows, and clean cross-compilation of `vso_wire_protocol`, `vso_client_core`, FreeRTOS-Kernel `V11.3.3`, and STM32F411CE `client.elf` across all three host operating systems. |
 | **Renode Full-ELF E2E** | Ubuntu (`renode v1.17.1` portable + `client.elf` + `server --mock-mixer`) | Runs the full 7-check Tier 5 headless emulation suite (`sim/renode/run_e2e.py`) against the artifacts built by `host-release` and `firmware-debug`, validating FreeRTOS, `USART1`, `SPI1`+`DMA2`, `TIM3`/`TIM4`, `PB3`/`PB8`, `TIM2_CH2` PWM, `PC13`, and all 5 UI modes on every push. |
 | **Documentation** | Ubuntu (`doxygen` + `graphviz`) | Strict `WARN_AS_ERROR = FAIL_ON_WARNINGS` HTML build (including clickable Graphviz diagrams for all 5 tiers and all 13 module topics) and automatic deployment to GitHub Pages. |

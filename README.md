@@ -32,7 +32,7 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `vso_server_test_client_core` (`vso::server_test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_server_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__server__test__client.html): `vso::server_test_client::ClientModel`, `vso::server_test_client::ClientSnapshot`), shared by `server_test_client` and `vso_unit_tests`. |
 | [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `server_test_client` (`server_test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::server_test_client::runInteractive()`) and scripted `--headless` CLI (`vso::server_test_client::runHeadless()`). |
 | [`src/client_front_panel_sim/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_front_panel_sim) | `vso_client_front_panel_sim_core` (`vso::client_front_panel_sim`) | Static Library | **C++20** | `host` | SDL2-free testable core ([`vso_client_front_panel_sim`](https://kohsh.github.io/vmx-serial-observer/group__vso__client__front__panel__sim.html)) for the Renode virtual front panel: `vso::client_front_panel_sim::FrameStreamParser`, `vso::client_front_panel_sim::FrontPanelInputController`, and threaded loopback `vso::client_front_panel_sim::RenodeBridgeClient`. |
-| [`src/client_front_panel_sim/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_front_panel_sim) | `client_front_panel_sim` (`client_front_panel_sim/main.cpp`) | Executable | **C++20** | `host` | Optional SDL2 virtual hardware front-panel GUI wrapping `vso::client_front_panel_sim` and connecting to Renode ([`VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)) to display the live emulated 320×240 LCD, `TIM2` PWM backlight dimming, `PC13` LED, and two interactive rotary knobs. |
+| [`src/client_front_panel_sim/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/client_front_panel_sim) | `client_front_panel_sim` (`client_front_panel_sim/main.cpp`) | Executable | **C++20** | `host` | SDL2 virtual hardware front-panel GUI (SDL2 auto-fetched via CMake `FetchContent` when not installed locally) wrapping `vso::client_front_panel_sim` and connecting to Renode ([`VsoFrontPanel.cs`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/VsoFrontPanel.cs)) to display the live emulated 320×240 LCD, `TIM2` PWM backlight dimming, `PC13` LED, and two interactive rotary knobs. |
 | [`tests/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests) | `vso_unit_tests` | Test Executable | **C++20** | `host` | GoogleTest/GoogleMock unit suite covering `vso_wire_protocol`, `vso_client_core`, `vso_client_front_panel_sim_core`, `vso_server_transport`, `vso::server`, and `vso::server_test_client` (paired with Python 3 two-process CTest drivers in [`tests/integration/`](https://github.com/kohsh/vmx-serial-observer/tree/main/tests/integration)). |
 
 ## Quick Start (All-in-One Keyboard TUI Workbench)
@@ -64,15 +64,14 @@ python3 vso.py --list-recipes          # List all direct --run recipes
 
 ## Prerequisites
 
+All C/C++ build-time dependencies — including **CLI11**, **fmt**, **vmx**, **Asio**, **FTXUI**, **GoogleTest**, **SDL2**, **stm32-cmake**, **STM32CubeF4 CMSIS & HAL**, **FreeRTOS-Kernel**, and the **Arm GNU Toolchain (`arm-none-eabi-gcc`)** — are resolved automatically via CMake `FetchContent` (reusing system installations when already present):
+
 - **Common:** CMake 3.21+ and Git
-- **Host (`VSO_TARGET=host`):** A C++20 compiler (MSVC on Windows, Apple Clang / Xcode Command Line Tools on macOS, GCC/Clang on Linux) and Python 3 (for integration tests & emulator launcher)
-- **Firmware (`VSO_TARGET=firmware`, STM32F411CE):**
-  - [**Arm GNU Toolchain**](https://developer.arm.com/Tools%20and%20Software/GNU%20Toolchain) (`arm-none-eabi-gcc`, `arm-none-eabi-objcopy`, `arm-none-eabi-size`, etc.)
-  - Ensure the toolchain's `bin/` directory is on your `PATH` (e.g. on macOS: `/Applications/ArmGNUToolchain/<version>/arm-none-eabi/bin`), or pass `-DSTM32_TOOLCHAIN_PATH=<path/to/arm-none-eabi>`.
-  - *(STM32CubeF4 CMSIS, HAL, and FreeRTOS-Kernel sources are fetched automatically via CMake `FetchContent` / `stm32-cmake` during configure.)*
-- **Full-ELF Hardware Emulation (Optional, Recommended for Local Firmware Development):**
-  - [**Renode**](https://renode.io/) (`v1.17+`, native Apple Silicon macOS / Linux / Windows portable releases)
-  - **SDL2** (`brew install sdl2` on macOS, `sudo apt install libsdl2-dev` on Ubuntu) — enables building `client_front_panel_sim` automatically (skipped cleanly when SDL2 is absent).
+- **Host (`VSO_TARGET=host`):** A C++20 compiler (MSVC on Windows, Apple Clang / Xcode Command Line Tools on macOS, GCC/Clang on Linux) and Python 3 (for integration tests & emulator launcher).
+- **Firmware (`VSO_TARGET=firmware`, STM32F411CE):** No manual downloads required — CMake auto-discovers an existing `arm-none-eabi-gcc` (or `STM32_TOOLCHAIN_PATH`) and automatically fetches the official Arm GNU Toolchain `13.2.rel1` archive via `FetchContent` when absent. On Windows, the default Visual Studio generator is supported cleanly via a transparent CMake Ninja bridge (using Visual Studio's bundled Ninja or fetching `ninja` via `FetchContent`).
+- **Full-ELF Hardware Emulation & Flashing (Runtime Tools):**
+  - [**Renode**](https://renode.io/) (`v1.17+`, native Apple Silicon macOS / Linux / Windows portable releases) for Tier 5 emulation (`vso.py` can install portable Renode automatically).
+  - **OpenOCD** (or `probe-rs` / `pyocd` / `dfu-util`) to flash physical Black Pill hardware.
 
 ## Building
 
@@ -83,16 +82,14 @@ Available presets:
 - **Firmware (STM32F411CE):** `firmware-debug`, `firmware-release`
 
 ```console
-# Host build (server, server_test_client, vso_unit_tests, and client_front_panel_sim when SDL2 is installed)
+# Host build (server, server_test_client, client_front_panel_sim, and vso_unit_tests)
 cmake --preset host-debug
 cmake --build --preset host-debug --parallel
 
-# Firmware build (STM32F411CE FreeRTOS client.elf)
+# Firmware build (STM32F411CE FreeRTOS client.elf — works on Linux, macOS, and Windows including Visual Studio)
 cmake --preset firmware-debug
 cmake --build --preset firmware-debug --parallel
 ```
-
-> **_NOTE:_** Some generators like Visual Studio do not play nicely with the STM32 toolchain used in the firmware build. Recommended generators when building firmware on Windows are MinGW Makefiles, Ninja, or NMake Makefiles.
 
 ## Full-ELF STM32F411CE Emulation (Renode + Virtual Front Panel)
 

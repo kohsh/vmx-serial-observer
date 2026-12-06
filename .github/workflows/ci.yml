@@ -26,6 +26,21 @@ jobs:
       - name: Build (${{ matrix.preset }})
         run: cmake --build --preset ${{ matrix.preset }} --parallel
 
+      - name: Verify client_front_panel_sim GUI binary (${{ matrix.preset }})
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            cfg=$([[ "${{ matrix.preset }}" == "host-debug" ]] && echo "Debug" || echo "Release")
+            exe="build/${{ matrix.preset }}/src/client_front_panel_sim/${cfg}/client_front_panel_sim.exe"
+            dll="build/${{ matrix.preset }}/src/client_front_panel_sim/${cfg}/SDL2.dll"
+            test -f "$exe" && test -f "$dll"
+            ls -lh "$exe" "$dll"
+          else
+            bin="build/${{ matrix.preset }}/src/client_front_panel_sim/client_front_panel_sim"
+            test -x "$bin"
+            ls -lh "$bin"
+          fi
+
       - name: Test (${{ matrix.preset }})
         run: ctest --preset ${{ matrix.preset }}
 
@@ -56,6 +71,12 @@ jobs:
       - name: Build (${{ matrix.preset }})
         run: cmake --build --preset ${{ matrix.preset }} --parallel
 
+      - name: Verify client_front_panel_sim GUI binary (${{ matrix.preset }})
+        run: |
+          bin="build/${{ matrix.preset }}/src/client_front_panel_sim/client_front_panel_sim"
+          test -x "$bin"
+          ls -lh "$bin"
+
       - name: Test (${{ matrix.preset }})
         run: ctest --preset ${{ matrix.preset }}
 
@@ -63,17 +84,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
         preset: [ firmware-debug, firmware-release ]
 
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install Arm GNU Toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
 
       - name: Configure (${{ matrix.preset }})
         run: cmake --preset ${{ matrix.preset }}
@@ -81,8 +98,15 @@ jobs:
       - name: Build (${{ matrix.preset }})
         run: cmake --build --preset ${{ matrix.preset }} --parallel
 
+      - name: Verify STM32F411CE client.elf (${{ matrix.preset }})
+        shell: bash
+        run: |
+          elf="build/${{ matrix.preset }}/src/client/client.elf"
+          test -s "$elf"
+          ls -lh "$elf"
+
       - name: Upload STM32F411CE client.elf for Renode E2E
-        if: matrix.preset == 'firmware-debug'
+        if: matrix.os == 'ubuntu-latest' && matrix.preset == 'firmware-debug'
         uses: actions/upload-artifact@v4
         with:
           name: vso-client-elf
