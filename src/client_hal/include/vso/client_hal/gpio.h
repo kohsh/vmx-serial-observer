@@ -7,6 +7,7 @@
  */
 #pragma once
 
+/* ==== Standard Library Includes =========================================== */
 #ifndef __cplusplus
 #include <stdalign.h>
 #endif
@@ -15,114 +16,143 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/** @brief Opaque byte storage size for one concrete platform GPIO pin instance. */
-#define VSO_HAL_GPIO_STORAGE_SIZE  (16u)
+/* ==== Defines ============================================================= */
+
+/**
+ * @brief Opaque byte storage size for one concrete platform GPIO pin instance.
+ */
+#define VSO_HAL_GPIO_STORAGE_SIZE (16U)
+
+/* ==== Types =============================================================== */
 
 /** @brief Portable GPIO port identifiers. */
-typedef enum vso_gpio_port
+typedef enum vsoGpioPort
 {
-    VSO_GPIO_PORT_A = 0u,
+    VSO_GPIO_PORT_A = 0U,
     VSO_GPIO_PORT_B,
     VSO_GPIO_PORT_C,
     VSO_GPIO_PORT_D,
     VSO_GPIO_PORT_E,
-    VSO_GPIO_PORT_H
-} vso_gpio_port_t;
+    VSO_GPIO_PORT_H,
+} vsoGpioPort_t;
 
 /** @brief Portable GPIO direction / output driver modes. */
-typedef enum vso_gpio_mode
+typedef enum vsoGpioMode
 {
-    VSO_GPIO_MODE_INPUT = 0u,
+    VSO_GPIO_MODE_INPUT = 0U,
     VSO_GPIO_MODE_OUTPUT_PP,
-    VSO_GPIO_MODE_OUTPUT_OD
-} vso_gpio_mode_t;
+    VSO_GPIO_MODE_OUTPUT_OD,
+} vsoGpioMode_t;
 
 /** @brief Portable GPIO internal pull resistor modes. */
-typedef enum vso_gpio_pull
+typedef enum vsoGpioPull
 {
-    VSO_GPIO_PULL_NONE = 0u,
+    VSO_GPIO_PULL_NONE = 0U,
     VSO_GPIO_PULL_UP,
-    VSO_GPIO_PULL_DOWN
-} vso_gpio_pull_t;
+    VSO_GPIO_PULL_DOWN,
+} vsoGpioPull_t;
 
 /** @brief Portable GPIO slew-rate / output drive speed levels. */
-typedef enum vso_gpio_speed
+typedef enum vsoGpioSpeed
 {
-    VSO_GPIO_SPEED_LOW = 0u,
+    VSO_GPIO_SPEED_LOW = 0U,
     VSO_GPIO_SPEED_MEDIUM,
     VSO_GPIO_SPEED_HIGH,
-    VSO_GPIO_SPEED_VERY_HIGH
-} vso_gpio_speed_t;
+    VSO_GPIO_SPEED_VERY_HIGH,
+} vsoGpioSpeed_t;
 
-/** @brief Portable alternate-function pin descriptor (pin index `0..15`, AF index `0..15`). */
-typedef struct vso_gpio_af_pin
+/**
+ * @brief Portable alternate-function pin descriptor
+ *        (pin index `0..15`, AF index `0..15`).
+ */
+typedef struct vsoGpioAfPin
 {
-    vso_gpio_port_t  port;
-    uint8_t          pin;
-    vso_gpio_pull_t  pull;
-    vso_gpio_speed_t speed;
-    uint8_t          alternate;
-} vso_gpio_af_pin_t;
+    vsoGpioPort_t  port;
+    uint8_t        pin;
+    vsoGpioPull_t  pull;
+    vsoGpioSpeed_t speed;
+    uint8_t        alternate;
+} vsoGpioAfPin_t;
 
 /** @brief Operations table for a single digital GPIO pin. */
-typedef struct vso_hal_gpio_ops
+typedef struct vsoHalGpioOps
 {
-    bool (*read)(void *ctx);             /**< Returns true for logic HIGH, false for LOW. */
-    void (*write)(void *ctx, bool high); /**< Drives pin HIGH (true) or LOW (false). */
-} vso_hal_gpio_ops_t;
+    /** Returns true for logic HIGH, false for LOW. */
+    bool (*read)(void *pCtx);
+    /** Drives pin HIGH (true) or LOW (false). */
+    void (*write)(void *pCtx, bool bHigh);
+} vsoHalGpioOps_t;
 
-/** @brief Bound digital GPIO pin interface (vtable + backend context pointer). */
-typedef struct vso_hal_gpio
+/** @brief Bound digital GPIO pin interface (vtable + backend context). */
+typedef struct vsoHalGpio
 {
-    const vso_hal_gpio_ops_t *ops; /**< Operations vtable. */
-    void                     *ctx; /**< Concrete HAL instance pointer. */
-} vso_hal_gpio_t;
+    /** Operations vtable. */
+    const vsoHalGpioOps_t *pOps;
+    /** Concrete HAL instance pointer. */
+    void *pCtx;
+} vsoHalGpio_t;
 
-/** @brief Caller-owned concrete GPIO HAL object (portable interface + opaque storage). */
-typedef struct vso_hal_gpio_obj
+/**
+ * @brief Caller-owned concrete GPIO HAL object
+ *        (portable interface + opaque storage).
+ */
+typedef struct vsoHalGpioObj
 {
-    vso_hal_gpio_t     iface;                              /**< Bound polymorphic interface. */
-    alignas(8) uint8_t storage[VSO_HAL_GPIO_STORAGE_SIZE]; /**< Backend-private state. */
-} vso_hal_gpio_obj_t;
+    /** Bound polymorphic interface. */
+    vsoHalGpio_t iface;
+    /** Backend-private state. */
+    alignas(8) uint8_t storage[VSO_HAL_GPIO_STORAGE_SIZE];
+} vsoHalGpioObj_t;
 
 /** @brief Platform-neutral configuration for a digital GPIO pin. */
-typedef struct vso_hal_gpio_config
+typedef struct vsoHalGpioConfig
 {
-    vso_gpio_port_t  port;
-    uint8_t          pin;          /**< Pin number `0..15`. */
-    vso_gpio_mode_t  mode;
-    vso_gpio_pull_t  pull;
-    vso_gpio_speed_t speed;
-    bool             initial_high; /**< Applied before enabling output mode. */
-} vso_hal_gpio_config_t;
+    vsoGpioPort_t port;
+    /** Pin number `0..15`. */
+    uint8_t        pin;
+    vsoGpioMode_t  mode;
+    vsoGpioPull_t  pull;
+    vsoGpioSpeed_t speed;
+    /** Applied before enabling output mode. */
+    bool bInitialHigh;
+} vsoHalGpioConfig_t;
 
-/** @brief Factory initializing @p obj in-place via the active `VSO_HAL_BACKEND`. */
-bool vso_hal_gpio_create(
-    vso_hal_gpio_obj_t          *obj,
-    const vso_hal_gpio_config_t *cfg);
+/* ==== Public Function Declarations ======================================== */
 
-/** @brief Configures a pin in push-pull alternate-function mode via `VSO_HAL_BACKEND`. */
-bool vso_hal_gpio_configure_af(const vso_gpio_af_pin_t *af);
+/**
+ * @brief Factory initializing @p pObj in-place via the active
+ *        `VSO_HAL_BACKEND`.
+ */
+bool vsoHalGpioCreate(vsoHalGpioObj_t *pObj, const vsoHalGpioConfig_t *pCfg);
 
-/** @brief Reads the current logic level of a bound GPIO pin (false if unbound). */
-static inline bool vso_hal_gpio_read(const vso_hal_gpio_t *gpio)
+/**
+ * @brief Configures a pin in push-pull alternate-function mode via
+ *        `VSO_HAL_BACKEND`.
+ */
+bool vsoHalGpioConfigureAf(const vsoGpioAfPin_t *pAf);
+
+/**
+ * @brief Reads the current logic level of a bound GPIO pin (false if unbound).
+ */
+static inline bool vsoHalGpioRead(const vsoHalGpio_t *pGpio)
 {
-    if (gpio != NULL && gpio->ops != NULL && gpio->ops->read != NULL)
+    if (pGpio != NULL && pGpio->pOps != NULL && pGpio->pOps->read != NULL)
     {
-        return gpio->ops->read(gpio->ctx);
+        return pGpio->pOps->read(pGpio->pCtx);
     }
     return false;
 }
 
 /** @brief Writes a logic level to a bound GPIO pin (no-op if unbound). */
-static inline void vso_hal_gpio_write(const vso_hal_gpio_t *gpio, bool high)
+static inline void vsoHalGpioWrite(const vsoHalGpio_t *pGpio, bool bHigh)
 {
-    if (gpio != NULL && gpio->ops != NULL && gpio->ops->write != NULL)
+    if (pGpio != NULL && pGpio->pOps != NULL && pGpio->pOps->write != NULL)
     {
-        gpio->ops->write(gpio->ctx, high);
+        pGpio->pOps->write(pGpio->pCtx, bHigh);
     }
 }
 

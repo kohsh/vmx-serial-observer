@@ -726,6 +726,38 @@ def find_renode() -> Optional[str]:
     return None
 
 
+def find_llvm_tool(tool_name: str, search_path: Optional[str] = None) -> Optional[str]:
+    """Locate a modern LLVM tool (clang-format / clang-tidy), preferring Homebrew LLVM on macOS."""
+    exe = f"{tool_name}.exe" if IS_WINDOWS else tool_name
+    if IS_MACOS:
+        for cand in (
+            f"/opt/homebrew/opt/llvm/bin/{exe}",
+            f"/usr/local/opt/llvm/bin/{exe}",
+            f"/opt/homebrew/bin/{exe}",
+            f"/usr/local/bin/{exe}",
+        ):
+            if Path(cand).is_file():
+                return cand
+    p = shutil.which(tool_name, path=search_path)
+    if p:
+        return p
+    if IS_WINDOWS:
+        local = os.environ.get("LOCALAPPDATA", "")
+        prog_data = os.environ.get("ProgramData", "")
+        candidates = [
+            rf"C:\Program Files\LLVM\bin\{exe}",
+            rf"C:\Program Files (x86)\LLVM\bin\{exe}",
+        ]
+        if local:
+            candidates.append(str(Path(local) / "Programs/LLVM/bin" / exe))
+        if prog_data:
+            candidates.append(str(Path(prog_data) / "chocolatey/bin" / exe))
+        for cand in candidates:
+            if Path(cand).is_file():
+                return cand
+    return None
+
+
 def find_doxygen(search_path: Optional[str] = None) -> Optional[str]:
     p = shutil.which("doxygen", path=search_path)
     if p:
@@ -939,6 +971,16 @@ def check_all_prereqs() -> list[PrereqStatus]:
         version=", ".join(sorted(flash_tools.keys())) if flash_tools else "",
         note="" if flash_tools else "Optional (install openocd/probe-rs/pyocd/dfu-util to flash hardware)",
     ))
+
+    cf_p = find_llvm_tool("clang-format", search_path)
+    ct_p = find_llvm_tool("clang-tidy", search_path)
+    results.append(PrereqStatus(
+        "llvm", "LLVM Code Quality (clang-format + clang-tidy)", "optional", bool(cf_p and ct_p),
+        path=ct_p or cf_p or "",
+        version=(cmd_version([cf_p, "--version"]) if cf_p else "missing clang-format")
+                + (", clang-tidy OK" if ct_p else ", missing clang-tidy"),
+        note="" if (cf_p and ct_p) else "Optional (install LLVM for `vso.py --run format` / `--run lint`)",
+    ))
     return results
 
 
@@ -990,6 +1032,10 @@ def build_child_env() -> dict[str, str]:
     dot_p = find_graphviz_dot()
     if dot_p:
         extra_paths.append(str(Path(dot_p).parent))
+    for llvm_tool in ("clang-tidy", "clang-format"):
+        lt_p = find_llvm_tool(llvm_tool)
+        if lt_p:
+            extra_paths.append(str(Path(lt_p).parent))
     if extra_paths:
         sep = os.pathsep
         existing = env.get("PATH", "")
@@ -1162,6 +1208,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "cmake" in keys:   formulae.append("cmake")
             if "docs" in keys:    formulae += ["doxygen", "graphviz"]
             if "flash" in keys:   formulae.append("open-ocd")
+            if "llvm" in keys:    formulae.append("llvm")
             if "arm_gcc" in keys: casks.append("gcc-arm-embedded")
             if formulae:
                 run_cmd_live([brew, "install", *formulae])
@@ -1182,6 +1229,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "arm_gcc" in keys: pkgs += ["gcc-arm-none-eabi", "libnewlib-arm-none-eabi"]
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
+            if "llvm" in keys:    pkgs += ["clang-format", "clang-tidy"]
             if pkgs:
                 run_cmd_live(["sudo", "apt-get", "update"])
                 run_cmd_live(["sudo", "apt-get", "install", "-y", *pkgs])
@@ -1192,6 +1240,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "arm_gcc" in keys: pkgs += ["arm-none-eabi-gcc-cs", "arm-none-eabi-newlib"]
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
+            if "llvm" in keys:    pkgs.append("clang-tools-extra")
             if pkgs:
                 run_cmd_live(["sudo", "dnf", "install", "-y", *pkgs])
         elif mgr == "pacman":
@@ -1201,6 +1250,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "arm_gcc" in keys: pkgs += ["arm-none-eabi-gcc", "arm-none-eabi-newlib"]
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
+            if "llvm" in keys:    pkgs.append("clang")
             if pkgs:
                 run_cmd_live(["sudo", "pacman", "-S", "--needed", "--noconfirm", *pkgs])
         else:
@@ -1217,6 +1267,7 @@ def install_prereq_keys(keys: set[str]) -> None:
                 "cmake": "Kitware.CMake",
                 "arm_gcc": "Arm.GnuArmEmbeddedToolchain",
                 "cxx": "Microsoft.VisualStudio.2022.BuildTools",
+                "llvm": "LLVM.LLVM",
             }
             for k, pkg_id in wg_map.items():
                 if k in keys:
@@ -1232,7 +1283,7 @@ def install_prereq_keys(keys: set[str]) -> None:
                     if rc != 0:
                         print(c_yellow("  Tip (Windows SWD Flasher): install OpenOCD via `choco install openocd` or `pip install pyocd` or `cargo install probe-rs-tools`."))
         elif choco:
-            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "flash": "openocd"}
+            choco_map = {"git": "git", "cmake": "cmake", "arm_gcc": "gcc-arm-embedded", "flash": "openocd", "llvm": "llvm"}
             for k, pkg in choco_map.items():
                 if k in keys:
                     run_cmd_live([choco, "install", "-y", pkg])
@@ -1324,6 +1375,8 @@ class WorkspaceState:
     def has_docs_tools(self) -> bool: return self.prereqs["docs"].found
     @property
     def has_flash_tool(self) -> bool: return self.prereqs["flash"].found
+    @property
+    def has_llvm_tools(self) -> bool: return self.prereqs["llvm"].found
 
 
 def inspect_workspace(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> WorkspaceState:
@@ -1923,6 +1976,116 @@ def recipe_media_refresh() -> int:
     return run_cmd_live([sys.executable, str(REPO_ROOT / "tools/media/refresh_media.py"), "--all"], env=build_child_env())
 
 
+def collect_project_c_cpp_files() -> list[Path]:
+    """Return sorted C/C++ project source & header paths under src/ and tests/, honoring .clang-format-ignore."""
+    import fnmatch
+
+    ignore_patterns: list[str] = []
+    ignore_file = REPO_ROOT / ".clang-format-ignore"
+    if ignore_file.is_file():
+        for raw in ignore_file.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if line and not line.startswith("#"):
+                ignore_patterns.append(line)
+
+    exts = {".c", ".h", ".cpp", ".hpp", ".mm"}
+    files: list[Path] = []
+    for root_name in ("src", "tests"):
+        root_dir = REPO_ROOT / root_name
+        if not root_dir.is_dir():
+            continue
+        for p in sorted(root_dir.rglob("*")):
+            if not p.is_file() or p.suffix not in exts:
+                continue
+            rel = p.relative_to(REPO_ROOT).as_posix()
+            if any(fnmatch.fnmatch(rel, pat) for pat in ignore_patterns):
+                continue
+            files.append(p)
+    return files
+
+
+def recipe_format(check_only: bool = False) -> int:
+    """Run clang-format across all tracked C/C++ sources & headers (check-only or in-place)."""
+    env = build_child_env()
+    cf = find_llvm_tool("clang-format", env.get("PATH"))
+    if not cf:
+        print(c_red("  clang-format not found. Run `python3 vso.py` -> Prerequisites Installer -> LLVM Code Quality."))
+        return 1
+
+    files = collect_project_c_cpp_files()
+    if not files:
+        print(c_yellow("  No C/C++ files found to format."))
+        return 0
+
+    rel_files = [str(p.relative_to(REPO_ROOT)) for p in files]
+    if check_only:
+        print(c_cyan(f"\nChecking formatting of {len(rel_files)} C/C++ files with {cf}..."))
+        cmd = [cf, "--dry-run", "--Werror", *rel_files]
+    else:
+        print(c_cyan(f"\nFormatting {len(rel_files)} C/C++ files in-place with {cf}..."))
+        cmd = [cf, "-i", *rel_files]
+
+    rc = subprocess.run(cmd, cwd=REPO_ROOT, env=env).returncode
+    if rc == 0:
+        msg = "All C/C++ files match .clang-format." if check_only else f"Formatted {len(rel_files)} C/C++ files."
+        print(c_green(f"  {msg}"))
+    elif check_only:
+        print(c_yellow("  Formatting differences detected. Run `python3 vso.py --run format` to auto-fix."))
+    return rc
+
+
+def recipe_lint(host_preset: str) -> int:
+    """Run clang-tidy against host C++20 and portable C11 translation units using compile_commands.json."""
+    import json
+
+    env = build_child_env()
+    ct = find_llvm_tool("clang-tidy", env.get("PATH"))
+    if not ct:
+        print(c_red("  clang-tidy not found. Run `python3 vso.py` -> Prerequisites Installer -> LLVM Code Quality."))
+        return 1
+
+    build_dir = REPO_ROOT / "build" / host_preset
+    compdb = build_dir / "compile_commands.json"
+    if not compdb.is_file():
+        print(c_yellow(f"  {compdb.relative_to(REPO_ROOT)} not found; configuring `{host_preset}` first..."))
+        cfg_cmd = ["cmake", "--preset", host_preset]
+        if IS_MACOS:
+            prefix = find_brew_prefix()
+            if prefix:
+                cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
+        if run_cmd_live(cfg_cmd, env=env) != 0 or not compdb.is_file():
+            print(c_red(f"  Failed to generate {compdb}."))
+            return 1
+
+    entries = json.loads(compdb.read_text(encoding="utf-8"))
+    src_root = (REPO_ROOT / "src").resolve()
+    tests_root = (REPO_ROOT / "tests").resolve()
+    targets: list[Path] = []
+    seen: set[Path] = set()
+    for entry in entries:
+        fpath = Path(entry.get("file", "")).resolve()
+        if fpath in seen or not fpath.is_file():
+            continue
+        if fpath.suffix not in {".c", ".cpp"}:
+            continue
+        if src_root in fpath.parents or tests_root in fpath.parents:
+            seen.add(fpath)
+            targets.append(fpath)
+
+    targets.sort()
+    print(c_cyan(f"\nLinting {len(targets)} C/C++ translation units with {ct} (compile_commands: {host_preset})..."))
+    overall_rc = 0
+    for idx, fpath in enumerate(targets, 1):
+        rel = fpath.relative_to(REPO_ROOT).as_posix()
+        print(c_dim(f"  [{idx:02d}/{len(targets):02d}] clang-tidy {rel}"))
+        rc = subprocess.run([ct, "-p", str(build_dir), str(fpath)], cwd=REPO_ROOT, env=env).returncode
+        if rc != 0:
+            overall_rc = rc
+    if overall_rc == 0:
+        print(c_green(f"  clang-tidy passed cleanly on all {len(targets)} translation units."))
+    return overall_rc
+
+
 # ==============================================================================
 # Unified Workbench Menu (Stages 2 & 3 Combined with Live Availability Gating)
 # ==============================================================================
@@ -1954,6 +2117,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         need_flash_tool: bool = False,
         need_docs_tools: bool = False,
         need_docs_html: bool = False,
+        need_llvm_tools: bool = False,
     ) -> tuple[bool, list[str], list[str], str]:
         m_presets: list[str] = []
         m_tools: list[str] = []
@@ -1968,6 +2132,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         if need_docs_tools and not ws.has_docs_tools:
             m_tools.append("docs")
             reasons.append("Doxygen+Graphviz")
+        if need_llvm_tools and not ws.has_llvm_tools:
+            m_tools.append("llvm")
+            reasons.append("LLVM (clang-format + clang-tidy)")
 
         need_host_build = (
             (need_server and not ws.server_bin)
@@ -2042,6 +2209,30 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         label="Open Existing Doxygen HTML in Browser",
         description="Opens build/docs/html/index.html directly in your default web browser without regenerating.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg, kind="docs",
+    ))
+
+    # --- Code Quality (Format & Lint) ---
+    ok, mp, mt, bdg = gate(need_llvm_tools=True)
+    items.append(WorkbenchItem(
+        key="format_check",
+        section="CODE QUALITY (CLANG-FORMAT & CLANG-TIDY)",
+        label="Check C/C++ Formatting  (clang-format --dry-run)",
+        description="Verifies all C11 and C++20 sources & headers conform to .clang-format without modifying files.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg, kind="docs",
+    ))
+    items.append(WorkbenchItem(
+        key="format_apply",
+        section="CODE QUALITY (CLANG-FORMAT & CLANG-TIDY)",
+        label="Auto-Format C/C++ Sources In-Place  (clang-format -i)",
+        description="Formats all project C11 and C++20 sources & headers according to .clang-format.",
+        enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg, kind="docs",
+    ))
+    items.append(WorkbenchItem(
+        key="lint_run",
+        section="CODE QUALITY (CLANG-FORMAT & CLANG-TIDY)",
+        label=f"Run clang-tidy Linter  ({hp})",
+        description="Runs strict clang-tidy checks & C11/C++20 naming rules across host & portable C11 libraries.",
+        enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt, badge=bdg, kind="docs",
     ))
 
     # --- Full-ELF Renode Emulation ---
@@ -2226,6 +2417,15 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
             pause_after_command()
     elif k == "docs_open_only":
         webbrowser.open((REPO_ROOT / "build/docs/html/index.html").as_uri())
+    elif k == "format_check":
+        recipe_format(check_only=True)
+        pause_after_command()
+    elif k == "format_apply":
+        recipe_format(check_only=False)
+        pause_after_command()
+    elif k == "lint_run":
+        recipe_lint(hp)
+        pause_after_command()
     elif k == "emu_mock":
         recipe_renode_gui(hp, fp, "mock")
         pause_after_command()
@@ -2676,6 +2876,9 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "paired-serial-live": ("Paired Server (Live OS Audio) + Interactive TUI over Serial PTY", lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=False, headless=False)),
     "ctest":              ("Run Host CTest Suite (all unit & integration tests)",           lambda hp, fp: recipe_ctest(hp)),
     "docs":               ("Build Strict Doxygen HTML Documentation (no C++ build needed)", lambda hp, fp: recipe_doxygen(open_browser=False)),
+    "format-check":       ("Check C/C++ formatting against .clang-format (dry-run)",        lambda hp, fp: recipe_format(check_only=True)),
+    "format":             ("Auto-format all C/C++ sources & headers in-place",              lambda hp, fp: recipe_format(check_only=False)),
+    "lint":               ("Run strict clang-tidy linter on C++20 and portable C11 libs",   lambda hp, fp: recipe_lint(hp)),
     "check-media":        ("Check README demo GIF freshness against docs/.media-manifest.json", lambda hp, fp: recipe_media_check()),
     "refresh-media":      ("Re-capture all README demo GIFs from live top-of-tree binaries",    lambda hp, fp: recipe_media_refresh()),
 }

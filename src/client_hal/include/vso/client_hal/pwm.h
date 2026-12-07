@@ -1,14 +1,17 @@
 /**
  * @file pwm.h
- * @brief Portable PWM output channel HAL interface and opaque factory declaration.
+ * @brief Portable PWM output channel HAL interface and opaque factory
+ *        declaration.
  *
  * @addtogroup vso_client_hal
  * @{
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/gpio.h>
 
+/* ==== Standard Library Includes =========================================== */
 #ifndef __cplusplus
 #include <stdalign.h>
 #endif
@@ -17,73 +20,95 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/** @brief Opaque byte storage size for one concrete platform PWM channel instance. */
-#define VSO_HAL_PWM_STORAGE_SIZE  (96u)
+/* ==== Defines ============================================================= */
+
+/**
+ * @brief Opaque byte storage size for one concrete platform PWM channel
+ *        instance.
+ */
+#define VSO_HAL_PWM_STORAGE_SIZE (96U)
+
+/* ==== Types =============================================================== */
 
 /** @brief Operations table for a single hardware PWM output channel. */
-typedef struct vso_hal_pwm_ops
+typedef struct vsoHalPwmOps
 {
-    bool (*start)(void *ctx);                     /**< Starts PWM waveform generation. */
-    void (*set_compare)(void *ctx, uint32_t cmp); /**< Updates raw compare/duty register value. */
-} vso_hal_pwm_ops_t;
+    /** Starts PWM waveform generation. */
+    bool (*start)(void *pCtx);
+    /** Updates raw compare/duty register value. */
+    void (*setCompare)(void *pCtx, uint32_t cmp);
+} vsoHalPwmOps_t;
 
 /** @brief Bound PWM channel interface (vtable + backend context pointer). */
-typedef struct vso_hal_pwm
+typedef struct vsoHalPwm
 {
-    const vso_hal_pwm_ops_t *ops; /**< Operations vtable. */
-    void                    *ctx; /**< Concrete HAL instance pointer. */
-} vso_hal_pwm_t;
+    /** Operations vtable. */
+    const vsoHalPwmOps_t *pOps;
+    /** Concrete HAL instance pointer. */
+    void *pCtx;
+} vsoHalPwm_t;
 
-/** @brief Caller-owned concrete PWM HAL object (portable interface + opaque storage). */
-typedef struct vso_hal_pwm_obj
+/**
+ * @brief Caller-owned concrete PWM HAL object
+ *        (portable interface + opaque storage).
+ */
+typedef struct vsoHalPwmObj
 {
-    vso_hal_pwm_t      iface;                             /**< Bound polymorphic interface. */
-    alignas(8) uint8_t storage[VSO_HAL_PWM_STORAGE_SIZE]; /**< Backend-private state. */
-} vso_hal_pwm_obj_t;
+    /** Bound polymorphic interface. */
+    vsoHalPwm_t iface;
+    /** Backend-private state. */
+    alignas(8) uint8_t storage[VSO_HAL_PWM_STORAGE_SIZE];
+} vsoHalPwmObj_t;
 
 /** @brief Portable PWM output channel identifiers. */
-typedef enum vso_pwm_channel
+typedef enum vsoPwmChannel
 {
-    VSO_PWM_CH_1 = 0u,
+    VSO_PWM_CH_1 = 0U,
     VSO_PWM_CH_2,
     VSO_PWM_CH_3,
-    VSO_PWM_CH_4
-} vso_pwm_channel_t;
+    VSO_PWM_CH_4,
+} vsoPwmChannel_t;
 
 /** @brief Platform-neutral configuration for a timer PWM output channel. */
-typedef struct vso_hal_pwm_config
+typedef struct vsoHalPwmConfig
 {
-    uint8_t           timer_id;  /**< Hardware timer instance number (e.g. `2` for TIM2). */
-    vso_pwm_channel_t channel;
-    uint32_t          prescaler;
-    uint32_t          period;
-    vso_gpio_af_pin_t pin;
-} vso_hal_pwm_config_t;
+    /** Hardware timer instance number (e.g. `2` for TIM2). */
+    uint8_t         timerId;
+    vsoPwmChannel_t channel;
+    uint32_t        prescaler;
+    uint32_t        period;
+    vsoGpioAfPin_t  pin;
+} vsoHalPwmConfig_t;
 
-/** @brief Factory initializing @p obj in-place via the active `VSO_HAL_BACKEND`. */
-bool vso_hal_pwm_create(
-    vso_hal_pwm_obj_t          *obj,
-    const vso_hal_pwm_config_t *cfg);
+/* ==== Public Function Declarations ======================================== */
+
+/**
+ * @brief Factory initializing @p pObj in-place via the active
+ *        `VSO_HAL_BACKEND`.
+ */
+bool vsoHalPwmCreate(vsoHalPwmObj_t *pObj, const vsoHalPwmConfig_t *pCfg);
 
 /** @brief Starts PWM generation on a bound channel. */
-static inline bool vso_hal_pwm_start(const vso_hal_pwm_t *pwm)
+static inline bool vsoHalPwmStart(const vsoHalPwm_t *pPwm)
 {
-    if (pwm != NULL && pwm->ops != NULL && pwm->ops->start != NULL)
+    if (pPwm != NULL && pPwm->pOps != NULL && pPwm->pOps->start != NULL)
     {
-        return pwm->ops->start(pwm->ctx);
+        return pPwm->pOps->start(pPwm->pCtx);
     }
     return false;
 }
 
 /** @brief Sets the raw compare value on a bound PWM channel. */
-static inline void vso_hal_pwm_set_compare(const vso_hal_pwm_t *pwm, uint32_t compare)
+static inline void vsoHalPwmSetCompare(const vsoHalPwm_t *pPwm,
+                                       uint32_t           compare)
 {
-    if (pwm != NULL && pwm->ops != NULL && pwm->ops->set_compare != NULL)
+    if (pPwm != NULL && pPwm->pOps != NULL && pPwm->pOps->setCompare != NULL)
     {
-        pwm->ops->set_compare(pwm->ctx, compare);
+        pPwm->pOps->setCompare(pPwm->pCtx, compare);
     }
 }
 

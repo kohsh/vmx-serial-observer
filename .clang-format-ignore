@@ -1,0 +1,6 @@
+# Vendor-copied configs, newlib stubs, and build outputs excluded from clang-format
+build/**
+src/client_hal/stm32f4/config/stm32f4xx_hal_conf.h
+src/client_os/freertos/config/FreeRTOSConfig.h
+src/client/boards/*/syscalls.c
+src/client/boards/*/sysmem.c

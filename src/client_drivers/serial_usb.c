@@ -1,683 +1,245 @@
 /**
  * @file serial_usb.c
- * @brief Portable zero-allocation USB 2.0 Full-Speed CDC-ACM driver (zero global state).
+ * @brief Portable zero-allocation USB 2.0 Full-Speed CDC-ACM driver (zero
+ *        global state).
  */
+
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/drivers/serial_usb.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <string.h>
 
-/* ==== Constants ========================================================== */
+/* ========================================================================== */
+/* Defines                                                                    */
+/* ========================================================================== */
 
-#define USB_RX_RING_MASK       (VSO_USB_RX_RING_SIZE - 1u)
-#define USB_EP0_MAX_PKT        (64u)
-#define USB_CDC_CMD_MAX_PKT    (8u)
+#define USB_RX_RING_MASK    (VSO_USB_RX_RING_SIZE - 1U)
+#define USB_EP0_MAX_PKT     (64U)
+#define USB_CDC_CMD_MAX_PKT (8U)
 
-#define USB_EP_CDC_OUT         (0x01u)
-#define USB_EP_CDC_IN          (0x81u)
-#define USB_EP_CDC_CMD         (0x82u)
+#define USB_EP_CDC_OUT (0x01U)
+#define USB_EP_CDC_IN  (0x81U)
+#define USB_EP_CDC_CMD (0x82U)
 
 /* USB 2.0 Standard Request Codes */
-#define USB_REQ_GET_STATUS        (0x00u)
-#define USB_REQ_CLEAR_FEATURE     (0x01u)
-#define USB_REQ_SET_FEATURE       (0x03u)
-#define USB_REQ_SET_ADDRESS       (0x05u)
-#define USB_REQ_GET_DESCRIPTOR    (0x06u)
-#define USB_REQ_GET_CONFIGURATION (0x08u)
-#define USB_REQ_SET_CONFIGURATION (0x09u)
-#define USB_REQ_GET_INTERFACE     (0x0Au)
-#define USB_REQ_SET_INTERFACE     (0x0Bu)
+#define USB_REQ_GET_STATUS        (0x00U)
+#define USB_REQ_CLEAR_FEATURE     (0x01U)
+#define USB_REQ_SET_FEATURE       (0x03U)
+#define USB_REQ_SET_ADDRESS       (0x05U)
+#define USB_REQ_GET_DESCRIPTOR    (0x06U)
+#define USB_REQ_GET_CONFIGURATION (0x08U)
+#define USB_REQ_SET_CONFIGURATION (0x09U)
+#define USB_REQ_GET_INTERFACE     (0x0AU)
+#define USB_REQ_SET_INTERFACE     (0x0BU)
 
 /* USB Descriptor Types */
-#define USB_DESC_TYPE_DEVICE      (0x01u)
-#define USB_DESC_TYPE_CONFIG      (0x02u)
-#define USB_DESC_TYPE_STRING      (0x03u)
+#define USB_DESC_TYPE_DEVICE (0x01U)
+#define USB_DESC_TYPE_CONFIG (0x02U)
+#define USB_DESC_TYPE_STRING (0x03U)
 
 /* USB CDC-ACM Class Request Codes */
-#define CDC_REQ_SET_LINE_CODING        (0x20u)
-#define CDC_REQ_GET_LINE_CODING        (0x21u)
-#define CDC_REQ_SET_CONTROL_LINE_STATE (0x22u)
-#define CDC_REQ_SEND_BREAK             (0x23u)
+#define CDC_REQ_SET_LINE_CODING        (0x20U)
+#define CDC_REQ_GET_LINE_CODING        (0x21U)
+#define CDC_REQ_SET_CONTROL_LINE_STATE (0x22U)
+#define CDC_REQ_SEND_BREAK             (0x23U)
 
-/* ==== Immutable USB 2.0 Full-Speed CDC-ACM Descriptors =================== */
+/* ========================================================================== */
+/* Forward Declarations                                                       */
+/* ========================================================================== */
 
-static const uint8_t kDeviceDescTemplate[18] = {
-    18u,                   /* bLength */
-    USB_DESC_TYPE_DEVICE,  /* bDescriptorType */
-    0x00u, 0x02u,          /* bcdUSB = 2.00 */
-    0x02u,                 /* bDeviceClass = Communications (CDC) */
-    0x02u,                 /* bDeviceSubClass = ACM */
-    0x00u,                 /* bDeviceProtocol = None */
-    USB_EP0_MAX_PKT,       /* bMaxPacketSize0 = 64 */
-    0x00u, 0x00u,          /* idVendor  (patched from cfg->vid) */
-    0x00u, 0x00u,          /* idProduct (patched from cfg->pid) */
-    0x00u, 0x02u,          /* bcdDevice = 2.00 */
-    1u,                    /* iManufacturer */
-    2u,                    /* iProduct */
-    3u,                    /* iSerialNumber */
-    1u                     /* bNumConfigurations */
+static uint16_t s_buildAsciiStringDesc(const char *pAscii, uint8_t *pDst,
+                                       size_t maxDst);
+static void     s_formatUidSerial(const vsoSerialUsbDev_t *pDev, char *pOut,
+                                  size_t outSize);
+static void     s_ep0SendNextChunk(vsoSerialUsbDev_t *pDev);
+static void     s_ep0StartDataIn(vsoSerialUsbDev_t *pDev, const uint8_t *pData,
+                                 uint16_t len, uint16_t reqLen);
+static void     s_ep0SendStatusIn(vsoSerialUsbDev_t *pDev);
+static void     s_ep0Stall(vsoSerialUsbDev_t *pDev);
+static void     s_releaseTxWaiterFromIsr(vsoSerialUsbDev_t *pDev);
+static void s_postUsbEventFromIsr(vsoSerialUsbDev_t *pDev, uint32_t eventBits);
+static void s_handleGetDescriptor(vsoSerialUsbDev_t *pDev, uint16_t wValue,
+                                  uint16_t wLength);
+static void s_handleStandardSetup(vsoSerialUsbDev_t *pDev, uint8_t bmReqType,
+                                  uint8_t request, uint16_t wValue,
+                                  uint16_t wIndex, uint16_t wLength);
+static void s_handleCdcClassSetup(vsoSerialUsbDev_t *pDev, uint8_t request,
+                                  uint16_t wValue, uint16_t wLength);
+static void s_usbResetCb(void *pCtx);
+static void s_usbDisconnectCb(void *pCtx);
+static void s_usbSuspendCb(void *pCtx);
+static void s_usbSetupCb(void *pCtx, const uint8_t setup[8]);
+static void s_usbDataInCb(void *pCtx, uint8_t epNum);
+static void s_usbDataOutCb(void *pCtx, uint8_t epNum);
+
+/* ========================================================================== */
+/* Immutable USB 2.0 Full-Speed CDC-ACM Descriptors                           */
+/* ========================================================================== */
+
+static const uint8_t deviceDescTemplate[18] = {
+    18U,                  /* bLength */
+    USB_DESC_TYPE_DEVICE, /* bDescriptorType */
+    0x00U,
+    0x02U,           /* bcdUSB = 2.00 */
+    0x02U,           /* bDeviceClass = Communications (CDC) */
+    0x02U,           /* bDeviceSubClass = ACM */
+    0x00U,           /* bDeviceProtocol = None */
+    USB_EP0_MAX_PKT, /* bMaxPacketSize0 = 64 */
+    0x00U,
+    0x00U, /* idVendor  (patched from pCfg->vid) */
+    0x00U,
+    0x00U, /* idProduct (patched from pCfg->pid) */
+    0x00U,
+    0x02U, /* bcdDevice = 2.00 */
+    1U,    /* iManufacturer */
+    2U,    /* iProduct */
+    3U,    /* iSerialNumber */
+    1U,    /* bNumConfigurations */
 };
 
-static const uint8_t kConfigDesc[67] = {
+static const uint8_t configDesc[67] = {
     /* Configuration Descriptor (9 bytes) */
-    9u, USB_DESC_TYPE_CONFIG,
-    67u, 0u,               /* wTotalLength = 67 */
-    2u,                    /* bNumInterfaces = 2 (CDC Control + CDC Data) */
-    1u,                    /* bConfigurationValue = 1 */
-    0u,                    /* iConfiguration */
-    0x80u,                 /* bmAttributes = Bus Powered */
-    250u,                  /* bMaxPower = 500 mA */
+    9U,
+    USB_DESC_TYPE_CONFIG,
+    67U,
+    0U,    /* wTotalLength = 67 */
+    2U,    /* bNumInterfaces = 2 (CDC Control + CDC Data) */
+    1U,    /* bConfigurationValue = 1 */
+    0U,    /* iConfiguration */
+    0x80U, /* bmAttributes = Bus Powered */
+    250U,  /* bMaxPower = 500 mA */
 
     /* Interface 0: CDC Communications Class (9 bytes) */
-    9u, 0x04u,
-    0u,                    /* bInterfaceNumber = 0 */
-    0u,                    /* bAlternateSetting = 0 */
-    1u,                    /* bNumEndpoints = 1 */
-    0x02u,                 /* bInterfaceClass = CDC */
-    0x02u,                 /* bInterfaceSubClass = Abstract Control Model */
-    0x01u,                 /* bInterfaceProtocol = Common AT commands */
-    0u,                    /* iInterface */
+    9U,
+    0x04U,
+    0U,    /* bInterfaceNumber = 0 */
+    0U,    /* bAlternateSetting = 0 */
+    1U,    /* bNumEndpoints = 1 */
+    0x02U, /* bInterfaceClass = CDC */
+    0x02U, /* bInterfaceSubClass = Abstract Control Model */
+    0x01U, /* bInterfaceProtocol = Common AT commands */
+    0U,    /* iInterface */
 
     /* CDC Header Functional Descriptor (5 bytes) */
-    5u, 0x24u, 0x00u, 0x10u, 0x01u,
+    5U,
+    0x24U,
+    0x00U,
+    0x10U,
+    0x01U,
 
     /* CDC Call Management Functional Descriptor (5 bytes) */
-    5u, 0x24u, 0x01u, 0x00u, 1u,
+    5U,
+    0x24U,
+    0x01U,
+    0x00U,
+    1U,
 
-    /* CDC ACM Functional Descriptor (4 bytes): Line Coding + Control Line State */
-    4u, 0x24u, 0x02u, 0x02u,
+    /*
+     * CDC ACM Functional Descriptor (4 bytes):
+     * Line Coding + Control Line State
+     */
+    4U,
+    0x24U,
+    0x02U,
+    0x02U,
 
     /* CDC Union Functional Descriptor (5 bytes): Master=0, Slave=1 */
-    5u, 0x24u, 0x06u, 0u, 1u,
+    5U,
+    0x24U,
+    0x06U,
+    0U,
+    1U,
 
     /* Endpoint 2 IN: Interrupt Notification (7 bytes) */
-    7u, 0x05u,
-    USB_EP_CDC_CMD,        /* bEndpointAddress = 0x82 (EP2 IN) */
-    0x03u,                 /* bmAttributes = Interrupt */
-    USB_CDC_CMD_MAX_PKT, 0u,
-    16u,                   /* bInterval = 16 ms */
+    7U,
+    0x05U,
+    USB_EP_CDC_CMD, /* bEndpointAddress = 0x82 (EP2 IN) */
+    0x03U,          /* bmAttributes = Interrupt */
+    USB_CDC_CMD_MAX_PKT,
+    0U,
+    16U, /* bInterval = 16 ms */
 
     /* Interface 1: CDC Data Class (9 bytes) */
-    9u, 0x04u,
-    1u,                    /* bInterfaceNumber = 1 */
-    0u,                    /* bAlternateSetting = 0 */
-    2u,                    /* bNumEndpoints = 2 */
-    0x0Au,                 /* bInterfaceClass = CDC Data */
-    0x00u,                 /* bInterfaceSubClass */
-    0x00u,                 /* bInterfaceProtocol */
-    0u,                    /* iInterface */
+    9U,
+    0x04U,
+    1U,    /* bInterfaceNumber = 1 */
+    0U,    /* bAlternateSetting = 0 */
+    2U,    /* bNumEndpoints = 2 */
+    0x0AU, /* bInterfaceClass = CDC Data */
+    0x00U, /* bInterfaceSubClass */
+    0x00U, /* bInterfaceProtocol */
+    0U,    /* iInterface */
 
     /* Endpoint 1 OUT: Bulk Data from Host (7 bytes) */
-    7u, 0x05u,
-    USB_EP_CDC_OUT,        /* bEndpointAddress = 0x01 (EP1 OUT) */
-    0x02u,                 /* bmAttributes = Bulk */
-    VSO_USB_CDC_DATA_MAX_PKT, 0u,
-    0u,
+    7U,
+    0x05U,
+    USB_EP_CDC_OUT, /* bEndpointAddress = 0x01 (EP1 OUT) */
+    0x02U,          /* bmAttributes = Bulk */
+    VSO_USB_CDC_DATA_MAX_PKT,
+    0U,
+    0U,
 
     /* Endpoint 1 IN: Bulk Data to Host (7 bytes) */
-    7u, 0x05u,
-    USB_EP_CDC_IN,         /* bEndpointAddress = 0x81 (EP1 IN) */
-    0x02u,                 /* bmAttributes = Bulk */
-    VSO_USB_CDC_DATA_MAX_PKT, 0u,
-    0u
+    7U,
+    0x05U,
+    USB_EP_CDC_IN, /* bEndpointAddress = 0x81 (EP1 IN) */
+    0x02U,         /* bmAttributes = Bulk */
+    VSO_USB_CDC_DATA_MAX_PKT,
+    0U,
+    0U,
 };
 
-static const uint8_t kLangIdDesc[4] = {
-    4u, USB_DESC_TYPE_STRING, 0x09u, 0x04u /* English (US) */
+static const uint8_t langIdDesc[4] = {
+    4U,
+    USB_DESC_TYPE_STRING,
+    0x09U,
+    0x04U, /* English (US) */
 };
 
-static const uint8_t kDefaultLineCoding[7] = {
-    0x00u, 0xC2u, 0x01u, 0x00u, /* 115200 LE */
-    0x00u,                      /* 1 stop bit */
-    0x00u,                      /* No parity */
-    0x08u                       /* 8 data bits */
+static const uint8_t defaultLineCoding[7] = {
+    0x00U, 0xC2U, 0x01U, 0x00U, /* 115200 LE */
+    0x00U,                      /* 1 stop bit */
+    0x00U,                      /* No parity */
+    0x08U,                      /* 8 data bits */
 };
 
-/* ==== Internal Helpers =================================================== */
-
-static uint16_t build_ascii_string_desc(const char *ascii, uint8_t *dst, size_t max_dst)
-{
-    size_t len = strlen(ascii);
-    if ((2u + len * 2u) > max_dst)
-    {
-        len = (max_dst - 2u) / 2u;
-    }
-    uint16_t total = (uint16_t)(2u + len * 2u);
-    dst[0] = (uint8_t)total;
-    dst[1] = USB_DESC_TYPE_STRING;
-    for (size_t i = 0u; i < len; ++i)
-    {
-        dst[2u + i * 2u]      = (uint8_t)ascii[i];
-        dst[2u + i * 2u + 1u] = 0x00u;
-    }
-    return total;
-}
-
-static void format_uid_serial(const vso_serial_usb_dev_t *dev, char *out, size_t out_size)
-{
-    static const char kHex[] = "0123456789ABCDEF";
-    uint32_t uid[3] = { 0u, 0u, 0u };
-    if (dev->pcd.iface.ops != NULL && dev->pcd.iface.ops->get_device_uid != NULL)
-    {
-        dev->pcd.iface.ops->get_device_uid(dev->pcd.iface.ctx, uid);
-    }
-
-    uint32_t hi = uid[0] ^ (uid[2] << 16) ^ (uid[2] >> 16);
-    uint32_t lo = uid[1] ^ uid[2];
-
-    const char *prefix     = (dev->serial_prefix != NULL) ? dev->serial_prefix : "VSO";
-    size_t      prefix_len = strlen(prefix);
-    if (out_size < (prefix_len + 14u))
-    {
-        if (out_size > 0u)
-        {
-            out[0] = '\0';
-        }
-        return;
-    }
-
-    memcpy(out, prefix, prefix_len);
-    size_t pos = prefix_len;
-    out[pos++] = '-';
-    for (int i = 0; i < 6; ++i)
-    {
-        out[pos++] = kHex[(hi >> ((5 - i) * 4)) & 0x0Fu];
-    }
-    for (int i = 0; i < 6; ++i)
-    {
-        out[pos++] = kHex[(lo >> ((5 - i) * 4)) & 0x0Fu];
-    }
-    out[pos] = '\0';
-}
-
-static void ep0_send_next_chunk(vso_serial_usb_dev_t *dev)
-{
-    uint16_t chunk = dev->ep0_remain;
-    if (chunk > USB_EP0_MAX_PKT)
-    {
-        chunk = USB_EP0_MAX_PKT;
-    }
-
-    const uint8_t *ptr = &dev->ep0_buf[dev->ep0_offset];
-    dev->ep0_offset    = (uint16_t)(dev->ep0_offset + chunk);
-    dev->ep0_remain    = (uint16_t)(dev->ep0_remain - chunk);
-
-    (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, 0x00u, ptr, chunk);
-}
-
-static void ep0_start_data_in(
-    vso_serial_usb_dev_t *dev,
-    const uint8_t        *data,
-    uint16_t              len,
-    uint16_t              req_len)
-{
-    uint16_t to_send = (len < req_len) ? len : req_len;
-    if (to_send > (uint16_t)sizeof(dev->ep0_buf))
-    {
-        to_send = (uint16_t)sizeof(dev->ep0_buf);
-    }
-
-    if (to_send > 0u && data != dev->ep0_buf)
-    {
-        memcpy(dev->ep0_buf, data, to_send);
-    }
-
-    dev->ep0_offset    = 0u;
-    dev->ep0_remain    = to_send;
-    dev->ep0_needs_zlp = (to_send > 0u) && (to_send < req_len) && ((to_send % USB_EP0_MAX_PKT) == 0u);
-    dev->ep0_state     = VSO_USB_EP0_DATA_IN;
-
-    ep0_send_next_chunk(dev);
-}
-
-static void ep0_send_status_in(vso_serial_usb_dev_t *dev)
-{
-    dev->ep0_state = VSO_USB_EP0_STATUS_IN;
-    (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, 0x00u, NULL, 0u);
-}
-
-static void ep0_stall(vso_serial_usb_dev_t *dev)
-{
-    dev->ep0_state = VSO_USB_EP0_IDLE;
-    dev->pcd.iface.ops->ep_set_stall(dev->pcd.iface.ctx, 0x80u);
-    dev->pcd.iface.ops->ep_set_stall(dev->pcd.iface.ctx, 0x00u);
-}
-
-static void release_tx_waiter_from_isr(vso_serial_usb_dev_t *dev)
-{
-    bool was_busy     = dev->tx_busy;
-    dev->tx_busy      = false;
-    dev->tx_needs_zlp = false;
-    if (was_busy && dev->tx_done_sem != NULL && vso_os_is_scheduler_running(&dev->os))
-    {
-        vso_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
-    }
-}
-
-static void post_usb_event_from_isr(vso_serial_usb_dev_t *dev, uint32_t event_bits)
-{
-    dev->usb_events |= event_bits;
-    if (dev->rx_notify_task != NULL && vso_os_is_scheduler_running(&dev->os))
-    {
-        vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
-    }
-}
-
-/* ==== ISR Event Hooks ==================================================== */
-
-void vso_serial_usb_on_reset_isr(vso_serial_usb_dev_t *dev)
-{
-    if (dev == NULL || dev->pcd.iface.ops == NULL)
-    {
-        return;
-    }
-
-    bool was_active     = dev->usb_configured || dev->usb_dtr;
-    dev->usb_configured = false;
-    dev->usb_dtr        = false;
-    dev->ep0_state      = VSO_USB_EP0_IDLE;
-    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
-    release_tx_waiter_from_isr(dev);
-    if (was_active)
-    {
-        post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
-    }
-
-    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, 0x00u, USB_EP0_MAX_PKT, VSO_USB_EP_TYPE_CTRL);
-    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, 0x80u, USB_EP0_MAX_PKT, VSO_USB_EP_TYPE_CTRL);
-}
-
-void vso_serial_usb_on_disconnect_isr(vso_serial_usb_dev_t *dev)
-{
-    if (dev == NULL || dev->pcd.iface.ops == NULL)
-    {
-        return;
-    }
-
-    dev->usb_configured = false;
-    dev->usb_dtr        = false;
-    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
-    release_tx_waiter_from_isr(dev);
-    post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
-}
-
-void vso_serial_usb_on_suspend_isr(vso_serial_usb_dev_t *dev)
-{
-    if (dev == NULL || dev->pcd.iface.ops == NULL)
-    {
-        return;
-    }
-
-    bool was_active     = dev->usb_configured || dev->usb_dtr;
-    dev->usb_configured = false;
-    dev->usb_dtr        = false;
-    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
-    release_tx_waiter_from_isr(dev);
-    if (was_active)
-    {
-        post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
-    }
-}
-
-void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[8])
-{
-    if (dev == NULL || dev->pcd.iface.ops == NULL || setup == NULL)
-    {
-        return;
-    }
-
-    uint8_t  bmReqType = setup[0];
-    uint8_t  bRequest  = setup[1];
-    uint16_t wValue    = (uint16_t)((uint16_t)setup[2] | ((uint16_t)setup[3] << 8));
-    uint16_t wIndex    = (uint16_t)((uint16_t)setup[4] | ((uint16_t)setup[5] << 8));
-    uint16_t wLength   = (uint16_t)((uint16_t)setup[6] | ((uint16_t)setup[7] << 8));
-    uint8_t  reqType   = bmReqType & 0x60u;
-
-    /* ---- Standard USB 2.0 Requests ---- */
-    if (reqType == 0x00u)
-    {
-        switch (bRequest)
-        {
-            case USB_REQ_SET_ADDRESS:
-                dev->pcd.iface.ops->set_address(dev->pcd.iface.ctx, (uint8_t)(wValue & 0x7Fu));
-                ep0_send_status_in(dev);
-                return;
-
-            case USB_REQ_GET_DESCRIPTOR:
-            {
-                uint8_t descType = (uint8_t)(wValue >> 8);
-                uint8_t descIdx  = (uint8_t)(wValue & 0xFFu);
-
-                if (descType == USB_DESC_TYPE_DEVICE)
-                {
-                    ep0_start_data_in(dev, dev->device_desc, (uint16_t)sizeof(dev->device_desc), wLength);
-                    return;
-                }
-                if (descType == USB_DESC_TYPE_CONFIG)
-                {
-                    ep0_start_data_in(dev, kConfigDesc, (uint16_t)sizeof(kConfigDesc), wLength);
-                    return;
-                }
-                if (descType == USB_DESC_TYPE_STRING)
-                {
-                    if (descIdx == 0u)
-                    {
-                        ep0_start_data_in(dev, kLangIdDesc, (uint16_t)sizeof(kLangIdDesc), wLength);
-                        return;
-                    }
-                    if (descIdx == 1u)
-                    {
-                        uint16_t n = build_ascii_string_desc(dev->manufacturer, dev->ep0_buf, sizeof(dev->ep0_buf));
-                        ep0_start_data_in(dev, dev->ep0_buf, n, wLength);
-                        return;
-                    }
-                    if (descIdx == 2u)
-                    {
-                        uint16_t n = build_ascii_string_desc(dev->product, dev->ep0_buf, sizeof(dev->ep0_buf));
-                        ep0_start_data_in(dev, dev->ep0_buf, n, wLength);
-                        return;
-                    }
-                    if (descIdx == 3u)
-                    {
-                        char uid[32];
-                        format_uid_serial(dev, uid, sizeof(uid));
-                        uint16_t n = build_ascii_string_desc(uid, dev->ep0_buf, sizeof(dev->ep0_buf));
-                        ep0_start_data_in(dev, dev->ep0_buf, n, wLength);
-                        return;
-                    }
-                }
-                ep0_stall(dev);
-                return;
-            }
-
-            case USB_REQ_SET_CONFIGURATION:
-                if ((wValue & 0xFFu) == 1u)
-                {
-                    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, USB_EP_CDC_IN,  VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
-                    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, USB_EP_CDC_OUT, VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
-                    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, USB_EP_CDC_CMD, USB_CDC_CMD_MAX_PKT,      VSO_USB_EP_TYPE_INTR);
-                    (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
-                    dev->usb_configured = true;
-                    dev->tx_busy        = false;
-                    dev->tx_needs_zlp   = false;
-                    ep0_send_status_in(dev);
-                    post_usb_event_from_isr(dev, VSO_USB_EVENT_CONFIGURED);
-                }
-                else if ((wValue & 0xFFu) == 0u)
-                {
-                    dev->usb_configured = false;
-                    dev->usb_dtr        = false;
-                    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
-                    release_tx_waiter_from_isr(dev);
-                    dev->pcd.iface.ops->ep_close(dev->pcd.iface.ctx, USB_EP_CDC_IN);
-                    dev->pcd.iface.ops->ep_close(dev->pcd.iface.ctx, USB_EP_CDC_OUT);
-                    dev->pcd.iface.ops->ep_close(dev->pcd.iface.ctx, USB_EP_CDC_CMD);
-                    ep0_send_status_in(dev);
-                    post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
-                }
-                else
-                {
-                    ep0_stall(dev);
-                }
-                return;
-
-            case USB_REQ_GET_CONFIGURATION:
-            {
-                uint8_t cfg = dev->usb_configured ? 1u : 0u;
-                ep0_start_data_in(dev, &cfg, 1u, wLength);
-                return;
-            }
-
-            case USB_REQ_GET_STATUS:
-            {
-                uint8_t st[2] = { 0u, 0u };
-                ep0_start_data_in(dev, st, 2u, wLength);
-                return;
-            }
-
-            case USB_REQ_CLEAR_FEATURE:
-                if ((bmReqType & 0x1Fu) == 0x02u && wValue == 0u)
-                {
-                    dev->pcd.iface.ops->ep_clr_stall(dev->pcd.iface.ctx, (uint8_t)wIndex);
-                }
-                ep0_send_status_in(dev);
-                return;
-
-            case USB_REQ_SET_FEATURE:
-                ep0_send_status_in(dev);
-                return;
-
-            case USB_REQ_GET_INTERFACE:
-            {
-                uint8_t alt = 0u;
-                ep0_start_data_in(dev, &alt, 1u, wLength);
-                return;
-            }
-
-            case USB_REQ_SET_INTERFACE:
-                ep0_send_status_in(dev);
-                return;
-
-            default:
-                ep0_stall(dev);
-                return;
-        }
-    }
-
-    /* ---- CDC-ACM Class Requests ---- */
-    if (reqType == 0x20u)
-    {
-        switch (bRequest)
-        {
-            case CDC_REQ_SET_LINE_CODING:
-                if (wLength == 7u)
-                {
-                    dev->ep0_state = VSO_USB_EP0_DATA_OUT_LINE_CODING;
-                    (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, 0x00u, dev->line_coding_rx, 7u);
-                }
-                else
-                {
-                    ep0_send_status_in(dev);
-                }
-                return;
-
-            case CDC_REQ_GET_LINE_CODING:
-                ep0_start_data_in(dev, dev->line_coding, 7u, wLength);
-                return;
-
-            case CDC_REQ_SET_CONTROL_LINE_STATE:
-            {
-                bool prev_dtr = dev->usb_dtr;
-                bool new_dtr  = ((wValue & 0x01u) != 0u);
-                dev->usb_dtr  = new_dtr;
-                ep0_send_status_in(dev);
-                if (new_dtr && !prev_dtr)
-                {
-                    post_usb_event_from_isr(dev, VSO_USB_EVENT_DTR_ASSERTED);
-                }
-                else if (!new_dtr && prev_dtr)
-                {
-                    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
-                    release_tx_waiter_from_isr(dev);
-                    post_usb_event_from_isr(dev, VSO_USB_EVENT_DTR_DROPPED);
-                }
-                return;
-            }
-
-            case CDC_REQ_SEND_BREAK:
-                ep0_send_status_in(dev);
-                return;
-
-            default:
-                ep0_stall(dev);
-                return;
-        }
-    }
-
-    ep0_stall(dev);
-}
-
-void vso_serial_usb_on_data_in_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
-{
-    if (dev == NULL || dev->pcd.iface.ops == NULL)
-    {
-        return;
-    }
-
-    if (epnum == 0u)
-    {
-        if (dev->ep0_state == VSO_USB_EP0_DATA_IN)
-        {
-            if (dev->ep0_remain > 0u)
-            {
-                ep0_send_next_chunk(dev);
-            }
-            else if (dev->ep0_needs_zlp)
-            {
-                dev->ep0_needs_zlp = false;
-                (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, 0x00u, NULL, 0u);
-            }
-            else
-            {
-                dev->ep0_state = VSO_USB_EP0_STATUS_OUT;
-                (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, 0x00u, NULL, 0u);
-            }
-        }
-        else if (dev->ep0_state == VSO_USB_EP0_STATUS_IN)
-        {
-            dev->ep0_state = VSO_USB_EP0_IDLE;
-        }
-        return;
-    }
-
-    if (epnum == (USB_EP_CDC_IN & 0x0Fu))
-    {
-        if (dev->tx_needs_zlp)
-        {
-            dev->tx_needs_zlp = false;
-            (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, USB_EP_CDC_IN, NULL, 0u);
-            return;
-        }
-        release_tx_waiter_from_isr(dev);
-    }
-}
-
-void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
-{
-    if (dev == NULL || dev->pcd.iface.ops == NULL)
-    {
-        return;
-    }
-
-    if (epnum == 0u)
-    {
-        if (dev->ep0_state == VSO_USB_EP0_DATA_OUT_LINE_CODING)
-        {
-            memcpy(dev->line_coding, dev->line_coding_rx, 7u);
-            ep0_send_status_in(dev);
-        }
-        else
-        {
-            dev->ep0_state = VSO_USB_EP0_IDLE;
-        }
-        return;
-    }
-
-    if (epnum == (USB_EP_CDC_OUT & 0x0Fu))
-    {
-        uint32_t rxCount  = dev->pcd.iface.ops->ep_get_rx_count(dev->pcd.iface.ctx, USB_EP_CDC_OUT);
-        if (rxCount > VSO_USB_CDC_DATA_MAX_PKT)
-        {
-            rxCount = VSO_USB_CDC_DATA_MAX_PKT;
-        }
-        for (uint32_t i = 0u; i < rxCount; ++i)
-        {
-            uint8_t  b    = dev->ep1_out_buf[i];
-            uint32_t head = dev->rx_head;
-            if ((head - dev->rx_tail) < VSO_USB_RX_RING_SIZE)
-            {
-                dev->rx_ring[head & USB_RX_RING_MASK] = b;
-                dev->rx_head = head + 1u;
-            }
-        }
-
-        /* Re-arm Bulk OUT immediately to keep USB throughput high. */
-        (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
-
-        if (dev->rx_notify_task != NULL && rxCount > 0u)
-        {
-            vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
-        }
-    }
-}
-
-static void usb_reset_cb(void *ctx)
-{
-    vso_serial_usb_on_reset_isr((vso_serial_usb_dev_t *)ctx);
-}
-
-static void usb_disconnect_cb(void *ctx)
-{
-    vso_serial_usb_on_disconnect_isr((vso_serial_usb_dev_t *)ctx);
-}
-
-static void usb_suspend_cb(void *ctx)
-{
-    vso_serial_usb_on_suspend_isr((vso_serial_usb_dev_t *)ctx);
-}
-
-static void usb_setup_cb(void *ctx, const uint8_t setup[8])
-{
-    vso_serial_usb_on_setup_isr((vso_serial_usb_dev_t *)ctx, setup);
-}
-
-static void usb_data_in_cb(void *ctx, uint8_t epnum)
-{
-    vso_serial_usb_on_data_in_isr((vso_serial_usb_dev_t *)ctx, epnum);
-}
-
-static void usb_data_out_cb(void *ctx, uint8_t epnum)
-{
-    vso_serial_usb_on_data_out_isr((vso_serial_usb_dev_t *)ctx, epnum);
-}
-
-static const vso_hal_usb_pcd_callbacks_t kUsbPcdCallbacks = {
-    .on_reset      = usb_reset_cb,
-    .on_disconnect = usb_disconnect_cb,
-    .on_suspend    = usb_suspend_cb,
-    .on_setup      = usb_setup_cb,
-    .on_data_in    = usb_data_in_cb,
-    .on_data_out   = usb_data_out_cb
+static const vsoHalUsbPcdCallbacks_t usbPcdCallbacks = {
+    .onReset      = s_usbResetCb,
+    .onDisconnect = s_usbDisconnectCb,
+    .onSuspend    = s_usbSuspendCb,
+    .onSetup      = s_usbSetupCb,
+    .onDataIn     = s_usbDataInCb,
+    .onDataOut    = s_usbDataOutCb,
 };
 
-void vso_serial_usb_irq_handler(vso_serial_usb_dev_t *dev)
-{
-    if (dev != NULL)
-    {
-        vso_hal_usb_pcd_irq_handler(&dev->pcd);
-    }
-}
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
 
-/* ==== Public API ========================================================= */
-
-bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_t *cfg)
+bool vsoSerialUsbInit(vsoSerialUsbDev_t *pDev, const vsoSerialUsbConfig_t *pCfg)
 {
-    if (dev == NULL || cfg == NULL)
+    if (pDev == NULL || pCfg == NULL)
     {
         return false;
     }
 
-    memset(dev, 0, sizeof(*dev));
+    memset(pDev, 0, sizeof(*pDev));
 
-    if (cfg->pcd.ops != NULL)
+    if (pCfg->pcd.pOps != NULL)
     {
-        dev->pcd.iface = cfg->pcd;
+        pDev->pcd.iface = pCfg->pcd;
     }
-    else if (cfg->pcd_cfg != NULL)
+    else if (pCfg->pPcdCfg != NULL)
     {
-        vso_hal_usb_pcd_config_t hw_cfg = *cfg->pcd_cfg;
-        hw_cfg.callbacks                = &kUsbPcdCallbacks;
-        hw_cfg.cb_ctx                   = dev;
-        if (!vso_hal_usb_pcd_create(&dev->pcd, &hw_cfg))
+        vsoHalUsbPcdConfig_t hwCfg = *pCfg->pPcdCfg;
+        hwCfg.pCallbacks           = &usbPcdCallbacks;
+        hwCfg.pCbCtx               = pDev;
+        if (!vsoHalUsbPcdCreate(&pDev->pcd, &hwCfg))
         {
             return false;
         }
@@ -687,49 +249,52 @@ bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_
         return false;
     }
 
-    dev->os             = cfg->os;
-    dev->tx_done_sem    = cfg->tx_done_sem;
-    dev->tx_mutex       = cfg->tx_mutex;
-    dev->rx_notify_task = cfg->rx_notify_task;
-    memcpy(dev->device_desc, kDeviceDescTemplate, sizeof(dev->device_desc));
-    dev->device_desc[8]  = (uint8_t)(cfg->vid & 0xFFu);
-    dev->device_desc[9]  = (uint8_t)((cfg->vid >> 8) & 0xFFu);
-    dev->device_desc[10] = (uint8_t)(cfg->pid & 0xFFu);
-    dev->device_desc[11] = (uint8_t)((cfg->pid >> 8) & 0xFFu);
-    dev->manufacturer    = (cfg->manufacturer != NULL) ? cfg->manufacturer : "VMX Serial Observer";
-    dev->product         = (cfg->product != NULL) ? cfg->product : "VSO Audio Controller";
-    dev->serial_prefix   = (cfg->serial_prefix != NULL) ? cfg->serial_prefix : "VSO";
-    memcpy(dev->line_coding, kDefaultLineCoding, sizeof(kDefaultLineCoding));
+    pDev->os            = pCfg->os;
+    pDev->pTxDoneSem    = pCfg->pTxDoneSem;
+    pDev->pTxMutex      = pCfg->pTxMutex;
+    pDev->pRxNotifyTask = pCfg->pRxNotifyTask;
+    memcpy(pDev->deviceDesc, deviceDescTemplate, sizeof(pDev->deviceDesc));
+    pDev->deviceDesc[8]  = (uint8_t)(pCfg->vid & 0xFFU);
+    pDev->deviceDesc[9]  = (uint8_t)(((uint32_t)pCfg->vid >> 8U) & 0xFFU);
+    pDev->deviceDesc[10] = (uint8_t)(pCfg->pid & 0xFFU);
+    pDev->deviceDesc[11] = (uint8_t)(((uint32_t)pCfg->pid >> 8U) & 0xFFU);
+    pDev->pManufacturer = (pCfg->pManufacturer != NULL) ? pCfg->pManufacturer
+                                                        : "VMX Serial Observer";
+    pDev->pProduct =
+        (pCfg->pProduct != NULL) ? pCfg->pProduct : "VSO Audio Controller";
+    pDev->pSerialPrefix =
+        (pCfg->pSerialPrefix != NULL) ? pCfg->pSerialPrefix : "VSO";
+    memcpy(pDev->lineCoding, defaultLineCoding, sizeof(defaultLineCoding));
 
-    if (dev->pcd.iface.ops->is_hw_present == NULL || !dev->pcd.iface.ops->is_hw_present(dev->pcd.iface.ctx))
+    if (pDev->pcd.iface.pOps->isHwPresent == NULL ||
+        !pDev->pcd.iface.pOps->isHwPresent(pDev->pcd.iface.pCtx))
     {
-        dev->usb_present = false;
+        pDev->bUsbPresent = false;
         return false;
     }
-    dev->usb_present = true;
+    pDev->bUsbPresent = true;
 
-    if (dev->tx_done_sem == NULL &&
-        dev->os.ops != NULL &&
-        dev->os.ops->sem_create_binary != NULL)
+    if (pDev->pTxDoneSem == NULL && pDev->os.pOps != NULL &&
+        pDev->os.pOps->semCreateBinary != NULL)
     {
-        dev->tx_done_sem = vso_os_sem_create_binary(&dev->os);
-        if (dev->tx_done_sem == NULL)
+        pDev->pTxDoneSem = vsoOsSemCreateBinary(&pDev->os);
+        if (pDev->pTxDoneSem == NULL)
         {
             return false;
         }
     }
-    if (dev->tx_mutex == NULL &&
-        dev->os.ops != NULL &&
-        dev->os.ops->mutex_create != NULL)
+    if (pDev->pTxMutex == NULL && pDev->os.pOps != NULL &&
+        pDev->os.pOps->mutexCreate != NULL)
     {
-        dev->tx_mutex = vso_os_mutex_create(&dev->os);
-        if (dev->tx_mutex == NULL)
+        pDev->pTxMutex = vsoOsMutexCreate(&pDev->os);
+        if (pDev->pTxMutex == NULL)
         {
             return false;
         }
     }
 
-    if (dev->pcd.iface.ops->start == NULL || !dev->pcd.iface.ops->start(dev->pcd.iface.ctx))
+    if (pDev->pcd.iface.pOps->start == NULL ||
+        !pDev->pcd.iface.pOps->start(pDev->pcd.iface.pCtx))
     {
         return false;
     }
@@ -737,115 +302,682 @@ bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_
     return true;
 }
 
-void vso_serial_usb_set_rx_task(vso_serial_usb_dev_t *dev, vso_os_task_t *rx_notify_task)
+void vsoSerialUsbSetRxTask(vsoSerialUsbDev_t *pDev, vsoOsTask_t *pRxNotifyTask)
 {
-    if (dev == NULL)
+    if (pDev == NULL)
     {
         return;
     }
 
-    vso_os_enter_critical(&dev->os);
-    dev->rx_notify_task = rx_notify_task;
-    vso_os_exit_critical(&dev->os);
+    vsoOsEnterCritical(&pDev->os);
+    pDev->pRxNotifyTask = pRxNotifyTask;
+    vsoOsExitCritical(&pDev->os);
 }
 
-bool vso_serial_usb_is_present(const vso_serial_usb_dev_t *dev)
+bool vsoSerialUsbIsPresent(const vsoSerialUsbDev_t *pDev)
 {
-    return (dev != NULL) && dev->usb_present;
+    return (pDev != NULL) && pDev->bUsbPresent;
 }
 
-bool vso_serial_usb_is_ready(const vso_serial_usb_dev_t *dev)
+bool vsoSerialUsbIsReady(const vsoSerialUsbDev_t *pDev)
 {
-    return (dev != NULL) && dev->usb_present && dev->usb_configured;
+    return (pDev != NULL) && pDev->bUsbPresent && pDev->bUsbConfigured;
 }
 
-bool vso_serial_usb_is_dtr_active(const vso_serial_usb_dev_t *dev)
+bool vsoSerialUsbIsDtrActive(const vsoSerialUsbDev_t *pDev)
 {
-    return (dev != NULL) && dev->usb_present && dev->usb_configured && dev->usb_dtr;
+    return (pDev != NULL) && pDev->bUsbPresent && pDev->bUsbConfigured &&
+           pDev->bUsbDtr;
 }
 
-uint32_t vso_serial_usb_take_events(vso_serial_usb_dev_t *dev)
+uint32_t vsoSerialUsbTakeEvents(vsoSerialUsbDev_t *pDev)
 {
-    if (dev == NULL)
+    if (pDev == NULL)
     {
-        return 0u;
+        return 0U;
     }
 
-    vso_os_enter_critical(&dev->os);
-    uint32_t ev     = dev->usb_events;
-    dev->usb_events = 0u;
-    vso_os_exit_critical(&dev->os);
+    vsoOsEnterCritical(&pDev->os);
+    uint32_t ev     = pDev->usbEvents;
+    pDev->usbEvents = 0U;
+    vsoOsExitCritical(&pDev->os);
     return ev;
 }
 
-size_t vso_serial_usb_read(vso_serial_usb_dev_t *dev, uint8_t *dst, size_t max_len)
+size_t vsoSerialUsbRead(vsoSerialUsbDev_t *pDev, uint8_t *pDst, size_t maxLen)
 {
-    if (dev == NULL || dst == NULL || max_len == 0u)
+    if (pDev == NULL || pDst == NULL || maxLen == 0U)
     {
-        return 0u;
+        return 0U;
     }
 
-    size_t   count = 0u;
-    uint32_t tail  = dev->rx_tail;
-    uint32_t head  = dev->rx_head;
+    size_t   count = 0U;
+    uint32_t tail  = pDev->rxTail;
+    uint32_t head  = pDev->rxHead;
 
-    while (count < max_len && tail != head)
+    while (count < maxLen && tail != head)
     {
-        dst[count++] = dev->rx_ring[tail & USB_RX_RING_MASK];
+        pDst[count++] = pDev->rxRing[tail & USB_RX_RING_MASK];
         tail++;
     }
 
-    dev->rx_tail = tail;
+    pDev->rxTail = tail;
     return count;
 }
 
-bool vso_serial_usb_write(vso_serial_usb_dev_t *dev, const uint8_t *data, size_t len)
+bool vsoSerialUsbWrite(vsoSerialUsbDev_t *pDev, const uint8_t *pData,
+                       size_t len)
 {
-    if (!vso_serial_usb_is_ready(dev) || data == NULL || len == 0u || len > VSO_USB_TX_BUF_SIZE)
+    if (!vsoSerialUsbIsReady(pDev) || pData == NULL || len == 0U ||
+        len > VSO_USB_TX_BUF_SIZE)
     {
         return false;
     }
 
-    if (!vso_os_is_scheduler_running(&dev->os))
+    if (!vsoOsIsSchedulerRunning(&pDev->os))
     {
         return false;
     }
 
-    if (!vso_os_mutex_lock(&dev->os, dev->tx_mutex, 50u))
+    if (!vsoOsMutexLock(&pDev->os, pDev->pTxMutex, 50U))
     {
         return false;
     }
 
-    if (!vso_serial_usb_is_ready(dev))
+    if (!vsoSerialUsbIsReady(pDev))
     {
-        vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
+        vsoOsMutexUnlock(&pDev->os, pDev->pTxMutex);
         return false;
     }
 
-    /* If a previous packet is still waiting in EP1 IN, wait briefly for it to drain. */
-    if (dev->tx_busy)
+    /*
+     * If a previous packet is still waiting in EP1 IN, wait briefly for it to
+     * drain.
+     */
+    if (pDev->bTxBusy &&
+        (!vsoOsSemTake(&pDev->os, pDev->pTxDoneSem, 50U) || pDev->bTxBusy))
     {
-        if (!vso_os_sem_take(&dev->os, dev->tx_done_sem, 50u) || dev->tx_busy)
+        vsoOsMutexUnlock(&pDev->os, pDev->pTxMutex);
+        return false;
+    }
+
+    memcpy(pDev->txBuf, pData, len);
+    pDev->bTxNeedsZlp = ((len % VSO_USB_CDC_DATA_MAX_PKT) == 0U);
+    pDev->bTxBusy     = true;
+
+    (void)vsoOsSemTake(&pDev->os, pDev->pTxDoneSem, 0U);
+    if (!pDev->pcd.iface.pOps->epTransmit(pDev->pcd.iface.pCtx, USB_EP_CDC_IN,
+                                          pDev->txBuf, (uint32_t)len))
+    {
+        pDev->bTxBusy     = false;
+        pDev->bTxNeedsZlp = false;
+        vsoOsMutexUnlock(&pDev->os, pDev->pTxMutex);
+        return false;
+    }
+
+    bool bOk = vsoOsSemTake(&pDev->os, pDev->pTxDoneSem, 50U);
+    vsoOsMutexUnlock(&pDev->os, pDev->pTxMutex);
+    return bOk;
+}
+
+void vsoSerialUsbOnResetIsr(vsoSerialUsbDev_t *pDev)
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL)
+    {
+        return;
+    }
+
+    bool bWasActive      = pDev->bUsbConfigured || pDev->bUsbDtr;
+    pDev->bUsbConfigured = false;
+    pDev->bUsbDtr        = false;
+    pDev->ep0State       = VSO_USB_EP0_IDLE;
+    pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx, USB_EP_CDC_IN);
+    s_releaseTxWaiterFromIsr(pDev);
+    if (bWasActive)
+    {
+        s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_DISCONNECTED);
+    }
+
+    pDev->pcd.iface.pOps->epOpen(pDev->pcd.iface.pCtx, 0x00U, USB_EP0_MAX_PKT,
+                                 VSO_USB_EP_TYPE_CTRL);
+    pDev->pcd.iface.pOps->epOpen(pDev->pcd.iface.pCtx, 0x80U, USB_EP0_MAX_PKT,
+                                 VSO_USB_EP_TYPE_CTRL);
+}
+
+void vsoSerialUsbOnDisconnectIsr(vsoSerialUsbDev_t *pDev)
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL)
+    {
+        return;
+    }
+
+    pDev->bUsbConfigured = false;
+    pDev->bUsbDtr        = false;
+    pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx, USB_EP_CDC_IN);
+    s_releaseTxWaiterFromIsr(pDev);
+    s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_DISCONNECTED);
+}
+
+void vsoSerialUsbOnSuspendIsr(vsoSerialUsbDev_t *pDev)
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL)
+    {
+        return;
+    }
+
+    bool bWasActive      = pDev->bUsbConfigured || pDev->bUsbDtr;
+    pDev->bUsbConfigured = false;
+    pDev->bUsbDtr        = false;
+    pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx, USB_EP_CDC_IN);
+    s_releaseTxWaiterFromIsr(pDev);
+    if (bWasActive)
+    {
+        s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_DISCONNECTED);
+    }
+}
+
+void vsoSerialUsbOnSetupIsr(vsoSerialUsbDev_t *pDev, const uint8_t setup[8])
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL || setup == NULL)
+    {
+        return;
+    }
+
+    uint8_t  bmReqType = setup[0];
+    uint8_t  request   = setup[1];
+    uint16_t wValue =
+        (uint16_t)((uint32_t)setup[2] | ((uint32_t)setup[3] << 8U));
+    uint16_t wIndex =
+        (uint16_t)((uint32_t)setup[4] | ((uint32_t)setup[5] << 8U));
+    uint16_t wLength =
+        (uint16_t)((uint32_t)setup[6] | ((uint32_t)setup[7] << 8U));
+    uint8_t reqType = bmReqType & 0x60U;
+
+    if (reqType == 0x00U)
+    {
+        s_handleStandardSetup(pDev, bmReqType, request, wValue, wIndex,
+                              wLength);
+        return;
+    }
+
+    if (reqType == 0x20U)
+    {
+        s_handleCdcClassSetup(pDev, request, wValue, wLength);
+        return;
+    }
+
+    s_ep0Stall(pDev);
+}
+
+void vsoSerialUsbOnDataInIsr(vsoSerialUsbDev_t *pDev, uint8_t epNum)
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL)
+    {
+        return;
+    }
+
+    if (epNum == 0U)
+    {
+        if (pDev->ep0State == VSO_USB_EP0_DATA_IN)
         {
-            vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
-            return false;
+            if (pDev->ep0Remain > 0U)
+            {
+                s_ep0SendNextChunk(pDev);
+            }
+            else if (pDev->bEp0NeedsZlp)
+            {
+                pDev->bEp0NeedsZlp = false;
+                (void)pDev->pcd.iface.pOps->epTransmit(pDev->pcd.iface.pCtx,
+                                                       0x00U, NULL, 0U);
+            }
+            else
+            {
+                pDev->ep0State = VSO_USB_EP0_STATUS_OUT;
+                (void)pDev->pcd.iface.pOps->epReceive(pDev->pcd.iface.pCtx,
+                                                      0x00U, NULL, 0U);
+            }
+        }
+        else if (pDev->ep0State == VSO_USB_EP0_STATUS_IN)
+        {
+            pDev->ep0State = VSO_USB_EP0_IDLE;
+        }
+        return;
+    }
+
+    if (epNum == (USB_EP_CDC_IN & 0x0FU))
+    {
+        if (pDev->bTxNeedsZlp)
+        {
+            pDev->bTxNeedsZlp = false;
+            (void)pDev->pcd.iface.pOps->epTransmit(pDev->pcd.iface.pCtx,
+                                                   USB_EP_CDC_IN, NULL, 0U);
+            return;
+        }
+        s_releaseTxWaiterFromIsr(pDev);
+    }
+}
+
+void vsoSerialUsbOnDataOutIsr(vsoSerialUsbDev_t *pDev, uint8_t epNum)
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL)
+    {
+        return;
+    }
+
+    if (epNum == 0U)
+    {
+        if (pDev->ep0State == VSO_USB_EP0_DATA_OUT_LINE_CODING)
+        {
+            memcpy(pDev->lineCoding, pDev->lineCodingRx, 7U);
+            s_ep0SendStatusIn(pDev);
+        }
+        else
+        {
+            pDev->ep0State = VSO_USB_EP0_IDLE;
+        }
+        return;
+    }
+
+    if (epNum == (USB_EP_CDC_OUT & 0x0FU))
+    {
+        uint32_t rxCount = pDev->pcd.iface.pOps->epGetRxCount(
+            pDev->pcd.iface.pCtx, USB_EP_CDC_OUT);
+        if (rxCount > VSO_USB_CDC_DATA_MAX_PKT)
+        {
+            rxCount = VSO_USB_CDC_DATA_MAX_PKT;
+        }
+        for (uint32_t i = 0U; i < rxCount; ++i)
+        {
+            uint8_t  byte = pDev->ep1OutBuf[i];
+            uint32_t head = pDev->rxHead;
+            if ((head - pDev->rxTail) < VSO_USB_RX_RING_SIZE)
+            {
+                pDev->rxRing[head & USB_RX_RING_MASK] = byte;
+                pDev->rxHead                          = head + 1U;
+            }
+        }
+
+        /* Re-arm Bulk OUT immediately to keep USB throughput high. */
+        (void)pDev->pcd.iface.pOps->epReceive(pDev->pcd.iface.pCtx,
+                                              USB_EP_CDC_OUT, pDev->ep1OutBuf,
+                                              VSO_USB_CDC_DATA_MAX_PKT);
+
+        if (pDev->pRxNotifyTask != NULL && rxCount > 0U)
+        {
+            vsoOsTaskNotifyGiveFromIsr(&pDev->os, pDev->pRxNotifyTask);
         }
     }
+}
 
-    memcpy(dev->tx_buf, data, len);
-    dev->tx_needs_zlp = ((len % VSO_USB_CDC_DATA_MAX_PKT) == 0u);
-    dev->tx_busy      = true;
-
-    (void)vso_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
-    if (!dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, USB_EP_CDC_IN, dev->tx_buf, (uint32_t)len))
+void vsoSerialUsbIrqHandler(vsoSerialUsbDev_t *pDev)
+{
+    if (pDev != NULL)
     {
-        dev->tx_busy      = false;
-        dev->tx_needs_zlp = false;
-        vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
-        return false;
+        vsoHalUsbPcdIrqHandler(&pDev->pcd);
+    }
+}
+
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+static uint16_t s_buildAsciiStringDesc(const char *pAscii, uint8_t *pDst,
+                                       size_t maxDst)
+{
+    size_t len = strlen(pAscii);
+    if ((2U + (len * 2U)) > maxDst)
+    {
+        len = (maxDst - 2U) / 2U;
+    }
+    uint16_t total = (uint16_t)(2U + (len * 2U));
+    pDst[0]        = (uint8_t)total;
+    pDst[1]        = USB_DESC_TYPE_STRING;
+    for (size_t i = 0U; i < len; ++i)
+    {
+        pDst[2U + (i * 2U)]      = (uint8_t)pAscii[i];
+        pDst[2U + (i * 2U) + 1U] = 0x00U;
+    }
+    return total;
+}
+
+static void s_formatUidSerial(const vsoSerialUsbDev_t *pDev, char *pOut,
+                              size_t outSize)
+{
+    static const char hexDigits[] = "0123456789ABCDEF";
+    uint32_t          uid[3]      = {0U, 0U, 0U};
+    if (pDev->pcd.iface.pOps != NULL &&
+        pDev->pcd.iface.pOps->getDeviceUid != NULL)
+    {
+        pDev->pcd.iface.pOps->getDeviceUid(pDev->pcd.iface.pCtx, uid);
     }
 
-    bool ok = vso_os_sem_take(&dev->os, dev->tx_done_sem, 50u);
-    vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
-    return ok;
+    uint32_t hi = uid[0] ^ (uid[2] << 16U) ^ (uid[2] >> 16U);
+    uint32_t lo = uid[1] ^ uid[2];
+
+    const char *pPrefix =
+        (pDev->pSerialPrefix != NULL) ? pDev->pSerialPrefix : "VSO";
+    size_t prefixLen = strlen(pPrefix);
+    if (outSize < (prefixLen + 14U))
+    {
+        if (outSize > 0U)
+        {
+            pOut[0] = '\0';
+        }
+        return;
+    }
+
+    memcpy(pOut, pPrefix, prefixLen);
+    size_t pos  = prefixLen;
+    pOut[pos++] = '-';
+    for (uint32_t i = 0U; i < 6U; ++i)
+    {
+        pOut[pos++] = hexDigits[(hi >> ((5U - i) * 4U)) & 0x0FU];
+    }
+    for (uint32_t i = 0U; i < 6U; ++i)
+    {
+        pOut[pos++] = hexDigits[(lo >> ((5U - i) * 4U)) & 0x0FU];
+    }
+    pOut[pos] = '\0';
+}
+
+static void s_ep0SendNextChunk(vsoSerialUsbDev_t *pDev)
+{
+    uint16_t chunk = pDev->ep0Remain;
+    if (chunk > USB_EP0_MAX_PKT)
+    {
+        chunk = USB_EP0_MAX_PKT;
+    }
+
+    const uint8_t *pChunk = &pDev->ep0Buf[pDev->ep0Offset];
+    pDev->ep0Offset       = (uint16_t)(pDev->ep0Offset + chunk);
+    pDev->ep0Remain       = (uint16_t)(pDev->ep0Remain - chunk);
+
+    (void)pDev->pcd.iface.pOps->epTransmit(pDev->pcd.iface.pCtx, 0x00U, pChunk,
+                                           chunk);
+}
+
+static void s_ep0StartDataIn(vsoSerialUsbDev_t *pDev, const uint8_t *pData,
+                             uint16_t len, uint16_t reqLen)
+{
+    uint16_t toSend = (len < reqLen) ? len : reqLen;
+    if (toSend > (uint16_t)sizeof(pDev->ep0Buf))
+    {
+        toSend = (uint16_t)sizeof(pDev->ep0Buf);
+    }
+
+    if (toSend > 0U && pData != pDev->ep0Buf)
+    {
+        memcpy(pDev->ep0Buf, pData, toSend);
+    }
+
+    pDev->ep0Offset    = 0U;
+    pDev->ep0Remain    = toSend;
+    pDev->bEp0NeedsZlp = (toSend > 0U) && (toSend < reqLen) &&
+                         ((toSend % USB_EP0_MAX_PKT) == 0U);
+    pDev->ep0State     = VSO_USB_EP0_DATA_IN;
+
+    s_ep0SendNextChunk(pDev);
+}
+
+static void s_ep0SendStatusIn(vsoSerialUsbDev_t *pDev)
+{
+    pDev->ep0State = VSO_USB_EP0_STATUS_IN;
+    (void)pDev->pcd.iface.pOps->epTransmit(pDev->pcd.iface.pCtx, 0x00U, NULL,
+                                           0U);
+}
+
+static void s_ep0Stall(vsoSerialUsbDev_t *pDev)
+{
+    pDev->ep0State = VSO_USB_EP0_IDLE;
+    pDev->pcd.iface.pOps->epSetStall(pDev->pcd.iface.pCtx, 0x80U);
+    pDev->pcd.iface.pOps->epSetStall(pDev->pcd.iface.pCtx, 0x00U);
+}
+
+static void s_releaseTxWaiterFromIsr(vsoSerialUsbDev_t *pDev)
+{
+    bool bWasBusy     = pDev->bTxBusy;
+    pDev->bTxBusy     = false;
+    pDev->bTxNeedsZlp = false;
+    if (bWasBusy && pDev->pTxDoneSem != NULL &&
+        vsoOsIsSchedulerRunning(&pDev->os))
+    {
+        vsoOsSemGiveFromIsr(&pDev->os, pDev->pTxDoneSem);
+    }
+}
+
+static void s_postUsbEventFromIsr(vsoSerialUsbDev_t *pDev, uint32_t eventBits)
+{
+    pDev->usbEvents |= eventBits;
+    if (pDev->pRxNotifyTask != NULL && vsoOsIsSchedulerRunning(&pDev->os))
+    {
+        vsoOsTaskNotifyGiveFromIsr(&pDev->os, pDev->pRxNotifyTask);
+    }
+}
+
+static void s_handleGetDescriptor(vsoSerialUsbDev_t *pDev, uint16_t wValue,
+                                  uint16_t wLength)
+{
+    uint8_t descType = (uint8_t)(wValue >> 8U);
+    uint8_t descIdx  = (uint8_t)(wValue & 0xFFU);
+
+    if (descType == USB_DESC_TYPE_DEVICE)
+    {
+        s_ep0StartDataIn(pDev, pDev->deviceDesc,
+                         (uint16_t)sizeof(pDev->deviceDesc), wLength);
+        return;
+    }
+    if (descType == USB_DESC_TYPE_CONFIG)
+    {
+        s_ep0StartDataIn(pDev, configDesc, (uint16_t)sizeof(configDesc),
+                         wLength);
+        return;
+    }
+    if (descType == USB_DESC_TYPE_STRING)
+    {
+        if (descIdx == 0U)
+        {
+            s_ep0StartDataIn(pDev, langIdDesc, (uint16_t)sizeof(langIdDesc),
+                             wLength);
+            return;
+        }
+        if (descIdx == 1U)
+        {
+            uint16_t len = s_buildAsciiStringDesc(
+                pDev->pManufacturer, pDev->ep0Buf, sizeof(pDev->ep0Buf));
+            s_ep0StartDataIn(pDev, pDev->ep0Buf, len, wLength);
+            return;
+        }
+        if (descIdx == 2U)
+        {
+            uint16_t len = s_buildAsciiStringDesc(pDev->pProduct, pDev->ep0Buf,
+                                                  sizeof(pDev->ep0Buf));
+            s_ep0StartDataIn(pDev, pDev->ep0Buf, len, wLength);
+            return;
+        }
+        if (descIdx == 3U)
+        {
+            char uid[32] = {0};
+            s_formatUidSerial(pDev, uid, sizeof(uid));
+            uint16_t len =
+                s_buildAsciiStringDesc(uid, pDev->ep0Buf, sizeof(pDev->ep0Buf));
+            s_ep0StartDataIn(pDev, pDev->ep0Buf, len, wLength);
+            return;
+        }
+    }
+    s_ep0Stall(pDev);
+}
+
+static void s_handleStandardSetup(vsoSerialUsbDev_t *pDev, uint8_t bmReqType,
+                                  uint8_t request, uint16_t wValue,
+                                  uint16_t wIndex, uint16_t wLength)
+{
+    switch (request)
+    {
+        case USB_REQ_SET_ADDRESS:
+            pDev->pcd.iface.pOps->setAddress(pDev->pcd.iface.pCtx,
+                                             (uint8_t)(wValue & 0x7FU));
+            s_ep0SendStatusIn(pDev);
+            return;
+
+        case USB_REQ_GET_DESCRIPTOR:
+            s_handleGetDescriptor(pDev, wValue, wLength);
+            return;
+
+        case USB_REQ_SET_CONFIGURATION:
+            if ((wValue & 0xFFU) == 1U)
+            {
+                pDev->pcd.iface.pOps->epOpen(
+                    pDev->pcd.iface.pCtx, USB_EP_CDC_IN,
+                    VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
+                pDev->pcd.iface.pOps->epOpen(
+                    pDev->pcd.iface.pCtx, USB_EP_CDC_OUT,
+                    VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
+                pDev->pcd.iface.pOps->epOpen(
+                    pDev->pcd.iface.pCtx, USB_EP_CDC_CMD, USB_CDC_CMD_MAX_PKT,
+                    VSO_USB_EP_TYPE_INTR);
+                (void)pDev->pcd.iface.pOps->epReceive(
+                    pDev->pcd.iface.pCtx, USB_EP_CDC_OUT, pDev->ep1OutBuf,
+                    VSO_USB_CDC_DATA_MAX_PKT);
+                pDev->bUsbConfigured = true;
+                pDev->bTxBusy        = false;
+                pDev->bTxNeedsZlp    = false;
+                s_ep0SendStatusIn(pDev);
+                s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_CONFIGURED);
+            }
+            else if ((wValue & 0xFFU) == 0U)
+            {
+                pDev->bUsbConfigured = false;
+                pDev->bUsbDtr        = false;
+                pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx,
+                                              USB_EP_CDC_IN);
+                s_releaseTxWaiterFromIsr(pDev);
+                pDev->pcd.iface.pOps->epClose(pDev->pcd.iface.pCtx,
+                                              USB_EP_CDC_IN);
+                pDev->pcd.iface.pOps->epClose(pDev->pcd.iface.pCtx,
+                                              USB_EP_CDC_OUT);
+                pDev->pcd.iface.pOps->epClose(pDev->pcd.iface.pCtx,
+                                              USB_EP_CDC_CMD);
+                s_ep0SendStatusIn(pDev);
+                s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_DISCONNECTED);
+            }
+            else
+            {
+                s_ep0Stall(pDev);
+            }
+            return;
+
+        case USB_REQ_GET_CONFIGURATION:
+        {
+            uint8_t cfg = pDev->bUsbConfigured ? 1U : 0U;
+            s_ep0StartDataIn(pDev, &cfg, 1U, wLength);
+            return;
+        }
+
+        case USB_REQ_GET_STATUS:
+        {
+            uint8_t status[2] = {0U, 0U};
+            s_ep0StartDataIn(pDev, status, 2U, wLength);
+            return;
+        }
+
+        case USB_REQ_CLEAR_FEATURE:
+            if ((bmReqType & 0x1FU) == 0x02U && wValue == 0U)
+            {
+                pDev->pcd.iface.pOps->epClrStall(pDev->pcd.iface.pCtx,
+                                                 (uint8_t)wIndex);
+            }
+            s_ep0SendStatusIn(pDev);
+            return;
+
+        case USB_REQ_SET_FEATURE: s_ep0SendStatusIn(pDev); return;
+
+        case USB_REQ_GET_INTERFACE:
+        {
+            uint8_t alt = 0U;
+            s_ep0StartDataIn(pDev, &alt, 1U, wLength);
+            return;
+        }
+
+        case USB_REQ_SET_INTERFACE: s_ep0SendStatusIn(pDev); return;
+
+        default: s_ep0Stall(pDev); return;
+    }
+}
+
+static void s_handleCdcClassSetup(vsoSerialUsbDev_t *pDev, uint8_t request,
+                                  uint16_t wValue, uint16_t wLength)
+{
+    switch (request)
+    {
+        case CDC_REQ_SET_LINE_CODING:
+            if (wLength == 7U)
+            {
+                pDev->ep0State = VSO_USB_EP0_DATA_OUT_LINE_CODING;
+                (void)pDev->pcd.iface.pOps->epReceive(
+                    pDev->pcd.iface.pCtx, 0x00U, pDev->lineCodingRx, 7U);
+            }
+            else
+            {
+                s_ep0SendStatusIn(pDev);
+            }
+            return;
+
+        case CDC_REQ_GET_LINE_CODING:
+            s_ep0StartDataIn(pDev, pDev->lineCoding, 7U, wLength);
+            return;
+
+        case CDC_REQ_SET_CONTROL_LINE_STATE:
+        {
+            bool bPrevDtr = pDev->bUsbDtr;
+            bool bNewDtr  = ((wValue & 0x01U) != 0U);
+            pDev->bUsbDtr = bNewDtr;
+            s_ep0SendStatusIn(pDev);
+            if (bNewDtr && !bPrevDtr)
+            {
+                s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_DTR_ASSERTED);
+            }
+            else if (!bNewDtr && bPrevDtr)
+            {
+                pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx,
+                                              USB_EP_CDC_IN);
+                s_releaseTxWaiterFromIsr(pDev);
+                s_postUsbEventFromIsr(pDev, VSO_USB_EVENT_DTR_DROPPED);
+            }
+            return;
+        }
+
+        case CDC_REQ_SEND_BREAK: s_ep0SendStatusIn(pDev); return;
+
+        default: s_ep0Stall(pDev); return;
+    }
+}
+
+static void s_usbResetCb(void *pCtx)
+{
+    vsoSerialUsbOnResetIsr((vsoSerialUsbDev_t *)pCtx);
+}
+
+static void s_usbDisconnectCb(void *pCtx)
+{
+    vsoSerialUsbOnDisconnectIsr((vsoSerialUsbDev_t *)pCtx);
+}
+
+static void s_usbSuspendCb(void *pCtx)
+{
+    vsoSerialUsbOnSuspendIsr((vsoSerialUsbDev_t *)pCtx);
+}
+
+static void s_usbSetupCb(void *pCtx, const uint8_t setup[8])
+{
+    vsoSerialUsbOnSetupIsr((vsoSerialUsbDev_t *)pCtx, setup);
+}
+
+static void s_usbDataInCb(void *pCtx, uint8_t epNum)
+{
+    vsoSerialUsbOnDataInIsr((vsoSerialUsbDev_t *)pCtx, epNum);
+}
+
+static void s_usbDataOutCb(void *pCtx, uint8_t epNum)
+{
+    vsoSerialUsbOnDataOutIsr((vsoSerialUsbDev_t *)pCtx, epNum);
 }

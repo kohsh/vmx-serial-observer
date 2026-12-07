@@ -1,112 +1,127 @@
 /**
  * @file PanelProtocol.cpp
- * @brief Implementation of `VsoFrontPanel` wire framing and streaming RGB565 parser.
+ * @brief Implementation of `VsoFrontPanel` wire framing and streaming RGB565
+ * parser.
  * @ingroup vso_client_front_panel_sim
  */
 
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <algorithm>
 #include <cstring>
 
 namespace vso::client_front_panel_sim
 {
 
-std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t enc_id, int8_t detents)
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
+std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t encId,
+                                                         int8_t  detents)
 {
     return {
         static_cast<uint8_t>('E'),
-        enc_id,
+        encId,
         static_cast<uint8_t>(detents),
-        0u,
+        0U,
     };
 }
 
-std::array<uint8_t, kCommandPacketSize> encodeButtonCmd(uint8_t btn_id, bool pressed)
+std::array<uint8_t, kCommandPacketSize> encodeButtonCmd(uint8_t btnId,
+                                                        bool    bPressed)
 {
     return {
         static_cast<uint8_t>('B'),
-        btn_id,
-        static_cast<uint8_t>(pressed ? 1u : 0u),
-        0u,
+        btnId,
+        static_cast<uint8_t>(bPressed ? 1U : 0U),
+        0U,
     };
 }
 
-std::optional<FrameHeader> parseFrameHeader(const uint8_t *hdr, size_t len)
+std::optional<FrameHeader> parseFrameHeader(const uint8_t *pHdr, size_t len)
 {
-    if (hdr == nullptr || len < kFrameHeaderSize)
+    if (pHdr == nullptr || len < kFrameHeaderSize)
     {
         return std::nullopt;
     }
-    if (hdr[0] != static_cast<uint8_t>('V') || hdr[1] != static_cast<uint8_t>('F'))
+    if (pHdr[0] != static_cast<uint8_t>('V') ||
+        pHdr[1] != static_cast<uint8_t>('F'))
     {
         return std::nullopt;
     }
 
-    const uint16_t width = static_cast<uint16_t>(
-        static_cast<uint16_t>(hdr[4]) | static_cast<uint16_t>(static_cast<uint16_t>(hdr[5]) << 8u));
-    const uint16_t height = static_cast<uint16_t>(
-        static_cast<uint16_t>(hdr[6]) | static_cast<uint16_t>(static_cast<uint16_t>(hdr[7]) << 8u));
+    const auto width = static_cast<uint16_t>(
+        static_cast<uint16_t>(pHdr[4]) |
+        static_cast<uint16_t>(static_cast<uint16_t>(pHdr[5]) << 8U));
+    const auto height = static_cast<uint16_t>(
+        static_cast<uint16_t>(pHdr[6]) |
+        static_cast<uint16_t>(static_cast<uint16_t>(pHdr[7]) << 8U));
     if (width != kLcdWidth || height != kLcdHeight)
     {
         return std::nullopt;
     }
 
     FrameHeader parsed{};
-    parsed.led_on        = (hdr[2] != 0u);
-    parsed.backlight_pct = std::min<uint8_t>(hdr[3], 100u);
-    parsed.width         = width;
-    parsed.height        = height;
+    parsed.bLedOn       = (pHdr[2] != 0U);
+    parsed.backlightPct = std::min<uint8_t>(pHdr[3], 100U);
+    parsed.width        = width;
+    parsed.height       = height;
     return parsed;
 }
 
-uint8_t backlightOverlayAlpha(uint8_t backlight_pct)
+uint8_t backlightOverlayAlpha(uint8_t backlightPct)
 {
-    const uint8_t clamped = std::min<uint8_t>(backlight_pct, 100u);
-    return static_cast<uint8_t>(((100u - static_cast<unsigned>(clamped)) * 255u) / 100u);
+    const uint8_t clamped = std::min<uint8_t>(backlightPct, 100U);
+    return static_cast<uint8_t>(
+        ((100U - static_cast<unsigned>(clamped)) * 255U) / 100U);
 }
 
-FrameStreamParser::FrameStreamParser()
-    : payload_buf_(kFramePayloadSize, 0u)
+FrameStreamParser::FrameStreamParser() : m_payloadBuf(kFramePayloadSize, 0U)
 {
-    scratch_frame_.pixels.resize(kFramePixelCount, 0u);
+    m_scratchFrame.pixels.resize(kFramePixelCount, 0U);
 }
 
 void FrameStreamParser::reset()
 {
-    state_       = State::SyncMagic0;
-    hdr_pos_     = 0u;
-    payload_pos_ = 0u;
+    m_state      = State::SyncMagic0;
+    m_hdrPos     = 0U;
+    m_payloadPos = 0U;
 }
 
-size_t FrameStreamParser::feed(
-    const uint8_t                                  *data,
-    size_t                                          len,
-    const std::function<void(const PanelFrame &)> &on_frame)
+size_t
+FrameStreamParser::feed(const uint8_t *pData, size_t len,
+                        const std::function<void(const PanelFrame &)> &onFrame)
 {
-    if (data == nullptr || len == 0u)
+    if (pData == nullptr || len == 0U)
     {
-        return 0u;
+        return 0U;
     }
 
-    size_t emitted = 0u;
-    size_t idx     = 0u;
+    size_t emitted = 0U;
+    size_t idx     = 0U;
 
     while (idx < len)
     {
-        switch (state_)
+        switch (m_state)
         {
             case State::SyncMagic0:
             {
-                if (data[idx] == static_cast<uint8_t>('V'))
+                if (pData[idx] == static_cast<uint8_t>('V'))
                 {
-                    hdr_buf_[0] = data[idx];
-                    hdr_pos_    = 1u;
-                    state_      = State::SyncMagic1;
+                    m_hdrBuf[0] = pData[idx];
+                    m_hdrPos    = 1U;
+                    m_state     = State::SyncMagic1;
                 }
                 else
                 {
-                    ++resync_drops_;
+                    ++m_resyncDrops;
                 }
                 ++idx;
                 break;
@@ -114,26 +129,27 @@ size_t FrameStreamParser::feed(
 
             case State::SyncMagic1:
             {
-                if (data[idx] == static_cast<uint8_t>('F'))
+                if (pData[idx] == static_cast<uint8_t>('F'))
                 {
-                    hdr_buf_[1] = data[idx];
-                    hdr_pos_    = 2u;
-                    state_      = State::ReadHeaderRest;
+                    m_hdrBuf[1] = pData[idx];
+                    m_hdrPos    = 2U;
+                    m_state     = State::ReadHeaderRest;
                     ++idx;
                 }
-                else if (data[idx] == static_cast<uint8_t>('V'))
+                else if (pData[idx] == static_cast<uint8_t>('V'))
                 {
-                    // The previous 'V' was stray; keep this new 'V' as magic[0].
-                    ++resync_drops_;
-                    hdr_buf_[0] = data[idx];
-                    hdr_pos_    = 1u;
+                    // The previous 'V' was stray; keep this new 'V' as
+                    // magic[0].
+                    ++m_resyncDrops;
+                    m_hdrBuf[0] = pData[idx];
+                    m_hdrPos    = 1U;
                     ++idx;
                 }
                 else
                 {
-                    resync_drops_ += 2u;
-                    hdr_pos_ = 0u;
-                    state_   = State::SyncMagic0;
+                    m_resyncDrops += 2U;
+                    m_hdrPos       = 0U;
+                    m_state        = State::SyncMagic0;
                     ++idx;
                 }
                 break;
@@ -141,32 +157,33 @@ size_t FrameStreamParser::feed(
 
             case State::ReadHeaderRest:
             {
-                const size_t need = kFrameHeaderSize - hdr_pos_;
+                const size_t need = kFrameHeaderSize - m_hdrPos;
                 const size_t take = std::min(need, len - idx);
-                std::memcpy(hdr_buf_ + hdr_pos_, data + idx, take);
-                hdr_pos_ += take;
-                idx += take;
+                std::memcpy(m_hdrBuf + m_hdrPos, pData + idx, take);
+                m_hdrPos += take;
+                idx      += take;
 
-                if (hdr_pos_ == kFrameHeaderSize)
+                if (m_hdrPos == kFrameHeaderSize)
                 {
-                    const auto parsed = parseFrameHeader(hdr_buf_, kFrameHeaderSize);
+                    const auto parsed =
+                        parseFrameHeader(m_hdrBuf, kFrameHeaderSize);
                     if (parsed.has_value())
                     {
-                        cur_header_  = *parsed;
-                        payload_pos_ = 0u;
-                        state_       = State::ReadPayload;
+                        m_curHeader  = *parsed;
+                        m_payloadPos = 0U;
+                        m_state      = State::ReadPayload;
                     }
                     else
                     {
-                        // Header had 'V','F' magic but invalid dimensions; rescan bytes [1..7]
-                        // for any embedded 'V','F' sequence.
+                        // Header had 'V','F' magic but invalid dimensions;
+                        // rescan bytes [1..7] for any embedded 'V','F'
+                        // sequence.
                         uint8_t saved[kFrameHeaderSize];
-                        std::memcpy(saved, hdr_buf_, kFrameHeaderSize);
-                        ++resync_drops_; // Drop saved[0] ('V').
-                        hdr_pos_ = 0u;
-                        state_   = State::SyncMagic0;
-                        // Re-feed saved[1..7] recursively (tiny 7-byte buffer, cannot emit a frame).
-                        (void)feed(saved + 1u, kFrameHeaderSize - 1u, on_frame);
+                        std::memcpy(saved, m_hdrBuf, kFrameHeaderSize);
+                        ++m_resyncDrops; // Drop saved[0] ('V').
+                        m_hdrPos = 0U;
+                        m_state  = State::SyncMagic0;
+                        rescanHeaderBytes(saved + 1U, kFrameHeaderSize - 1U);
                     }
                 }
                 break;
@@ -174,31 +191,32 @@ size_t FrameStreamParser::feed(
 
             case State::ReadPayload:
             {
-                const size_t need = kFramePayloadSize - payload_pos_;
+                const size_t need = kFramePayloadSize - m_payloadPos;
                 const size_t take = std::min(need, len - idx);
-                std::memcpy(payload_buf_.data() + payload_pos_, data + idx, take);
-                payload_pos_ += take;
-                idx += take;
+                std::memcpy(m_payloadBuf.data() + m_payloadPos, pData + idx,
+                            take);
+                m_payloadPos += take;
+                idx          += take;
 
-                if (payload_pos_ == kFramePayloadSize)
+                if (m_payloadPos == kFramePayloadSize)
                 {
-                    scratch_frame_.header = cur_header_;
-                    for (size_t px = 0u; px < kFramePixelCount; ++px)
+                    m_scratchFrame.header = m_curHeader;
+                    for (size_t px = 0U; px < kFramePixelCount; ++px)
                     {
-                        const uint16_t lo = payload_buf_[px * 2u];
-                        const uint16_t hi = payload_buf_[px * 2u + 1u];
-                        scratch_frame_.pixels[px] =
-                            static_cast<uint16_t>(lo | static_cast<uint16_t>(hi << 8u));
+                        const uint16_t lo = m_payloadBuf[px * 2U];
+                        const uint16_t hi = m_payloadBuf[(px * 2U) + 1U];
+                        m_scratchFrame.pixels[px] = static_cast<uint16_t>(
+                            lo | static_cast<uint16_t>(hi << 8U));
                     }
-                    ++frames_decoded_;
+                    ++m_framesDecoded;
                     ++emitted;
-                    state_       = State::SyncMagic0;
-                    hdr_pos_     = 0u;
-                    payload_pos_ = 0u;
+                    m_state      = State::SyncMagic0;
+                    m_hdrPos     = 0U;
+                    m_payloadPos = 0U;
 
-                    if (on_frame)
+                    if (onFrame)
                     {
-                        on_frame(scratch_frame_);
+                        onFrame(m_scratchFrame);
                     }
                 }
                 break;
@@ -207,6 +225,67 @@ size_t FrameStreamParser::feed(
     }
 
     return emitted;
+}
+
+/* ========================================================================== */
+/* Private Function Implementations                                           */
+/* ========================================================================== */
+
+void FrameStreamParser::rescanHeaderBytes(const uint8_t *pBytes, size_t len)
+{
+    for (size_t i = 0U; i < len; ++i)
+    {
+        const uint8_t byte = pBytes[i];
+        switch (m_state)
+        {
+            case State::SyncMagic0:
+            {
+                if (byte == static_cast<uint8_t>('V'))
+                {
+                    m_hdrBuf[0] = byte;
+                    m_hdrPos    = 1U;
+                    m_state     = State::SyncMagic1;
+                }
+                else
+                {
+                    ++m_resyncDrops;
+                }
+                break;
+            }
+
+            case State::SyncMagic1:
+            {
+                if (byte == static_cast<uint8_t>('F'))
+                {
+                    m_hdrBuf[1] = byte;
+                    m_hdrPos    = 2U;
+                    m_state     = State::ReadHeaderRest;
+                }
+                else if (byte == static_cast<uint8_t>('V'))
+                {
+                    ++m_resyncDrops;
+                    m_hdrBuf[0] = byte;
+                    m_hdrPos    = 1U;
+                }
+                else
+                {
+                    m_resyncDrops += 2U;
+                    m_hdrPos       = 0U;
+                    m_state        = State::SyncMagic0;
+                }
+                break;
+            }
+
+            case State::ReadHeaderRest:
+            {
+                m_hdrBuf[m_hdrPos] = byte;
+                ++m_hdrPos;
+                break;
+            }
+
+            case State::ReadPayload: break;
+        }
+    }
 }
 
 } // namespace vso::client_front_panel_sim

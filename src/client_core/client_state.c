@@ -2,618 +2,672 @@
  * @file client_state.c
  * @brief Implementation of the fixed-capacity C11 audio state mirror.
  */
+
+/* ==== Application Includes ================================================ */
+
 #include <vso/client_core/client_state.h>
+
+/* ==== Library Includes ==================================================== */
+
 #include <vso/wire_protocol/codec.h>
+
+/* ==== Standard Library Includes =========================================== */
 
 #include <string.h>
 
-/* ==== Internal Helpers =================================================== */
+/* ==== Forward Declarations ================================================ */
 
-static void update_peak_sample(
-    vso_uq1_15_t *peak,
-    vso_uq1_15_t *peak_hold,
-    uint16_t     *hold_age_ms,
-    vso_uq1_15_t  new_peak)
+static void s_updatePeakSample(vsoUq115_t *pPeak, vsoUq115_t *pPeakHold,
+                               uint16_t *pHoldAgeMs, vsoUq115_t newPeak);
+static bool s_decayPeakHold(const vsoUq115_t *pPeak, vsoUq115_t *pPeakHold,
+                            uint16_t *pHoldAgeMs, uint32_t dtMs);
+static void s_reconcileSelection(vsoClientState_t *pState);
+static void s_rebuildItemList(vsoClientState_t *pState);
+static void s_insertOrUpdateDevice(vsoClientState_t       *pState,
+                                   const vsoDeviceAdded_t *pMsg);
+static void s_removeDevice(vsoClientState_t *pState, uint16_t handle);
+static void s_insertOrUpdateSession(vsoClientState_t        *pState,
+                                    const vsoSessionAdded_t *pMsg);
+static void s_removeSession(vsoClientState_t *pState, uint16_t handle);
+static bool s_applyDeviceUpdated(vsoClientState_t         *pState,
+                                 const vsoDeviceUpdated_t *pUpdate);
+static bool s_applySessionUpdated(vsoClientState_t          *pState,
+                                  const vsoSessionUpdated_t *pUpdate);
+static bool s_applyPeakBatch(vsoClientState_t     *pState,
+                             const vsoPeakBatch_t *pBatch);
+
+/* ==== Public Function Implementations ===================================== */
+
+void vsoClientStateInit(vsoClientState_t *pState)
 {
-    vso_uq1_15_t clamped = vso_uq1_15_clamp(new_peak);
-    *peak = clamped;
-    if (clamped >= *peak_hold)
+    if (pState == NULL)
     {
-        *peak_hold   = clamped;
-        *hold_age_ms = 0u;
+        return;
+    }
+    memset(pState, 0, sizeof(*pState));
+}
+
+void vsoClientStateClear(vsoClientState_t *pState)
+{
+    if (pState == NULL)
+    {
+        return;
+    }
+    uint32_t rev   = pState->revision + 1U;
+    uint32_t snaps = pState->completedSnapshots;
+    memset(pState, 0, sizeof(*pState));
+    pState->revision           = rev;
+    pState->completedSnapshots = snaps;
+}
+
+bool vsoClientStateApplyMessage(vsoClientState_t   *pState,
+                                const vsoMessage_t *pMsg)
+{
+    if ((pState == NULL) || (pMsg == NULL))
+    {
+        return false;
+    }
+
+    switch ((vsoMsgType_t)pMsg->header.msgType)
+    {
+        case VSO_MSG_SNAPSHOT_BEGIN:
+            pState->deviceCount         = 0U;
+            pState->sessionCount        = 0U;
+            pState->itemCount           = 0U;
+            pState->bSnapshotInProgress = true;
+            pState->activeSnapshotId    = pMsg->body.snapshotBegin.snapshotId;
+            pState->revision++;
+            return true;
+
+        case VSO_MSG_SNAPSHOT_END:
+            if (pState->bSnapshotInProgress &&
+                (pMsg->body.snapshotEnd.snapshotId == pState->activeSnapshotId))
+            {
+                pState->bSnapshotInProgress = false;
+                pState->completedSnapshots++;
+                s_rebuildItemList(pState);
+                pState->revision++;
+                return true;
+            }
+            return false;
+
+        case VSO_MSG_DEVICE_ADDED:
+            s_insertOrUpdateDevice(pState, &pMsg->body.deviceAdded);
+            if (!pState->bSnapshotInProgress)
+            {
+                s_rebuildItemList(pState);
+            }
+            pState->revision++;
+            return true;
+
+        case VSO_MSG_DEVICE_REMOVED:
+            s_removeDevice(pState, pMsg->body.deviceRemoved.deviceHandle);
+            s_rebuildItemList(pState);
+            pState->revision++;
+            return true;
+
+        case VSO_MSG_DEVICE_UPDATED:
+            return s_applyDeviceUpdated(pState, &pMsg->body.deviceUpdated);
+
+        case VSO_MSG_SESSION_ADDED:
+            s_insertOrUpdateSession(pState, &pMsg->body.sessionAdded);
+            if (!pState->bSnapshotInProgress)
+            {
+                s_rebuildItemList(pState);
+            }
+            pState->revision++;
+            return true;
+
+        case VSO_MSG_SESSION_REMOVED:
+            s_removeSession(pState, pMsg->body.sessionRemoved.sessionHandle);
+            s_rebuildItemList(pState);
+            pState->revision++;
+            return true;
+
+        case VSO_MSG_SESSION_UPDATED:
+            return s_applySessionUpdated(pState, &pMsg->body.sessionUpdated);
+
+        case VSO_MSG_PEAK_BATCH:
+            return s_applyPeakBatch(pState, &pMsg->body.peakBatch);
+
+        default: return false;
     }
 }
 
-static bool decay_peak_hold(
-    vso_uq1_15_t *peak,
-    vso_uq1_15_t *peak_hold,
-    uint16_t     *hold_age_ms,
-    uint32_t      dt_ms)
+bool vsoClientStateTickPeaks(vsoClientState_t *pState, uint32_t dtMs)
 {
-    if (*peak_hold <= *peak)
+    if ((pState == NULL) || (dtMs == 0U))
     {
-        if (*peak_hold < *peak)
+        return false;
+    }
+
+    bool bChanged = false;
+    for (uint8_t d = 0U; d < pState->deviceCount; ++d)
+    {
+        vsoClientDevice_t *pDev = &pState->devices[d];
+        if (s_decayPeakHold(&pDev->peak, &pDev->peakHold, &pDev->peakHoldAgeMs,
+                            dtMs))
         {
-            *peak_hold   = *peak;
-            *hold_age_ms = 0u;
+            bChanged = true;
+        }
+    }
+    for (uint8_t s = 0U; s < pState->sessionCount; ++s)
+    {
+        vsoClientSession_t *pSess = &pState->sessions[s];
+        if (s_decayPeakHold(&pSess->peak, &pSess->peakHold,
+                            &pSess->peakHoldAgeMs, dtMs))
+        {
+            bChanged = true;
+        }
+    }
+    return bChanged;
+}
+
+bool vsoClientStateMoveSelection(vsoClientState_t *pState, int32_t delta)
+{
+    if ((pState == NULL) || (pState->itemCount == 0U) || (delta == 0))
+    {
+        return false;
+    }
+
+    int32_t next = (int32_t)pState->selectedIndex + delta;
+    if (next < 0)
+    {
+        next = 0;
+    }
+    else if (next >= (int32_t)pState->itemCount)
+    {
+        next = (int32_t)pState->itemCount - 1;
+    }
+
+    uint8_t nextIdx = (uint8_t)next;
+    if (pState->bHasSelection && (nextIdx == pState->selectedIndex))
+    {
+        return false;
+    }
+
+    pState->bHasSelection     = true;
+    pState->selectedIndex     = nextIdx;
+    pState->bSelectedIsDevice = pState->items[nextIdx].bIsDevice;
+    pState->selectedHandle    = pState->items[nextIdx].handle;
+    return true;
+}
+
+bool vsoClientStateGetSelected(const vsoClientState_t *pState,
+                               vsoClientItemRef_t     *pOutRef)
+{
+    if ((pState == NULL) || (pOutRef == NULL) || !pState->bHasSelection ||
+        (pState->selectedIndex >= pState->itemCount))
+    {
+        return false;
+    }
+    *pOutRef = pState->items[pState->selectedIndex];
+    return true;
+}
+
+vsoClientDevice_t *vsoClientStateFindDevice(vsoClientState_t *pState,
+                                            uint16_t          handle)
+{
+    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    {
+        return NULL;
+    }
+    for (uint8_t i = 0U; i < pState->deviceCount; ++i)
+    {
+        if (pState->devices[i].handle == handle)
+        {
+            return &pState->devices[i];
+        }
+    }
+    return NULL;
+}
+
+const vsoClientDevice_t *
+vsoClientStateFindDeviceConst(const vsoClientState_t *pState, uint16_t handle)
+{
+    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    {
+        return NULL;
+    }
+    for (uint8_t i = 0U; i < pState->deviceCount; ++i)
+    {
+        if (pState->devices[i].handle == handle)
+        {
+            return &pState->devices[i];
+        }
+    }
+    return NULL;
+}
+
+vsoClientSession_t *vsoClientStateFindSession(vsoClientState_t *pState,
+                                              uint16_t          handle)
+{
+    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    {
+        return NULL;
+    }
+    for (uint8_t i = 0U; i < pState->sessionCount; ++i)
+    {
+        if (pState->sessions[i].handle == handle)
+        {
+            return &pState->sessions[i];
+        }
+    }
+    return NULL;
+}
+
+const vsoClientSession_t *
+vsoClientStateFindSessionConst(const vsoClientState_t *pState, uint16_t handle)
+{
+    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    {
+        return NULL;
+    }
+    for (uint8_t i = 0U; i < pState->sessionCount; ++i)
+    {
+        if (pState->sessions[i].handle == handle)
+        {
+            return &pState->sessions[i];
+        }
+    }
+    return NULL;
+}
+
+uint8_t vsoUq115ToPercent(vsoUq115_t value)
+{
+    uint32_t clamped = (uint32_t)vsoUq115Clamp(value);
+    uint32_t pct =
+        ((clamped * 100U) + ((uint32_t)VSO_UQ1_15_ONE / 2U)) / VSO_UQ1_15_ONE;
+    return (pct > 100U) ? 100U : (uint8_t)pct;
+}
+
+vsoUq115_t vsoUq115FromPercent(uint8_t percent)
+{
+    if (percent == 0U)
+    {
+        return VSO_UQ1_15_ZERO;
+    }
+    if (percent >= 100U)
+    {
+        return VSO_UQ1_15_ONE;
+    }
+    return (vsoUq115_t)((((uint32_t)percent * VSO_UQ1_15_ONE) + 50U) / 100U);
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+static void s_updatePeakSample(vsoUq115_t *pPeak, vsoUq115_t *pPeakHold,
+                               uint16_t *pHoldAgeMs, vsoUq115_t newPeak)
+{
+    vsoUq115_t clamped = vsoUq115Clamp(newPeak);
+    *pPeak             = clamped;
+    if (clamped >= *pPeakHold)
+    {
+        *pPeakHold  = clamped;
+        *pHoldAgeMs = 0U;
+    }
+}
+
+static bool s_decayPeakHold(const vsoUq115_t *pPeak, vsoUq115_t *pPeakHold,
+                            uint16_t *pHoldAgeMs, uint32_t dtMs)
+{
+    if (*pPeakHold <= *pPeak)
+    {
+        if (*pPeakHold < *pPeak)
+        {
+            *pPeakHold  = *pPeak;
+            *pHoldAgeMs = 0U;
             return true;
         }
         return false;
     }
 
-    uint32_t age = (uint32_t)(*hold_age_ms) + dt_ms;
+    uint32_t age = (uint32_t)(*pHoldAgeMs) + dtMs;
     if (age < VSO_CLIENT_PEAK_HOLD_MS)
     {
-        *hold_age_ms = (uint16_t)age;
+        *pHoldAgeMs = (uint16_t)age;
         return false;
     }
 
-    *hold_age_ms = VSO_CLIENT_PEAK_HOLD_MS;
+    *pHoldAgeMs = VSO_CLIENT_PEAK_HOLD_MS;
 
     /* Smooth decay: ~0.75 full-scale per second (24 UQ1.15 units per ms). */
-    uint32_t drop = dt_ms * 24u;
-    if (drop == 0u)
+    uint32_t drop = dtMs * 24U;
+    if (drop == 0U)
     {
-        drop = 1u;
+        drop = 1U;
     }
 
-    vso_uq1_15_t next = (*peak_hold > drop) ? (vso_uq1_15_t)(*peak_hold - drop) : 0u;
-    if (next < *peak)
+    vsoUq115_t next =
+        (*pPeakHold > drop) ? (vsoUq115_t)((uint32_t)*pPeakHold - drop) : 0U;
+    if (next < *pPeak)
     {
-        next = *peak;
+        next = *pPeak;
     }
 
-    if (next != *peak_hold)
+    if (next != *pPeakHold)
     {
-        *peak_hold = next;
+        *pPeakHold = next;
         return true;
     }
     return false;
 }
 
-/* Rebuilds the deterministic flattened list: default device first (+ its sessions),
- * then remaining devices in handle order (+ their sessions), then orphan sessions. */
-static void rebuild_item_list(vso_client_state_t *state)
+static void s_reconcileSelection(vsoClientState_t *pState)
 {
-    state->item_count = 0u;
-
-    bool dev_added[VSO_CLIENT_MAX_DEVICES];
-    bool sess_added[VSO_CLIENT_MAX_SESSIONS];
-    memset(dev_added, 0, sizeof(dev_added));
-    memset(sess_added, 0, sizeof(sess_added));
-
-    /* Pass 0: default devices first; Pass 1: all remaining devices. */
-    for (int pass = 0; pass < 2; ++pass)
+    if (pState->itemCount == 0U)
     {
-        for (uint8_t d = 0u; d < state->device_count; ++d)
-        {
-            if (dev_added[d])
-            {
-                continue;
-            }
-            bool is_def = (state->devices[d].is_default != 0u);
-            if ((pass == 0 && !is_def) || (pass == 1 && is_def))
-            {
-                continue;
-            }
-
-            if (state->item_count < VSO_CLIENT_MAX_ITEMS)
-            {
-                vso_client_item_ref_t *ref = &state->items[state->item_count++];
-                ref->is_device = true;
-                ref->slot      = d;
-                ref->handle    = state->devices[d].handle;
-            }
-            dev_added[d] = true;
-
-            /* Append child sessions belonging to this device. */
-            uint16_t dev_h = state->devices[d].handle;
-            for (uint8_t s = 0u; s < state->session_count; ++s)
-            {
-                if (!sess_added[s] && state->sessions[s].device_handle == dev_h)
-                {
-                    if (state->item_count < VSO_CLIENT_MAX_ITEMS)
-                    {
-                        vso_client_item_ref_t *sref = &state->items[state->item_count++];
-                        sref->is_device = false;
-                        sref->slot      = s;
-                        sref->handle    = state->sessions[s].handle;
-                    }
-                    sess_added[s] = true;
-                }
-            }
-        }
-    }
-
-    /* Append any orphan sessions whose parent device is not present. */
-    for (uint8_t s = 0u; s < state->session_count; ++s)
-    {
-        if (!sess_added[s] && state->item_count < VSO_CLIENT_MAX_ITEMS)
-        {
-            vso_client_item_ref_t *sref = &state->items[state->item_count++];
-            sref->is_device = false;
-            sref->slot      = s;
-            sref->handle    = state->sessions[s].handle;
-            sess_added[s]   = true;
-        }
-    }
-
-    /* Reconcile selection cursor. */
-    if (state->item_count == 0u)
-    {
-        state->has_selection      = false;
-        state->selected_index     = 0u;
-        state->selected_handle    = VSO_INVALID_HANDLE;
-        state->selected_is_device = true;
+        pState->bHasSelection     = false;
+        pState->selectedIndex     = 0U;
+        pState->selectedHandle    = VSO_INVALID_HANDLE;
+        pState->bSelectedIsDevice = true;
         return;
     }
 
-    if (state->has_selection)
+    if (pState->bHasSelection)
     {
-        for (uint8_t i = 0u; i < state->item_count; ++i)
+        for (uint8_t i = 0U; i < pState->itemCount; ++i)
         {
-            if (state->items[i].is_device == state->selected_is_device &&
-                state->items[i].handle == state->selected_handle)
+            if ((pState->items[i].bIsDevice == pState->bSelectedIsDevice) &&
+                (pState->items[i].handle == pState->selectedHandle))
             {
-                state->selected_index = i;
+                pState->selectedIndex = i;
                 return;
             }
         }
     }
 
     /* Fall back to clamped previous index (or index 0). */
-    uint8_t idx = state->selected_index;
-    if (idx >= state->item_count)
+    uint8_t idx = pState->selectedIndex;
+    if (idx >= pState->itemCount)
     {
-        idx = (uint8_t)(state->item_count - 1u);
+        idx = (uint8_t)(pState->itemCount - 1U);
     }
-    state->has_selection      = true;
-    state->selected_index     = idx;
-    state->selected_is_device = state->items[idx].is_device;
-    state->selected_handle    = state->items[idx].handle;
+    pState->bHasSelection     = true;
+    pState->selectedIndex     = idx;
+    pState->bSelectedIsDevice = pState->items[idx].bIsDevice;
+    pState->selectedHandle    = pState->items[idx].handle;
 }
 
-static void insert_or_update_device(vso_client_state_t *state, const vso_device_added_t *msg)
+/*
+ * Rebuilds the deterministic flattened list: default device first (+ its
+ * sessions), then remaining devices in handle order (+ their sessions), then
+ * orphan sessions.
+ */
+static void s_rebuildItemList(vsoClientState_t *pState)
 {
-    vso_client_device_t *dev = vso_client_state_find_device(state, msg->device_handle);
-    if (dev == NULL)
+    pState->itemCount = 0U;
+
+    bool bDevAdded[VSO_CLIENT_MAX_DEVICES];
+    bool bSessAdded[VSO_CLIENT_MAX_SESSIONS];
+    memset(bDevAdded, 0, sizeof(bDevAdded));
+    memset(bSessAdded, 0, sizeof(bSessAdded));
+
+    /* Pass 0: default devices first; Pass 1: all remaining devices. */
+    for (int pass = 0; pass < 2; ++pass)
     {
-        if (state->device_count >= VSO_CLIENT_MAX_DEVICES)
+        for (uint8_t d = 0U; d < pState->deviceCount; ++d)
+        {
+            if (bDevAdded[d])
+            {
+                continue;
+            }
+            bool bIsDef = (pState->devices[d].bIsDefault != 0U);
+            if (((pass == 0) && !bIsDef) || ((pass == 1) && bIsDef))
+            {
+                continue;
+            }
+
+            if (pState->itemCount < VSO_CLIENT_MAX_ITEMS)
+            {
+                vsoClientItemRef_t *pRef = &pState->items[pState->itemCount++];
+                pRef->bIsDevice          = true;
+                pRef->slot               = d;
+                pRef->handle             = pState->devices[d].handle;
+            }
+            bDevAdded[d] = true;
+
+            /* Append child sessions belonging to this device. */
+            uint16_t devH = pState->devices[d].handle;
+            for (uint8_t s = 0U; s < pState->sessionCount; ++s)
+            {
+                if (!bSessAdded[s] &&
+                    (pState->sessions[s].deviceHandle == devH))
+                {
+                    if (pState->itemCount < VSO_CLIENT_MAX_ITEMS)
+                    {
+                        vsoClientItemRef_t *pSref =
+                            &pState->items[pState->itemCount++];
+                        pSref->bIsDevice = false;
+                        pSref->slot      = s;
+                        pSref->handle    = pState->sessions[s].handle;
+                    }
+                    bSessAdded[s] = true;
+                }
+            }
+        }
+    }
+
+    /* Append any orphan sessions whose parent device is not present. */
+    for (uint8_t s = 0U; s < pState->sessionCount; ++s)
+    {
+        if (!bSessAdded[s] && (pState->itemCount < VSO_CLIENT_MAX_ITEMS))
+        {
+            vsoClientItemRef_t *pSref = &pState->items[pState->itemCount++];
+            pSref->bIsDevice          = false;
+            pSref->slot               = s;
+            pSref->handle             = pState->sessions[s].handle;
+            bSessAdded[s]             = true;
+        }
+    }
+
+    s_reconcileSelection(pState);
+}
+
+static void s_insertOrUpdateDevice(vsoClientState_t       *pState,
+                                   const vsoDeviceAdded_t *pMsg)
+{
+    vsoClientDevice_t *pDev =
+        vsoClientStateFindDevice(pState, pMsg->deviceHandle);
+    if (pDev == NULL)
+    {
+        if (pState->deviceCount >= VSO_CLIENT_MAX_DEVICES)
         {
             return;
         }
-        dev = &state->devices[state->device_count++];
-        memset(dev, 0, sizeof(*dev));
+        pDev = &pState->devices[pState->deviceCount++];
+        memset(pDev, 0, sizeof(*pDev));
     }
 
-    dev->handle     = msg->device_handle;
-    dev->state      = msg->state;
-    dev->is_default = msg->is_default;
-    dev->volume     = vso_uq1_15_clamp(msg->volume);
-    dev->is_muted   = msg->is_muted;
-    vso_copy_name(dev->name, &dev->name_len, msg->name, msg->name_len);
+    pDev->handle     = pMsg->deviceHandle;
+    pDev->state      = pMsg->state;
+    pDev->bIsDefault = pMsg->bIsDefault;
+    pDev->volume     = vsoUq115Clamp(pMsg->volume);
+    pDev->bIsMuted   = pMsg->bIsMuted;
+    vsoCopyName(pDev->name, &pDev->nameLen, pMsg->name, pMsg->nameLen);
 }
 
-static void remove_device(vso_client_state_t *state, uint16_t handle)
+static void s_removeDevice(vsoClientState_t *pState, uint16_t handle)
 {
-    for (uint8_t i = 0u; i < state->device_count; ++i)
+    for (uint8_t i = 0U; i < pState->deviceCount; ++i)
     {
-        if (state->devices[i].handle == handle)
+        if (pState->devices[i].handle == handle)
         {
-            for (uint8_t j = i; (uint8_t)(j + 1u) < state->device_count; ++j)
+            for (uint8_t j = i; (uint8_t)(j + 1U) < pState->deviceCount; ++j)
             {
-                state->devices[j] = state->devices[j + 1u];
+                pState->devices[j] = pState->devices[j + 1U];
             }
-            state->device_count--;
+            pState->deviceCount--;
             break;
         }
     }
 
-    /* Also drop sessions tied to the removed device so stale rows don't linger. */
-    uint8_t dst = 0u;
-    for (uint8_t i = 0u; i < state->session_count; ++i)
+    /*
+     * Also drop sessions tied to the removed device so stale rows don't linger.
+     */
+    uint8_t dst = 0U;
+    for (uint8_t i = 0U; i < pState->sessionCount; ++i)
     {
-        if (state->sessions[i].device_handle != handle)
+        if (pState->sessions[i].deviceHandle != handle)
         {
             if (dst != i)
             {
-                state->sessions[dst] = state->sessions[i];
+                pState->sessions[dst] = pState->sessions[i];
             }
             dst++;
         }
     }
-    state->session_count = dst;
+    pState->sessionCount = dst;
 }
 
-static void insert_or_update_session(vso_client_state_t *state, const vso_session_added_t *msg)
+static void s_insertOrUpdateSession(vsoClientState_t        *pState,
+                                    const vsoSessionAdded_t *pMsg)
 {
-    vso_client_session_t *sess = vso_client_state_find_session(state, msg->session_handle);
-    if (sess == NULL)
+    vsoClientSession_t *pSess =
+        vsoClientStateFindSession(pState, pMsg->sessionHandle);
+    if (pSess == NULL)
     {
-        if (state->session_count >= VSO_CLIENT_MAX_SESSIONS)
+        if (pState->sessionCount >= VSO_CLIENT_MAX_SESSIONS)
         {
             return;
         }
-        sess = &state->sessions[state->session_count++];
-        memset(sess, 0, sizeof(*sess));
+        pSess = &pState->sessions[pState->sessionCount++];
+        memset(pSess, 0, sizeof(*pSess));
     }
 
-    sess->handle             = msg->session_handle;
-    sess->device_handle      = msg->device_handle;
-    sess->process_id         = msg->process_id;
-    sess->state              = msg->state;
-    sess->control_capability = msg->control_capability;
-    sess->is_system_sounds   = msg->is_system_sounds;
-    sess->volume             = vso_uq1_15_clamp(msg->volume);
-    sess->is_muted           = msg->is_muted;
-    vso_copy_name(sess->name, &sess->name_len, msg->name, msg->name_len);
+    pSess->handle            = pMsg->sessionHandle;
+    pSess->deviceHandle      = pMsg->deviceHandle;
+    pSess->processId         = pMsg->processId;
+    pSess->state             = pMsg->state;
+    pSess->controlCapability = pMsg->controlCapability;
+    pSess->bIsSystemSounds   = pMsg->bIsSystemSounds;
+    pSess->volume            = vsoUq115Clamp(pMsg->volume);
+    pSess->bIsMuted          = pMsg->bIsMuted;
+    vsoCopyName(pSess->name, &pSess->nameLen, pMsg->name, pMsg->nameLen);
 }
 
-static void remove_session(vso_client_state_t *state, uint16_t handle)
+static void s_removeSession(vsoClientState_t *pState, uint16_t handle)
 {
-    for (uint8_t i = 0u; i < state->session_count; ++i)
+    for (uint8_t i = 0U; i < pState->sessionCount; ++i)
     {
-        if (state->sessions[i].handle == handle)
+        if (pState->sessions[i].handle == handle)
         {
-            for (uint8_t j = i; (uint8_t)(j + 1u) < state->session_count; ++j)
+            for (uint8_t j = i; (uint8_t)(j + 1U) < pState->sessionCount; ++j)
             {
-                state->sessions[j] = state->sessions[j + 1u];
+                pState->sessions[j] = pState->sessions[j + 1U];
             }
-            state->session_count--;
+            pState->sessionCount--;
             break;
         }
     }
 }
 
-/* ==== Public Functions =================================================== */
-
-void vso_client_state_init(vso_client_state_t *state)
+static bool s_applyDeviceUpdated(vsoClientState_t         *pState,
+                                 const vsoDeviceUpdated_t *pUpdate)
 {
-    if (state == NULL)
-    {
-        return;
-    }
-    memset(state, 0, sizeof(*state));
-}
-
-void vso_client_state_clear(vso_client_state_t *state)
-{
-    if (state == NULL)
-    {
-        return;
-    }
-    uint32_t rev = state->revision + 1u;
-    uint32_t snaps = state->completed_snapshots;
-    memset(state, 0, sizeof(*state));
-    state->revision            = rev;
-    state->completed_snapshots = snaps;
-}
-
-bool vso_client_state_apply_message(vso_client_state_t *state, const vso_message_t *msg)
-{
-    if (state == NULL || msg == NULL)
+    vsoClientDevice_t *pDev =
+        vsoClientStateFindDevice(pState, pUpdate->deviceHandle);
+    if (pDev == NULL)
     {
         return false;
     }
 
-    switch ((vso_msg_type_t)msg->header.msg_type)
+    bool bReorder = false;
+    if ((pUpdate->fieldMask & VSO_DEV_FIELD_NAME) != 0U)
     {
-        case VSO_MSG_SNAPSHOT_BEGIN:
-            state->device_count         = 0u;
-            state->session_count        = 0u;
-            state->item_count           = 0u;
-            state->snapshot_in_progress = true;
-            state->active_snapshot_id   = msg->body.snapshot_begin.snapshot_id;
-            state->revision++;
-            return true;
-
-        case VSO_MSG_SNAPSHOT_END:
-            if (state->snapshot_in_progress &&
-                msg->body.snapshot_end.snapshot_id == state->active_snapshot_id)
-            {
-                state->snapshot_in_progress = false;
-                state->completed_snapshots++;
-                rebuild_item_list(state);
-                state->revision++;
-                return true;
-            }
-            return false;
-
-        case VSO_MSG_DEVICE_ADDED:
-            insert_or_update_device(state, &msg->body.device_added);
-            if (!state->snapshot_in_progress)
-            {
-                rebuild_item_list(state);
-            }
-            state->revision++;
-            return true;
-
-        case VSO_MSG_DEVICE_REMOVED:
-            remove_device(state, msg->body.device_removed.device_handle);
-            rebuild_item_list(state);
-            state->revision++;
-            return true;
-
-        case VSO_MSG_DEVICE_UPDATED:
-        {
-            const vso_device_updated_t *u = &msg->body.device_updated;
-            vso_client_device_t *dev = vso_client_state_find_device(state, u->device_handle);
-            if (dev == NULL)
-            {
-                return false;
-            }
-            bool reorder = false;
-            if ((u->field_mask & VSO_DEV_FIELD_NAME) != 0u)
-            {
-                vso_copy_name(dev->name, &dev->name_len, u->name, u->name_len);
-            }
-            if ((u->field_mask & VSO_DEV_FIELD_STATE) != 0u)
-            {
-                dev->state = u->state;
-            }
-            if ((u->field_mask & VSO_DEV_FIELD_DEFAULT) != 0u)
-            {
-                if (dev->is_default != u->is_default)
-                {
-                    dev->is_default = u->is_default;
-                    reorder = true;
-                }
-            }
-            if ((u->field_mask & VSO_DEV_FIELD_VOLUME) != 0u)
-            {
-                dev->volume = vso_uq1_15_clamp(u->volume);
-            }
-            if ((u->field_mask & VSO_DEV_FIELD_MUTE) != 0u)
-            {
-                dev->is_muted = u->is_muted;
-            }
-            if (reorder)
-            {
-                rebuild_item_list(state);
-            }
-            state->revision++;
-            return true;
-        }
-
-        case VSO_MSG_SESSION_ADDED:
-            insert_or_update_session(state, &msg->body.session_added);
-            if (!state->snapshot_in_progress)
-            {
-                rebuild_item_list(state);
-            }
-            state->revision++;
-            return true;
-
-        case VSO_MSG_SESSION_REMOVED:
-            remove_session(state, msg->body.session_removed.session_handle);
-            rebuild_item_list(state);
-            state->revision++;
-            return true;
-
-        case VSO_MSG_SESSION_UPDATED:
-        {
-            const vso_session_updated_t *u = &msg->body.session_updated;
-            vso_client_session_t *sess = vso_client_state_find_session(state, u->session_handle);
-            if (sess == NULL)
-            {
-                return false;
-            }
-            if ((u->field_mask & VSO_SESS_FIELD_NAME) != 0u)
-            {
-                vso_copy_name(sess->name, &sess->name_len, u->name, u->name_len);
-            }
-            if ((u->field_mask & VSO_SESS_FIELD_STATE) != 0u)
-            {
-                sess->state = u->state;
-            }
-            if ((u->field_mask & VSO_SESS_FIELD_CONTROL_CAPABILITY) != 0u)
-            {
-                sess->control_capability = u->control_capability;
-            }
-            if ((u->field_mask & VSO_SESS_FIELD_VOLUME) != 0u)
-            {
-                sess->volume = vso_uq1_15_clamp(u->volume);
-            }
-            if ((u->field_mask & VSO_SESS_FIELD_MUTE) != 0u)
-            {
-                sess->is_muted = u->is_muted;
-            }
-            state->revision++;
-            return true;
-        }
-
-        case VSO_MSG_PEAK_BATCH:
-        {
-            const vso_peak_batch_t *batch = &msg->body.peak_batch;
-            bool changed = false;
-            for (uint8_t i = 0u; i < batch->count; ++i)
-            {
-                const vso_peak_entry_t *e = &batch->entries[i];
-                if (e->kind == (uint8_t)VSO_PEAK_TARGET_DEVICE)
-                {
-                    vso_client_device_t *dev = vso_client_state_find_device(state, e->handle);
-                    if (dev != NULL)
-                    {
-                        update_peak_sample(&dev->peak, &dev->peak_hold, &dev->peak_hold_age_ms, e->peak);
-                        changed = true;
-                    }
-                }
-                else if (e->kind == (uint8_t)VSO_PEAK_TARGET_SESSION)
-                {
-                    vso_client_session_t *sess = vso_client_state_find_session(state, e->handle);
-                    if (sess != NULL)
-                    {
-                        update_peak_sample(&sess->peak, &sess->peak_hold, &sess->peak_hold_age_ms, e->peak);
-                        changed = true;
-                    }
-                }
-            }
-            return changed;
-        }
-
-        default:
-            return false;
+        vsoCopyName(pDev->name, &pDev->nameLen, pUpdate->name,
+                    pUpdate->nameLen);
     }
-}
-
-bool vso_client_state_tick_peaks(vso_client_state_t *state, uint32_t dt_ms)
-{
-    if (state == NULL || dt_ms == 0u)
+    if ((pUpdate->fieldMask & VSO_DEV_FIELD_STATE) != 0U)
     {
-        return false;
+        pDev->state = pUpdate->state;
     }
-
-    bool changed = false;
-    for (uint8_t d = 0u; d < state->device_count; ++d)
+    if (((pUpdate->fieldMask & VSO_DEV_FIELD_DEFAULT) != 0U) &&
+        (pDev->bIsDefault != pUpdate->bIsDefault))
     {
-        vso_client_device_t *dev = &state->devices[d];
-        if (decay_peak_hold(&dev->peak, &dev->peak_hold, &dev->peak_hold_age_ms, dt_ms))
-        {
-            changed = true;
-        }
+        pDev->bIsDefault = pUpdate->bIsDefault;
+        bReorder         = true;
     }
-    for (uint8_t s = 0u; s < state->session_count; ++s)
+    if ((pUpdate->fieldMask & VSO_DEV_FIELD_VOLUME) != 0U)
     {
-        vso_client_session_t *sess = &state->sessions[s];
-        if (decay_peak_hold(&sess->peak, &sess->peak_hold, &sess->peak_hold_age_ms, dt_ms))
-        {
-            changed = true;
-        }
+        pDev->volume = vsoUq115Clamp(pUpdate->volume);
     }
-    return changed;
-}
-
-bool vso_client_state_move_selection(vso_client_state_t *state, int32_t delta)
-{
-    if (state == NULL || state->item_count == 0u || delta == 0)
+    if ((pUpdate->fieldMask & VSO_DEV_FIELD_MUTE) != 0U)
     {
-        return false;
+        pDev->bIsMuted = pUpdate->bIsMuted;
     }
-
-    int32_t next = (int32_t)state->selected_index + delta;
-    if (next < 0)
+    if (bReorder)
     {
-        next = 0;
+        s_rebuildItemList(pState);
     }
-    else if (next >= (int32_t)state->item_count)
-    {
-        next = (int32_t)state->item_count - 1;
-    }
-
-    uint8_t next_idx = (uint8_t)next;
-    if (state->has_selection && next_idx == state->selected_index)
-    {
-        return false;
-    }
-
-    state->has_selection      = true;
-    state->selected_index     = next_idx;
-    state->selected_is_device = state->items[next_idx].is_device;
-    state->selected_handle    = state->items[next_idx].handle;
+    pState->revision++;
     return true;
 }
 
-bool vso_client_state_get_selected(
-    const vso_client_state_t *state,
-    vso_client_item_ref_t    *out_ref)
+static bool s_applySessionUpdated(vsoClientState_t          *pState,
+                                  const vsoSessionUpdated_t *pUpdate)
 {
-    if (state == NULL || out_ref == NULL || !state->has_selection ||
-        state->selected_index >= state->item_count)
+    vsoClientSession_t *pSess =
+        vsoClientStateFindSession(pState, pUpdate->sessionHandle);
+    if (pSess == NULL)
     {
         return false;
     }
-    *out_ref = state->items[state->selected_index];
+
+    if ((pUpdate->fieldMask & VSO_SESS_FIELD_NAME) != 0U)
+    {
+        vsoCopyName(pSess->name, &pSess->nameLen, pUpdate->name,
+                    pUpdate->nameLen);
+    }
+    if ((pUpdate->fieldMask & VSO_SESS_FIELD_STATE) != 0U)
+    {
+        pSess->state = pUpdate->state;
+    }
+    if ((pUpdate->fieldMask & VSO_SESS_FIELD_CONTROL_CAPABILITY) != 0U)
+    {
+        pSess->controlCapability = pUpdate->controlCapability;
+    }
+    if ((pUpdate->fieldMask & VSO_SESS_FIELD_VOLUME) != 0U)
+    {
+        pSess->volume = vsoUq115Clamp(pUpdate->volume);
+    }
+    if ((pUpdate->fieldMask & VSO_SESS_FIELD_MUTE) != 0U)
+    {
+        pSess->bIsMuted = pUpdate->bIsMuted;
+    }
+    pState->revision++;
     return true;
 }
 
-vso_client_device_t *vso_client_state_find_device(
-    vso_client_state_t *state,
-    uint16_t            handle)
+static bool s_applyPeakBatch(vsoClientState_t     *pState,
+                             const vsoPeakBatch_t *pBatch)
 {
-    if (state == NULL || handle == VSO_INVALID_HANDLE)
+    bool bChanged = false;
+    for (uint8_t i = 0U; i < pBatch->count; ++i)
     {
-        return NULL;
-    }
-    for (uint8_t i = 0u; i < state->device_count; ++i)
-    {
-        if (state->devices[i].handle == handle)
+        const vsoPeakEntry_t *pEntry = &pBatch->entries[i];
+        if (pEntry->kind == (uint8_t)VSO_PEAK_TARGET_DEVICE)
         {
-            return &state->devices[i];
+            vsoClientDevice_t *pDev =
+                vsoClientStateFindDevice(pState, pEntry->handle);
+            if (pDev != NULL)
+            {
+                s_updatePeakSample(&pDev->peak, &pDev->peakHold,
+                                   &pDev->peakHoldAgeMs, pEntry->peak);
+                bChanged = true;
+            }
+        }
+        else if (pEntry->kind == (uint8_t)VSO_PEAK_TARGET_SESSION)
+        {
+            vsoClientSession_t *pSess =
+                vsoClientStateFindSession(pState, pEntry->handle);
+            if (pSess != NULL)
+            {
+                s_updatePeakSample(&pSess->peak, &pSess->peakHold,
+                                   &pSess->peakHoldAgeMs, pEntry->peak);
+                bChanged = true;
+            }
         }
     }
-    return NULL;
-}
-
-const vso_client_device_t *vso_client_state_find_device_const(
-    const vso_client_state_t *state,
-    uint16_t                  handle)
-{
-    if (state == NULL || handle == VSO_INVALID_HANDLE)
-    {
-        return NULL;
-    }
-    for (uint8_t i = 0u; i < state->device_count; ++i)
-    {
-        if (state->devices[i].handle == handle)
-        {
-            return &state->devices[i];
-        }
-    }
-    return NULL;
-}
-
-vso_client_session_t *vso_client_state_find_session(
-    vso_client_state_t *state,
-    uint16_t            handle)
-{
-    if (state == NULL || handle == VSO_INVALID_HANDLE)
-    {
-        return NULL;
-    }
-    for (uint8_t i = 0u; i < state->session_count; ++i)
-    {
-        if (state->sessions[i].handle == handle)
-        {
-            return &state->sessions[i];
-        }
-    }
-    return NULL;
-}
-
-const vso_client_session_t *vso_client_state_find_session_const(
-    const vso_client_state_t *state,
-    uint16_t                  handle)
-{
-    if (state == NULL || handle == VSO_INVALID_HANDLE)
-    {
-        return NULL;
-    }
-    for (uint8_t i = 0u; i < state->session_count; ++i)
-    {
-        if (state->sessions[i].handle == handle)
-        {
-            return &state->sessions[i];
-        }
-    }
-    return NULL;
-}
-
-uint8_t vso_uq1_15_to_percent(vso_uq1_15_t value)
-{
-    uint32_t clamped = (uint32_t)vso_uq1_15_clamp(value);
-    uint32_t pct     = (clamped * 100u + (VSO_UQ1_15_ONE / 2u)) / VSO_UQ1_15_ONE;
-    return (pct > 100u) ? 100u : (uint8_t)pct;
-}
-
-vso_uq1_15_t vso_uq1_15_from_percent(uint8_t percent)
-{
-    if (percent == 0u)
-    {
-        return VSO_UQ1_15_ZERO;
-    }
-    if (percent >= 100u)
-    {
-        return VSO_UQ1_15_ONE;
-    }
-    return (vso_uq1_15_t)(((uint32_t)percent * VSO_UQ1_15_ONE + 50u) / 100u);
+    return bChanged;
 }

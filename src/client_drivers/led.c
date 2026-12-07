@@ -2,26 +2,37 @@
  * @file led.c
  * @brief Portable digital status LED driver implementation (zero global state).
  */
+
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/drivers/led.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <string.h>
 
-bool vso_led_init(vso_led_dev_t *dev, const vso_led_config_t *cfg)
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
+bool vsoLedInit(vsoLedDev_t *pDev, const vsoLedConfig_t *pCfg)
 {
-    if (dev == NULL || cfg == NULL)
+    if (pDev == NULL || pCfg == NULL)
     {
         return false;
     }
 
-    memset(dev, 0, sizeof(*dev));
+    memset(pDev, 0, sizeof(*pDev));
 
-    if (cfg->gpio.ops != NULL)
+    if (pCfg->gpio.pOps != NULL)
     {
-        dev->gpio.iface = cfg->gpio;
+        pDev->gpio.iface = pCfg->gpio;
     }
-    else if (cfg->gpio_cfg != NULL)
+    else if (pCfg->pGpioCfg != NULL)
     {
-        if (!vso_hal_gpio_create(&dev->gpio, cfg->gpio_cfg))
+        if (!vsoHalGpioCreate(&pDev->gpio, pCfg->pGpioCfg))
         {
             return false;
         }
@@ -31,25 +42,25 @@ bool vso_led_init(vso_led_dev_t *dev, const vso_led_config_t *cfg)
         return false;
     }
 
-    dev->active_low  = cfg->active_low;
-    dev->initialized = true;
-    vso_led_set(dev, cfg->initial_on);
+    pDev->bActiveLow   = pCfg->bActiveLow;
+    pDev->bInitialized = true;
+    vsoLedSet(pDev, pCfg->bInitialOn);
     return true;
 }
 
-void vso_led_set(vso_led_dev_t *dev, bool on)
+void vsoLedSet(vsoLedDev_t *pDev, bool bOn)
 {
-    if (dev == NULL || !dev->initialized)
+    if (pDev == NULL || !pDev->bInitialized)
     {
         return;
     }
 
-    dev->on       = on;
-    bool pin_high = dev->active_low ? (!on) : on;
-    vso_hal_gpio_write(&dev->gpio.iface, pin_high);
+    pDev->bOn     = bOn;
+    bool bPinHigh = (bOn != pDev->bActiveLow);
+    vsoHalGpioWrite(&pDev->gpio.iface, bPinHigh);
 }
 
-bool vso_led_get(const vso_led_dev_t *dev)
+bool vsoLedGet(const vsoLedDev_t *pDev)
 {
-    return (dev != NULL) && dev->on;
+    return (pDev != NULL) && pDev->bOn;
 }

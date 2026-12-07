@@ -4,215 +4,296 @@
  * @ingroup vso_client_front_panel_sim
  */
 
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/client_front_panel_sim/KnobController.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <algorithm>
 #include <cstdlib>
 
 namespace vso::client_front_panel_sim
 {
 
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
 bool hitKnob(const KnobWidget &knob, int mx, int my)
 {
     const int dx = mx - knob.cx;
     const int dy = my - knob.cy;
     const int r  = knob.radius + kKnobHitPadding;
-    return (dx * dx + dy * dy) <= (r * r);
+    return ((dx * dx) + (dy * dy)) <= (r * r);
 }
 
 FrontPanelInputController::FrontPanelInputController()
-    : knob1_{ 1u, 185, 586, 42, "K1: NAV", "W/S TURN  TAB: MODE  L: SLEEP" }
-    , knob2_{ 2u, 515, 586, 42, "K2: VOL", "A/D TURN  M/CLICK: MUTE" }
+    : m_knob1{
+          .id        = 1U,
+          .cx        = 185,
+          .cy        = 586,
+          .radius    = 42,
+          .pTitle    = "K1: NAV",
+          .pSubtitle = "W/S TURN  TAB: MODE  L: SLEEP",
+      },
+      m_knob2{
+          .id        = 2U,
+          .cx        = 515,
+          .cy        = 586,
+          .radius    = 42,
+          .pTitle    = "K2: VOL",
+          .pSubtitle = "A/D TURN  M/CLICK: MUTE",
+      }
 {
 }
 
-FrontPanelInputController::FrontPanelInputController(KnobWidget k1, KnobWidget k2)
-    : knob1_(k1)
-    , knob2_(k2)
+FrontPanelInputController::FrontPanelInputController(KnobWidget k1,
+                                                     KnobWidget k2)
+    : m_knob1(k1), m_knob2(k2)
 {
 }
 
-KnobWidget *FrontPanelInputController::findKnob(uint8_t id)
-{
-    if (id == knob1_.id)
-    {
-        return &knob1_;
-    }
-    if (id == knob2_.id)
-    {
-        return &knob2_;
-    }
-    return nullptr;
-}
-
-std::vector<PanelCommand> FrontPanelInputController::tick(uint32_t now_ms)
+std::vector<PanelCommand> FrontPanelInputController::tick(uint32_t nowMs)
 {
     std::vector<PanelCommand> out;
-    if (k1_timed_hold_ && static_cast<int32_t>(now_ms - k1_release_at_ms_) >= 0)
+    if (m_bK1TimedHold && static_cast<int32_t>(nowMs - m_k1ReleaseAtMs) >= 0)
     {
-        k1_timed_hold_ = false;
-        knob1_.pressed = false;
-        out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 0 });
+        m_bK1TimedHold   = false;
+        m_knob1.bPressed = false;
+        out.push_back(PanelCommand{
+            .kind  = PanelCommand::Kind::Button,
+            .id    = m_knob1.id,
+            .value = 0,
+        });
     }
     return out;
 }
 
-std::vector<PanelCommand> FrontPanelInputController::rotateEncoder(uint8_t enc_id, int8_t detents)
+std::vector<PanelCommand>
+FrontPanelInputController::rotateEncoder(uint8_t encId, int8_t detents)
 {
     std::vector<PanelCommand> out;
     if (detents == 0)
     {
         return out;
     }
-    KnobWidget *knob = findKnob(enc_id);
-    if (knob == nullptr)
+    KnobWidget *pKnob = findKnob(encId);
+    if (pKnob == nullptr)
     {
         return out;
     }
-    knob->angle_rad += static_cast<float>(detents) * kRadiansPerDetent;
-    out.push_back(PanelCommand{ PanelCommand::Kind::Encoder, knob->id, detents });
+    pKnob->angleRad += static_cast<float>(detents) * kRadiansPerDetent;
+    out.push_back(PanelCommand{
+        .kind  = PanelCommand::Kind::Encoder,
+        .id    = pKnob->id,
+        .value = detents,
+    });
     return out;
 }
 
-std::vector<PanelCommand> FrontPanelInputController::setButton(uint8_t btn_id, bool pressed)
+std::vector<PanelCommand> FrontPanelInputController::setButton(uint8_t btnId,
+                                                               bool    bPressed)
 {
     std::vector<PanelCommand> out;
-    KnobWidget *knob = findKnob(btn_id);
-    if (knob == nullptr)
+    KnobWidget               *pKnob = findKnob(btnId);
+    if (pKnob == nullptr)
     {
         return out;
     }
-    if (btn_id == knob1_.id && !pressed)
+    if (btnId == m_knob1.id && !bPressed)
     {
-        k1_timed_hold_ = false;
+        m_bK1TimedHold = false;
     }
-    knob->pressed = pressed;
-    out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob->id, static_cast<int8_t>(pressed ? 1 : 0) });
+    pKnob->bPressed = bPressed;
+    out.push_back(PanelCommand{
+        .kind  = PanelCommand::Kind::Button,
+        .id    = pKnob->id,
+        .value = static_cast<int8_t>(bPressed ? 1 : 0),
+    });
     return out;
 }
 
-std::vector<PanelCommand> FrontPanelInputController::triggerK1LongPress(uint32_t now_ms, uint32_t hold_ms)
+std::vector<PanelCommand>
+FrontPanelInputController::triggerK1LongPress(uint32_t nowMs, uint32_t holdMs)
 {
-    knob1_.pressed    = true;
-    k1_timed_hold_    = true;
-    k1_release_at_ms_ = now_ms + hold_ms;
-    return { PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 1 } };
+    m_knob1.bPressed = true;
+    m_bK1TimedHold   = true;
+    m_k1ReleaseAtMs  = nowMs + holdMs;
+    return {
+        PanelCommand{
+            .kind  = PanelCommand::Kind::Button,
+            .id    = m_knob1.id,
+            .value = 1,
+        },
+    };
 }
 
-std::vector<PanelCommand> FrontPanelInputController::onMouseWheel(int mx, int my, int wheel_y)
+std::vector<PanelCommand>
+FrontPanelInputController::onMouseWheel(int mx, int my, int wheelY)
 {
-    const int8_t step = (wheel_y > 0) ? 1 : ((wheel_y < 0) ? -1 : 0);
+    int8_t step = 0;
+    if (wheelY > 0)
+    {
+        step = 1;
+    }
+    else if (wheelY < 0)
+    {
+        step = -1;
+    }
     if (step == 0)
     {
         return {};
     }
-    if (hitKnob(knob1_, mx, my))
+    if (hitKnob(m_knob1, mx, my))
     {
-        return rotateEncoder(knob1_.id, static_cast<int8_t>(-step));
+        return rotateEncoder(m_knob1.id, static_cast<int8_t>(-step));
     }
-    if (hitKnob(knob2_, mx, my))
+    if (hitKnob(m_knob2, mx, my))
     {
-        return rotateEncoder(knob2_.id, step);
-    }
-    return {};
-}
-
-std::vector<PanelCommand> FrontPanelInputController::onMouseDown(
-    int      mx,
-    int      my,
-    bool     left_button,
-    bool     right_button,
-    uint32_t now_ms)
-{
-    if (left_button)
-    {
-        if (hitKnob(knob1_, mx, my))
-        {
-            knob1_.pressed     = true;
-            knob1_.dragging    = true;
-            knob1_.drag_last_y = my;
-            knob1_.drag_accum  = 0;
-            return { PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 1 } };
-        }
-        if (hitKnob(knob2_, mx, my))
-        {
-            knob2_.pressed     = true;
-            knob2_.dragging    = true;
-            knob2_.drag_last_y = my;
-            knob2_.drag_accum  = 0;
-            return { PanelCommand{ PanelCommand::Kind::Button, knob2_.id, 1 } };
-        }
-    }
-    else if (right_button && hitKnob(knob1_, mx, my))
-    {
-        return triggerK1LongPress(now_ms);
+        return rotateEncoder(m_knob2.id, step);
     }
     return {};
 }
 
-void FrontPanelInputController::handleDrag(
-    KnobWidget                &knob,
-    int                        my,
-    int                        sign,
-    std::vector<PanelCommand> &out)
+std::vector<PanelCommand>
+FrontPanelInputController::onMouseDown(int mx, int my, bool bLeftButton,
+                                       bool bRightButton, uint32_t nowMs)
 {
-    if (!knob.dragging)
+    if (bLeftButton)
     {
-        return;
+        if (hitKnob(m_knob1, mx, my))
+        {
+            m_knob1.bPressed  = true;
+            m_knob1.bDragging = true;
+            m_knob1.dragLastY = my;
+            m_knob1.dragAccum = 0;
+            return {
+                PanelCommand{
+                    .kind  = PanelCommand::Kind::Button,
+                    .id    = m_knob1.id,
+                    .value = 1,
+                },
+            };
+        }
+        if (hitKnob(m_knob2, mx, my))
+        {
+            m_knob2.bPressed  = true;
+            m_knob2.bDragging = true;
+            m_knob2.dragLastY = my;
+            m_knob2.dragAccum = 0;
+            return {
+                PanelCommand{
+                    .kind  = PanelCommand::Kind::Button,
+                    .id    = m_knob2.id,
+                    .value = 1,
+                },
+            };
+        }
     }
-    const int dy    = my - knob.drag_last_y;
-    knob.drag_last_y = my;
-    knob.drag_accum += dy;
-
-    if (std::abs(knob.drag_accum) >= kPixelsPerDetent)
+    else if (bRightButton && hitKnob(m_knob1, mx, my))
     {
-        if (knob.pressed)
-        {
-            knob.pressed = false;
-            out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob.id, 0 });
-        }
-        const int raw_detents = (knob.drag_accum / kPixelsPerDetent) * sign;
-        knob.drag_accum %= kPixelsPerDetent;
-        const int8_t clamped = static_cast<int8_t>(std::clamp(raw_detents, -127, 127));
-        if (clamped != 0)
-        {
-            knob.angle_rad += static_cast<float>(clamped) * kRadiansPerDetent;
-            out.push_back(PanelCommand{ PanelCommand::Kind::Encoder, knob.id, clamped });
-        }
+        return triggerK1LongPress(nowMs);
     }
+    return {};
 }
 
 std::vector<PanelCommand> FrontPanelInputController::onMouseMove(int my)
 {
     std::vector<PanelCommand> out;
-    handleDrag(knob1_, my, 1, out);
-    handleDrag(knob2_, my, -1, out);
+    handleDrag(m_knob1, my, 1, out);
+    handleDrag(m_knob2, my, -1, out);
     return out;
 }
 
-std::vector<PanelCommand> FrontPanelInputController::onMouseUp(bool left_button)
+std::vector<PanelCommand> FrontPanelInputController::onMouseUp(bool bLeftButton)
 {
     std::vector<PanelCommand> out;
-    if (!left_button)
+    if (!bLeftButton)
     {
         return out;
     }
 
-    if (knob1_.pressed && !k1_timed_hold_)
+    if (m_knob1.bPressed && !m_bK1TimedHold)
     {
-        knob1_.pressed = false;
-        out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob1_.id, 0 });
+        m_knob1.bPressed = false;
+        out.push_back(PanelCommand{
+            .kind  = PanelCommand::Kind::Button,
+            .id    = m_knob1.id,
+            .value = 0,
+        });
     }
-    knob1_.dragging = false;
+    m_knob1.bDragging = false;
 
-    if (knob2_.pressed)
+    if (m_knob2.bPressed)
     {
-        knob2_.pressed = false;
-        out.push_back(PanelCommand{ PanelCommand::Kind::Button, knob2_.id, 0 });
+        m_knob2.bPressed = false;
+        out.push_back(PanelCommand{
+            .kind  = PanelCommand::Kind::Button,
+            .id    = m_knob2.id,
+            .value = 0,
+        });
     }
-    knob2_.dragging = false;
+    m_knob2.bDragging = false;
 
     return out;
+}
+
+/* ========================================================================== */
+/* Private Function Implementations                                           */
+/* ========================================================================== */
+
+KnobWidget *FrontPanelInputController::findKnob(uint8_t id)
+{
+    if (id == m_knob1.id)
+    {
+        return &m_knob1;
+    }
+    if (id == m_knob2.id)
+    {
+        return &m_knob2;
+    }
+    return nullptr;
+}
+
+void FrontPanelInputController::handleDrag(KnobWidget &knob, int my, int sign,
+                                           std::vector<PanelCommand> &out)
+{
+    if (!knob.bDragging)
+    {
+        return;
+    }
+    const int dy    = my - knob.dragLastY;
+    knob.dragLastY  = my;
+    knob.dragAccum += dy;
+
+    if (std::abs(knob.dragAccum) >= kPixelsPerDetent)
+    {
+        if (knob.bPressed)
+        {
+            knob.bPressed = false;
+            out.push_back(PanelCommand{
+                .kind  = PanelCommand::Kind::Button,
+                .id    = knob.id,
+                .value = 0,
+            });
+        }
+        const int rawDetents  = (knob.dragAccum / kPixelsPerDetent) * sign;
+        knob.dragAccum       %= kPixelsPerDetent;
+        const auto clamped =
+            static_cast<int8_t>(std::clamp(rawDetents, -127, 127));
+        if (clamped != 0)
+        {
+            knob.angleRad += static_cast<float>(clamped) * kRadiansPerDetent;
+            out.push_back(PanelCommand{
+                .kind  = PanelCommand::Kind::Encoder,
+                .id    = knob.id,
+                .value = clamped,
+            });
+        }
+    }
 }
 
 } // namespace vso::client_front_panel_sim

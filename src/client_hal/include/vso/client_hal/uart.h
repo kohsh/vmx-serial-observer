@@ -1,14 +1,17 @@
 /**
  * @file uart.h
- * @brief Portable UART byte-stream HAL interface and opaque factory declaration.
+ * @brief Portable UART byte-stream HAL interface and opaque factory
+ *        declaration.
  *
  * @addtogroup vso_client_hal
  * @{
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/gpio.h>
 
+/* ==== Standard Library Includes =========================================== */
 #ifndef __cplusplus
 #include <stdalign.h>
 #endif
@@ -17,69 +20,85 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
+/* ==== Defines ============================================================= */
+
 /** @brief Opaque byte storage size for one concrete platform UART instance. */
-#define VSO_HAL_UART_STORAGE_SIZE  (128u)
+#define VSO_HAL_UART_STORAGE_SIZE (128U)
+
+/* ==== Types =============================================================== */
 
 /** @brief ISR callback signature for received UART byte events. */
-typedef void (*vso_hal_uart_rx_byte_fn)(void *ctx, uint8_t byte);
+typedef void (*vsoHalUartRxByteFn_t)(void *pCtx, uint8_t byte);
 
 /** @brief ISR callback signature for UART TX-empty (TXE) events. */
-typedef void (*vso_hal_uart_tx_empty_fn)(void *ctx);
+typedef void (*vsoHalUartTxEmptyFn_t)(void *pCtx);
 
 /** @brief Operations table for a hardware UART peripheral. */
-typedef struct vso_hal_uart_ops
+typedef struct vsoHalUartOps
 {
-    bool (*enable_rx_irq)(void *ctx);
-    void (*set_tx_irq)(void *ctx, bool enable);
-    bool (*transmit_blocking)(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms);
-    void (*write_byte_isr)(void *ctx, uint8_t byte);
-} vso_hal_uart_ops_t;
+    bool (*enableRxIrq)(void *pCtx);
+    void (*setTxIrq)(void *pCtx, bool bEnable);
+    bool (*transmitBlocking)(void *pCtx, const uint8_t *pData, uint16_t len,
+                             uint32_t timeoutMs);
+    void (*writeByteIsr)(void *pCtx, uint8_t byte);
+} vsoHalUartOps_t;
 
-/** @brief Bound UART peripheral interface (vtable + backend context pointer). */
-typedef struct vso_hal_uart
+/** @brief Bound UART peripheral interface (vtable + backend context). */
+typedef struct vsoHalUart
 {
-    const vso_hal_uart_ops_t *ops; /**< Operations vtable. */
-    void                     *ctx; /**< Concrete HAL instance pointer. */
-} vso_hal_uart_t;
+    /** Operations vtable. */
+    const vsoHalUartOps_t *pOps;
+    /** Concrete HAL instance pointer. */
+    void *pCtx;
+} vsoHalUart_t;
 
-/** @brief Caller-owned concrete UART HAL object (interface + opaque storage). */
-typedef struct vso_hal_uart_obj
+/**
+ * @brief Caller-owned concrete UART HAL object
+ *        (interface + opaque storage).
+ */
+typedef struct vsoHalUartObj
 {
-    vso_hal_uart_t     iface;                              /**< Bound polymorphic interface. */
-    alignas(8) uint8_t storage[VSO_HAL_UART_STORAGE_SIZE]; /**< Backend-private state. */
-} vso_hal_uart_obj_t;
+    /** Bound polymorphic interface. */
+    vsoHalUart_t iface;
+    /** Backend-private state. */
+    alignas(8) uint8_t storage[VSO_HAL_UART_STORAGE_SIZE];
+} vsoHalUartObj_t;
 
 /** @brief Portable UART instance identifiers. */
-typedef enum vso_uart_id
+typedef enum vsoUartId
 {
-    VSO_UART_1 = 0u,
+    VSO_UART_1 = 0U,
     VSO_UART_2,
-    VSO_UART_6
-} vso_uart_id_t;
+    VSO_UART_6,
+} vsoUartId_t;
 
 /** @brief Platform-neutral configuration for a hardware UART peripheral. */
-typedef struct vso_hal_uart_config
+typedef struct vsoHalUartConfig
 {
-    vso_uart_id_t            uart;
-    uint32_t                 baudrate;
-    vso_gpio_af_pin_t        pin_tx;
-    vso_gpio_af_pin_t        pin_rx;
-    uint32_t                 irq_prio;
-    vso_hal_uart_rx_byte_fn  rx_byte_cb;
-    vso_hal_uart_tx_empty_fn tx_empty_cb;
-    void                    *cb_ctx;
-} vso_hal_uart_config_t;
+    vsoUartId_t           uart;
+    uint32_t              baudrate;
+    vsoGpioAfPin_t        pinTx;
+    vsoGpioAfPin_t        pinRx;
+    uint32_t              irqPrio;
+    vsoHalUartRxByteFn_t  rxByteCb;
+    vsoHalUartTxEmptyFn_t txEmptyCb;
+    void                 *pCbCtx;
+} vsoHalUartConfig_t;
 
-/** @brief Factory initializing @p obj in-place via the active `VSO_HAL_BACKEND`. */
-bool vso_hal_uart_create(
-    vso_hal_uart_obj_t          *obj,
-    const vso_hal_uart_config_t *cfg);
+/* ==== Public Function Declarations ======================================== */
 
-/** @brief Dispatches UART RX/error/TX interrupts for @p obj. */
-void vso_hal_uart_irq_handler(vso_hal_uart_obj_t *obj);
+/**
+ * @brief Factory initializing @p pObj in-place via the active
+ *        `VSO_HAL_BACKEND`.
+ */
+bool vsoHalUartCreate(vsoHalUartObj_t *pObj, const vsoHalUartConfig_t *pCfg);
+
+/** @brief Dispatches UART RX/error/TX interrupts for @p pObj. */
+void vsoHalUartIrqHandler(vsoHalUartObj_t *pObj);
 
 #ifdef __cplusplus
 }

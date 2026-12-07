@@ -1,127 +1,179 @@
 /**
  * @file system_context.h
  * @ingroup vso_client_firmware
- * @brief Single global firmware object tree (`vso_system_t`) owning all opaque HAL objects,
- *        opaque OS handles, portable driver devices, and client core state.
+ * @brief Single global firmware object tree (`vsoSystem_t`) owning all opaque
+ *        HAL objects, opaque OS handles, portable driver devices, and client
+ *        core state.
  *
- * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware (`vso::client_hal`) and
- * OS (`vso::client_os`) abstractions are cleanly separated into distinct subtrees.
+ * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware
+ * (`vso::client_hal`) and OS (`vso::client_os`) abstractions are cleanly
+ * separated into distinct subtrees.
  */
 #pragma once
 
+/* ==== Application Includes ================================================ */
 #include "board.h"
 
+/* ==== Library Includes ==================================================== */
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
 #include <vso/client_core/client_ui.h>
+#include <vso/client_hal/timebase.h>
+#include <vso/client_os/os.h>
 #include <vso/drivers/backlight.h>
 #include <vso/drivers/encoder.h>
 #include <vso/drivers/led.h>
 #include <vso/drivers/serial_uart.h>
 #include <vso/drivers/serial_usb.h>
 #include <vso/drivers/st7789.h>
-#include <vso/client_hal/timebase.h>
-#include <vso/client_os/os.h>
 
+/* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-/* ==== Task Sizing & Timing Constants (OS-independent relative priorities) == */
-#define VSO_PROTO_TASK_STACK_WORDS      (640u)
-#define VSO_INPUT_TASK_STACK_WORDS      (256u)
-#define VSO_DISPLAY_TASK_STACK_WORDS    (640u)
+/* ==== Defines ============================================================= */
 
-#define VSO_PROTO_TASK_PRIORITY         (3u)
-#define VSO_INPUT_TASK_PRIORITY         (2u)
-#define VSO_DISPLAY_TASK_PRIORITY       (1u)
+/** @name Task Sizing & Timing Constants (OS-independent relative priorities)
+ * @{ */
+#define VSO_PROTO_TASK_STACK_WORDS   (640U)
+#define VSO_INPUT_TASK_STACK_WORDS   (256U)
+#define VSO_DISPLAY_TASK_STACK_WORDS (640U)
 
-#define VSO_INPUT_QUEUE_LENGTH          (16u)
-#define VSO_INPUT_POLL_PERIOD_MS        (10u)
-#define VSO_DISPLAY_FRAME_PERIOD_MS     (25u) /* Up to 40 FPS */
+#define VSO_PROTO_TASK_PRIORITY   (3U)
+#define VSO_INPUT_TASK_PRIORITY   (2U)
+#define VSO_DISPLAY_TASK_PRIORITY (1U)
 
-/** @brief System-wide OS backend interface and shared synchronization/task handles. */
-typedef struct vso_system_os
+#define VSO_INPUT_QUEUE_LENGTH      (16U)
+#define VSO_INPUT_POLL_PERIOD_MS    (10U)
+#define VSO_DISPLAY_FRAME_PERIOD_MS (25U) /* Up to 40 FPS */
+/** @} */
+
+/* ==== Types =============================================================== */
+
+/**
+ * @brief System-wide OS backend interface and shared synchronization/task
+ *        handles.
+ */
+typedef struct vsoSystemOs
 {
-    vso_os_t        api;
-    vso_os_mutex_t *state_mutex;
-    vso_os_queue_t *input_queue;
-    vso_os_task_t  *protocol_task;
-    vso_os_task_t  *input_task;
-    vso_os_task_t  *display_task;
-} vso_system_os_t;
+    vsoOs_t       api;
+    vsoOsMutex_t *pStateMutex;
+    vsoOsQueue_t *pInputQueue;
+    vsoOsTask_t  *pProtocolTask;
+    vsoOsTask_t  *pInputTask;
+    vsoOsTask_t  *pDisplayTask;
+} vsoSystemOs_t;
 
-/** @brief All connected driver devices (each device owns its own HAL resources internally). */
-typedef struct vso_system_devices
+/**
+ * @brief All connected driver devices (each device owns its own HAL resources
+ *        internally).
+ */
+typedef struct vsoSystemDevices
 {
-    vso_led_dev_t         status_led;
-    vso_backlight_dev_t   backlight;
-    vso_st7789_dev_t      display;
-    vso_encoder_dev_t     enc_nav;
-    vso_encoder_dev_t     enc_vol;
-    vso_serial_uart_dev_t serial_uart;
-    vso_serial_usb_dev_t  serial_usb;
-} vso_system_devices_t;
+    vsoLedDev_t        statusLed;
+    vsoBacklightDev_t  backlight;
+    vsoSt7789Dev_t     display;
+    vsoEncoderDev_t    encNav;
+    vsoEncoderDev_t    encVol;
+    vsoSerialUartDev_t serialUart;
+    vsoSerialUsbDev_t  serialUsb;
+} vsoSystemDevices_t;
 
-/** @brief Shared portable client core state, render snapshots, and ping-pong strip buffers. */
-typedef struct vso_system_core
+/**
+ * @brief Shared portable client core state, render snapshots, and ping-pong
+ *        strip buffers.
+ */
+typedef struct vsoSystemCore
 {
-    vso_client_state_t audio_state;
-    vso_client_proto_t proto;
-    vso_client_app_t   app;
+    vsoClientState_t audioState;
+    vsoClientProto_t proto;
+    vsoClientApp_t   app;
 
-    /* Static snapshot copy used by DisplayTask so state_mutex is never held across SPI DMA. */
-    vso_client_state_t render_state;
-    vso_client_diag_t  render_diag;
+    /*
+     * Static snapshot copy used by DisplayTask so pStateMutex is never held
+     * across SPI DMA.
+     */
+    vsoClientState_t renderState;
+    vsoClientDiag_t  renderDiag;
 
     /* 2 x 320 x 24 x 2 B = 30 KB ping-pong RGB565 DMA strip buffers. */
-    uint16_t           strip_buf_a[VSO_UI_STRIP_PIXELS];
-    uint16_t           strip_buf_b[VSO_UI_STRIP_PIXELS];
-    volatile uint16_t  dirty_strips;
-} vso_system_core_t;
+    uint16_t          stripBufA[VSO_UI_STRIP_PIXELS];
+    uint16_t          stripBufB[VSO_UI_STRIP_PIXELS];
+    volatile uint16_t dirtyStrips;
+} vsoSystemCore_t;
 
 /** @brief Root global object tree for the entire embedded client firmware. */
-typedef struct vso_system
+typedef struct vsoSystem
 {
-    const vso_board_config_t *board;     /**< Immutable hardware descriptor for active `VSO_BOARD`. */
-    vso_hal_timebase_obj_t    timebase;  /**< System-wide 1 kHz hardware HAL tick timer. */
-    vso_system_os_t           os;        /**< System-wide OS backend, shared IPC, and tasks. */
-    vso_system_devices_t      devices;   /**< Connected devices (each owning its HAL + driver). */
-    vso_system_core_t         core;      /**< Portable client core state & render buffers. */
-} vso_system_t;
+    /** @brief Immutable hardware descriptor for active `VSO_BOARD`. */
+    const vsoBoardConfig_t *pBoard;
+    /** @brief System-wide 1 kHz hardware HAL tick timer. */
+    vsoHalTimebaseObj_t timebase;
+    /** @brief System-wide OS backend, shared IPC, and tasks. */
+    vsoSystemOs_t os;
+    /** @brief Connected devices (each owning its HAL + driver). */
+    vsoSystemDevices_t devices;
+    /** @brief Portable client core state & render buffers. */
+    vsoSystemCore_t core;
+} vsoSystem_t;
 
-/** @brief The single global system object tree (instantiated once in `main.c`). */
-extern vso_system_t g_vso_system;
+/* ==== Global Variables ==================================================== */
 
-/* ==== System Wiring & Runtime Helpers (All Take `vso_system_t *`) ======== */
+/**
+ * @brief The single global system object tree (instantiated once in `main.c`).
+ */
+extern vsoSystem_t gVsoSystem;
 
-/** @brief Configures clocks, OS primitives, core state, LED, UART, encoders, and USB config. */
-bool vso_system_init_pre_scheduler(vso_system_t *sys);
+/* ==== Public Function Declarations ======================================== */
 
-/** @brief Starts native USB-C CDC (real silicon) or binds UART RX task (Renode). */
-bool vso_system_start_usb(vso_system_t *sys, vso_os_task_t *rx_task);
+/**
+ * @brief Configures clocks, OS primitives, core state, LED, UART, encoders, and
+ *        USB config.
+ */
+bool vsoSystemInitPreScheduler(vsoSystem_t *pSys);
 
-/** @brief Initializes PWM backlight and ST7789VW SPI+DMA display once scheduler is running. */
-bool vso_system_init_display(vso_system_t *sys);
+/**
+ * @brief Starts native USB-C CDC (real silicon) or binds UART RX task (Renode).
+ */
+bool vsoSystemStartUsb(vsoSystem_t *pSys, vsoOsTask_t *pRxTask);
 
-/** @brief Drives the board status LED on or off (respecting active-low polarity). */
-void vso_system_set_status_led(vso_system_t *sys, bool on);
+/**
+ * @brief Initializes PWM backlight and ST7789VW SPI+DMA display once scheduler
+ *        is running.
+ */
+bool vsoSystemInitDisplay(vsoSystem_t *pSys);
+
+/**
+ * @brief Drives the board status LED on or off (respecting active-low
+ *        polarity).
+ */
+void vsoSystemSetStatusLed(vsoSystem_t *pSys, bool bOn);
 
 /** @brief Atomically sets dirty UI strip bits and wakes `DisplayTask`. */
-void vso_system_mark_dirty_strips(vso_system_t *sys, uint16_t mask);
+void vsoSystemMarkDirtyStrips(vsoSystem_t *pSys, uint16_t mask);
 
 /** @brief Atomically reads and clears dirty UI strip bits. */
-uint16_t vso_system_take_dirty_strips(vso_system_t *sys);
+uint16_t vsoSystemTakeDirtyStrips(vsoSystem_t *pSys);
 
-/** @brief Atomically merges strip bits back into `dirty_strips` without waking `DisplayTask`. */
-void vso_system_restore_dirty_strips(vso_system_t *sys, uint16_t mask);
+/**
+ * @brief Atomically merges strip bits back into `dirtyStrips` without waking
+ *        `DisplayTask`.
+ */
+void vsoSystemRestoreDirtyStrips(vsoSystem_t *pSys, uint16_t mask);
 
-/** @brief Writes a formatted timestamped debug log line over UART (real hardware only). */
-void vso_system_debug_log(vso_system_t *sys, const char *fmt, ...);
+/**
+ * @brief Writes a formatted timestamped debug log line over UART (real hardware
+ *        only).
+ */
+void vsoSystemDebugLog(vsoSystem_t *pSys, const char *pFmt, ...);
 
-/** @brief Polling debug log write safe during early boot or fatal fault handlers. */
-void vso_system_debug_puts_polling(vso_system_t *sys, const char *msg);
+/**
+ * @brief Polling debug log write safe during early boot or fatal fault
+ *        handlers.
+ */
+void vsoSystemDebugPutsPolling(vsoSystem_t *pSys, const char *pMsg);
 
 /** @brief Logs fatal message over polling UART and halts the CPU. */
-void vso_system_fatal_halt(vso_system_t *sys, const char *reason);
+void vsoSystemFatalHalt(vsoSystem_t *pSys, const char *pReason);

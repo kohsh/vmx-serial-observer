@@ -1,10 +1,24 @@
-#include <gtest/gtest.h>
+/**
+ * @file FrameTest.cpp
+ * @brief Unit tests for wire_protocol COBS + CRC-16 streaming frame codec.
+ */
 
+/* ========================================================================== */
+/* Library Includes                                                           */
+/* ========================================================================== */
+#include <gtest/gtest.h>
 #include <vso/wire_protocol/frame.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <array>
 #include <cstdint>
 #include <vector>
+
+/* ========================================================================== */
+/* Internal Types                                                             */
+/* ========================================================================== */
 
 namespace
 {
@@ -14,10 +28,14 @@ struct CaptureContext
     std::vector<std::vector<uint8_t>> packets;
 };
 
-void onFrame(const uint8_t *packet, size_t packetLen, void *userData)
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+void onFrame(const uint8_t *pPacket, size_t packetLen, void *pUserData)
 {
-    auto *ctx = static_cast<CaptureContext *>(userData);
-    ctx->packets.emplace_back(packet, packet + packetLen);
+    auto *pCtx = static_cast<CaptureContext *>(pUserData);
+    pCtx->packets.emplace_back(pPacket, pPacket + packetLen);
 }
 
 std::vector<uint8_t> makeDummyPacket(uint8_t seq, size_t payloadLen)
@@ -27,151 +45,156 @@ std::vector<uint8_t> makeDummyPacket(uint8_t seq, size_t payloadLen)
     pkt[1] = static_cast<uint8_t>(VSO_MSG_PING);
     pkt[2] = VSO_FLAG_NONE;
     pkt[3] = seq;
-    pkt[4] = static_cast<uint8_t>(payloadLen & 0xFFu);
-    pkt[5] = static_cast<uint8_t>((payloadLen >> 8u) & 0xFFu);
-    for (size_t i = 0; i < payloadLen; ++i)
+    pkt[4] = static_cast<uint8_t>(payloadLen & 0xFFU);
+    pkt[5] = static_cast<uint8_t>((payloadLen >> 8U) & 0xFFU);
+    for (size_t i = 0U; i < payloadLen; ++i)
     {
-        pkt[VSO_HEADER_SIZE + i] = static_cast<uint8_t>((i * 7u) & 0xFFu);
+        pkt[VSO_HEADER_SIZE + i] = static_cast<uint8_t>((i * 7U) & 0xFFU);
     }
     return pkt;
 }
 
+void expectNoErrors(const vsoFrameDecoder_t &dec)
+{
+    EXPECT_EQ(dec.crcErrors, 0U);
+    EXPECT_EQ(dec.cobsErrors, 0U);
+    EXPECT_EQ(dec.lengthErrors, 0U);
+    EXPECT_EQ(dec.overflowErrors, 0U);
+}
+
+void appendEncodedFrame(std::vector<uint8_t>       &stream,
+                        const std::vector<uint8_t> &packet)
+{
+    std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
+    size_t                                          frameLen = 0U;
+    ASSERT_TRUE(vsoFrameEncode(packet.data(), packet.size(), frame.data(),
+                               frame.size(), &frameLen));
+    ASSERT_LE(frameLen, frame.size());
+    for (size_t i = 0U; i < frameLen; ++i)
+    {
+        stream.push_back(frame[i]);
+    }
+}
+
 } // namespace
+
+/* ========================================================================== */
+/* Tests                                                                      */
+/* ========================================================================== */
 
 TEST(FrameTest, EncodeDecodeRoundTripSingleByteStreaming)
 {
-    const auto packet = makeDummyPacket(1u, 12u);
+    const auto packet = makeDummyPacket(1U, 12U);
 
     std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
-    size_t frameLen = 0;
-    ASSERT_TRUE(vso_frame_encode(packet.data(), packet.size(), frame.data(), frame.size(), &frameLen));
-    ASSERT_GT(frameLen, 0u);
-    EXPECT_EQ(frame[frameLen - 1u], VSO_FRAME_DELIMITER);
+    size_t                                          frameLen = 0U;
+    ASSERT_TRUE(vsoFrameEncode(packet.data(), packet.size(), frame.data(),
+                               frame.size(), &frameLen));
+    ASSERT_GT(frameLen, 0U);
+    EXPECT_EQ(frame[frameLen - 1U], VSO_FRAME_DELIMITER);
 
-    vso_frame_decoder_t dec{};
-    vso_frame_decoder_init(&dec);
+    vsoFrameDecoder_t dec{};
+    vsoFrameDecoderInit(&dec);
     CaptureContext ctx;
 
     // Feed 1 byte at a time to stress streaming accumulation.
-    for (size_t i = 0; i < frameLen; ++i)
+    for (size_t i = 0U; i < frameLen; ++i)
     {
-        vso_frame_decoder_feed(&dec, &frame[i], 1u, &onFrame, &ctx);
+        vsoFrameDecoderFeed(&dec, &frame[i], 1U, &onFrame, &ctx);
     }
 
-    EXPECT_EQ(dec.frames_ok, 1u);
-    EXPECT_EQ(dec.crc_errors, 0u);
-    EXPECT_EQ(dec.cobs_errors, 0u);
-    EXPECT_EQ(dec.length_errors, 0u);
-    EXPECT_EQ(dec.overflow_errors, 0u);
-    ASSERT_EQ(ctx.packets.size(), 1u);
+    EXPECT_EQ(dec.framesOk, 1U);
+    expectNoErrors(dec);
+    ASSERT_EQ(ctx.packets.size(), 1U);
     EXPECT_EQ(ctx.packets[0], packet);
 }
 
 TEST(FrameTest, BackToBackFramesAndIdleZeroDelimiters)
 {
-    const auto pkt1 = makeDummyPacket(10u, 0u);
-    const auto pkt2 = makeDummyPacket(11u, VSO_MAX_PAYLOAD_SIZE);
+    const auto pkt1 = makeDummyPacket(10U, 0U);
+    const auto pkt2 = makeDummyPacket(11U, VSO_MAX_PAYLOAD_SIZE);
 
-    std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> f1{};
-    std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> f2{};
-    size_t f1Len = 0;
-    size_t f2Len = 0;
+    std::vector<uint8_t> stream = {0x00U, 0x00U};
+    appendEncodedFrame(stream, pkt1);
+    stream.push_back(0x00U);
+    appendEncodedFrame(stream, pkt2);
+    stream.push_back(0x00U);
 
-    ASSERT_TRUE(vso_frame_encode(pkt1.data(), pkt1.size(), f1.data(), f1.size(), &f1Len));
-    ASSERT_TRUE(vso_frame_encode(pkt2.data(), pkt2.size(), f2.data(), f2.size(), &f2Len));
-    ASSERT_LE(f1Len, f1.size());
-    ASSERT_LE(f2Len, f2.size());
-
-    std::vector<uint8_t> stream = {0x00, 0x00};
-    for (size_t i = 0; i < f1Len; ++i)
-    {
-        stream.push_back(f1[i]);
-    }
-    stream.push_back(0x00);
-    for (size_t i = 0; i < f2Len; ++i)
-    {
-        stream.push_back(f2[i]);
-    }
-    stream.push_back(0x00);
-
-    vso_frame_decoder_t dec{};
-    vso_frame_decoder_init(&dec);
+    vsoFrameDecoder_t dec{};
+    vsoFrameDecoderInit(&dec);
     CaptureContext ctx;
-    vso_frame_decoder_feed(&dec, stream.data(), stream.size(), &onFrame, &ctx);
+    vsoFrameDecoderFeed(&dec, stream.data(), stream.size(), &onFrame, &ctx);
 
-    EXPECT_EQ(dec.frames_ok, 2u);
-    EXPECT_EQ(dec.crc_errors, 0u);
-    ASSERT_EQ(ctx.packets.size(), 2u);
+    EXPECT_EQ(dec.framesOk, 2U);
+    EXPECT_EQ(dec.crcErrors, 0U);
+    ASSERT_EQ(ctx.packets.size(), 2U);
     EXPECT_EQ(ctx.packets[0], pkt1);
     EXPECT_EQ(ctx.packets[1], pkt2);
 }
 
 TEST(FrameTest, RejectsCorruptedCrcAndRecoversOnNextFrame)
 {
-    const auto pkt = makeDummyPacket(20u, 8u);
+    const auto pkt = makeDummyPacket(20U, 8U);
 
     std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> goodFrame{};
-    size_t frameLen = 0;
-    ASSERT_TRUE(vso_frame_encode(pkt.data(), pkt.size(), goodFrame.data(), goodFrame.size(), &frameLen));
+    size_t                                          frameLen = 0U;
+    ASSERT_TRUE(vsoFrameEncode(pkt.data(), pkt.size(), goodFrame.data(),
+                               goodFrame.size(), &frameLen));
 
     auto badFrame = goodFrame;
     // Flip a bit in a non-code payload byte without introducing 0x00.
-    badFrame[2] ^= 0x01u;
-    if (badFrame[2] == 0x00u)
+    badFrame[2] ^= 0x01U;
+    if (badFrame[2] == 0x00U)
     {
-        badFrame[2] = 0x02u;
+        badFrame[2] = 0x02U;
     }
 
-    vso_frame_decoder_t dec{};
-    vso_frame_decoder_init(&dec);
+    vsoFrameDecoder_t dec{};
+    vsoFrameDecoderInit(&dec);
     CaptureContext ctx;
 
-    vso_frame_decoder_feed(&dec, badFrame.data(), frameLen, &onFrame, &ctx);
-    vso_frame_decoder_feed(&dec, goodFrame.data(), frameLen, &onFrame, &ctx);
+    vsoFrameDecoderFeed(&dec, badFrame.data(), frameLen, &onFrame, &ctx);
+    vsoFrameDecoderFeed(&dec, goodFrame.data(), frameLen, &onFrame, &ctx);
 
-    EXPECT_EQ(dec.crc_errors + dec.cobs_errors, 1u);
-    EXPECT_EQ(dec.frames_ok, 1u);
-    ASSERT_EQ(ctx.packets.size(), 1u);
+    EXPECT_EQ(dec.crcErrors + dec.cobsErrors, 1U);
+    EXPECT_EQ(dec.framesOk, 1U);
+    ASSERT_EQ(ctx.packets.size(), 1U);
     EXPECT_EQ(ctx.packets[0], pkt);
 }
 
 TEST(FrameTest, RecoversFromOversizeGarbageBurst)
 {
-    const auto pkt = makeDummyPacket(30u, 4u);
-    std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> goodFrame{};
-    size_t frameLen = 0;
-    ASSERT_TRUE(vso_frame_encode(pkt.data(), pkt.size(), goodFrame.data(), goodFrame.size(), &frameLen));
-    ASSERT_LE(frameLen, goodFrame.size());
+    const auto pkt = makeDummyPacket(30U, 4U);
 
-    std::vector<uint8_t> stream(VSO_MAX_ENCODED_FRAME_SIZE + 100u, 0x55u);
+    std::vector<uint8_t> stream(VSO_MAX_ENCODED_FRAME_SIZE + 100U, 0x55U);
     stream.push_back(VSO_FRAME_DELIMITER);
-    for (size_t i = 0; i < frameLen; ++i)
-    {
-        stream.push_back(goodFrame[i]);
-    }
+    appendEncodedFrame(stream, pkt);
 
-    vso_frame_decoder_t dec{};
-    vso_frame_decoder_init(&dec);
+    vsoFrameDecoder_t dec{};
+    vsoFrameDecoderInit(&dec);
     CaptureContext ctx;
-    vso_frame_decoder_feed(&dec, stream.data(), stream.size(), &onFrame, &ctx);
+    vsoFrameDecoderFeed(&dec, stream.data(), stream.size(), &onFrame, &ctx);
 
-    EXPECT_EQ(dec.overflow_errors, 1u);
-    EXPECT_EQ(dec.frames_ok, 1u);
-    ASSERT_EQ(ctx.packets.size(), 1u);
+    EXPECT_EQ(dec.overflowErrors, 1U);
+    EXPECT_EQ(dec.framesOk, 1U);
+    ASSERT_EQ(ctx.packets.size(), 1U);
     EXPECT_EQ(ctx.packets[0], pkt);
 }
 
 TEST(FrameTest, RejectsTooShortEncodedPacket)
 {
     // Valid COBS of 4 bytes (< VSO_HEADER_SIZE + VSO_CRC_SIZE)
-    const std::array<uint8_t, 6> shortFrame = {0x05, 0x01, 0x02, 0x03, 0x04, 0x00};
+    const std::array<uint8_t, 6U> shortFrame = {
+        0x05U, 0x01U, 0x02U, 0x03U, 0x04U, 0x00U,
+    };
 
-    vso_frame_decoder_t dec{};
-    vso_frame_decoder_init(&dec);
+    vsoFrameDecoder_t dec{};
+    vsoFrameDecoderInit(&dec);
     CaptureContext ctx;
-    vso_frame_decoder_feed(&dec, shortFrame.data(), shortFrame.size(), &onFrame, &ctx);
+    vsoFrameDecoderFeed(&dec, shortFrame.data(), shortFrame.size(), &onFrame,
+                        &ctx);
 
-    EXPECT_EQ(dec.length_errors, 1u);
-    EXPECT_EQ(dec.frames_ok, 0u);
+    EXPECT_EQ(dec.lengthErrors, 1U);
+    EXPECT_EQ(dec.framesOk, 0U);
     EXPECT_TRUE(ctx.packets.empty());
 }

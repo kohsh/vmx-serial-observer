@@ -7,40 +7,63 @@
  */
 #pragma once
 
+/* ========================================================================== */
+/* Library Includes                                                           */
+/* ========================================================================== */
 #include <vso/client_hal/gpio.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <stdbool.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/** @brief Configuration passed to `vso_led_init()`. */
-typedef struct vso_led_config
+/* ========================================================================== */
+/* Types                                                                      */
+/* ========================================================================== */
+
+/** @brief Configuration passed to `vsoLedInit()`. */
+typedef struct vsoLedConfig
 {
-    const vso_hal_gpio_config_t *gpio_cfg;   /**< Hardware GPIO config (used when `gpio.ops == NULL`). */
-    vso_hal_gpio_t               gpio;       /**< Optional pre-bound GPIO interface (for host mocks). */
-    bool                         active_low; /**< True if logic LOW illuminates the LED. */
-    bool                         initial_on; /**< Initial logical LED state. */
-} vso_led_config_t;
+    /** @brief Hardware GPIO config (used when `gpio.pOps == NULL`). */
+    const vsoHalGpioConfig_t *pGpioCfg;
+    /** @brief Optional pre-bound GPIO interface (for host mocks). */
+    vsoHalGpio_t gpio;
+    /** @brief True if logic LOW illuminates the LED. */
+    bool bActiveLow;
+    /** @brief Initial logical LED state. */
+    bool bInitialOn;
+} vsoLedConfig_t;
 
 /** @brief Per-instance status LED device owning its GPIO HAL object. */
-typedef struct vso_led_dev
+typedef struct vsoLedDev
 {
-    vso_hal_gpio_obj_t gpio;        /**< Owned GPIO HAL object. */
-    bool               active_low;  /**< Polarity inversion flag. */
-    bool               on;          /**< Current logical LED state. */
-    bool               initialized; /**< True once `vso_led_init()` succeeds. */
-} vso_led_dev_t;
+    /** @brief Owned GPIO HAL object. */
+    vsoHalGpioObj_t gpio;
+    /** @brief Polarity inversion flag. */
+    bool bActiveLow;
+    /** @brief Current logical LED state. */
+    bool bOn;
+    /** @brief True once `vsoLedInit()` succeeds. */
+    bool bInitialized;
+} vsoLedDev_t;
 
-/** @brief Initializes an LED device, creating its owned GPIO HAL resource if configured. */
-bool vso_led_init(vso_led_dev_t *dev, const vso_led_config_t *cfg);
+/* ========================================================================== */
+/* Public Function Declarations                                               */
+/* ========================================================================== */
 
-/** @brief Drives the LED logically on or off (respecting `active_low`). */
-void vso_led_set(vso_led_dev_t *dev, bool on);
+/** @brief Initializes an LED device and its owned GPIO HAL resource. */
+bool vsoLedInit(vsoLedDev_t *pDev, const vsoLedConfig_t *pCfg);
+
+/** @brief Drives the LED logically on or off (respecting `bActiveLow`). */
+void vsoLedSet(vsoLedDev_t *pDev, bool bOn);
 
 /** @brief Returns the last applied logical LED state. */
-bool vso_led_get(const vso_led_dev_t *dev);
+bool vsoLedGet(const vsoLedDev_t *pDev);
 
 #ifdef __cplusplus
 }

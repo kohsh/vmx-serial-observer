@@ -1,180 +1,225 @@
+/**
+ * @file ClientUiTest.cpp
+ * @brief Unit tests for client_core strip-buffered 320x240 UI renderer.
+ */
+
+/* ========================================================================== */
+/* Library Includes                                                           */
+/* ========================================================================== */
+#include <gtest/gtest.h>
 #include <vso/client_core/client_ui.h>
 #include <vso/wire_protocol/codec.h>
 
-#include <gtest/gtest.h>
-
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include <set>
 #include <vector>
 
+/* ========================================================================== */
+/* Internal Types                                                             */
+/* ========================================================================== */
+
 namespace
 {
 
+constexpr size_t kFramePixels =
+    static_cast<size_t>(VSO_UI_WIDTH) * static_cast<size_t>(VSO_UI_HEIGHT);
+constexpr size_t kStripPixels =
+    static_cast<size_t>(VSO_UI_WIDTH) * static_cast<size_t>(VSO_UI_STRIP_H);
+
 struct MockDisplay
 {
-    std::array<uint16_t, VSO_UI_WIDTH * VSO_UI_HEIGHT> fb{};
-    uint32_t                                           flush_count = 0;
-    std::vector<const uint16_t *>                      seen_bufs;
+    std::array<uint16_t, kFramePixels> fb{};
+    uint32_t                           flushCount = 0U;
+    std::vector<const uint16_t *>      seenBufs;
 
-    static void flushFn(
-        uint16_t        x0,
-        uint16_t        y0,
-        uint16_t        x1,
-        uint16_t        y1,
-        const uint16_t *pixels,
-        void           *ud)
+    static void flushFn(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1,
+                        const uint16_t *pPixels, void *pUd)
     {
-        auto *self = static_cast<MockDisplay *>(ud);
+        auto *pSelf = static_cast<MockDisplay *>(pUd);
         ASSERT_LT(x0, VSO_UI_WIDTH);
         ASSERT_LT(x1, VSO_UI_WIDTH);
         ASSERT_LE(x0, x1);
         ASSERT_LT(y0, VSO_UI_HEIGHT);
         ASSERT_LT(y1, VSO_UI_HEIGHT);
         ASSERT_LE(y0, y1);
-        ASSERT_NE(pixels, nullptr);
+        ASSERT_NE(pPixels, nullptr);
 
-        size_t w = static_cast<size_t>(x1 - x0 + 1u);
-        size_t h = static_cast<size_t>(y1 - y0 + 1u);
-        for (size_t row = 0; row < h; ++row)
+        const size_t w = static_cast<size_t>(x1) - static_cast<size_t>(x0) + 1U;
+        const size_t h = static_cast<size_t>(y1) - static_cast<size_t>(y0) + 1U;
+        for (size_t row = 0U; row < h; ++row)
         {
-            std::memcpy(
-                self->fb.data() + (static_cast<size_t>(y0) + row) * VSO_UI_WIDTH + x0,
-                pixels + row * w,
-                w * sizeof(uint16_t));
+            std::memcpy(pSelf->fb.data() +
+                            ((static_cast<size_t>(y0) + row) * VSO_UI_WIDTH) +
+                            x0,
+                        pPixels + (row * w), w * sizeof(uint16_t));
         }
-        self->flush_count++;
-        self->seen_bufs.push_back(pixels);
+        pSelf->flushCount++;
+        pSelf->seenBufs.push_back(pPixels);
     }
 
-    size_t uniqueColors() const
+    [[nodiscard]] size_t uniqueColors() const
     {
-        std::set<uint16_t> colors(fb.begin(), fb.end());
+        const std::set<uint16_t> colors(fb.begin(), fb.end());
         return colors.size();
     }
 };
 
-vso_client_state_t makeSampleState()
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+vsoClientState_t makeSampleState()
 {
-    vso_client_state_t state;
-    vso_client_state_init(&state);
+    vsoClientState_t state{};
+    vsoClientStateInit(&state);
 
-    vso_message_t msg{};
-    msg.header.version  = VSO_PROTOCOL_VERSION;
-    msg.header.msg_type = VSO_MSG_DEVICE_ADDED;
-    msg.body.device_added.device_handle = 1u;
-    msg.body.device_added.state         = VSO_DEVICE_STATE_ACTIVE;
-    msg.body.device_added.is_default    = 1u;
-    msg.body.device_added.volume        = vso_uq1_15_from_percent(75u);
-    vso_copy_name(msg.body.device_added.name, &msg.body.device_added.name_len, "Speakers", 8u);
-    vso_client_state_apply_message(&state, &msg);
-
-    std::memset(&msg, 0, sizeof(msg));
-    msg.header.version                   = VSO_PROTOCOL_VERSION;
-    msg.header.msg_type                  = VSO_MSG_SESSION_ADDED;
-    msg.body.session_added.session_handle = 10u;
-    msg.body.session_added.device_handle  = 1u;
-    msg.body.session_added.state          = VSO_SESSION_STATE_ACTIVE;
-    msg.body.session_added.control_capability = VSO_CONTROL_FULL;
-    msg.body.session_added.volume         = vso_uq1_15_from_percent(60u);
-    vso_copy_name(msg.body.session_added.name, &msg.body.session_added.name_len, "Spotify", 7u);
-    vso_client_state_apply_message(&state, &msg);
+    vsoMessage_t msg{};
+    msg.header.version                = VSO_PROTOCOL_VERSION;
+    msg.header.msgType                = VSO_MSG_DEVICE_ADDED;
+    msg.body.deviceAdded.deviceHandle = 1U;
+    msg.body.deviceAdded.state        = VSO_DEVICE_STATE_ACTIVE;
+    msg.body.deviceAdded.bIsDefault   = 1U;
+    msg.body.deviceAdded.volume       = vsoUq115FromPercent(75U);
+    vsoCopyName(msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen,
+                "Speakers", 8U);
+    vsoClientStateApplyMessage(&state, &msg);
 
     std::memset(&msg, 0, sizeof(msg));
-    msg.header.version               = VSO_PROTOCOL_VERSION;
-    msg.header.msg_type              = VSO_MSG_PEAK_BATCH;
-    msg.body.peak_batch.count        = 2u;
-    msg.body.peak_batch.entries[0]   = { VSO_PEAK_TARGET_DEVICE, 1u, vso_uq1_15_from_percent(82u) };
-    msg.body.peak_batch.entries[1]   = { VSO_PEAK_TARGET_SESSION, 10u, vso_uq1_15_from_percent(94u) };
-    vso_client_state_apply_message(&state, &msg);
+    msg.header.version                      = VSO_PROTOCOL_VERSION;
+    msg.header.msgType                      = VSO_MSG_SESSION_ADDED;
+    msg.body.sessionAdded.sessionHandle     = 10U;
+    msg.body.sessionAdded.deviceHandle      = 1U;
+    msg.body.sessionAdded.state             = VSO_SESSION_STATE_ACTIVE;
+    msg.body.sessionAdded.controlCapability = VSO_CONTROL_FULL;
+    msg.body.sessionAdded.volume            = vsoUq115FromPercent(60U);
+    vsoCopyName(msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
+                "Spotify", 7U);
+    vsoClientStateApplyMessage(&state, &msg);
+
+    std::memset(&msg, 0, sizeof(msg));
+    msg.header.version            = VSO_PROTOCOL_VERSION;
+    msg.header.msgType            = VSO_MSG_PEAK_BATCH;
+    msg.body.peakBatch.count      = 2U;
+    msg.body.peakBatch.entries[0] = {
+        .kind   = VSO_PEAK_TARGET_DEVICE,
+        .handle = 1U,
+        .peak   = vsoUq115FromPercent(82U),
+    };
+    msg.body.peakBatch.entries[1] = {
+        .kind   = VSO_PEAK_TARGET_SESSION,
+        .handle = 10U,
+        .peak   = vsoUq115FromPercent(94U),
+    };
+    vsoClientStateApplyMessage(&state, &msg);
 
     return state;
 }
 
+} // namespace
+
+/* ========================================================================== */
+/* Tests                                                                      */
+/* ========================================================================== */
+
 TEST(ClientUiTest, AllFiveModesRenderDistinctFramesWithPingPongBuffers)
 {
-    auto state = makeSampleState();
+    const auto state = makeSampleState();
 
-    vso_client_app_t app;
-    vso_client_app_init(&app);
+    vsoClientApp_t app{};
+    vsoClientAppInit(&app);
 
-    vso_client_diag_t diag{};
-    diag.link_state            = VSO_LINK_READY;
-    diag.session_epoch         = 3u;
-    diag.active_peak_period_ms = 50u;
-    diag.last_rtt_ms           = 4u;
-    diag.rx_frames             = 120u;
-    diag.tx_frames             = 45u;
+    vsoClientDiag_t diag{};
+    diag.linkState          = VSO_LINK_READY;
+    diag.sessionEpoch       = 3U;
+    diag.activePeakPeriodMs = 50U;
+    diag.lastRttMs          = 4U;
+    diag.rxFrames           = 120U;
+    diag.txFrames           = 45U;
 
-    std::array<uint16_t, VSO_UI_STRIP_PIXELS> buf_a{};
-    std::array<uint16_t, VSO_UI_STRIP_PIXELS> buf_b{};
-    MockDisplay disp;
+    std::array<uint16_t, kStripPixels> bufA{};
+    std::array<uint16_t, kStripPixels> bufB{};
+    MockDisplay                        disp;
 
-    vso_ui_target_t target{ buf_a.data(), buf_b.data(), &MockDisplay::flushFn, &disp };
+    const vsoUiTarget_t target{
+        .pStripBufA = bufA.data(),
+        .pStripBufB = bufB.data(),
+        .pFlushFn   = &MockDisplay::flushFn,
+        .pUserData  = &disp,
+    };
 
-    std::vector<std::array<uint16_t, VSO_UI_WIDTH * VSO_UI_HEIGHT>> frames;
+    std::vector<std::array<uint16_t, kFramePixels>> frames;
 
-    for (uint8_t m = 0u; m < static_cast<uint8_t>(VSO_APP_MODE_COUNT); ++m)
+    for (uint8_t m = 0U; m < static_cast<uint8_t>(VSO_APP_MODE_COUNT); ++m)
     {
-        app.mode = static_cast<vso_app_mode_t>(m);
-        disp.flush_count = 0u;
-        disp.seen_bufs.clear();
+        app.mode        = static_cast<vsoAppMode_t>(m);
+        disp.flushCount = 0U;
+        disp.seenBufs.clear();
 
-        uint8_t flushed = vso_ui_render(&target, &app, &state, &diag, VSO_UI_ALL_STRIPS_MASK);
+        const uint8_t flushed =
+            vsoUiRender(&target, &app, &state, &diag, VSO_UI_ALL_STRIPS_MASK);
         EXPECT_EQ(flushed, VSO_UI_STRIP_COUNT);
-        EXPECT_EQ(disp.flush_count, VSO_UI_STRIP_COUNT);
-        EXPECT_GE(disp.uniqueColors(), 4u);
+        EXPECT_EQ(disp.flushCount, VSO_UI_STRIP_COUNT);
+        EXPECT_GE(disp.uniqueColors(), 4U);
 
-        /* Verify ping-pong alternation between buf_a and buf_b. */
-        ASSERT_EQ(disp.seen_bufs.size(), VSO_UI_STRIP_COUNT);
-        for (size_t i = 0; i < disp.seen_bufs.size(); ++i)
+        // Verify ping-pong alternation between bufA and bufB.
+        ASSERT_EQ(disp.seenBufs.size(), VSO_UI_STRIP_COUNT);
+        for (size_t i = 0U; i < disp.seenBufs.size(); ++i)
         {
-            EXPECT_EQ(disp.seen_bufs[i], (i % 2 == 0) ? buf_a.data() : buf_b.data());
+            EXPECT_EQ(disp.seenBufs[i],
+                      (i % 2U == 0U) ? bufA.data() : bufB.data());
         }
 
         frames.push_back(disp.fb);
     }
 
-    /* Every mode should render a visibly distinct framebuffer. */
-    for (size_t i = 0; i < frames.size(); ++i)
+    // Every mode should render a visibly distinct framebuffer.
+    for (size_t i = 0U; i < frames.size(); ++i)
     {
-        for (size_t j = i + 1; j < frames.size(); ++j)
+        for (size_t j = i + 1U; j < frames.size(); ++j)
         {
-            EXPECT_NE(frames[i], frames[j]) << "Mode " << i << " matched mode " << j;
+            EXPECT_NE(frames[i], frames[j])
+                << "Mode " << i << " matched mode " << j;
         }
     }
 }
 
 TEST(ClientUiTest, DirtyBandCullingAndSleepBlackout)
 {
-    auto state = makeSampleState();
+    const auto state = makeSampleState();
 
-    vso_client_app_t app;
-    vso_client_app_init(&app);
+    vsoClientApp_t app{};
+    vsoClientAppInit(&app);
 
-    vso_client_diag_t diag{};
-    diag.link_state = VSO_LINK_READY;
+    vsoClientDiag_t diag{};
+    diag.linkState = VSO_LINK_READY;
 
-    std::array<uint16_t, VSO_UI_STRIP_PIXELS> buf_a{};
-    MockDisplay disp;
-    vso_ui_target_t target{ buf_a.data(), nullptr, &MockDisplay::flushFn, &disp };
+    std::array<uint16_t, kStripPixels> bufA{};
+    MockDisplay                        disp;
+    const vsoUiTarget_t                target{
+        .pStripBufA = bufA.data(),
+        .pStripBufB = nullptr,
+        .pFlushFn   = &MockDisplay::flushFn,
+        .pUserData  = &disp,
+    };
 
-    /* Focus VU peak dirty mask updates only 2 strips instead of all 10. */
-    app.mode = VSO_APP_MODE_FOCUS_VU;
-    uint16_t mask = vso_ui_peak_dirty_mask(app.mode);
-    EXPECT_EQ(vso_ui_render(&target, &app, &state, &diag, mask), 2u);
+    // Focus VU peak dirty mask updates only 2 strips instead of all 10.
+    app.mode            = VSO_APP_MODE_FOCUS_VU;
+    const uint16_t mask = vsoUiPeakDirtyMask(app.mode);
+    EXPECT_EQ(vsoUiRender(&target, &app, &state, &diag, mask), 2U);
 
-    /* Settings mode needs 0 peak strips. */
-    EXPECT_EQ(vso_ui_peak_dirty_mask(VSO_APP_MODE_SETTINGS), 0u);
+    // Settings mode needs 0 peak strips.
+    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_SETTINGS), 0U);
 
-    /* Sleep mode blacks out every single pixel. */
-    app.display_sleeping = true;
-    EXPECT_EQ(vso_ui_render(&target, &app, &state, &diag, VSO_UI_ALL_STRIPS_MASK), VSO_UI_STRIP_COUNT);
-    bool all_black = std::all_of(disp.fb.begin(), disp.fb.end(), [](uint16_t px) {
-        return px == VSO_COL_BLACK;
-    });
-    EXPECT_TRUE(all_black);
+    // Sleep mode blacks out every single pixel.
+    app.bDisplaySleeping = true;
+    EXPECT_EQ(vsoUiRender(&target, &app, &state, &diag, VSO_UI_ALL_STRIPS_MASK),
+              VSO_UI_STRIP_COUNT);
+    const bool bAllBlack = std::ranges::all_of(disp.fb, [](uint16_t px)
+                                               { return px == VSO_COL_BLACK; });
+    EXPECT_TRUE(bAllBlack);
 }
-
-} // namespace

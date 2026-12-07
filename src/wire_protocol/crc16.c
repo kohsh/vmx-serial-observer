@@ -1,29 +1,34 @@
 /**
  * @file crc16.c
- * @brief Bitwise CRC-16/CCITT-FALSE implementation (zero ROM lookup table overhead).
+ * @brief Bitwise CRC-16/CCITT-FALSE implementation (zero ROM lookup table
+ *        overhead).
  */
+
+/* ==== Application Includes ================================================ */
+
 #include <vso/wire_protocol/crc16.h>
 
-uint16_t
-vso_crc16_update(uint16_t crc, const uint8_t *data, size_t len)
+/* ==== Public Function Implementations ===================================== */
+
+uint16_t vsoCrc16Update(uint16_t crc, const uint8_t *pData, size_t len)
 {
-    if ((data == NULL) || (len == 0u))
+    if ((pData == NULL) || (len == 0U))
     {
         return crc;
     }
 
-    for (size_t i = 0u; i < len; ++i)
+    for (size_t i = 0U; i < len; ++i)
     {
-        crc ^= (uint16_t)((uint16_t)data[i] << 8u);
-        for (uint8_t bit = 0u; bit < 8u; ++bit)
+        crc ^= (uint16_t)((uint32_t)pData[i] << 8U);
+        for (uint8_t bit = 0U; bit < 8U; ++bit)
         {
-            if ((crc & 0x8000u) != 0u)
+            if ((crc & 0x8000U) != 0U)
             {
-                crc = (uint16_t)((crc << 1u) ^ 0x1021u);
+                crc = (uint16_t)(((uint32_t)crc << 1U) ^ 0x1021U);
             }
             else
             {
-                crc = (uint16_t)(crc << 1u);
+                crc = (uint16_t)((uint32_t)crc << 1U);
             }
         }
     }
@@ -31,8 +36,7 @@ vso_crc16_update(uint16_t crc, const uint8_t *data, size_t len)
     return crc;
 }
 
-uint16_t
-vso_crc16(const uint8_t *data, size_t len)
+uint16_t vsoCrc16(const uint8_t *pData, size_t len)
 {
-    return vso_crc16_update(VSO_CRC16_INIT, data, len);
+    return vsoCrc16Update(VSO_CRC16_INIT, pData, len);
 }

@@ -2,33 +2,43 @@
  * @file backlight.c
  * @brief Portable PWM backlight driver implementation (zero global state).
  */
+
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/drivers/backlight.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <string.h>
 
-static uint32_t pct_to_compare(const vso_backlight_dev_t *dev, uint8_t pct)
-{
-    uint32_t clamped = (pct > 100u) ? 100u : (uint32_t)pct;
-    uint32_t duty    = (clamped * dev->max_compare) / 100u;
-    return dev->active_low ? (dev->max_compare - duty) : duty;
-}
+/* ========================================================================== */
+/* Forward Declarations                                                       */
+/* ========================================================================== */
 
-bool vso_backlight_init(vso_backlight_dev_t *dev, const vso_backlight_config_t *cfg)
+static uint32_t s_pctToCompare(const vsoBacklightDev_t *pDev, uint8_t pct);
+
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
+bool vsoBacklightInit(vsoBacklightDev_t *pDev, const vsoBacklightConfig_t *pCfg)
 {
-    if (dev == NULL || cfg == NULL || cfg->max_compare == 0u)
+    if (pDev == NULL || pCfg == NULL || pCfg->maxCompare == 0U)
     {
         return false;
     }
 
-    memset(dev, 0, sizeof(*dev));
+    memset(pDev, 0, sizeof(*pDev));
 
-    if (cfg->pwm.ops != NULL)
+    if (pCfg->pwm.pOps != NULL)
     {
-        dev->pwm.iface = cfg->pwm;
+        pDev->pwm.iface = pCfg->pwm;
     }
-    else if (cfg->pwm_cfg != NULL)
+    else if (pCfg->pPwmCfg != NULL)
     {
-        if (!vso_hal_pwm_create(&dev->pwm, cfg->pwm_cfg))
+        if (!vsoHalPwmCreate(&pDev->pwm, pCfg->pPwmCfg))
         {
             return false;
         }
@@ -38,35 +48,46 @@ bool vso_backlight_init(vso_backlight_dev_t *dev, const vso_backlight_config_t *
         return false;
     }
 
-    dev->max_compare = cfg->max_compare;
-    dev->active_low  = cfg->active_low;
+    pDev->maxCompare = pCfg->maxCompare;
+    pDev->bActiveLow = pCfg->bActiveLow;
 
-    uint8_t clamped = (cfg->initial_pct > 100u) ? 100u : cfg->initial_pct;
-    dev->current_pct = clamped;
-    vso_hal_pwm_set_compare(&dev->pwm.iface, pct_to_compare(dev, clamped));
+    uint8_t clamped  = (pCfg->initialPct > 100U) ? 100U : pCfg->initialPct;
+    pDev->currentPct = clamped;
+    vsoHalPwmSetCompare(&pDev->pwm.iface, s_pctToCompare(pDev, clamped));
 
-    if (!vso_hal_pwm_start(&dev->pwm.iface))
+    if (!vsoHalPwmStart(&pDev->pwm.iface))
     {
         return false;
     }
 
-    dev->initialized = true;
+    pDev->bInitialized = true;
     return true;
 }
 
-void vso_backlight_set(vso_backlight_dev_t *dev, uint8_t percent)
+void vsoBacklightSet(vsoBacklightDev_t *pDev, uint8_t percent)
 {
-    if (dev == NULL || !dev->initialized)
+    if (pDev == NULL || !pDev->bInitialized)
     {
         return;
     }
 
-    uint8_t clamped = (percent > 100u) ? 100u : percent;
-    dev->current_pct = clamped;
-    vso_hal_pwm_set_compare(&dev->pwm.iface, pct_to_compare(dev, clamped));
+    uint8_t clamped  = (percent > 100U) ? 100U : percent;
+    pDev->currentPct = clamped;
+    vsoHalPwmSetCompare(&pDev->pwm.iface, s_pctToCompare(pDev, clamped));
 }
 
-uint8_t vso_backlight_get(const vso_backlight_dev_t *dev)
+uint8_t vsoBacklightGet(const vsoBacklightDev_t *pDev)
 {
-    return (dev != NULL) ? dev->current_pct : 0u;
+    return (pDev != NULL) ? pDev->currentPct : 0U;
+}
+
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+static uint32_t s_pctToCompare(const vsoBacklightDev_t *pDev, uint8_t pct)
+{
+    uint32_t clamped = (pct > 100U) ? 100U : (uint32_t)pct;
+    uint32_t duty    = (clamped * pDev->maxCompare) / 100U;
+    return pDev->bActiveLow ? (pDev->maxCompare - duty) : duty;
 }

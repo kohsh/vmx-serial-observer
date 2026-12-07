@@ -1,159 +1,85 @@
 /**
  * @file st7789.c
- * @brief Portable ST7789VW SPI+DMA display driver implementation (zero global state).
+ * @brief Portable ST7789VW SPI+DMA display driver implementation (zero global
+ *        state).
  */
+
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/drivers/st7789.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <string.h>
 
-/* ==== ST7789VW Command Definitions ======================================= */
-#define ST7789_CMD_SWRESET  (0x01u)
-#define ST7789_CMD_SLPOUT   (0x11u)
-#define ST7789_CMD_NORON    (0x13u)
-#define ST7789_CMD_INVON    (0x21u)
-#define ST7789_CMD_DISPON   (0x29u)
-#define ST7789_CMD_CASET    (0x2Au)
-#define ST7789_CMD_RASET    (0x2Bu)
-#define ST7789_CMD_RAMWR    (0x2Cu)
-#define ST7789_CMD_MADCTL   (0x36u)
-#define ST7789_CMD_COLMOD   (0x3Au)
+/* ========================================================================== */
+/* Defines                                                                    */
+/* ========================================================================== */
 
-#define ST7789_TX_TIMEOUT_MS   (100u)
-#define ST7789_DMA_TIMEOUT_MS  (500u)
+#define ST7789_CMD_SWRESET (0x01U)
+#define ST7789_CMD_SLPOUT  (0x11U)
+#define ST7789_CMD_NORON   (0x13U)
+#define ST7789_CMD_INVON   (0x21U)
+#define ST7789_CMD_DISPON  (0x29U)
+#define ST7789_CMD_CASET   (0x2AU)
+#define ST7789_CMD_RASET   (0x2BU)
+#define ST7789_CMD_RAMWR   (0x2CU)
+#define ST7789_CMD_MADCTL  (0x36U)
+#define ST7789_CMD_COLMOD  (0x3AU)
 
-/* ==== Internal Helpers =================================================== */
+#define ST7789_TX_TIMEOUT_MS  (100U)
+#define ST7789_DMA_TIMEOUT_MS (500U)
 
-static inline uint32_t rev16_pair(uint32_t v)
+/* ========================================================================== */
+/* Forward Declarations                                                       */
+/* ========================================================================== */
+
+static inline uint32_t s_rev16Pair(uint32_t val);
+static void            s_spiTxCpltCb(void *pCtx);
+static inline void     s_csLow(const vsoSt7789Dev_t *pDev);
+static inline void     s_csHigh(const vsoSt7789Dev_t *pDev);
+static inline void     s_dcCmd(const vsoSt7789Dev_t *pDev);
+static inline void     s_dcData(const vsoSt7789Dev_t *pDev);
+static void            s_writeCmdOnly(const vsoSt7789Dev_t *pDev, uint8_t cmd);
+static void            s_writeCmdData(const vsoSt7789Dev_t *pDev, uint8_t cmd,
+                                      const uint8_t *pData, uint16_t len);
+static void s_setAddressWindowCsHeld(const vsoSt7789Dev_t *pDev, uint16_t x0,
+                                     uint16_t y0, uint16_t x1, uint16_t y1);
+static bool s_bindGpio(vsoHalGpioObj_t *pDst, vsoHalGpio_t iface,
+                       const vsoHalGpioConfig_t *pHwCfg);
+
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
+bool vsoSt7789Init(vsoSt7789Dev_t *pDev, const vsoSt7789Config_t *pCfg)
 {
-    return ((v & 0x00FF00FFu) << 8) | ((v & 0xFF00FF00u) >> 8);
-}
-
-static void spi_tx_cplt_cb(void *ctx)
-{
-    vso_st7789_on_tx_cplt_isr((vso_st7789_dev_t *)ctx);
-}
-
-static inline void cs_low(const vso_st7789_dev_t *dev)
-{
-    vso_hal_gpio_write(&dev->cs.iface, false);
-}
-
-static inline void cs_high(const vso_st7789_dev_t *dev)
-{
-    vso_hal_gpio_write(&dev->cs.iface, true);
-}
-
-static inline void dc_cmd(const vso_st7789_dev_t *dev)
-{
-    vso_hal_gpio_write(&dev->dc.iface, false);
-}
-
-static inline void dc_data(const vso_st7789_dev_t *dev)
-{
-    vso_hal_gpio_write(&dev->dc.iface, true);
-}
-
-static void write_cmd_only(const vso_st7789_dev_t *dev, uint8_t cmd)
-{
-    cs_low(dev);
-    dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
-    cs_high(dev);
-}
-
-static void write_cmd_data(const vso_st7789_dev_t *dev, uint8_t cmd, const uint8_t *data, uint16_t len)
-{
-    cs_low(dev);
-    dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
-    if (data != NULL && len > 0u)
-    {
-        dc_data(dev);
-        (void)vso_hal_spi_transmit(&dev->spi.iface, data, len, ST7789_TX_TIMEOUT_MS);
-    }
-    cs_high(dev);
-}
-
-static void set_address_window_cs_held(
-    const vso_st7789_dev_t *dev,
-    uint16_t                x0,
-    uint16_t                y0,
-    uint16_t                x1,
-    uint16_t                y1)
-{
-    uint8_t caset[4] = {
-        (uint8_t)(x0 >> 8), (uint8_t)(x0 & 0xFFu),
-        (uint8_t)(x1 >> 8), (uint8_t)(x1 & 0xFFu)
-    };
-    uint8_t raset[4] = {
-        (uint8_t)(y0 >> 8), (uint8_t)(y0 & 0xFFu),
-        (uint8_t)(y1 >> 8), (uint8_t)(y1 & 0xFFu)
-    };
-    uint8_t cmd;
-
-    cs_low(dev);
-
-    cmd = ST7789_CMD_CASET;
-    dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
-    dc_data(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, caset, 4u, ST7789_TX_TIMEOUT_MS);
-
-    cmd = ST7789_CMD_RASET;
-    dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
-    dc_data(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, raset, 4u, ST7789_TX_TIMEOUT_MS);
-
-    cmd = ST7789_CMD_RAMWR;
-    dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
-
-    dc_data(dev);
-}
-
-static bool bind_gpio(vso_hal_gpio_obj_t *dst, vso_hal_gpio_t iface, const vso_hal_gpio_config_t *hw_cfg)
-{
-    if (iface.ops != NULL)
-    {
-        dst->iface = iface;
-        return true;
-    }
-    if (hw_cfg != NULL)
-    {
-        return vso_hal_gpio_create(dst, hw_cfg);
-    }
-    return true; /* Optional control pin */
-}
-
-/* ==== Public Functions =================================================== */
-
-bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
-{
-    if (dev == NULL || cfg == NULL)
+    if (pDev == NULL || pCfg == NULL)
     {
         return false;
     }
 
-    memset(dev, 0, sizeof(*dev));
+    memset(pDev, 0, sizeof(*pDev));
 
-    if (!bind_gpio(&dev->cs, cfg->cs, cfg->cs_cfg) ||
-        !bind_gpio(&dev->dc, cfg->dc, cfg->dc_cfg) ||
-        !bind_gpio(&dev->rst, cfg->rst, cfg->rst_cfg))
+    if (!s_bindGpio(&pDev->cs, pCfg->cs, pCfg->pCsCfg) ||
+        !s_bindGpio(&pDev->dc, pCfg->dc, pCfg->pDcCfg) ||
+        !s_bindGpio(&pDev->rst, pCfg->rst, pCfg->pRstCfg))
     {
         return false;
     }
 
-    if (cfg->spi.ops != NULL)
+    if (pCfg->spi.pOps != NULL)
     {
-        dev->spi.iface = cfg->spi;
+        pDev->spi.iface = pCfg->spi;
     }
-    else if (cfg->spi_cfg != NULL)
+    else if (pCfg->pSpiCfg != NULL)
     {
-        vso_hal_spi_config_t spi_hw = *cfg->spi_cfg;
-        spi_hw.tx_cplt_cb           = spi_tx_cplt_cb;
-        spi_hw.tx_cplt_ctx          = dev;
-        if (!vso_hal_spi_create(&dev->spi, &spi_hw))
+        vsoHalSpiConfig_t spiHw = *pCfg->pSpiCfg;
+        spiHw.txCpltCb          = s_spiTxCpltCb;
+        spiHw.pTxCpltCtx        = pDev;
+        if (!vsoHalSpiCreate(&pDev->spi, &spiHw))
         {
             return false;
         }
@@ -163,158 +89,272 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
         return false;
     }
 
-    dev->os           = cfg->os;
-    dev->dma_done_sem = cfg->dma_done_sem;
-    if (dev->dma_done_sem == NULL &&
-        dev->os.ops != NULL &&
-        dev->os.ops->sem_create_binary != NULL)
+    pDev->os          = pCfg->os;
+    pDev->pDmaDoneSem = pCfg->pDmaDoneSem;
+    if (pDev->pDmaDoneSem == NULL && pDev->os.pOps != NULL &&
+        pDev->os.pOps->semCreateBinary != NULL)
     {
-        dev->dma_done_sem = vso_os_sem_create_binary(&dev->os);
-        if (dev->dma_done_sem == NULL)
+        pDev->pDmaDoneSem = vsoOsSemCreateBinary(&pDev->os);
+        if (pDev->pDmaDoneSem == NULL)
         {
             return false;
         }
     }
-    dev->madctl   = (cfg->madctl != 0u) ? cfg->madctl : VSO_ST7789_MADCTL_LANDSCAPE;
-    dev->colmod   = (cfg->colmod != 0u) ? cfg->colmod : VSO_ST7789_COLMOD_RGB565;
-    dev->dma_busy = false;
+    pDev->madctl =
+        (pCfg->madctl != 0U) ? pCfg->madctl : VSO_ST7789_MADCTL_LANDSCAPE;
+    pDev->colmod =
+        (pCfg->colmod != 0U) ? pCfg->colmod : VSO_ST7789_COLMOD_RGB565;
+    pDev->bDmaBusy = false;
 
-    if (dev->dma_done_sem != NULL)
+    if (pDev->pDmaDoneSem != NULL)
     {
-        vso_os_sem_give(&dev->os, dev->dma_done_sem);
+        vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
     }
 
-    cs_high(dev);
-    dc_data(dev);
+    s_csHigh(pDev);
+    s_dcData(pDev);
 
     /* Hardware reset pulse. */
-    vso_hal_gpio_write(&dev->rst.iface, false);
-    vso_os_delay_ms(&dev->os, 20u);
-    vso_hal_gpio_write(&dev->rst.iface, true);
-    vso_os_delay_ms(&dev->os, 120u);
+    vsoHalGpioWrite(&pDev->rst.iface, false);
+    vsoOsDelayMs(&pDev->os, 20U);
+    vsoHalGpioWrite(&pDev->rst.iface, true);
+    vsoOsDelayMs(&pDev->os, 120U);
 
     /* ST7789VW initialization sequence. */
-    write_cmd_only(dev, ST7789_CMD_SWRESET);
-    vso_os_delay_ms(&dev->os, 120u);
+    s_writeCmdOnly(pDev, ST7789_CMD_SWRESET);
+    vsoOsDelayMs(&pDev->os, 120U);
 
-    write_cmd_only(dev, ST7789_CMD_SLPOUT);
-    vso_os_delay_ms(&dev->os, 120u);
+    s_writeCmdOnly(pDev, ST7789_CMD_SLPOUT);
+    vsoOsDelayMs(&pDev->os, 120U);
 
-    write_cmd_data(dev, ST7789_CMD_COLMOD, &dev->colmod, 1u);
-    write_cmd_data(dev, ST7789_CMD_MADCTL, &dev->madctl, 1u);
+    s_writeCmdData(pDev, ST7789_CMD_COLMOD, &pDev->colmod, 1U);
+    s_writeCmdData(pDev, ST7789_CMD_MADCTL, &pDev->madctl, 1U);
 
-    write_cmd_only(dev, ST7789_CMD_INVON);
-    write_cmd_only(dev, ST7789_CMD_NORON);
-    write_cmd_only(dev, ST7789_CMD_DISPON);
-    vso_os_delay_ms(&dev->os, 20u);
+    s_writeCmdOnly(pDev, ST7789_CMD_INVON);
+    s_writeCmdOnly(pDev, ST7789_CMD_NORON);
+    s_writeCmdOnly(pDev, ST7789_CMD_DISPON);
+    vsoOsDelayMs(&pDev->os, 20U);
 
-    dev->initialized = true;
+    pDev->bInitialized = true;
     return true;
 }
 
-void vso_st7789_wait_idle(vso_st7789_dev_t *dev)
+void vsoSt7789WaitIdle(vsoSt7789Dev_t *pDev)
 {
-    if (dev == NULL || !dev->initialized)
+    if (pDev == NULL || !pDev->bInitialized)
     {
         return;
     }
 
-    if (dev->dma_busy && dev->dma_done_sem != NULL && vso_os_is_scheduler_running(&dev->os))
+    if (pDev->bDmaBusy && pDev->pDmaDoneSem != NULL &&
+        vsoOsIsSchedulerRunning(&pDev->os))
     {
-        (void)vso_os_sem_take(&dev->os, dev->dma_done_sem, ST7789_DMA_TIMEOUT_MS);
-        dev->dma_busy = false;
-        vso_os_sem_give(&dev->os, dev->dma_done_sem);
+        (void)vsoOsSemTake(&pDev->os, pDev->pDmaDoneSem, ST7789_DMA_TIMEOUT_MS);
+        pDev->bDmaBusy = false;
+        vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
     }
 }
 
-void vso_st7789_flush_rect(
-    vso_st7789_dev_t *dev,
-    uint16_t          x0,
-    uint16_t          y0,
-    uint16_t          x1,
-    uint16_t          y1,
-    uint16_t         *pixels)
+void vsoSt7789FlushRect(vsoSt7789Dev_t *pDev, uint16_t x0, uint16_t y0,
+                        uint16_t x1, uint16_t y1, uint16_t *pPixels)
 {
-    if (dev == NULL || !dev->initialized || pixels == NULL || x1 < x0 || y1 < y0)
+    if (pDev == NULL || !pDev->bInitialized || pPixels == NULL || x1 < x0 ||
+        y1 < y0)
     {
         return;
     }
 
-    uint32_t pixel_count = (uint32_t)(x1 - x0 + 1u) * (uint32_t)(y1 - y0 + 1u);
-    uint32_t byte_count  = pixel_count * 2u;
+    uint32_t pixelCount = (uint32_t)(x1 - x0 + 1U) * (uint32_t)(y1 - y0 + 1U);
+    uint32_t byteCount  = pixelCount * 2U;
 
     /* Wait for previous DMA strip to finish before mutating SPI bus state. */
-    if (dev->dma_done_sem != NULL && vso_os_is_scheduler_running(&dev->os))
+    if (pDev->pDmaDoneSem != NULL && vsoOsIsSchedulerRunning(&pDev->os))
     {
-        (void)vso_os_sem_take(&dev->os, dev->dma_done_sem, ST7789_DMA_TIMEOUT_MS);
+        (void)vsoOsSemTake(&pDev->os, pDev->pDmaDoneSem, ST7789_DMA_TIMEOUT_MS);
     }
 
-    /* Byte-swap native RGB565 into big-endian SPI wire order (2 pixels per iteration). */
-    uint32_t *p32   = (uint32_t *)pixels;
-    uint32_t  pairs = pixel_count / 2u;
-    for (uint32_t i = 0u; i < pairs; ++i)
+    /*
+     * Byte-swap native RGB565 into big-endian SPI wire order
+     * (2 pixels per iteration).
+     */
+    uint32_t *p32   = (uint32_t *)pPixels;
+    uint32_t  pairs = pixelCount / 2U;
+    for (uint32_t i = 0U; i < pairs; ++i)
     {
-        p32[i] = rev16_pair(p32[i]);
+        p32[i] = s_rev16Pair(p32[i]);
     }
-    if ((pixel_count & 1u) != 0u)
+    if ((pixelCount & 1U) != 0U)
     {
-        uint16_t last = pixels[pixel_count - 1u];
-        pixels[pixel_count - 1u] = (uint16_t)((last >> 8) | (last << 8));
+        uint32_t last = pPixels[pixelCount - 1U];
+        pPixels[pixelCount - 1U] =
+            (uint16_t)((last >> 8U) | ((last & 0xFFU) << 8U));
     }
 
-    set_address_window_cs_held(dev, x0, y0, x1, y1);
+    s_setAddressWindowCsHeld(pDev, x0, y0, x1, y1);
 
-    if (dev->dma_done_sem != NULL &&
-        vso_os_is_scheduler_running(&dev->os) &&
-        byte_count <= 0xFFFFu)
+    if (pDev->pDmaDoneSem != NULL && vsoOsIsSchedulerRunning(&pDev->os) &&
+        byteCount <= 0xFFFFU)
     {
-        dev->dma_busy = true;
-        if (!vso_hal_spi_transmit_dma(&dev->spi.iface, (const uint8_t *)pixels, (uint16_t)byte_count))
+        pDev->bDmaBusy = true;
+        if (!vsoHalSpiTransmitDma(&pDev->spi.iface, (const uint8_t *)pPixels,
+                                  (uint16_t)byteCount))
         {
-            dev->dma_busy = false;
-            (void)vso_hal_spi_transmit(&dev->spi.iface, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
-            cs_high(dev);
-            vso_os_sem_give(&dev->os, dev->dma_done_sem);
+            pDev->bDmaBusy = false;
+            (void)vsoHalSpiTransmit(&pDev->spi.iface, (const uint8_t *)pPixels,
+                                    (uint16_t)byteCount, ST7789_DMA_TIMEOUT_MS);
+            s_csHigh(pDev);
+            vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
         }
     }
     else
     {
-        (void)vso_hal_spi_transmit(&dev->spi.iface, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
-        cs_high(dev);
-        if (dev->dma_done_sem != NULL)
+        (void)vsoHalSpiTransmit(&pDev->spi.iface, (const uint8_t *)pPixels,
+                                (uint16_t)byteCount, ST7789_DMA_TIMEOUT_MS);
+        s_csHigh(pDev);
+        if (pDev->pDmaDoneSem != NULL)
         {
-            vso_os_sem_give(&dev->os, dev->dma_done_sem);
+            vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
         }
     }
 }
 
-void vso_st7789_on_tx_cplt_isr(vso_st7789_dev_t *dev)
+void vsoSt7789OnTxCpltIsr(vsoSt7789Dev_t *pDev)
 {
-    if (dev == NULL)
+    if (pDev == NULL)
     {
         return;
     }
 
-    cs_high(dev);
-    dev->dma_busy = false;
-    if (dev->dma_done_sem != NULL)
+    s_csHigh(pDev);
+    pDev->bDmaBusy = false;
+    if (pDev->pDmaDoneSem != NULL)
     {
-        vso_os_sem_give_from_isr(&dev->os, dev->dma_done_sem);
+        vsoOsSemGiveFromIsr(&pDev->os, pDev->pDmaDoneSem);
     }
 }
 
-void vso_st7789_spi_irq_handler(vso_st7789_dev_t *dev)
+void vsoSt7789SpiIrqHandler(vsoSt7789Dev_t *pDev)
 {
-    if (dev != NULL)
+    if (pDev != NULL)
     {
-        vso_hal_spi_irq_handler(&dev->spi);
+        vsoHalSpiIrqHandler(&pDev->spi);
     }
 }
 
-void vso_st7789_dma_tx_irq_handler(vso_st7789_dev_t *dev)
+void vsoSt7789DmaTxIrqHandler(vsoSt7789Dev_t *pDev)
 {
-    if (dev != NULL)
+    if (pDev != NULL)
     {
-        vso_hal_spi_dma_tx_irq_handler(&dev->spi);
+        vsoHalSpiDmaTxIrqHandler(&pDev->spi);
     }
+}
+
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+static inline uint32_t s_rev16Pair(uint32_t val)
+{
+    return ((val & 0x00FF00FFU) << 8U) | ((val & 0xFF00FF00U) >> 8U);
+}
+
+static void s_spiTxCpltCb(void *pCtx)
+{
+    vsoSt7789OnTxCpltIsr((vsoSt7789Dev_t *)pCtx);
+}
+
+static inline void s_csLow(const vsoSt7789Dev_t *pDev)
+{
+    vsoHalGpioWrite(&pDev->cs.iface, false);
+}
+
+static inline void s_csHigh(const vsoSt7789Dev_t *pDev)
+{
+    vsoHalGpioWrite(&pDev->cs.iface, true);
+}
+
+static inline void s_dcCmd(const vsoSt7789Dev_t *pDev)
+{
+    vsoHalGpioWrite(&pDev->dc.iface, false);
+}
+
+static inline void s_dcData(const vsoSt7789Dev_t *pDev)
+{
+    vsoHalGpioWrite(&pDev->dc.iface, true);
+}
+
+static void s_writeCmdOnly(const vsoSt7789Dev_t *pDev, uint8_t cmd)
+{
+    s_csLow(pDev);
+    s_dcCmd(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    s_csHigh(pDev);
+}
+
+static void s_writeCmdData(const vsoSt7789Dev_t *pDev, uint8_t cmd,
+                           const uint8_t *pData, uint16_t len)
+{
+    s_csLow(pDev);
+    s_dcCmd(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    if (pData != NULL && len > 0U)
+    {
+        s_dcData(pDev);
+        (void)vsoHalSpiTransmit(&pDev->spi.iface, pData, len,
+                                ST7789_TX_TIMEOUT_MS);
+    }
+    s_csHigh(pDev);
+}
+
+static void s_setAddressWindowCsHeld(const vsoSt7789Dev_t *pDev, uint16_t x0,
+                                     uint16_t y0, uint16_t x1, uint16_t y1)
+{
+    uint8_t caset[4] = {
+        (uint8_t)(x0 >> 8U),
+        (uint8_t)(x0 & 0xFFU),
+        (uint8_t)(x1 >> 8U),
+        (uint8_t)(x1 & 0xFFU),
+    };
+    uint8_t raset[4] = {
+        (uint8_t)(y0 >> 8U),
+        (uint8_t)(y0 & 0xFFU),
+        (uint8_t)(y1 >> 8U),
+        (uint8_t)(y1 & 0xFFU),
+    };
+    uint8_t cmd = 0U;
+
+    s_csLow(pDev);
+
+    cmd = ST7789_CMD_CASET;
+    s_dcCmd(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    s_dcData(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, caset, 4U, ST7789_TX_TIMEOUT_MS);
+
+    cmd = ST7789_CMD_RASET;
+    s_dcCmd(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    s_dcData(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, raset, 4U, ST7789_TX_TIMEOUT_MS);
+
+    cmd = ST7789_CMD_RAMWR;
+    s_dcCmd(pDev);
+    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+
+    s_dcData(pDev);
+}
+
+static bool s_bindGpio(vsoHalGpioObj_t *pDst, vsoHalGpio_t iface,
+                       const vsoHalGpioConfig_t *pHwCfg)
+{
+    if (iface.pOps != NULL)
+    {
+        pDst->iface = iface;
+        return true;
+    }
+    if (pHwCfg != NULL)
+    {
+        return vsoHalGpioCreate(pDst, pHwCfg);
+    }
+    return true; /* Optional control pin */
 }

@@ -1,163 +1,172 @@
 /**
  * @file frame.c
- * @brief Wire frame encoder and streaming COBS + CRC-16 frame decoder implementation.
+ * @brief Wire frame encoder and streaming COBS + CRC-16 frame decoder
+ *        implementation.
  */
+
+/* ==== Application Includes ================================================ */
+
 #include <vso/wire_protocol/frame.h>
+
+/* ==== Library Includes ==================================================== */
+
 #include <vso/wire_protocol/cobs.h>
 #include <vso/wire_protocol/crc16.h>
 
+/* ==== Standard Library Includes =========================================== */
+
 #include <string.h>
 
-bool
-vso_frame_encode(
-    const uint8_t *packet,
-    size_t         packet_len,
-    uint8_t       *out_buf,
-    size_t         out_cap,
-    size_t        *out_len)
+/* ==== Forward Declarations ================================================ */
+
+static void s_processBuffer(vsoFrameDecoder_t *pDecoder,
+                            vsoFrameCallback_t pCallback, void *pUserData);
+
+/* ==== Public Function Implementations ===================================== */
+
+bool vsoFrameEncode(const uint8_t *pPacket, size_t packetLen, uint8_t *pOutBuf,
+                    size_t outCap, size_t *pOutLen)
 {
-    if ((packet == NULL) || (out_buf == NULL) || (out_len == NULL))
+    if ((pPacket == NULL) || (pOutBuf == NULL) || (pOutLen == NULL))
     {
         return false;
     }
 
-    if ((packet_len < VSO_HEADER_SIZE) ||
-        (packet_len > (VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE)))
+    if ((packetLen < VSO_HEADER_SIZE) ||
+        (packetLen > (VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE)))
     {
         return false;
     }
 
     uint8_t raw[VSO_MAX_RAW_PACKET_SIZE];
-    memcpy(raw, packet, packet_len);
+    memcpy(raw, pPacket, packetLen);
 
-    uint16_t crc = vso_crc16(raw, packet_len);
-    raw[packet_len]      = (uint8_t)(crc & 0xFFu);
-    raw[packet_len + 1u] = (uint8_t)((crc >> 8u) & 0xFFu);
+    uint16_t crc        = vsoCrc16(raw, packetLen);
+    raw[packetLen]      = (uint8_t)(crc & 0xFFU);
+    raw[packetLen + 1U] = (uint8_t)(((uint32_t)crc >> 8U) & 0xFFU);
 
-    if (out_cap < 2u)
+    if (outCap < 2U)
     {
         return false;
     }
 
-    size_t encoded_len = 0u;
-    if (!vso_cobs_encode(raw, packet_len + VSO_CRC_SIZE, out_buf, out_cap - 1u, &encoded_len))
+    size_t encodedLen = 0U;
+    if (!vsoCobsEncode(raw, packetLen + VSO_CRC_SIZE, pOutBuf, outCap - 1U,
+                       &encodedLen))
     {
         return false;
     }
 
-    out_buf[encoded_len] = VSO_FRAME_DELIMITER;
-    *out_len = encoded_len + 1u;
+    pOutBuf[encodedLen] = VSO_FRAME_DELIMITER;
+    *pOutLen            = encodedLen + 1U;
     return true;
 }
 
-void
-vso_frame_decoder_init(vso_frame_decoder_t *dec)
+void vsoFrameDecoderInit(vsoFrameDecoder_t *pDecoder)
 {
-    if (dec == NULL)
+    if (pDecoder == NULL)
     {
         return;
     }
 
-    memset(dec, 0, sizeof(*dec));
+    memset(pDecoder, 0, sizeof(*pDecoder));
 }
 
-void
-vso_frame_decoder_reset(vso_frame_decoder_t *dec)
+void vsoFrameDecoderReset(vsoFrameDecoder_t *pDecoder)
 {
-    if (dec == NULL)
+    if (pDecoder == NULL)
     {
         return;
     }
 
-    dec->len      = 0u;
-    dec->overflow = false;
+    pDecoder->len       = 0U;
+    pDecoder->bOverflow = false;
 }
 
-/**
- * @brief COBS-decodes and CRC-verifies the buffered frame, dispatching @p cb on success.
- */
-static void
-vso_frame_process_buffer(
-    vso_frame_decoder_t *dec,
-    vso_frame_callback_t cb,
-    void                *user_data)
+void vsoFrameDecoderFeed(vsoFrameDecoder_t *pDecoder, const uint8_t *pData,
+                         size_t dataLen, vsoFrameCallback_t pCallback,
+                         void *pUserData)
 {
-    uint8_t decoded[VSO_MAX_RAW_PACKET_SIZE];
-    size_t  decoded_len = 0u;
-
-    if (!vso_cobs_decode(dec->buf, dec->len, decoded, sizeof(decoded), &decoded_len))
-    {
-        dec->cobs_errors++;
-        return;
-    }
-
-    if (decoded_len < (VSO_HEADER_SIZE + VSO_CRC_SIZE))
-    {
-        dec->length_errors++;
-        return;
-    }
-
-    size_t   packet_len   = decoded_len - VSO_CRC_SIZE;
-    uint16_t expected_crc = (uint16_t)((uint16_t)decoded[packet_len] |
-                                       ((uint16_t)decoded[packet_len + 1u] << 8u));
-    uint16_t actual_crc   = vso_crc16(decoded, packet_len);
-
-    if (actual_crc != expected_crc)
-    {
-        dec->crc_errors++;
-        return;
-    }
-
-    dec->frames_ok++;
-    if (cb != NULL)
-    {
-        cb(decoded, packet_len, user_data);
-    }
-}
-
-void
-vso_frame_decoder_feed(
-    vso_frame_decoder_t *dec,
-    const uint8_t       *data,
-    size_t               data_len,
-    vso_frame_callback_t cb,
-    void                *user_data)
-{
-    if ((dec == NULL) || (data == NULL) || (data_len == 0u))
+    if ((pDecoder == NULL) || (pData == NULL) || (dataLen == 0U))
     {
         return;
     }
 
-    const size_t max_cobs_bytes = VSO_COBS_MAX_ENCODED_SIZE(VSO_MAX_RAW_PACKET_SIZE);
+    const size_t maxCobsBytes =
+        VSO_COBS_MAX_ENCODED_SIZE(VSO_MAX_RAW_PACKET_SIZE);
 
-    for (size_t i = 0u; i < data_len; ++i)
+    for (size_t i = 0U; i < dataLen; ++i)
     {
-        uint8_t byte = data[i];
+        uint8_t byte = pData[i];
 
         if (byte == VSO_FRAME_DELIMITER)
         {
-            if (dec->overflow)
+            if (pDecoder->bOverflow)
             {
-                dec->overflow = false;
-                dec->len      = 0u;
+                pDecoder->bOverflow = false;
+                pDecoder->len       = 0U;
             }
-            else if (dec->len > 0u)
+            else if (pDecoder->len > 0U)
             {
-                vso_frame_process_buffer(dec, cb, user_data);
-                dec->len = 0u;
+                s_processBuffer(pDecoder, pCallback, pUserData);
+                pDecoder->len = 0U;
             }
         }
-        else if (!dec->overflow)
+        else if (!pDecoder->bOverflow)
         {
-            if (dec->len < max_cobs_bytes)
+            if (pDecoder->len < maxCobsBytes)
             {
-                dec->buf[dec->len++] = byte;
+                pDecoder->buf[pDecoder->len++] = byte;
             }
             else
             {
-                dec->overflow = true;
-                dec->overflow_errors++;
+                pDecoder->bOverflow = true;
+                pDecoder->overflowErrors++;
             }
         }
+    }
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+/**
+ * @brief COBS-decodes and CRC-verifies the buffered frame, dispatching
+ *        @p pCallback on success.
+ */
+static void s_processBuffer(vsoFrameDecoder_t *pDecoder,
+                            vsoFrameCallback_t pCallback, void *pUserData)
+{
+    uint8_t decoded[VSO_MAX_RAW_PACKET_SIZE];
+    size_t  decodedLen = 0U;
+
+    if (!vsoCobsDecode(pDecoder->buf, pDecoder->len, decoded, sizeof(decoded),
+                       &decodedLen))
+    {
+        pDecoder->cobsErrors++;
+        return;
+    }
+
+    if (decodedLen < (VSO_HEADER_SIZE + VSO_CRC_SIZE))
+    {
+        pDecoder->lengthErrors++;
+        return;
+    }
+
+    size_t   packetLen = decodedLen - VSO_CRC_SIZE;
+    uint16_t expectedCrc =
+        (uint16_t)((uint32_t)decoded[packetLen] |
+                   ((uint32_t)decoded[packetLen + 1U] << 8U));
+    uint16_t actualCrc = vsoCrc16(decoded, packetLen);
+
+    if (actualCrc != expectedCrc)
+    {
+        pDecoder->crcErrors++;
+        return;
+    }
+
+    pDecoder->framesOk++;
+    if (pCallback != NULL)
+    {
+        pCallback(decoded, packetLen, pUserData);
     }
 }

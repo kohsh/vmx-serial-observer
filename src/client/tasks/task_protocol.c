@@ -1,205 +1,282 @@
 /**
  * @file task_protocol.c
  * @ingroup vso_client_firmware
- * @brief `ProtocolTask` implementation (zero globals, zero STM32/FreeRTOS headers).
+ * @brief `ProtocolTask` implementation (zero globals, zero STM32/FreeRTOS
+ *        headers).
  */
+
+/* ==== Application Includes ================================================ */
 #include "task_protocol.h"
 #include "system_context.h"
 
+/* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-static const char *link_state_name(vso_client_link_state_t st)
-{
-    switch (st)
-    {
-        case VSO_LINK_DISCONNECTED: return "DISCONNECTED";
-        case VSO_LINK_HANDSHAKING:  return "HANDSHAKING";
-        case VSO_LINK_SYNCING:      return "SYNCING";
-        case VSO_LINK_READY:        return "READY";
-        default:                    return "UNKNOWN";
-    }
-}
+/* ==== Forward Declarations ================================================ */
 
-static size_t link_rx_read(vso_system_t *sys, uint8_t *dst, size_t max_len)
-{
-    if (vso_serial_usb_is_present(&sys->devices.serial_usb))
-    {
-        /* USB-equipped hardware: debug UART is log-only; never consume protocol bytes from it. */
-        return vso_serial_usb_read(&sys->devices.serial_usb, dst, max_len);
-    }
-    return vso_serial_uart_read(&sys->devices.serial_uart, dst, max_len);
-}
+static const char *s_linkStateName(vsoClientLinkState_t state);
+static size_t s_linkRxRead(vsoSystem_t *pSys, uint8_t *pDst, size_t maxLen);
+static bool   s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs);
+static void s_drainRxBytes(vsoSystem_t *pSys, uint8_t *pRxChunk,
+                           size_t chunkCap, uint32_t nowMs, bool *pFullChanged,
+                           bool *pPeakOnly);
+static void s_updateStatusLed(vsoSystem_t *pSys, vsoClientLinkState_t linkState,
+                              uint32_t nowMs, uint32_t *pLastLedMs,
+                              bool *pLedBlink);
 
-void vso_task_protocol(void *pvParameters)
-{
-    vso_system_t           *sys           = (vso_system_t *)pvParameters;
-    uint8_t                 rxChunk[128];
-    uint32_t                lastLedMs     = 0u;
-    bool                    ledBlink      = false;
-    vso_client_link_state_t prevLinkState = VSO_LINK_DISCONNECTED;
-    vso_os_task_t          *self_task     = vso_os_task_current(&sys->os.api);
+/* ==== Public Function Implementations ===================================== */
 
-    /* Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely notify tasks. */
-    bool usb_ok = vso_system_start_usb(sys, self_task);
-    if (vso_serial_usb_is_present(&sys->devices.serial_usb))
+void vsoTaskProtocol(void *pArg)
+{
+    vsoSystem_t         *pSys = (vsoSystem_t *)pArg;
+    uint8_t              rxChunk[128];
+    uint32_t             lastLedMs     = 0U;
+    bool                 bLedBlink     = false;
+    vsoClientLinkState_t prevLinkState = VSO_LINK_DISCONNECTED;
+    vsoOsTask_t         *pSelfTask     = vsoOsTaskCurrent(&pSys->os.api);
+
+    /*
+     * Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely
+     * notify tasks.
+     */
+    bool bUsbOk = vsoSystemStartUsb(pSys, pSelfTask);
+    if (vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
-        /* Dedicated separation on real hardware: USB-C CDC = production protocol,
-         * board debug UART = debug console exclusively. */
-        vso_serial_uart_set_rx_task(&sys->devices.serial_uart, NULL);
-        vso_system_debug_log(
-            sys,
-            "%s | prod=USB-C CDC (%s) | debug=%s",
-            (sys->board != NULL && sys->board->boot_banner != NULL) ? sys->board->boot_banner : "VSO boot",
-            usb_ok ? "started" : "init-failed",
-            (sys->board != NULL && sys->board->debug_uart_label != NULL) ? sys->board->debug_uart_label : "UART");
+        const char *pBanner =
+            (pSys->pBoard != NULL && pSys->pBoard->pBootBanner != NULL)
+                ? pSys->pBoard->pBootBanner
+                : "VSO boot";
+        const char *pUartLabel =
+            (pSys->pBoard != NULL && pSys->pBoard->pDebugUartLabel != NULL)
+                ? pSys->pBoard->pDebugUartLabel
+                : "UART";
+
+        /*
+         * Dedicated separation on real hardware: USB-C CDC = production
+         * protocol, board debug UART = debug console exclusively.
+         */
+        vsoSerialUartSetRxTask(&pSys->devices.serialUart, NULL);
+        vsoSystemDebugLog(pSys, "%s | prod=USB-C CDC (%s) | debug=%s", pBanner,
+                          bUsbOk ? "started" : "init-failed", pUartLabel);
     }
     else
     {
-        vso_serial_uart_set_rx_task(&sys->devices.serial_uart, self_task);
+        vsoSerialUartSetRxTask(&pSys->devices.serialUart, pSelfTask);
     }
 
     for (;;)
     {
-        /* Wake immediately on USB/UART RX or USB lifecycle ISR notification, or every 25 ms for timers. */
-        (void)vso_os_task_notify_take(&sys->os.api, 25u);
-        uint32_t now = vso_os_now_ms(&sys->os.api);
+        /*
+         * Wake immediately on USB/UART RX or USB lifecycle ISR notification, or
+         * every 25 ms for timers.
+         */
+        (void)vsoOsTaskNotifyTake(&pSys->os.api, 25U);
+        uint32_t nowMs = vsoOsNowMs(&pSys->os.api);
 
-        bool peak_only    = false;
-        bool full_changed = false;
-        bool link_changed = false;
+        bool bPeakOnly    = false;
+        bool bFullChanged = false;
+        bool bLinkChanged = s_handleUsbEvents(pSys, nowMs);
 
-        /* Handle hardware USB CDC lifecycle events immediately (sub-10 ms disconnect/reconnect). */
-        if (vso_serial_usb_is_present(&sys->devices.serial_usb))
+        s_drainRxBytes(pSys, rxChunk, sizeof(rxChunk), nowMs, &bFullChanged,
+                       &bPeakOnly);
+
+        /*
+         * Advance handshake retry, keepalive PING, link timeout, and volume
+         * coalescer.
+         */
+        vsoClientLinkState_t linkState  = VSO_LINK_DISCONNECTED;
+        vsoAppMode_t         curMode    = VSO_APP_MODE_MIXER_LIST;
+        uint32_t             epoch      = 0U;
+        uint32_t             reconnects = 0U;
+        size_t               devCount   = 0U;
+        size_t               sessCount  = 0U;
+        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
+                           VSO_OS_WAIT_FOREVER))
         {
-            uint32_t usb_ev = vso_serial_usb_take_events(&sys->devices.serial_usb);
-            if ((usb_ev & VSO_USB_EVENT_CONFIGURED) != 0u)
+            uint32_t revBefore = pSys->core.audioState.revision;
+            if (vsoClientProtoTick(&pSys->core.proto, nowMs))
             {
-                vso_system_debug_log(sys, "USB-C CDC configured by host");
+                bLinkChanged = true;
             }
-            if ((usb_ev & (VSO_USB_EVENT_DTR_DROPPED | VSO_USB_EVENT_DISCONNECTED)) != 0u)
+            if (pSys->core.audioState.revision != revBefore)
             {
-                vso_system_debug_log(
-                    sys,
-                    "USB-C host closed/disconnected (%s) -> immediate link down",
-                    ((usb_ev & VSO_USB_EVENT_DISCONNECTED) != 0u) ? "bus disconnect/suspend" : "DTR dropped");
-                if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
-                {
-                    if (vso_client_proto_notify_link_down(&sys->core.proto, now))
-                    {
-                        link_changed = true;
-                    }
-                    vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
-                }
+                bFullChanged = true;
             }
-            if ((usb_ev & VSO_USB_EVENT_DTR_ASSERTED) != 0u)
-            {
-                vso_system_debug_log(sys, "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO");
-                if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
-                {
-                    if (vso_client_proto_request_hello_now(&sys->core.proto, now))
-                    {
-                        link_changed = true;
-                    }
-                    vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
-                }
-            }
+            linkState  = pSys->core.proto.linkState;
+            curMode    = pSys->core.app.mode;
+            epoch      = pSys->core.proto.diag.sessionEpoch;
+            reconnects = pSys->core.proto.diag.reconnects;
+            devCount   = pSys->core.audioState.deviceCount;
+            sessCount  = pSys->core.audioState.sessionCount;
+            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
 
-        /* Drain all queued protocol bytes (USB-C CDC on USB-equipped hardware; UART in emulator). */
-        size_t n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
-        while (n > 0u)
+        if (linkState != prevLinkState)
         {
-            if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
-            {
-                uint32_t                rev_before = sys->core.audio_state.revision;
-                vso_client_link_state_t ls_before  = sys->core.proto.link_state;
-                if (vso_client_proto_feed_bytes(&sys->core.proto, rxChunk, n, now))
-                {
-                    if (sys->core.audio_state.revision != rev_before ||
-                        sys->core.proto.link_state != ls_before)
-                    {
-                        full_changed = true;
-                    }
-                    else
-                    {
-                        peak_only = true;
-                    }
-                }
-                vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
-            }
-            n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
-        }
-
-        /* Advance handshake retry, keepalive PING, link timeout, and volume coalescer. */
-        vso_client_link_state_t link_state = VSO_LINK_DISCONNECTED;
-        vso_app_mode_t          cur_mode   = VSO_APP_MODE_MIXER_LIST;
-        uint32_t                epoch      = 0u;
-        uint32_t                reconnects = 0u;
-        size_t                  dev_count  = 0u;
-        size_t                  sess_count = 0u;
-        if (vso_os_mutex_lock(&sys->os.api, sys->os.state_mutex, VSO_OS_WAIT_FOREVER))
-        {
-            uint32_t rev_before = sys->core.audio_state.revision;
-            if (vso_client_proto_tick(&sys->core.proto, now))
-            {
-                link_changed = true;
-            }
-            if (sys->core.audio_state.revision != rev_before)
-            {
-                full_changed = true;
-            }
-            link_state = sys->core.proto.link_state;
-            cur_mode   = sys->core.app.mode;
-            epoch      = sys->core.proto.diag.session_epoch;
-            reconnects = sys->core.proto.diag.reconnects;
-            dev_count  = sys->core.audio_state.device_count;
-            sess_count = sys->core.audio_state.session_count;
-            vso_os_mutex_unlock(&sys->os.api, sys->os.state_mutex);
-        }
-
-        if (link_state != prevLinkState)
-        {
-            vso_system_debug_log(
-                sys,
+            vsoSystemDebugLog(
+                pSys,
                 "Link: %s -> %s (epoch=%lu devs=%u sess=%u reconnects=%lu)",
-                link_state_name(prevLinkState),
-                link_state_name(link_state),
-                (unsigned long)epoch,
-                (unsigned)dev_count,
-                (unsigned)sess_count,
+                s_linkStateName(prevLinkState), s_linkStateName(linkState),
+                (unsigned long)epoch, (unsigned)devCount, (unsigned)sessCount,
                 (unsigned long)reconnects);
-            prevLinkState = link_state;
-            link_changed  = true;
-            if (link_state != VSO_LINK_READY)
+            prevLinkState = linkState;
+            bLinkChanged  = true;
+            if (linkState != VSO_LINK_READY)
             {
-                /* Immediately extinguish solid-ON LED when leaving READY so disconnect is visible at once. */
-                ledBlink  = false;
-                lastLedMs = now;
-                vso_system_set_status_led(sys, false);
+                /*
+                 * Immediately extinguish solid-ON LED when leaving READY so
+                 * disconnect is visible at once.
+                 */
+                bLedBlink = false;
+                lastLedMs = nowMs;
+                vsoSystemSetStatusLed(pSys, false);
             }
         }
 
-        if (link_changed || full_changed)
+        if (bLinkChanged || bFullChanged)
         {
-            vso_system_mark_dirty_strips(sys, VSO_UI_ALL_STRIPS_MASK);
+            vsoSystemMarkDirtyStrips(pSys, VSO_UI_ALL_STRIPS_MASK);
         }
-        else if (peak_only)
+        else if (bPeakOnly)
         {
-            vso_system_mark_dirty_strips(sys, vso_ui_peak_dirty_mask(cur_mode));
+            vsoSystemMarkDirtyStrips(pSys, vsoUiPeakDirtyMask(curMode));
         }
 
-        /* Status LED: solid ON when READY, 2 Hz blink while waiting. */
-        if (link_state == VSO_LINK_READY)
+        s_updateStatusLed(pSys, linkState, nowMs, &lastLedMs, &bLedBlink);
+    }
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+static const char *s_linkStateName(vsoClientLinkState_t state)
+{
+    switch (state)
+    {
+        case VSO_LINK_DISCONNECTED: return "DISCONNECTED";
+        case VSO_LINK_HANDSHAKING: return "HANDSHAKING";
+        case VSO_LINK_SYNCING: return "SYNCING";
+        case VSO_LINK_READY: return "READY";
+        default: return "UNKNOWN";
+    }
+}
+
+static size_t s_linkRxRead(vsoSystem_t *pSys, uint8_t *pDst, size_t maxLen)
+{
+    if (vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
+    {
+        /*
+         * USB-equipped hardware: debug UART is log-only; never consume protocol
+         * bytes from it.
+         */
+        return vsoSerialUsbRead(&pSys->devices.serialUsb, pDst, maxLen);
+    }
+    return vsoSerialUartRead(&pSys->devices.serialUart, pDst, maxLen);
+}
+
+static bool s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs)
+{
+    if (!vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
+    {
+        return false;
+    }
+
+    bool     bLinkChanged = false;
+    uint32_t usbEv        = vsoSerialUsbTakeEvents(&pSys->devices.serialUsb);
+
+    if ((usbEv & VSO_USB_EVENT_CONFIGURED) != 0U)
+    {
+        vsoSystemDebugLog(pSys, "USB-C CDC configured by host");
+    }
+
+    if ((usbEv & (VSO_USB_EVENT_DTR_DROPPED | VSO_USB_EVENT_DISCONNECTED)) !=
+        0U)
+    {
+        const char *pCause = ((usbEv & VSO_USB_EVENT_DISCONNECTED) != 0U)
+                                 ? "bus disconnect/suspend"
+                                 : "DTR dropped";
+        vsoSystemDebugLog(
+            pSys, "USB-C host closed/disconnected (%s) -> immediate link down",
+            pCause);
+        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
+                           VSO_OS_WAIT_FOREVER))
         {
-            vso_system_set_status_led(sys, true);
+            if (vsoClientProtoNotifyLinkDown(&pSys->core.proto, nowMs))
+            {
+                bLinkChanged = true;
+            }
+            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
-        else if ((now - lastLedMs) >= 500u)
+    }
+
+    if ((usbEv & VSO_USB_EVENT_DTR_ASSERTED) != 0U)
+    {
+        vsoSystemDebugLog(
+            pSys,
+            "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO");
+        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
+                           VSO_OS_WAIT_FOREVER))
         {
-            lastLedMs = now;
-            ledBlink  = !ledBlink;
-            vso_system_set_status_led(sys, ledBlink);
+            if (vsoClientProtoRequestHelloNow(&pSys->core.proto, nowMs))
+            {
+                bLinkChanged = true;
+            }
+            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
+    }
+
+    return bLinkChanged;
+}
+
+static void s_drainRxBytes(vsoSystem_t *pSys, uint8_t *pRxChunk,
+                           size_t chunkCap, uint32_t nowMs, bool *pFullChanged,
+                           bool *pPeakOnly)
+{
+    /*
+     * Drain all queued protocol bytes (USB-C CDC on USB-equipped hardware; UART
+     * in emulator).
+     */
+    size_t bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
+    while (bytesRead > 0U)
+    {
+        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
+                           VSO_OS_WAIT_FOREVER))
+        {
+            uint32_t             revBefore = pSys->core.audioState.revision;
+            vsoClientLinkState_t lsBefore  = pSys->core.proto.linkState;
+            if (vsoClientProtoFeedBytes(&pSys->core.proto, pRxChunk, bytesRead,
+                                        nowMs))
+            {
+                if (pSys->core.audioState.revision != revBefore ||
+                    pSys->core.proto.linkState != lsBefore)
+                {
+                    *pFullChanged = true;
+                }
+                else
+                {
+                    *pPeakOnly = true;
+                }
+            }
+            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+        }
+        bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
+    }
+}
+
+static void s_updateStatusLed(vsoSystem_t *pSys, vsoClientLinkState_t linkState,
+                              uint32_t nowMs, uint32_t *pLastLedMs,
+                              bool *pLedBlink)
+{
+    /* Status LED: solid ON when READY, 2 Hz blink while waiting. */
+    if (linkState == VSO_LINK_READY)
+    {
+        vsoSystemSetStatusLed(pSys, true);
+    }
+    else if ((nowMs - *pLastLedMs) >= 500U)
+    {
+        *pLastLedMs = nowMs;
+        *pLedBlink  = !(*pLedBlink);
+        vsoSystemSetStatusLed(pSys, *pLedBlink);
     }
 }

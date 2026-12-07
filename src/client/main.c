@@ -1,75 +1,83 @@
 /**
  * @file client/main.c
  * @ingroup vso_client_firmware
- * @brief Embedded audio-mixer controller entry point (zero MCU or RTOS headers).
+ * @brief Embedded audio-mixer controller entry point (zero MCU or RTOS
+ *        headers).
  *
- * Instantiates the single global object tree (`g_vso_system`), initializes hardware and
- * OS primitives through `vso::client_hal` and `vso::client_os` factories, spawns the three decoupled
- * tasks (`task_protocol`, `task_input`, `task_display`), and starts the OS scheduler.
+ * Instantiates the single global object tree (`gVsoSystem`), initializes
+ * hardware and OS primitives through `vso::client_hal` and `vso::client_os`
+ * factories, spawns the three decoupled tasks (`task_protocol`, `task_input`,
+ * `task_display`), and starts the OS scheduler.
  */
+
+/* ==== Application Includes ================================================ */
 #include "system_context.h"
 #include "tasks/task_display.h"
 #include "tasks/task_input.h"
 #include "tasks/task_protocol.h"
 
+/* ==== Standard Library Includes =========================================== */
 #include <stdint.h>
 
-/* ==== Single Global Firmware Object Tree ================================= */
+/* ==== Global Variables ==================================================== */
 
-vso_system_t g_vso_system = { 0 };
+vsoSystem_t gVsoSystem = {0};
 
-/* ==== Standard C & OS Fatal Hooks ======================================== */
+/* ==== Forward Declarations ================================================ */
 
+// NOLINTNEXTLINE(bugprone-reserved-identifier,misc-use-internal-linkage,readability-identifier-naming)
 int __io_putchar(int ch);
 
+/* ==== Public Function Implementations ===================================== */
+
+// NOLINTNEXTLINE(bugprone-reserved-identifier,readability-identifier-naming)
 int __io_putchar(int ch)
 {
-    if (vso_serial_usb_is_present(&g_vso_system.devices.serial_usb))
+    if (vsoSerialUsbIsPresent(&gVsoSystem.devices.serialUsb))
     {
-        uint8_t b = (uint8_t)ch;
-        (void)vso_serial_uart_write(&g_vso_system.devices.serial_uart, &b, 1u);
+        uint8_t byte = (uint8_t)ch;
+        (void)vsoSerialUartWrite(&gVsoSystem.devices.serialUart, &byte, 1U);
     }
     return ch;
 }
 
-void vso_board_on_os_fatal(const char *reason)
+void vsoBoardOnOsFatal(const char *pReason)
 {
-    vso_system_fatal_halt(&g_vso_system, reason);
+    vsoSystemFatalHalt(&gVsoSystem, pReason);
 }
-
-/* ==== Entry Point ======================================================== */
 
 int main(void)
 {
-    if (!vso_hal_system_init())
+    if (!vsoHalSystemInit())
     {
-        vso_hal_system_halt();
+        vsoHalSystemHalt();
     }
 
-    if (!vso_system_init_pre_scheduler(&g_vso_system))
+    if (!vsoSystemInitPreScheduler(&gVsoSystem))
     {
-        vso_system_fatal_halt(&g_vso_system, "\r\n[VSO][FATAL] System pre-scheduler init failed");
+        vsoSystemFatalHalt(&gVsoSystem,
+                           "\r\n[VSO][FATAL] System pre-scheduler init failed");
     }
 
-    g_vso_system.os.protocol_task = vso_os_task_create(
-        &g_vso_system.os.api, vso_task_protocol, "proto",
-        VSO_PROTO_TASK_STACK_WORDS, &g_vso_system, VSO_PROTO_TASK_PRIORITY);
-    g_vso_system.os.input_task = vso_os_task_create(
-        &g_vso_system.os.api, vso_task_input, "input",
-        VSO_INPUT_TASK_STACK_WORDS, &g_vso_system, VSO_INPUT_TASK_PRIORITY);
-    g_vso_system.os.display_task = vso_os_task_create(
-        &g_vso_system.os.api, vso_task_display, "display",
-        VSO_DISPLAY_TASK_STACK_WORDS, &g_vso_system, VSO_DISPLAY_TASK_PRIORITY);
+    gVsoSystem.os.pProtocolTask = vsoOsTaskCreate(
+        &gVsoSystem.os.api, vsoTaskProtocol, "proto",
+        VSO_PROTO_TASK_STACK_WORDS, &gVsoSystem, VSO_PROTO_TASK_PRIORITY);
+    gVsoSystem.os.pInputTask = vsoOsTaskCreate(
+        &gVsoSystem.os.api, vsoTaskInput, "input", VSO_INPUT_TASK_STACK_WORDS,
+        &gVsoSystem, VSO_INPUT_TASK_PRIORITY);
+    gVsoSystem.os.pDisplayTask = vsoOsTaskCreate(
+        &gVsoSystem.os.api, vsoTaskDisplay, "display",
+        VSO_DISPLAY_TASK_STACK_WORDS, &gVsoSystem, VSO_DISPLAY_TASK_PRIORITY);
 
-    if (g_vso_system.os.protocol_task == NULL ||
-        g_vso_system.os.input_task == NULL ||
-        g_vso_system.os.display_task == NULL)
+    if (gVsoSystem.os.pProtocolTask == NULL ||
+        gVsoSystem.os.pInputTask == NULL || gVsoSystem.os.pDisplayTask == NULL)
     {
-        vso_system_fatal_halt(&g_vso_system, "\r\n[VSO][FATAL] OS task creation failed");
+        vsoSystemFatalHalt(&gVsoSystem,
+                           "\r\n[VSO][FATAL] OS task creation failed");
     }
 
-    vso_os_start_scheduler(&g_vso_system.os.api);
+    vsoOsStartScheduler(&gVsoSystem.os.api);
 
-    vso_system_fatal_halt(&g_vso_system, "\r\n[VSO][FATAL] Scheduler returned");
+    vsoSystemFatalHalt(&gVsoSystem, "\r\n[VSO][FATAL] Scheduler returned");
     return 0;
 }

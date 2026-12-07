@@ -1,165 +1,208 @@
 /**
  * @file client_state.h
- * @brief Fixed-capacity, zero-allocation audio mixer state mirror for the embedded client.
+ * @brief Fixed-capacity, zero-allocation audio mixer state mirror for the
+ *        embedded client.
  *
  * @defgroup vso_client_core Embedded Client Core (Portable C11)
- * @brief Zero-malloc C11 state mirror, protocol engine, application mode controller, and
- *        320x240 strip-buffered UI renderer compiled identically for STM32F411CE firmware
- *        and host GoogleTest suites.
+ * @brief Zero-malloc C11 state mirror, protocol engine, application mode
+ *        controller, and 320x240 strip-buffered UI renderer compiled
+ *        identically for STM32F411CE firmware and host GoogleTest suites.
  *
  * @defgroup vso_client_state Client Audio State Store
  * @ingroup vso_client_core
- * @brief Fixed-capacity device/session mirror, deterministic flattened navigation ordering,
- *        selection cursor persistence, and ballistic peak-hold dwell/decay.
+ * @brief Fixed-capacity device/session mirror, deterministic flattened
+ *        navigation ordering, selection cursor persistence, and ballistic
+ *        peak-hold dwell/decay.
  * @{
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
+
 #include <vso/wire_protocol/vmx_serial_if.h>
+
+/* ==== Standard Library Includes =========================================== */
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
+/* ==== Defines ============================================================= */
+
 /** @brief Maximum audio devices tracked simultaneously in static SRAM. */
-#define VSO_CLIENT_MAX_DEVICES   (8u)
+#define VSO_CLIENT_MAX_DEVICES (8U)
 
 /** @brief Maximum audio sessions tracked simultaneously in static SRAM. */
-#define VSO_CLIENT_MAX_SESSIONS  (24u)
+#define VSO_CLIENT_MAX_SESSIONS (24U)
 
 /** @brief Maximum flattened navigable items (devices + sessions). */
-#define VSO_CLIENT_MAX_ITEMS     (VSO_CLIENT_MAX_DEVICES + VSO_CLIENT_MAX_SESSIONS)
+#define VSO_CLIENT_MAX_ITEMS (VSO_CLIENT_MAX_DEVICES + VSO_CLIENT_MAX_SESSIONS)
 
-/** @brief Peak-hold dwell duration in milliseconds before smooth decay starts. */
-#define VSO_CLIENT_PEAK_HOLD_MS  (450u)
+/** @brief Peak-hold dwell duration in ms before smooth decay starts. */
+#define VSO_CLIENT_PEAK_HOLD_MS (450U)
+
+/* ==== Types =============================================================== */
 
 /** @brief Snapshot of one audio output device in the client mirror. */
-typedef struct vso_client_device
+typedef struct vsoClientDevice
 {
-    uint16_t     handle;
-    uint8_t      state;            /**< `vso_device_state_t`. */
-    uint8_t      is_default;
-    vso_uq1_15_t volume;
-    uint8_t      is_muted;
-    vso_uq1_15_t peak;             /**< Latest instantaneous peak sample. */
-    vso_uq1_15_t peak_hold;        /**< Decaying peak-hold marker. */
-    uint16_t     peak_hold_age_ms; /**< Dwell timer since last peak-hold rise. */
-    uint8_t      name_len;
-    char         name[VSO_MAX_NAME_LEN + 1u];
-} vso_client_device_t;
+    uint16_t handle;
+    /** @brief `vsoDeviceState_t`. */
+    uint8_t    state;
+    uint8_t    bIsDefault;
+    vsoUq115_t volume;
+    uint8_t    bIsMuted;
+    /** @brief Latest instantaneous peak sample. */
+    vsoUq115_t peak;
+    /** @brief Decaying peak-hold marker. */
+    vsoUq115_t peakHold;
+    /** @brief Dwell timer since last peak-hold rise. */
+    uint16_t peakHoldAgeMs;
+    uint8_t  nameLen;
+    char     name[VSO_MAX_NAME_LEN + 1U];
+} vsoClientDevice_t;
 
 /** @brief Snapshot of one audio session in the client mirror. */
-typedef struct vso_client_session
+typedef struct vsoClientSession
 {
-    uint16_t     handle;
-    uint16_t     device_handle;
-    uint32_t     process_id;
-    uint8_t      state;              /**< `vso_session_state_t`. */
-    uint8_t      control_capability; /**< `vso_control_capability_t`. */
-    uint8_t      is_system_sounds;
-    vso_uq1_15_t volume;
-    uint8_t      is_muted;
-    vso_uq1_15_t peak;               /**< Latest instantaneous peak sample. */
-    vso_uq1_15_t peak_hold;          /**< Decaying peak-hold marker. */
-    uint16_t     peak_hold_age_ms;   /**< Dwell timer since last peak-hold rise. */
-    uint8_t      name_len;
-    char         name[VSO_MAX_NAME_LEN + 1u];
-} vso_client_session_t;
+    uint16_t handle;
+    uint16_t deviceHandle;
+    uint32_t processId;
+    /** @brief `vsoSessionState_t`. */
+    uint8_t state;
+    /** @brief `vsoControlCapability_t`. */
+    uint8_t    controlCapability;
+    uint8_t    bIsSystemSounds;
+    vsoUq115_t volume;
+    uint8_t    bIsMuted;
+    /** @brief Latest instantaneous peak sample. */
+    vsoUq115_t peak;
+    /** @brief Decaying peak-hold marker. */
+    vsoUq115_t peakHold;
+    /** @brief Dwell timer since last peak-hold rise. */
+    uint16_t peakHoldAgeMs;
+    uint8_t  nameLen;
+    char     name[VSO_MAX_NAME_LEN + 1U];
+} vsoClientSession_t;
 
 /** @brief Reference to one row in the flattened navigable mixer list. */
-typedef struct vso_client_item_ref
+typedef struct vsoClientItemRef
 {
-    bool     is_device; /**< True for a device row, false for a session row. */
-    uint8_t  slot;      /**< Index into `devices[]` or `sessions[]`. */
-    uint16_t handle;    /**< Protocol handle of the referenced device or session. */
-} vso_client_item_ref_t;
+    /** @brief True for a device row, false for a session row. */
+    bool bIsDevice;
+    /** @brief Index into `devices[]` or `sessions[]`. */
+    uint8_t slot;
+    /** @brief Protocol handle of the referenced device or session. */
+    uint16_t handle;
+} vsoClientItemRef_t;
 
 /** @brief Complete fixed-capacity audio mixer mirror and selection cursor. */
-typedef struct vso_client_state
+typedef struct vsoClientState
 {
-    vso_client_device_t   devices[VSO_CLIENT_MAX_DEVICES];
-    uint8_t               device_count;
+    vsoClientDevice_t devices[VSO_CLIENT_MAX_DEVICES];
+    uint8_t           deviceCount;
 
-    vso_client_session_t  sessions[VSO_CLIENT_MAX_SESSIONS];
-    uint8_t               session_count;
+    vsoClientSession_t sessions[VSO_CLIENT_MAX_SESSIONS];
+    uint8_t            sessionCount;
 
-    vso_client_item_ref_t items[VSO_CLIENT_MAX_ITEMS];
-    uint8_t               item_count;
+    vsoClientItemRef_t items[VSO_CLIENT_MAX_ITEMS];
+    uint8_t            itemCount;
 
-    bool                  has_selection;
-    bool                  selected_is_device;
-    uint16_t              selected_handle;
-    uint8_t               selected_index;
+    bool     bHasSelection;
+    bool     bSelectedIsDevice;
+    uint16_t selectedHandle;
+    uint8_t  selectedIndex;
 
-    bool                  snapshot_in_progress;
-    uint32_t              active_snapshot_id;
-    uint32_t              completed_snapshots;
-    uint32_t              revision; /**< Monotonic counter bumped on structural/value change. */
-} vso_client_state_t;
+    bool     bSnapshotInProgress;
+    uint32_t activeSnapshotId;
+    uint32_t completedSnapshots;
+    /** @brief Monotonic counter bumped on structural/value change. */
+    uint32_t revision;
+} vsoClientState_t;
+
+/* ==== Public Function Declarations ======================================== */
 
 /** @brief Zero-initializes a client audio state store. */
-void vso_client_state_init(vso_client_state_t *state);
-
-/** @brief Clears all devices, sessions, and selection while preserving revision monotonicity. */
-void vso_client_state_clear(vso_client_state_t *state);
+void vsoClientStateInit(vsoClientState_t *pState);
 
 /**
- * @brief Applies a decoded server notification message to @p state.
+ * @brief Clears all devices, sessions, and selection while preserving revision
+ *        monotonicity.
+ */
+void vsoClientStateClear(vsoClientState_t *pState);
+
+/**
+ * @brief Applies a decoded server notification message to @p pState.
  * @return true if the visible state changed (UI should be marked dirty).
  */
-bool vso_client_state_apply_message(vso_client_state_t *state, const vso_message_t *msg);
+bool vsoClientStateApplyMessage(vsoClientState_t   *pState,
+                                const vsoMessage_t *pMsg);
 
 /**
  * @brief Advances peak-hold dwell timers and smooth ballistic decay.
- * @param state Client state store.
- * @param dt_ms Elapsed milliseconds since last tick.
+ * @param pState Client state store.
+ * @param dtMs   Elapsed milliseconds since last tick.
  * @return true if any peak-hold value changed.
  */
-bool vso_client_state_tick_peaks(vso_client_state_t *state, uint32_t dt_ms);
+bool vsoClientStateTickPeaks(vsoClientState_t *pState, uint32_t dtMs);
 
 /**
- * @brief Moves the flattened item selection cursor by @p delta (clamped to valid range).
+ * @brief Moves the flattened item selection cursor by @p delta (clamped to
+ *        valid range).
  * @return true if the selected item changed.
  */
-bool vso_client_state_move_selection(vso_client_state_t *state, int32_t delta);
+bool vsoClientStateMoveSelection(vsoClientState_t *pState, int32_t delta);
 
 /**
  * @brief Retrieves the currently selected item reference, if any.
- * @return true if a valid selection exists and was written to @p out_ref.
+ * @return true if a valid selection exists and was written to @p pOutRef.
  */
-bool vso_client_state_get_selected(
-    const vso_client_state_t *state,
-    vso_client_item_ref_t    *out_ref);
+bool vsoClientStateGetSelected(const vsoClientState_t *pState,
+                               vsoClientItemRef_t     *pOutRef);
 
-/** @brief Looks up a device slot by protocol handle (returns NULL if not found). */
-vso_client_device_t *vso_client_state_find_device(
-    vso_client_state_t *state,
-    uint16_t            handle);
+/**
+ * @brief Looks up a device slot by protocol handle (returns NULL if not found).
+ */
+vsoClientDevice_t *vsoClientStateFindDevice(vsoClientState_t *pState,
+                                            uint16_t          handle);
 
-/** @brief Const lookup of a device slot by protocol handle (returns NULL if not found). */
-const vso_client_device_t *vso_client_state_find_device_const(
-    const vso_client_state_t *state,
-    uint16_t                  handle);
+/**
+ * @brief Const lookup of a device slot by protocol handle (returns NULL if not
+ *        found).
+ */
+const vsoClientDevice_t *
+vsoClientStateFindDeviceConst(const vsoClientState_t *pState, uint16_t handle);
 
-/** @brief Looks up a session slot by protocol handle (returns NULL if not found). */
-vso_client_session_t *vso_client_state_find_session(
-    vso_client_state_t *state,
-    uint16_t            handle);
+/**
+ * @brief Looks up a session slot by protocol handle (returns NULL if not
+ *        found).
+ */
+vsoClientSession_t *vsoClientStateFindSession(vsoClientState_t *pState,
+                                              uint16_t          handle);
 
-/** @brief Const lookup of a session slot by protocol handle (returns NULL if not found). */
-const vso_client_session_t *vso_client_state_find_session_const(
-    const vso_client_state_t *state,
-    uint16_t                  handle);
+/**
+ * @brief Const lookup of a session slot by protocol handle (returns NULL if not
+ *        found).
+ */
+const vsoClientSession_t *
+vsoClientStateFindSessionConst(const vsoClientState_t *pState, uint16_t handle);
 
-/** @brief Converts a `vso_uq1_15_t` volume/peak value to integer percentage [0, 100]. */
-uint8_t vso_uq1_15_to_percent(vso_uq1_15_t value);
+/**
+ * @brief Converts a `vsoUq115_t` volume/peak value to integer percentage
+ *        [0, 100].
+ */
+uint8_t vsoUq115ToPercent(vsoUq115_t value);
 
-/** @brief Converts an integer percentage [0, 100] to `vso_uq1_15_t` with exact endpoints. */
-vso_uq1_15_t vso_uq1_15_from_percent(uint8_t percent);
+/**
+ * @brief Converts an integer percentage [0, 100] to `vsoUq115_t` with exact
+ *        endpoints.
+ */
+vsoUq115_t vsoUq115FromPercent(uint8_t percent);
 
 #ifdef __cplusplus
 }

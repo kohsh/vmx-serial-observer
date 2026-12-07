@@ -1,95 +1,47 @@
 /**
  * @file encoder.c
- * @brief Portable quadrature encoder + pushbutton debouncer implementation (zero globals).
+ * @brief Portable quadrature encoder + pushbutton debouncer (zero globals).
  */
+
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/drivers/encoder.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <string.h>
 
-static int16_t sample_detents(vso_encoder_dev_t *dev)
+/* ========================================================================== */
+/* Forward Declarations                                                       */
+/* ========================================================================== */
+
+static int16_t s_sampleDetents(vsoEncoderDev_t *pDev);
+static void s_pollButton(vsoEncoderDev_t *pDev, bool bRawPressed, uint32_t dtMs,
+                         vsoEncoderEvent_t *pOutEvents, size_t *pOutCount,
+                         size_t maxEvents);
+
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
+bool vsoEncoderInit(vsoEncoderDev_t *pDev, const vsoEncoderConfig_t *pCfg)
 {
-    uint16_t now   = vso_hal_quad_timer_get_count(&dev->timer.iface);
-    int16_t  delta = (int16_t)(now - dev->last_cnt);
-    dev->last_cnt  = now;
-    dev->accum    += (int32_t)delta;
-
-    int16_t detents = (int16_t)(dev->accum / dev->counts_per_detent);
-    dev->accum     -= (int32_t)detents * dev->counts_per_detent;
-    return detents;
-}
-
-static void poll_button(
-    vso_encoder_dev_t   *dev,
-    bool                 raw_pressed,
-    uint32_t             dt_ms,
-    vso_encoder_event_t *out_events,
-    size_t              *out_count,
-    size_t               max_events)
-{
-    if (raw_pressed != dev->raw_prev)
-    {
-        dev->raw_prev            = raw_pressed;
-        dev->debounce_elapsed_ms = 0u;
-    }
-    else if (dev->debounce_elapsed_ms < dev->debounce_ms)
-    {
-        dev->debounce_elapsed_ms += dt_ms;
-    }
-
-    if (dev->debounce_elapsed_ms >= dev->debounce_ms && raw_pressed != dev->stable_pressed)
-    {
-        dev->stable_pressed = raw_pressed;
-        if (raw_pressed)
-        {
-            dev->hold_ms    = 0u;
-            dev->long_fired = false;
-        }
-        else
-        {
-            /* Emit short-press on release if long-press did not already trigger. */
-            if (!dev->long_fired && *out_count < max_events)
-            {
-                out_events[*out_count].kind  = VSO_ENCODER_EVENT_SHORT_PRESS;
-                out_events[*out_count].delta = 0;
-                (*out_count)++;
-            }
-            dev->hold_ms    = 0u;
-            dev->long_fired = false;
-        }
-    }
-
-    if (dev->stable_pressed && !dev->long_fired && dev->enable_long_press)
-    {
-        dev->hold_ms += dt_ms;
-        if (dev->hold_ms >= dev->long_press_ms)
-        {
-            dev->long_fired = true;
-            if (*out_count < max_events)
-            {
-                out_events[*out_count].kind  = VSO_ENCODER_EVENT_LONG_PRESS;
-                out_events[*out_count].delta = 0;
-                (*out_count)++;
-            }
-        }
-    }
-}
-
-bool vso_encoder_init(vso_encoder_dev_t *dev, const vso_encoder_config_t *cfg)
-{
-    if (dev == NULL || cfg == NULL)
+    if (pDev == NULL || pCfg == NULL)
     {
         return false;
     }
 
-    memset(dev, 0, sizeof(*dev));
+    memset(pDev, 0, sizeof(*pDev));
 
-    if (cfg->timer.ops != NULL)
+    if (pCfg->timer.pOps != NULL)
     {
-        dev->timer.iface = cfg->timer;
+        pDev->timer.iface = pCfg->timer;
     }
-    else if (cfg->timer_cfg != NULL)
+    else if (pCfg->pTimerCfg != NULL)
     {
-        if (!vso_hal_quad_timer_create(&dev->timer, cfg->timer_cfg))
+        if (!vsoHalQuadTimerCreate(&pDev->timer, pCfg->pTimerCfg))
         {
             return false;
         }
@@ -99,62 +51,133 @@ bool vso_encoder_init(vso_encoder_dev_t *dev, const vso_encoder_config_t *cfg)
         return false;
     }
 
-    if (cfg->button.ops != NULL)
+    if (pCfg->button.pOps != NULL)
     {
-        dev->button.iface = cfg->button;
+        pDev->button.iface = pCfg->button;
     }
-    else if (cfg->button_cfg != NULL)
+    else if (pCfg->pButtonCfg != NULL)
     {
-        if (!vso_hal_gpio_create(&dev->button, cfg->button_cfg))
+        if (!vsoHalGpioCreate(&pDev->button, pCfg->pButtonCfg))
         {
             return false;
         }
     }
 
-    dev->counts_per_detent = (cfg->counts_per_detent > 0) ? cfg->counts_per_detent : VSO_ENC_DEFAULT_COUNTS_PER_DETENT;
-    dev->debounce_ms       = (cfg->debounce_ms > 0u) ? cfg->debounce_ms : VSO_BTN_DEFAULT_DEBOUNCE_MS;
-    dev->long_press_ms     = (cfg->long_press_ms > 0u) ? cfg->long_press_ms : VSO_BTN_DEFAULT_LONG_PRESS_MS;
-    dev->button_active_low = cfg->button_active_low;
-    dev->enable_long_press = cfg->enable_long_press;
+    pDev->countsPerDetent = (pCfg->countsPerDetent > 0)
+                                ? pCfg->countsPerDetent
+                                : VSO_ENC_DEFAULT_COUNTS_PER_DETENT;
+    pDev->debounceMs  = (pCfg->debounceMs > 0U) ? pCfg->debounceMs
+                                                : VSO_BTN_DEFAULT_DEBOUNCE_MS;
+    pDev->longPressMs = (pCfg->longPressMs > 0U)
+                            ? pCfg->longPressMs
+                            : VSO_BTN_DEFAULT_LONG_PRESS_MS;
+    pDev->bButtonActiveLow = pCfg->bButtonActiveLow;
+    pDev->bEnableLongPress = pCfg->bEnableLongPress;
 
-    vso_hal_quad_timer_set_count(&dev->timer.iface, 0u);
-    if (!vso_hal_quad_timer_start(&dev->timer.iface))
+    vsoHalQuadTimerSetCount(&pDev->timer.iface, 0U);
+    if (!vsoHalQuadTimerStart(&pDev->timer.iface))
     {
         return false;
     }
 
-    dev->last_cnt    = vso_hal_quad_timer_get_count(&dev->timer.iface);
-    dev->initialized = true;
+    pDev->lastCnt      = vsoHalQuadTimerGetCount(&pDev->timer.iface);
+    pDev->bInitialized = true;
     return true;
 }
 
-size_t vso_encoder_poll(
-    vso_encoder_dev_t   *dev,
-    uint32_t             dt_ms,
-    vso_encoder_event_t *out_events,
-    size_t               max_events)
+size_t vsoEncoderPoll(vsoEncoderDev_t *pDev, uint32_t dtMs,
+                      vsoEncoderEvent_t *pOutEvents, size_t maxEvents)
 {
-    if (dev == NULL || !dev->initialized || out_events == NULL || max_events == 0u)
+    if (pDev == NULL || !pDev->bInitialized || pOutEvents == NULL ||
+        maxEvents == 0U)
     {
-        return 0u;
+        return 0U;
     }
 
-    size_t count = 0u;
-
-    int16_t detents = sample_detents(dev);
-    if (detents != 0 && count < max_events)
+    size_t  count   = 0U;
+    int16_t detents = s_sampleDetents(pDev);
+    if (detents != 0 && count < maxEvents)
     {
-        out_events[count].kind  = VSO_ENCODER_EVENT_ROTATE;
-        out_events[count].delta = detents;
+        pOutEvents[count].kind  = VSO_ENCODER_EVENT_ROTATE;
+        pOutEvents[count].delta = detents;
         count++;
     }
 
-    if (dev->button.iface.ops != NULL)
+    if (pDev->button.iface.pOps != NULL)
     {
-        bool pin_high    = vso_hal_gpio_read(&dev->button.iface);
-        bool raw_pressed = dev->button_active_low ? (!pin_high) : pin_high;
-        poll_button(dev, raw_pressed, dt_ms, out_events, &count, max_events);
+        bool bPinHigh    = vsoHalGpioRead(&pDev->button.iface);
+        bool bRawPressed = (bPinHigh != pDev->bButtonActiveLow);
+        s_pollButton(pDev, bRawPressed, dtMs, pOutEvents, &count, maxEvents);
     }
 
     return count;
+}
+
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+static int16_t s_sampleDetents(vsoEncoderDev_t *pDev)
+{
+    uint16_t now    = vsoHalQuadTimerGetCount(&pDev->timer.iface);
+    int16_t  delta  = (int16_t)(now - pDev->lastCnt);
+    pDev->lastCnt   = now;
+    pDev->accum    += (int32_t)delta;
+
+    int16_t detents  = (int16_t)(pDev->accum / pDev->countsPerDetent);
+    pDev->accum     -= (int32_t)detents * pDev->countsPerDetent;
+    return detents;
+}
+
+static void s_pollButton(vsoEncoderDev_t *pDev, bool bRawPressed, uint32_t dtMs,
+                         vsoEncoderEvent_t *pOutEvents, size_t *pOutCount,
+                         size_t maxEvents)
+{
+    if (bRawPressed != pDev->bRawPrev)
+    {
+        pDev->bRawPrev          = bRawPressed;
+        pDev->debounceElapsedMs = 0U;
+    }
+    else if (pDev->debounceElapsedMs < pDev->debounceMs)
+    {
+        pDev->debounceElapsedMs += dtMs;
+    }
+
+    if (pDev->debounceElapsedMs >= pDev->debounceMs &&
+        bRawPressed != pDev->bStablePressed)
+    {
+        pDev->bStablePressed = bRawPressed;
+        if (bRawPressed)
+        {
+            pDev->holdMs     = 0U;
+            pDev->bLongFired = false;
+        }
+        else
+        {
+            /* Emit short-press on release if long-press did not fire. */
+            if (!pDev->bLongFired && *pOutCount < maxEvents)
+            {
+                pOutEvents[*pOutCount].kind  = VSO_ENCODER_EVENT_SHORT_PRESS;
+                pOutEvents[*pOutCount].delta = 0;
+                (*pOutCount)++;
+            }
+            pDev->holdMs     = 0U;
+            pDev->bLongFired = false;
+        }
+    }
+
+    if (pDev->bStablePressed && !pDev->bLongFired && pDev->bEnableLongPress)
+    {
+        pDev->holdMs += dtMs;
+        if (pDev->holdMs >= pDev->longPressMs)
+        {
+            pDev->bLongFired = true;
+            if (*pOutCount < maxEvents)
+            {
+                pOutEvents[*pOutCount].kind  = VSO_ENCODER_EVENT_LONG_PRESS;
+                pOutEvents[*pOutCount].delta = 0;
+                (*pOutCount)++;
+            }
+        }
+    }
 }

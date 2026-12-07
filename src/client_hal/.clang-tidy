@@ -1,0 +1,49 @@
+# VMX Serial Observer — C11 clang-tidy configuration (Strict profile)
+InheritParentConfig: false
+
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  clang-analyzer-*,
+  misc-*,
+  -misc-include-cleaner,
+  readability-*,
+  -readability-identifier-length,
+  -readability-implicit-bool-conversion,
+  -readability-magic-numbers
+
+HeaderFilterRegex: '[\\/]src[\\/](wire_protocol|client_hal|client_os|client_core|client_drivers|client)[\\/]'
+FormatStyle: file
+
+CheckOptions:
+  readability-function-cognitive-complexity.Threshold: 35
+
+  # C11 Naming Conventions:
+  # - camelCase for variables, parameters, struct fields, and tags
+  # - Light Hungarian for booleans (b*), pointers (p*), double pointers (pp*) — valid camelBack
+  # - camelCase + _t suffix for typedefs (e.g. vsoLedDev_t)
+  # - camelCase for public/external functions (and public static inline header APIs)
+  # - s_camelCase for internal static functions (ISO C11 compliant)
+  # - UPPER_CASE for enum constants and macros
+  readability-identifier-naming.GlobalFunctionCase: camelBack
+  readability-identifier-naming.GlobalFunctionPrefix: ''
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.FunctionPrefix: 's_'
+  readability-identifier-naming.FunctionIgnoredRegexp: '^vso[A-Z].*'
+  readability-identifier-naming.StructCase: camelBack
+  readability-identifier-naming.UnionCase: camelBack
+  readability-identifier-naming.EnumCase: camelBack
+  readability-identifier-naming.TypedefCase: camelBack
+  readability-identifier-naming.TypedefSuffix: '_t'
+  readability-identifier-naming.VariableCase: camelBack
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.LocalVariableCase: camelBack
+  readability-identifier-naming.GlobalVariableCase: camelBack
+  readability-identifier-naming.StaticVariableCase: camelBack
+  readability-identifier-naming.ConstantCase: camelBack
+  readability-identifier-naming.StaticConstantCase: camelBack
+  readability-identifier-naming.GlobalConstantCase: camelBack
+  readability-identifier-naming.MemberCase: camelBack
+  readability-identifier-naming.EnumConstantCase: UPPER_CASE
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE

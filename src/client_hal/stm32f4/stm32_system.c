@@ -1,106 +1,57 @@
 /**
  * @file stm32_system.c
- * @brief STM32F411CE system init, PLL clock translation, tick, and halt implementation.
+ * @brief STM32F411CE system init, PLL clock translation, tick, and halt
+ *        implementation.
  */
+
+/* ==== Application Includes ================================================ */
 #include <vso/client_hal/system.h>
 
+/* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
 
-static uint32_t map_pll_p(uint32_t p)
-{
-    switch (p)
-    {
-        case 2u: return RCC_PLLP_DIV2;
-        case 4u: return RCC_PLLP_DIV4;
-        case 6u: return RCC_PLLP_DIV6;
-        case 8u: return RCC_PLLP_DIV8;
-        default: return RCC_PLLP_DIV2;
-    }
-}
+/* ==== Forward Declarations ================================================ */
 
-static uint32_t map_ahb_div(uint32_t d)
-{
-    switch (d)
-    {
-        case 1u:   return RCC_SYSCLK_DIV1;
-        case 2u:   return RCC_SYSCLK_DIV2;
-        case 4u:   return RCC_SYSCLK_DIV4;
-        case 8u:   return RCC_SYSCLK_DIV8;
-        case 16u:  return RCC_SYSCLK_DIV16;
-        default:   return RCC_SYSCLK_DIV1;
-    }
-}
+static uint32_t s_mapPllP(uint32_t pllP);
+static uint32_t s_mapAhbDiv(uint32_t div);
+static uint32_t s_mapApbDiv(uint32_t div);
+static uint32_t s_mapFlashLatency(uint32_t waitStates);
+static uint32_t s_mapVoltageScale(uint32_t scale);
 
-static uint32_t map_apb_div(uint32_t d)
-{
-    switch (d)
-    {
-        case 1u:  return RCC_HCLK_DIV1;
-        case 2u:  return RCC_HCLK_DIV2;
-        case 4u:  return RCC_HCLK_DIV4;
-        case 8u:  return RCC_HCLK_DIV8;
-        case 16u: return RCC_HCLK_DIV16;
-        default:  return RCC_HCLK_DIV1;
-    }
-}
+/* ==== Public Function Implementations ===================================== */
 
-static uint32_t map_flash_latency(uint32_t ws)
-{
-    switch (ws)
-    {
-        case 0u: return FLASH_LATENCY_0;
-        case 1u: return FLASH_LATENCY_1;
-        case 2u: return FLASH_LATENCY_2;
-        case 3u: return FLASH_LATENCY_3;
-        case 4u: return FLASH_LATENCY_4;
-        case 5u: return FLASH_LATENCY_5;
-        default: return FLASH_LATENCY_3;
-    }
-}
-
-static uint32_t map_voltage_scale(uint32_t scale)
-{
-    switch (scale)
-    {
-        case 1u: return PWR_REGULATOR_VOLTAGE_SCALE1;
-        case 2u: return PWR_REGULATOR_VOLTAGE_SCALE2;
-        case 3u: return PWR_REGULATOR_VOLTAGE_SCALE3;
-        default: return PWR_REGULATOR_VOLTAGE_SCALE1;
-    }
-}
-
-void HAL_MspInit(void)
+void HAL_MspInit(void) // NOLINT(readability-identifier-naming)
 {
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     __HAL_RCC_PWR_CLK_ENABLE();
 }
 
-bool vso_hal_system_init(void)
+bool vsoHalSystemInit(void)
 {
     return HAL_Init() == HAL_OK;
 }
 
-bool vso_hal_system_clock_init(const vso_hal_clock_config_t *cfg)
+bool vsoHalSystemClockInit(const vsoHalClockConfig_t *pCfg)
 {
-    if (cfg == NULL)
+    if (pCfg == NULL)
     {
         return false;
     }
 
-    RCC_OscInitTypeDef rccOscInit = { 0 };
-    RCC_ClkInitTypeDef rccClkInit = { 0 };
+    RCC_OscInitTypeDef rccOscInit = {0};
+    RCC_ClkInitTypeDef rccClkInit = {0};
 
     __HAL_RCC_PWR_CLK_ENABLE();
-    __HAL_PWR_VOLTAGESCALING_CONFIG(map_voltage_scale(cfg->voltage_scale));
+    __HAL_PWR_VOLTAGESCALING_CONFIG(s_mapVoltageScale(pCfg->voltageScale));
 
     rccOscInit.OscillatorType = RCC_OSCILLATORTYPE_HSE;
     rccOscInit.HSEState       = RCC_HSE_ON;
     rccOscInit.PLL.PLLState   = RCC_PLL_ON;
     rccOscInit.PLL.PLLSource  = RCC_PLLSOURCE_HSE;
-    rccOscInit.PLL.PLLM       = cfg->pll_m;
-    rccOscInit.PLL.PLLN       = cfg->pll_n;
-    rccOscInit.PLL.PLLP       = map_pll_p(cfg->pll_p);
-    rccOscInit.PLL.PLLQ       = cfg->pll_q;
+    rccOscInit.PLL.PLLM       = pCfg->pllM;
+    rccOscInit.PLL.PLLN       = pCfg->pllN;
+    rccOscInit.PLL.PLLP       = s_mapPllP(pCfg->pllP);
+    rccOscInit.PLL.PLLQ       = pCfg->pllQ;
     if (HAL_RCC_OscConfig(&rccOscInit) != HAL_OK)
     {
         return false;
@@ -109,10 +60,11 @@ bool vso_hal_system_clock_init(const vso_hal_clock_config_t *cfg)
     rccClkInit.ClockType      = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK |
                                 RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
     rccClkInit.SYSCLKSource   = RCC_SYSCLKSOURCE_PLLCLK;
-    rccClkInit.AHBCLKDivider  = map_ahb_div(cfg->ahb_div);
-    rccClkInit.APB1CLKDivider = map_apb_div(cfg->apb1_div);
-    rccClkInit.APB2CLKDivider = map_apb_div(cfg->apb2_div);
-    if (HAL_RCC_ClockConfig(&rccClkInit, map_flash_latency(cfg->flash_wait_states)) != HAL_OK)
+    rccClkInit.AHBCLKDivider  = s_mapAhbDiv(pCfg->ahbDiv);
+    rccClkInit.APB1CLKDivider = s_mapApbDiv(pCfg->apb1Div);
+    rccClkInit.APB2CLKDivider = s_mapApbDiv(pCfg->apb2Div);
+    if (HAL_RCC_ClockConfig(&rccClkInit,
+                            s_mapFlashLatency(pCfg->flashWaitStates)) != HAL_OK)
     {
         return false;
     }
@@ -121,18 +73,85 @@ bool vso_hal_system_clock_init(const vso_hal_clock_config_t *cfg)
     return true;
 }
 
-uint32_t vso_hal_system_get_tick_ms(void)
+uint32_t vsoHalSystemGetTickMs(void)
 {
     return HAL_GetTick();
 }
 
-void vso_hal_system_delay_ms(uint32_t ms)
+void vsoHalSystemDelayMs(uint32_t ms)
 {
     HAL_Delay(ms);
 }
 
-void vso_hal_system_halt(void)
+void vsoHalSystemHalt(void)
 {
     __disable_irq();
-    while (1) {}
+    while (true)
+    {
+    }
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+static uint32_t s_mapPllP(uint32_t pllP)
+{
+    switch (pllP)
+    {
+        case 2U: return RCC_PLLP_DIV2;
+        case 4U: return RCC_PLLP_DIV4;
+        case 6U: return RCC_PLLP_DIV6;
+        case 8U: return RCC_PLLP_DIV8;
+        default: return RCC_PLLP_DIV2;
+    }
+}
+
+static uint32_t s_mapAhbDiv(uint32_t div)
+{
+    switch (div)
+    {
+        case 1U: return RCC_SYSCLK_DIV1;
+        case 2U: return RCC_SYSCLK_DIV2;
+        case 4U: return RCC_SYSCLK_DIV4;
+        case 8U: return RCC_SYSCLK_DIV8;
+        case 16U: return RCC_SYSCLK_DIV16;
+        default: return RCC_SYSCLK_DIV1;
+    }
+}
+
+static uint32_t s_mapApbDiv(uint32_t div)
+{
+    switch (div)
+    {
+        case 1U: return RCC_HCLK_DIV1;
+        case 2U: return RCC_HCLK_DIV2;
+        case 4U: return RCC_HCLK_DIV4;
+        case 8U: return RCC_HCLK_DIV8;
+        case 16U: return RCC_HCLK_DIV16;
+        default: return RCC_HCLK_DIV1;
+    }
+}
+
+static uint32_t s_mapFlashLatency(uint32_t waitStates)
+{
+    switch (waitStates)
+    {
+        case 0U: return FLASH_LATENCY_0;
+        case 1U: return FLASH_LATENCY_1;
+        case 2U: return FLASH_LATENCY_2;
+        case 3U: return FLASH_LATENCY_3;
+        case 4U: return FLASH_LATENCY_4;
+        case 5U: return FLASH_LATENCY_5;
+        default: return FLASH_LATENCY_3;
+    }
+}
+
+static uint32_t s_mapVoltageScale(uint32_t scale)
+{
+    switch (scale)
+    {
+        case 1U: return PWR_REGULATOR_VOLTAGE_SCALE1;
+        case 2U: return PWR_REGULATOR_VOLTAGE_SCALE2;
+        case 3U: return PWR_REGULATOR_VOLTAGE_SCALE3;
+        default: return PWR_REGULATOR_VOLTAGE_SCALE1;
+    }
 }

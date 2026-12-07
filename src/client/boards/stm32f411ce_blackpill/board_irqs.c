@@ -1,16 +1,25 @@
 /**
  * @file board_irqs.c
  * @ingroup vso_client_firmware
- * @brief WeAct STM32F411CEU6 Black Pill ARM Cortex-M vector bridges forwarding IRQs
- *        to device-owned HAL objects in `g_vso_system`.
+ * @brief WeAct STM32F411CEU6 Black Pill ARM Cortex-M vector bridges forwarding
+ *        IRQs to device-owned HAL objects in `gVsoSystem`.
  *
- * Contains zero STM32 headers and zero FreeRTOS headers; bridges fixed void(void) hardware
- * interrupt vectors and the board timebase hook directly into `vso::client_hal`.
+ * Contains zero STM32 headers and zero FreeRTOS headers; bridges fixed
+ * `void(void)` hardware interrupt vectors and the board timebase hook directly
+ * into `vso::client_hal`.
  */
+
+/* ==== Application Includes ================================================ */
 #include "board_pinout.h"
 #include "system_context.h"
 
-/* Forward declarations for ARM Cortex-M exception and peripheral IRQ handlers. */
+/* ==== Forward Declarations ================================================ */
+
+/*
+ * Forward declarations for ARM Cortex-M weak vector overrides linked by the
+ * startup vector table.
+ */
+// NOLINTBEGIN(readability-identifier-naming,misc-use-internal-linkage)
 void NMI_Handler(void);
 void HardFault_Handler(void);
 void MemManage_Handler(void);
@@ -22,77 +31,94 @@ void USART1_IRQHandler(void);
 void DMA2_Stream3_IRQHandler(void);
 void SPI1_IRQHandler(void);
 void OTG_FS_IRQHandler(void);
+// NOLINTEND(readability-identifier-naming,misc-use-internal-linkage)
 
-/* ==== Board Timebase Hook ================================================ */
+/* ==== Public Function Implementations ===================================== */
 
-bool vso_board_get_timebase(
-    vso_hal_timebase_obj_t    **out_obj,
-    vso_hal_timebase_config_t  *out_cfg)
+bool vsoBoardGetTimebase(vsoHalTimebaseObj_t   **ppOutObj,
+                         vsoHalTimebaseConfig_t *pOutCfg)
 {
-    if (out_obj == NULL || out_cfg == NULL)
+    if (ppOutObj == NULL || pOutCfg == NULL)
     {
         return false;
     }
-    *out_obj          = &g_vso_system.timebase;
-    out_cfg->timer_id = VSO_TIMEBASE_TIMER;
-    out_cfg->tick_hz  = VSO_TIMEBASE_TICK_HZ;
+    *ppOutObj        = &gVsoSystem.timebase;
+    pOutCfg->timerId = VSO_TIMEBASE_TIMER;
+    pOutCfg->tickHz  = VSO_TIMEBASE_TICK_HZ;
     return true;
 }
 
-/* ==== Processor Exception Handlers ======================================= */
-
+// NOLINTNEXTLINE(readability-identifier-naming)
 void NMI_Handler(void)
 {
-    while (1) {}
+    for (;;)
+    {
+    }
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void HardFault_Handler(void)
 {
-    while (1) {}
+    for (;;)
+    {
+    }
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void MemManage_Handler(void)
 {
-    while (1) {}
+    for (;;)
+    {
+    }
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void BusFault_Handler(void)
 {
-    while (1) {}
+    for (;;)
+    {
+    }
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void UsageFault_Handler(void)
 {
-    while (1) {}
+    for (;;)
+    {
+    }
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void DebugMon_Handler(void)
 {
 }
 
-/* ==== Peripheral Interrupt Handlers ====================================== */
-
+// NOLINTNEXTLINE(readability-identifier-naming)
 void TIM1_TRG_COM_TIM11_IRQHandler(void)
 {
-    vso_hal_timebase_irq_handler(&g_vso_system.timebase);
+    vsoHalTimebaseIrqHandler(&gVsoSystem.timebase);
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void USART1_IRQHandler(void)
 {
-    vso_serial_uart_irq_handler(&g_vso_system.devices.serial_uart);
+    vsoSerialUartIrqHandler(&gVsoSystem.devices.serialUart);
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void DMA2_Stream3_IRQHandler(void)
 {
-    vso_st7789_dma_tx_irq_handler(&g_vso_system.devices.display);
+    vsoSt7789DmaTxIrqHandler(&gVsoSystem.devices.display);
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void SPI1_IRQHandler(void)
 {
-    vso_st7789_spi_irq_handler(&g_vso_system.devices.display);
+    vsoSt7789SpiIrqHandler(&gVsoSystem.devices.display);
 }
 
+// NOLINTNEXTLINE(readability-identifier-naming)
 void OTG_FS_IRQHandler(void)
 {
-    vso_serial_usb_irq_handler(&g_vso_system.devices.serial_usb);
+    vsoSerialUsbIrqHandler(&gVsoSystem.devices.serialUsb);
 }

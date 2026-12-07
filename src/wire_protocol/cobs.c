@@ -1,130 +1,127 @@
 /**
  * @file cobs.c
- * @brief Implementation of Consistent Overhead Byte Stuffing (COBS) encode/decode.
+ * @brief Implementation of Consistent Overhead Byte Stuffing (COBS)
+ *        encode/decode.
  */
+
+/* ==== Application Includes ================================================ */
+
 #include <vso/wire_protocol/cobs.h>
 
-bool
-vso_cobs_encode(
-    const uint8_t *in,
-    size_t         in_len,
-    uint8_t       *out,
-    size_t         out_cap,
-    size_t        *out_len)
+/* ==== Public Function Implementations ===================================== */
+
+bool vsoCobsEncode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
+                   size_t outCap, size_t *pOutLen)
 {
-    if ((out == NULL) || (out_len == NULL) || ((in == NULL) && (in_len > 0u)))
+    if ((pOut == NULL) || (pOutLen == NULL) || ((pIn == NULL) && (inLen > 0U)))
     {
         return false;
     }
 
-    if (out_cap == 0u)
+    if (outCap == 0U)
     {
         return false;
     }
 
-    size_t  code_idx  = 0u;
-    size_t  write_idx = 1u;
-    uint8_t code      = 1u;
+    size_t  codeIdx  = 0U;
+    size_t  writeIdx = 1U;
+    uint8_t code     = 1U;
 
-    for (size_t read_idx = 0u; read_idx < in_len; ++read_idx)
+    for (size_t readIdx = 0U; readIdx < inLen; ++readIdx)
     {
-        uint8_t byte = in[read_idx];
+        uint8_t byte = pIn[readIdx];
 
-        if (byte == 0u)
+        if (byte == 0U)
         {
-            out[code_idx] = code;
-            if (write_idx >= out_cap)
+            pOut[codeIdx] = code;
+            if (writeIdx >= outCap)
             {
                 return false;
             }
-            code_idx = write_idx;
-            write_idx++;
-            code = 1u;
+            codeIdx = writeIdx;
+            writeIdx++;
+            code = 1U;
         }
         else
         {
-            if (write_idx >= out_cap)
+            if (writeIdx >= outCap)
             {
                 return false;
             }
-            out[write_idx] = byte;
-            write_idx++;
+            pOut[writeIdx] = byte;
+            writeIdx++;
             code++;
 
-            if (code == 0xFFu)
+            if (code == 0xFFU)
             {
-                out[code_idx] = code;
-                if (write_idx >= out_cap)
+                pOut[codeIdx] = code;
+                if (writeIdx >= outCap)
                 {
                     return false;
                 }
-                code_idx = write_idx;
-                write_idx++;
-                code = 1u;
+                codeIdx = writeIdx;
+                writeIdx++;
+                code = 1U;
             }
         }
     }
 
-    out[code_idx] = code;
-    *out_len = write_idx;
+    pOut[codeIdx] = code;
+    *pOutLen      = writeIdx;
     return true;
 }
 
-bool
-vso_cobs_decode(
-    const uint8_t *in,
-    size_t         in_len,
-    uint8_t       *out,
-    size_t         out_cap,
-    size_t        *out_len)
+bool vsoCobsDecode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
+                   size_t outCap, size_t *pOutLen)
 {
-    if ((in == NULL) || (in_len == 0u) || (out_len == NULL) || ((out == NULL) && (out_cap > 0u)))
+    if ((pIn == NULL) || (inLen == 0U) || (pOutLen == NULL) ||
+        ((pOut == NULL) && (outCap > 0U)))
     {
         return false;
     }
 
-    size_t read_idx  = 0u;
-    size_t write_idx = 0u;
+    size_t readIdx  = 0U;
+    size_t writeIdx = 0U;
 
-    while (read_idx < in_len)
+    while (readIdx < inLen)
     {
-        uint8_t code = in[read_idx];
-        if (code == 0u)
+        uint8_t code = pIn[readIdx];
+        if (code == 0U)
         {
             return false;
         }
-        read_idx++;
+        readIdx++;
 
-        size_t copy_len = (size_t)(code - 1u);
-        if (copy_len > (in_len - read_idx))
+        size_t copyLen = (size_t)(code - 1U);
+        if (copyLen > (inLen - readIdx))
         {
             return false;
         }
 
-        for (size_t i = 0u; i < copy_len; ++i)
+        for (size_t i = 0U; i < copyLen; ++i)
         {
-            uint8_t byte = in[read_idx++];
-            if (byte == 0u)
+            uint8_t byte = pIn[readIdx++];
+            if (byte == 0U)
             {
                 return false;
             }
-            if (write_idx >= out_cap)
+            if (writeIdx >= outCap)
             {
                 return false;
             }
-            out[write_idx++] = byte;
+            pOut[writeIdx++] = byte;
         }
 
-        if ((code < 0xFFu) && (read_idx < in_len))
+        if ((code < 0xFFU) && (readIdx < inLen))
         {
-            if (write_idx >= out_cap)
+            if (writeIdx >= outCap)
             {
                 return false;
             }
-            out[write_idx++] = 0u;
+            pOut[writeIdx++] = 0U;
         }
     }
 
-    *out_len = write_idx;
+    *pOutLen = writeIdx;
     return true;
 }

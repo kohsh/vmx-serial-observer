@@ -3,11 +3,11 @@
   "targets": {
     "demo": {
       "inputs": {
-        "src/server/ServerSession.cpp": "e7d174e81a6e5b6928efe278cbe955498d81b7d714cb4464b42d432d52fd7eeb",
-        "src/server/main.cpp": "8cfde1d52b5445af87a8ac9a2f7eea8db0db3993c7db39f19d5f361492570906",
-        "src/server_test_client/InteractiveRunner.cpp": "f7a7508c1ea6f5dcf7825660df979edce5e16bfa7802644ec0ab24e92587a058",
-        "src/server_test_client/main.cpp": "651bee61caa5b1d91103bd2f59d3c22194a2492ccfd98612b8810dec037fe323",
-        "src/wire_protocol/include/vso/wire_protocol/vmx_serial_if.h": "7a4e01c272286e0306174922735de0692c3b8fc78b096d9f891fece1bce7f1b1",
+        "src/server/ServerSession.cpp": "3c91821e9580fe94100275340cbe0dc6314ae217b03a13c9dffac4b4bdaf35a7",
+        "src/server/main.cpp": "d336a0058e872807899fe343acded1bdfa96dab96e5ea8ef7d92ab6c272223e3",
+        "src/server_test_client/InteractiveRunner.cpp": "cadf8e67065c8fff41b6790da96b6dab3a83dc70f90709c0d0fa98cf1d1e52be",
+        "src/server_test_client/main.cpp": "66dc8401a724b601faa41a90ae94c9adc0417913ad80db88b9e57ba6bfafca2a",
+        "src/wire_protocol/include/vso/wire_protocol/vmx_serial_if.h": "3a4005f0a07fa549065f9e93530fb978ab7b48ac77ab6b35cb2217f8196151df",
         "tools/media/record_demo_gif.py": "706fadbec52fde68127d15e64b623a10b0e08bec1a22531d479e1174e783c2be"
       },
       "output": "docs/demo.gif",
@@ -19,14 +19,14 @@
       "inputs": {
         "sim/renode/VsoFrontPanel.cs": "1befcdc1f9625ac595e2645ffc8f772dbe83905c0e5124e6166b8c8f9947f199",
         "sim/renode/stm32f411ce_vso.repl": "3a7e796cbb454ab6532bf6d74ce5fa2ac6c64a1a51f2a4925bc37e61449ed332",
-        "src/client/boards/stm32f411ce_blackpill/board_config.c": "61326b9ad219a662b746bb00d26872ce104fdd5755430360d6d5c5d38b999fd5",
-        "src/client/boards/stm32f411ce_blackpill/board_pinout.h": "93e01390e8dfb95314cd19f9050ae71dea202db0e17c6fc09e3b95e0a372f4a1",
-        "src/client/main.c": "9daad085ede5dcc66948d11c85b25d943af3650021ca310b2bea2bb3b4b62982",
-        "src/client_core/client_app.c": "053f7ceaea9b4ff9364ea0f9a8d1c9ac156e9c2bd2b92f87d0ee4bdd0e3dcca8",
-        "src/client_core/client_ui.c": "bf6135820e4f0a92aac3c90db4b6baf1a0412f4d4e17c66019397c1078187c87",
-        "src/client_core/include/vso/client_core/client_app.h": "75a1dd191ba90d9713fb711ada493acf79b7098005f34cbc84784e8113dd2ad9",
-        "src/client_core/include/vso/client_core/client_ui.h": "3ed34cb424e785a69eacd1320ba9ba83130a39285d76c1d62d7821874f8d7514",
-        "src/client_front_panel_sim/KnobController.cpp": "7418b0b83abe6c75515a9456c96715dd76f8e0ea62f0be482499b4fc0ab5d700",
+        "src/client/boards/stm32f411ce_blackpill/board_config.c": "ef75c2531650a3c0bd736034108e22b93c635e1df3f3971d3c1f4734d4b9e664",
+        "src/client/boards/stm32f411ce_blackpill/board_pinout.h": "cdc4d55dd6d2934f36a022c0899b3f6772ffe3eea6a73817d7de32b7d58bd8d6",
+        "src/client/main.c": "a00a0fcf7b48ce74c70203e41b470e2c070be0f92fc2c5e67b23af370fd975ae",
+        "src/client_core/client_app.c": "00865ff377109c3b06355c38b5ebf3712b652ad1b081982ceaa46182f78a35c9",
+        "src/client_core/client_ui.c": "222971714a72b527e5ce1027e586669ced0f0bcca224f2f05d05c7cf1d80f2ab",
+        "src/client_core/include/vso/client_core/client_app.h": "6a03447050c87b80955aff1fa1876d99ac4cf48327454d410b9e43acdaf50849",
+        "src/client_core/include/vso/client_core/client_ui.h": "8e495574f9c334d78700d56207e1c5e9646068217f8091c4bb36f7b3d8a09d35",
+        "src/client_front_panel_sim/KnobController.cpp": "eaf076b767b5c60c730097e837f00a60d3acc4422a4249a9ad6b1db94f65a20c",
         "tools/media/record_emulator_gif.py": "fbef7c0e073ff7fd47421f4ed4109fc3d9088139695d113b1f0559e37cf18804"
       },
       "output": "docs/emulator_demo.gif",
@@ -37,7 +37,7 @@
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "0fdbe99d28e75550f314edab73d72807d81396f3a8f91e93b1520a9c8d486bd6",
-        "vso.py": "9556be03d81e748934a4205e4ed759b0206ec69d6db5825992ff5e0d4ceeb90f"
+        "vso.py": "bf33e77bfc05b73066fdc06973b6aa977a03176ae711d7c93fe6804df30d1070"
       },
       "output": "docs/workbench_demo.gif",
       "output_bytes": 930816,

@@ -1,22 +1,233 @@
 /**
  * @file client_app.c
- * @brief Implementation of the embedded client application mode and input controller.
+ * @brief Implementation of the embedded client application mode and input
+ *        controller.
  */
+
+/* ==== Application Includes ================================================ */
+
 #include <vso/client_core/client_app.h>
+
+/* ==== Standard Library Includes =========================================== */
 
 #include <string.h>
 
-/* ==== Constants ========================================================== */
+/* ==== Defines ============================================================= */
 
-static const uint16_t kPeakPeriodOptions[] = { 20u, 50u, 100u, 0u };
-static const uint8_t  kVolStepOptions[]    = { 1u, 2u, 5u };
+#define MIXER_LIST_VISIBLE_ROWS (5U)
+#define FADER_BANK_VISIBLE_COLS (4U)
 
-#define MIXER_LIST_VISIBLE_ROWS  (5u)
-#define FADER_BANK_VISIBLE_COLS  (4u)
+/* ==== Internal Constants ================================================== */
 
-/* ==== Helpers ============================================================ */
+static const uint16_t peakPeriodOptions[] = {20U, 50U, 100U, 0U};
+static const uint8_t  volStepOptions[]    = {1U, 2U, 5U};
 
-static uint8_t clamp_u8_add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi)
+/* ==== Forward Declarations ================================================ */
+
+static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi);
+static void    s_adjustSelectedVolume(const vsoClientApp_t *pApp,
+                                      vsoClientProto_t     *pProto,
+                                      int32_t detentDelta, uint32_t nowMs,
+                                      vsoClientAppActions_t *pActions);
+static void    s_toggleSelectedMute(vsoClientProto_t      *pProto,
+                                    vsoClientAppActions_t *pActions);
+static void    s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
+                                        vsoClientProto_t *pProto, int32_t delta,
+                                        vsoClientAppActions_t *pActions);
+static void    s_handleMixerModeInput(vsoClientApp_t        *pApp,
+                                      vsoClientProto_t      *pProto,
+                                      const vsoInputEvent_t *pEvent,
+                                      uint32_t               nowMs,
+                                      vsoClientAppActions_t *pActions);
+static void    s_handleSettingsModeInput(vsoClientApp_t        *pApp,
+                                         vsoClientProto_t      *pProto,
+                                         const vsoInputEvent_t *pEvent,
+                                         vsoClientAppActions_t *pActions);
+static void s_handleDiagModeInput(vsoClientApp_t        *pApp,
+                                  vsoClientProto_t      *pProto,
+                                  const vsoInputEvent_t *pEvent, uint32_t nowMs,
+                                  vsoClientAppActions_t *pActions);
+
+/* ==== Public Function Implementations ===================================== */
+
+void vsoClientAppInit(vsoClientApp_t *pApp)
+{
+    if (pApp == NULL)
+    {
+        return;
+    }
+    memset(pApp, 0, sizeof(*pApp));
+    pApp->mode                   = VSO_APP_MODE_MIXER_LIST;
+    pApp->settings.peakPeriodIdx = 1U;   /* 50 ms (20 Hz) */
+    pApp->settings.volStepIdx    = 1U;   /* 2% per detent */
+    pApp->settings.backlightPct  = 100U; /* Full brightness */
+}
+
+uint16_t vsoClientAppPeakPeriodMs(const vsoClientApp_t *pApp)
+{
+    if (pApp == NULL)
+    {
+        return VSO_CLIENT_DEFAULT_PEAK_MS;
+    }
+    uint8_t idx = pApp->settings.peakPeriodIdx;
+    if (idx >=
+        (uint8_t)(sizeof(peakPeriodOptions) / sizeof(peakPeriodOptions[0])))
+    {
+        idx = 1U;
+    }
+    return peakPeriodOptions[idx];
+}
+
+uint8_t vsoClientAppVolStepPct(const vsoClientApp_t *pApp)
+{
+    if (pApp == NULL)
+    {
+        return 2U;
+    }
+    uint8_t idx = pApp->settings.volStepIdx;
+    if (idx >= (uint8_t)(sizeof(volStepOptions) / sizeof(volStepOptions[0])))
+    {
+        idx = 1U;
+    }
+    return volStepOptions[idx];
+}
+
+uint8_t vsoClientAppEffectiveBacklight(const vsoClientApp_t *pApp)
+{
+    if ((pApp == NULL) || pApp->bDisplaySleeping)
+    {
+        return 0U;
+    }
+    return pApp->settings.backlightPct;
+}
+
+vsoClientAppActions_t vsoClientAppHandleInput(vsoClientApp_t        *pApp,
+                                              vsoClientProto_t      *pProto,
+                                              const vsoInputEvent_t *pEvent,
+                                              uint32_t               nowMs)
+{
+    vsoClientAppActions_t actions;
+    memset(&actions, 0, sizeof(actions));
+
+    if ((pApp == NULL) || (pEvent == NULL) || (pEvent->kind == VSO_INPUT_NONE))
+    {
+        actions.effectiveBacklightPct = vsoClientAppEffectiveBacklight(pApp);
+        return actions;
+    }
+
+    /* Any input wakes the display from sleep without altering volume/mute. */
+    if (pApp->bDisplaySleeping)
+    {
+        pApp->bDisplaySleeping        = false;
+        actions.bUiDirty              = true;
+        actions.bFullRedraw           = true;
+        actions.bBacklightChanged     = true;
+        actions.effectiveBacklightPct = pApp->settings.backlightPct;
+        return actions;
+    }
+
+    if (pEvent->kind == VSO_INPUT_MODE_LONG_PRESS)
+    {
+        pApp->bDisplaySleeping        = true;
+        actions.bUiDirty              = true;
+        actions.bFullRedraw           = true;
+        actions.bBacklightChanged     = true;
+        actions.effectiveBacklightPct = 0U;
+        return actions;
+    }
+
+    if (pEvent->kind == VSO_INPUT_MODE_PRESS)
+    {
+        pApp->mode          = (vsoAppMode_t)(((uint8_t)pApp->mode + 1U) %
+                                             (uint8_t)VSO_APP_MODE_COUNT);
+        actions.bUiDirty    = true;
+        actions.bFullRedraw = true;
+        actions.effectiveBacklightPct = pApp->settings.backlightPct;
+        if ((pProto != NULL) && (pProto->pState != NULL))
+        {
+            vsoClientAppSyncScroll(pApp, pProto->pState);
+        }
+        return actions;
+    }
+
+    /* Mode-specific handling for NAV_DELTA, VOL_DELTA, and MUTE_PRESS. */
+    switch (pApp->mode)
+    {
+        case VSO_APP_MODE_MIXER_LIST:
+        case VSO_APP_MODE_FOCUS_VU:
+        case VSO_APP_MODE_FADER_BANK:
+            s_handleMixerModeInput(pApp, pProto, pEvent, nowMs, &actions);
+            break;
+
+        case VSO_APP_MODE_SETTINGS:
+            s_handleSettingsModeInput(pApp, pProto, pEvent, &actions);
+            break;
+
+        case VSO_APP_MODE_DIAGNOSTICS:
+            s_handleDiagModeInput(pApp, pProto, pEvent, nowMs, &actions);
+            break;
+
+        default: break;
+    }
+
+    actions.effectiveBacklightPct = vsoClientAppEffectiveBacklight(pApp);
+    return actions;
+}
+
+void vsoClientAppSyncScroll(vsoClientApp_t         *pApp,
+                            const vsoClientState_t *pState)
+{
+    if ((pApp == NULL) || (pState == NULL))
+    {
+        return;
+    }
+
+    if ((pState->itemCount == 0U) || !pState->bHasSelection)
+    {
+        pApp->listScrollTop   = 0U;
+        pApp->faderScrollLeft = 0U;
+        return;
+    }
+
+    uint8_t sel = pState->selectedIndex;
+
+    /* Keep selection visible inside Mixer List window. */
+    if (sel < pApp->listScrollTop)
+    {
+        pApp->listScrollTop = sel;
+    }
+    else if (sel >= (uint8_t)(pApp->listScrollTop + MIXER_LIST_VISIBLE_ROWS))
+    {
+        pApp->listScrollTop = (uint8_t)(sel - MIXER_LIST_VISIBLE_ROWS + 1U);
+    }
+
+    /* Keep selection visible inside 4-strip Fader Bank window. */
+    if (sel < pApp->faderScrollLeft)
+    {
+        pApp->faderScrollLeft = sel;
+    }
+    else if (sel >= (uint8_t)(pApp->faderScrollLeft + FADER_BANK_VISIBLE_COLS))
+    {
+        pApp->faderScrollLeft = (uint8_t)(sel - FADER_BANK_VISIBLE_COLS + 1U);
+    }
+}
+
+const char *vsoAppModeName(vsoAppMode_t mode)
+{
+    switch (mode)
+    {
+        case VSO_APP_MODE_MIXER_LIST: return "MIXER";
+        case VSO_APP_MODE_FOCUS_VU: return "FOCUS VU";
+        case VSO_APP_MODE_FADER_BANK: return "FADERS";
+        case VSO_APP_MODE_SETTINGS: return "SETTINGS";
+        case VSO_APP_MODE_DIAGNOSTICS: return "DIAG";
+        default: return "UNKNOWN";
+    }
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi)
 {
     int32_t next = (int32_t)val + delta;
     if (next < (int32_t)lo)
@@ -30,96 +241,93 @@ static uint8_t clamp_u8_add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi)
     return (uint8_t)next;
 }
 
-static void adjust_selected_volume(
-    const vso_client_app_t *app,
-    vso_client_proto_t     *proto,
-    int32_t                 detent_delta,
-    uint32_t                now_ms,
-    vso_client_app_actions_t *actions)
+static void s_adjustSelectedVolume(const vsoClientApp_t *pApp,
+                                   vsoClientProto_t     *pProto,
+                                   int32_t detentDelta, uint32_t nowMs,
+                                   vsoClientAppActions_t *pActions)
 {
-    if (proto == NULL || proto->state == NULL || detent_delta == 0)
+    if ((pProto == NULL) || (pProto->pState == NULL) || (detentDelta == 0))
     {
         return;
     }
 
-    vso_client_item_ref_t ref;
-    if (!vso_client_state_get_selected(proto->state, &ref))
+    vsoClientItemRef_t ref;
+    if (!vsoClientStateGetSelected(pProto->pState, &ref))
     {
         return;
     }
 
-    int32_t step = (int32_t)vso_client_app_vol_step_pct(app) * detent_delta;
+    int32_t step = (int32_t)vsoClientAppVolStepPct(pApp) * detentDelta;
 
-    if (ref.is_device)
+    if (ref.bIsDevice)
     {
-        vso_client_device_t *dev = &proto->state->devices[ref.slot];
-        uint8_t cur_pct  = vso_uq1_15_to_percent(dev->volume);
-        uint8_t next_pct = clamp_u8_add(cur_pct, step, 0u, 100u);
-        vso_uq1_15_t next_val = vso_uq1_15_from_percent(next_pct);
-        if (next_val != dev->volume)
+        const vsoClientDevice_t *pDev    = &pProto->pState->devices[ref.slot];
+        uint8_t                  curPct  = vsoUq115ToPercent(pDev->volume);
+        uint8_t                  nextPct = s_clampU8Add(curPct, step, 0U, 100U);
+        vsoUq115_t               nextVal = vsoUq115FromPercent(nextPct);
+        if (nextVal != pDev->volume)
         {
-            vso_client_proto_request_volume(proto, true, dev->handle, next_val, now_ms);
-            actions->ui_dirty = true;
+            vsoClientProtoRequestVolume(pProto, true, pDev->handle, nextVal,
+                                        nowMs);
+            pActions->bUiDirty = true;
         }
     }
     else
     {
-        vso_client_session_t *sess = &proto->state->sessions[ref.slot];
-        if (sess->control_capability == (uint8_t)VSO_CONTROL_UNSUPPORTED)
+        const vsoClientSession_t *pSess = &pProto->pState->sessions[ref.slot];
+        if (pSess->controlCapability == (uint8_t)VSO_CONTROL_UNSUPPORTED)
         {
             return;
         }
-        uint8_t cur_pct  = vso_uq1_15_to_percent(sess->volume);
-        uint8_t next_pct = clamp_u8_add(cur_pct, step, 0u, 100u);
-        vso_uq1_15_t next_val = vso_uq1_15_from_percent(next_pct);
-        if (next_val != sess->volume)
+        uint8_t    curPct  = vsoUq115ToPercent(pSess->volume);
+        uint8_t    nextPct = s_clampU8Add(curPct, step, 0U, 100U);
+        vsoUq115_t nextVal = vsoUq115FromPercent(nextPct);
+        if (nextVal != pSess->volume)
         {
-            vso_client_proto_request_volume(proto, false, sess->handle, next_val, now_ms);
-            actions->ui_dirty = true;
+            vsoClientProtoRequestVolume(pProto, false, pSess->handle, nextVal,
+                                        nowMs);
+            pActions->bUiDirty = true;
         }
     }
 }
 
-static void toggle_selected_mute(
-    vso_client_proto_t       *proto,
-    vso_client_app_actions_t *actions)
+static void s_toggleSelectedMute(vsoClientProto_t      *pProto,
+                                 vsoClientAppActions_t *pActions)
 {
-    if (proto == NULL || proto->state == NULL)
+    if ((pProto == NULL) || (pProto->pState == NULL))
     {
         return;
     }
 
-    vso_client_item_ref_t ref;
-    if (!vso_client_state_get_selected(proto->state, &ref))
+    vsoClientItemRef_t ref;
+    if (!vsoClientStateGetSelected(pProto->pState, &ref))
     {
         return;
     }
 
-    if (ref.is_device)
+    if (ref.bIsDevice)
     {
-        vso_client_device_t *dev = &proto->state->devices[ref.slot];
-        bool next_mute = (dev->is_muted == 0u);
-        (void)vso_client_proto_send_mute(proto, true, dev->handle, next_mute);
-        actions->ui_dirty = true;
+        const vsoClientDevice_t *pDev      = &pProto->pState->devices[ref.slot];
+        bool                     bNextMute = (pDev->bIsMuted == 0U);
+        (void)vsoClientProtoSendMute(pProto, true, pDev->handle, bNextMute);
+        pActions->bUiDirty = true;
     }
     else
     {
-        vso_client_session_t *sess = &proto->state->sessions[ref.slot];
-        if (sess->control_capability == (uint8_t)VSO_CONTROL_UNSUPPORTED)
+        const vsoClientSession_t *pSess = &pProto->pState->sessions[ref.slot];
+        if (pSess->controlCapability == (uint8_t)VSO_CONTROL_UNSUPPORTED)
         {
             return;
         }
-        bool next_mute = (sess->is_muted == 0u);
-        (void)vso_client_proto_send_mute(proto, false, sess->handle, next_mute);
-        actions->ui_dirty = true;
+        bool bNextMute = (pSess->bIsMuted == 0U);
+        (void)vsoClientProtoSendMute(pProto, false, pSess->handle, bNextMute);
+        pActions->bUiDirty = true;
     }
 }
 
-static void handle_settings_vol_delta(
-    vso_client_app_t         *app,
-    vso_client_proto_t       *proto,
-    int32_t                   delta,
-    vso_client_app_actions_t *actions)
+static void s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
+                                     vsoClientProto_t *pProto, int32_t delta,
+                                     vsoClientAppActions_t *pActions)
 {
     if (delta == 0)
     {
@@ -128,281 +336,131 @@ static void handle_settings_vol_delta(
 
     int32_t dir = (delta > 0) ? 1 : -1;
 
-    switch ((vso_setting_item_t)app->settings_cursor)
+    switch ((vsoSettingItem_t)pApp->settingsCursor)
     {
         case VSO_SETTING_PEAK_RATE:
         {
-            uint8_t max_idx = (uint8_t)(sizeof(kPeakPeriodOptions) / sizeof(kPeakPeriodOptions[0]) - 1u);
-            uint8_t next = clamp_u8_add(app->settings.peak_period_idx, dir, 0u, max_idx);
-            if (next != app->settings.peak_period_idx)
+            uint8_t maxIdx = (uint8_t)((sizeof(peakPeriodOptions) /
+                                        sizeof(peakPeriodOptions[0])) -
+                                       1U);
+            uint8_t next =
+                s_clampU8Add(pApp->settings.peakPeriodIdx, dir, 0U, maxIdx);
+            if (next != pApp->settings.peakPeriodIdx)
             {
-                app->settings.peak_period_idx = next;
-                if (proto != NULL)
+                pApp->settings.peakPeriodIdx = next;
+                if (pProto != NULL)
                 {
-                    (void)vso_client_proto_send_peak_period(proto, kPeakPeriodOptions[next]);
+                    (void)vsoClientProtoSendPeakPeriod(pProto,
+                                                       peakPeriodOptions[next]);
                 }
-                actions->ui_dirty = true;
+                pActions->bUiDirty = true;
             }
             break;
         }
 
         case VSO_SETTING_VOL_STEP:
         {
-            uint8_t max_idx = (uint8_t)(sizeof(kVolStepOptions) / sizeof(kVolStepOptions[0]) - 1u);
-            uint8_t next = clamp_u8_add(app->settings.vol_step_idx, dir, 0u, max_idx);
-            if (next != app->settings.vol_step_idx)
+            uint8_t maxIdx =
+                (uint8_t)((sizeof(volStepOptions) / sizeof(volStepOptions[0])) -
+                          1U);
+            uint8_t next =
+                s_clampU8Add(pApp->settings.volStepIdx, dir, 0U, maxIdx);
+            if (next != pApp->settings.volStepIdx)
             {
-                app->settings.vol_step_idx = next;
-                actions->ui_dirty = true;
+                pApp->settings.volStepIdx = next;
+                pActions->bUiDirty        = true;
             }
             break;
         }
 
         case VSO_SETTING_BACKLIGHT:
         {
-            uint8_t next = clamp_u8_add(app->settings.backlight_pct, delta * 10, 10u, 100u);
-            if (next != app->settings.backlight_pct)
+            uint8_t next = s_clampU8Add(pApp->settings.backlightPct, delta * 10,
+                                        10U, 100U);
+            if (next != pApp->settings.backlightPct)
             {
-                app->settings.backlight_pct     = next;
-                actions->backlight_changed      = true;
-                actions->ui_dirty               = true;
+                pApp->settings.backlightPct = next;
+                pActions->bBacklightChanged = true;
+                pActions->bUiDirty          = true;
             }
             break;
         }
 
         case VSO_SETTING_RESYNC:
-        default:
-            break;
+        default: break;
     }
 }
 
-/* ==== Public Functions =================================================== */
-
-void vso_client_app_init(vso_client_app_t *app)
+static void s_handleMixerModeInput(vsoClientApp_t        *pApp,
+                                   vsoClientProto_t      *pProto,
+                                   const vsoInputEvent_t *pEvent,
+                                   uint32_t               nowMs,
+                                   vsoClientAppActions_t *pActions)
 {
-    if (app == NULL)
+    if (pEvent->kind == VSO_INPUT_NAV_DELTA)
     {
-        return;
-    }
-    memset(app, 0, sizeof(*app));
-    app->mode                     = VSO_APP_MODE_MIXER_LIST;
-    app->settings.peak_period_idx = 1u;   /* 50 ms (20 Hz) */
-    app->settings.vol_step_idx    = 1u;   /* 2% per detent */
-    app->settings.backlight_pct   = 100u; /* Full brightness */
-}
-
-uint16_t vso_client_app_peak_period_ms(const vso_client_app_t *app)
-{
-    if (app == NULL)
-    {
-        return VSO_CLIENT_DEFAULT_PEAK_MS;
-    }
-    uint8_t idx = app->settings.peak_period_idx;
-    if (idx >= (uint8_t)(sizeof(kPeakPeriodOptions) / sizeof(kPeakPeriodOptions[0])))
-    {
-        idx = 1u;
-    }
-    return kPeakPeriodOptions[idx];
-}
-
-uint8_t vso_client_app_vol_step_pct(const vso_client_app_t *app)
-{
-    if (app == NULL)
-    {
-        return 2u;
-    }
-    uint8_t idx = app->settings.vol_step_idx;
-    if (idx >= (uint8_t)(sizeof(kVolStepOptions) / sizeof(kVolStepOptions[0])))
-    {
-        idx = 1u;
-    }
-    return kVolStepOptions[idx];
-}
-
-uint8_t vso_client_app_effective_backlight(const vso_client_app_t *app)
-{
-    if (app == NULL || app->display_sleeping)
-    {
-        return 0u;
-    }
-    return app->settings.backlight_pct;
-}
-
-vso_client_app_actions_t vso_client_app_handle_input(
-    vso_client_app_t        *app,
-    vso_client_proto_t      *proto,
-    const vso_input_event_t *event,
-    uint32_t                 now_ms)
-{
-    vso_client_app_actions_t actions;
-    memset(&actions, 0, sizeof(actions));
-
-    if (app == NULL || event == NULL || event->kind == VSO_INPUT_NONE)
-    {
-        actions.effective_backlight_pct = vso_client_app_effective_backlight(app);
-        return actions;
-    }
-
-    /* Any input wakes the display from sleep without altering volume/mute. */
-    if (app->display_sleeping)
-    {
-        app->display_sleeping           = false;
-        actions.ui_dirty                = true;
-        actions.full_redraw             = true;
-        actions.backlight_changed       = true;
-        actions.effective_backlight_pct = app->settings.backlight_pct;
-        return actions;
-    }
-
-    if (event->kind == VSO_INPUT_MODE_LONG_PRESS)
-    {
-        app->display_sleeping           = true;
-        actions.ui_dirty                = true;
-        actions.full_redraw             = true;
-        actions.backlight_changed       = true;
-        actions.effective_backlight_pct = 0u;
-        return actions;
-    }
-
-    if (event->kind == VSO_INPUT_MODE_PRESS)
-    {
-        app->mode           = (vso_app_mode_t)(((uint8_t)app->mode + 1u) % (uint8_t)VSO_APP_MODE_COUNT);
-        actions.ui_dirty    = true;
-        actions.full_redraw = true;
-        actions.effective_backlight_pct = app->settings.backlight_pct;
-        if (proto != NULL && proto->state != NULL)
+        if ((pProto != NULL) && (pProto->pState != NULL) &&
+            vsoClientStateMoveSelection(pProto->pState, pEvent->delta))
         {
-            vso_client_app_sync_scroll(app, proto->state);
+            vsoClientAppSyncScroll(pApp, pProto->pState);
+            pActions->bUiDirty = true;
         }
-        return actions;
     }
-
-    /* Mode-specific handling for NAV_DELTA, VOL_DELTA, and MUTE_PRESS. */
-    switch (app->mode)
+    else if (pEvent->kind == VSO_INPUT_VOL_DELTA)
     {
-        case VSO_APP_MODE_MIXER_LIST:
-        case VSO_APP_MODE_FOCUS_VU:
-        case VSO_APP_MODE_FADER_BANK:
-            if (event->kind == VSO_INPUT_NAV_DELTA)
-            {
-                if (proto != NULL && proto->state != NULL &&
-                    vso_client_state_move_selection(proto->state, event->delta))
-                {
-                    vso_client_app_sync_scroll(app, proto->state);
-                    actions.ui_dirty = true;
-                }
-            }
-            else if (event->kind == VSO_INPUT_VOL_DELTA)
-            {
-                adjust_selected_volume(app, proto, event->delta, now_ms, &actions);
-            }
-            else if (event->kind == VSO_INPUT_MUTE_PRESS)
-            {
-                toggle_selected_mute(proto, &actions);
-            }
-            break;
-
-        case VSO_APP_MODE_SETTINGS:
-            if (event->kind == VSO_INPUT_NAV_DELTA)
-            {
-                uint8_t next = clamp_u8_add(
-                    app->settings_cursor,
-                    event->delta,
-                    0u,
-                    (uint8_t)(VSO_SETTING_COUNT - 1u));
-                if (next != app->settings_cursor)
-                {
-                    app->settings_cursor = next;
-                    actions.ui_dirty     = true;
-                }
-            }
-            else if (event->kind == VSO_INPUT_VOL_DELTA)
-            {
-                handle_settings_vol_delta(app, proto, event->delta, &actions);
-            }
-            else if (event->kind == VSO_INPUT_MUTE_PRESS)
-            {
-                if (app->settings_cursor == (uint8_t)VSO_SETTING_RESYNC && proto != NULL)
-                {
-                    (void)vso_client_proto_send_snapshot_request(proto);
-                    actions.ui_dirty = true;
-                }
-            }
-            break;
-
-        case VSO_APP_MODE_DIAGNOSTICS:
-            if (event->kind == VSO_INPUT_NAV_DELTA)
-            {
-                uint8_t next = clamp_u8_add(app->diag_scroll, event->delta, 0u, 1u);
-                if (next != app->diag_scroll)
-                {
-                    app->diag_scroll = next;
-                    actions.ui_dirty = true;
-                }
-            }
-            else if (event->kind == VSO_INPUT_MUTE_PRESS && proto != NULL)
-            {
-                (void)vso_client_proto_send_ping(proto, now_ms);
-                actions.ui_dirty = true;
-            }
-            break;
-
-        default:
-            break;
+        s_adjustSelectedVolume(pApp, pProto, pEvent->delta, nowMs, pActions);
     }
-
-    actions.effective_backlight_pct = vso_client_app_effective_backlight(app);
-    return actions;
-}
-
-void vso_client_app_sync_scroll(
-    vso_client_app_t         *app,
-    const vso_client_state_t *state)
-{
-    if (app == NULL || state == NULL)
+    else if (pEvent->kind == VSO_INPUT_MUTE_PRESS)
     {
-        return;
-    }
-
-    if (state->item_count == 0u || !state->has_selection)
-    {
-        app->list_scroll_top   = 0u;
-        app->fader_scroll_left = 0u;
-        return;
-    }
-
-    uint8_t sel = state->selected_index;
-
-    /* Keep selection visible inside Mixer List window. */
-    if (sel < app->list_scroll_top)
-    {
-        app->list_scroll_top = sel;
-    }
-    else if (sel >= (uint8_t)(app->list_scroll_top + MIXER_LIST_VISIBLE_ROWS))
-    {
-        app->list_scroll_top = (uint8_t)(sel - MIXER_LIST_VISIBLE_ROWS + 1u);
-    }
-
-    /* Keep selection visible inside 4-strip Fader Bank window. */
-    if (sel < app->fader_scroll_left)
-    {
-        app->fader_scroll_left = sel;
-    }
-    else if (sel >= (uint8_t)(app->fader_scroll_left + FADER_BANK_VISIBLE_COLS))
-    {
-        app->fader_scroll_left = (uint8_t)(sel - FADER_BANK_VISIBLE_COLS + 1u);
+        s_toggleSelectedMute(pProto, pActions);
     }
 }
 
-const char *vso_app_mode_name(vso_app_mode_t mode)
+static void s_handleSettingsModeInput(vsoClientApp_t        *pApp,
+                                      vsoClientProto_t      *pProto,
+                                      const vsoInputEvent_t *pEvent,
+                                      vsoClientAppActions_t *pActions)
 {
-    switch (mode)
+    if (pEvent->kind == VSO_INPUT_NAV_DELTA)
     {
-        case VSO_APP_MODE_MIXER_LIST:  return "MIXER";
-        case VSO_APP_MODE_FOCUS_VU:    return "FOCUS VU";
-        case VSO_APP_MODE_FADER_BANK:  return "FADERS";
-        case VSO_APP_MODE_SETTINGS:    return "SETTINGS";
-        case VSO_APP_MODE_DIAGNOSTICS: return "DIAG";
-        default:                       return "UNKNOWN";
+        uint8_t next = s_clampU8Add(pApp->settingsCursor, pEvent->delta, 0U,
+                                    (uint8_t)(VSO_SETTING_COUNT - 1U));
+        if (next != pApp->settingsCursor)
+        {
+            pApp->settingsCursor = next;
+            pActions->bUiDirty   = true;
+        }
+    }
+    else if (pEvent->kind == VSO_INPUT_VOL_DELTA)
+    {
+        s_handleSettingsVolDelta(pApp, pProto, pEvent->delta, pActions);
+    }
+    else if ((pEvent->kind == VSO_INPUT_MUTE_PRESS) &&
+             (pApp->settingsCursor == (uint8_t)VSO_SETTING_RESYNC) &&
+             (pProto != NULL))
+    {
+        (void)vsoClientProtoSendSnapshotRequest(pProto);
+        pActions->bUiDirty = true;
+    }
+}
+
+static void s_handleDiagModeInput(vsoClientApp_t        *pApp,
+                                  vsoClientProto_t      *pProto,
+                                  const vsoInputEvent_t *pEvent, uint32_t nowMs,
+                                  vsoClientAppActions_t *pActions)
+{
+    if (pEvent->kind == VSO_INPUT_NAV_DELTA)
+    {
+        uint8_t next = s_clampU8Add(pApp->diagScroll, pEvent->delta, 0U, 1U);
+        if (next != pApp->diagScroll)
+        {
+            pApp->diagScroll   = next;
+            pActions->bUiDirty = true;
+        }
+    }
+    else if ((pEvent->kind == VSO_INPUT_MUTE_PRESS) && (pProto != NULL))
+    {
+        (void)vsoClientProtoSendPing(pProto, nowMs);
+        pActions->bUiDirty = true;
     }
 }

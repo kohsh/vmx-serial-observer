@@ -1,21 +1,39 @@
-#include <gtest/gtest.h>
+/**
+ * @file ServerSessionTest.cpp
+ * @brief Unit tests for `vso::server::ServerSession` and
+ *        `vso::server::VmxBridge`.
+ */
 
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include "FakeVmx.h"
 
-#include <vso/wire_protocol/codec.h>
-#include <vso/wire_protocol/frame.h>
+/* ========================================================================== */
+/* Library Includes                                                           */
+/* ========================================================================== */
+#include <gtest/gtest.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 #include <vso/server_transport/InMemoryTransport.h>
+#include <vso/wire_protocol/codec.h>
+#include <vso/wire_protocol/frame.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -24,176 +42,413 @@ namespace
 using namespace std::chrono_literals;
 using vso::server::ServerSession;
 using vso::server::ServerSessionConfig;
-using vso::server::SessionState;
 using vso::server::VmxBridge;
+using vso::server_transport::InMemoryTransport;
+using vso::server_transport::TransportCallbacks;
 using vso::testing::FakeAudioDevice;
 using vso::testing::FakeAudioSession;
 using vso::testing::FakeVolumeMixer;
-using vso::server_transport::InMemoryTransport;
-using vso::server_transport::TransportCallbacks;
+
+/* ========================================================================== */
+/* Internal Types                                                             */
+/* ========================================================================== */
+
+struct SnapshotHandles
+{
+    uint16_t devHandle    = VSO_INVALID_HANDLE;
+    uint16_t sessHandle   = VSO_INVALID_HANDLE;
+    uint16_t roSessHandle = VSO_INVALID_HANDLE;
+};
 
 class MockWireClient
 {
-public:
-    explicit MockWireClient(std::shared_ptr<InMemoryTransport> transport)
-        : m_transport(std::move(transport))
+  public:
+    explicit MockWireClient(std::shared_ptr<InMemoryTransport> pTransport)
+        : m_pTransport(std::move(pTransport))
     {
-        vso_frame_decoder_init(&m_decoder);
-        m_transport->setCallbacks(TransportCallbacks{
-            .onConnected     = []() {},
+        vsoFrameDecoderInit(&m_decoder);
+        m_pTransport->setCallbacks(TransportCallbacks{
+            .onConnected     = [] {},
             .onDisconnected  = [](const std::string &) {},
-            .onBytesReceived = [this](std::span<const uint8_t> data) { onBytes(data); }});
+            .onBytesReceived = [this](std::span<const uint8_t> data)
+            { onBytes(data); },
+        });
     }
 
     ~MockWireClient()
     {
-        m_transport->stop();
+        try
+        {
+            m_pTransport->stop();
+        }
+        catch (...) // NOLINT(bugprone-empty-catch)
+        {
+            // Destructor must never propagate exceptions.
+        }
     }
 
-    bool start() { return m_transport->start(); }
-    void stop() { m_transport->stop(); }
+    MockWireClient(const MockWireClient &)            = delete;
+    MockWireClient &operator=(const MockWireClient &) = delete;
 
-    uint8_t send(vso_message_t msg)
+    bool start()
+    {
+        return m_pTransport->start();
+    }
+
+    void stop()
+    {
+        m_pTransport->stop();
+    }
+
+    uint8_t send(vsoMessage_t msg)
     {
         msg.header.version = VSO_PROTOCOL_VERSION;
         msg.header.seq     = m_seq++;
 
         std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
-        size_t frameLen = 0u;
-        EXPECT_EQ(vso_encode_message(&msg, frame.data(), frame.size(), &frameLen), VSO_STATUS_OK);
-        EXPECT_TRUE(m_transport->send(std::span<const uint8_t>(frame.data(), frameLen)));
+        size_t                                          frameLen = 0U;
+        EXPECT_EQ(vsoEncodeMessage(&msg, frame.data(), frame.size(), &frameLen),
+                  VSO_STATUS_OK);
+        EXPECT_TRUE(m_pTransport->send(
+            std::span<const uint8_t>(frame.data(), frameLen)));
         return msg.header.seq;
     }
 
-    uint8_t sendHello(uint16_t requestedPeakPeriodMs = 0u)
+    uint8_t sendHello(uint16_t requestedPeakPeriodMs = 0U)
     {
-        vso_message_t msg{};
-        msg.header.msg_type                       = VSO_MSG_CLIENT_HELLO;
-        msg.body.client_hello.max_frame_size      = static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
-        msg.body.client_hello.requested_peak_period_ms = requestedPeakPeriodMs;
-        msg.body.client_hello.capabilities        = 0u;
+        vsoMessage_t msg{};
+        msg.header.msgType = VSO_MSG_CLIENT_HELLO;
+        msg.body.clientHello.maxFrameSize =
+            static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
+        msg.body.clientHello.requestedPeakPeriodMs = requestedPeakPeriodMs;
+        msg.body.clientHello.capabilities          = 0U;
         return send(msg);
     }
 
     bool waitUntil(
-        const std::function<bool(const std::vector<vso_message_t> &)> &pred,
+        const std::function<bool(const std::vector<vsoMessage_t> &)> &pred,
         std::chrono::milliseconds timeout = 2000ms)
     {
         std::unique_lock<std::mutex> lock(m_mutex);
-        return m_cv.wait_for(lock, timeout, [&]() { return pred(m_messages); });
+        return m_cv.wait_for(lock, timeout,
+                             [this, &pred] { return pred(m_messages); });
     }
 
-    std::vector<vso_message_t> takeMessages()
+    std::vector<vsoMessage_t> takeMessages()
     {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        auto out = std::move(m_messages);
+        const std::scoped_lock lock(m_mutex);
+        auto                   out = std::move(m_messages);
         m_messages.clear();
         return out;
     }
 
-    std::vector<vso_message_t> copyMessages() const
+    [[nodiscard]] std::vector<vsoMessage_t> copyMessages() const
     {
-        std::lock_guard<std::mutex> lock(m_mutex);
+        const std::scoped_lock lock(m_mutex);
         return m_messages;
     }
 
-private:
+  private:
     void onBytes(std::span<const uint8_t> data)
     {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        vso_frame_decoder_feed(
-            &m_decoder,
-            data.data(),
-            data.size(),
-            [](const uint8_t *pkt, size_t pktLen, void *ud)
+        const std::scoped_lock lock(m_mutex);
+        vsoFrameDecoderFeed(
+            &m_decoder, data.data(), data.size(),
+            [](const uint8_t *pPkt, size_t pktLen, void *pUserData)
             {
-                auto *self = static_cast<MockWireClient *>(ud);
-                vso_message_t decoded{};
-                if (vso_decode_packet(pkt, pktLen, &decoded) == VSO_STATUS_OK)
+                auto        *pSelf = static_cast<MockWireClient *>(pUserData);
+                vsoMessage_t decoded{};
+                if (vsoDecodePacket(pPkt, pktLen, &decoded) == VSO_STATUS_OK)
                 {
-                    self->m_messages.push_back(decoded);
+                    pSelf->m_messages.push_back(decoded);
                 }
             },
             this);
         m_cv.notify_all();
     }
 
-    std::shared_ptr<InMemoryTransport> m_transport;
+    std::shared_ptr<InMemoryTransport> m_pTransport;
     mutable std::mutex                 m_mutex;
     std::condition_variable            m_cv;
-    vso_frame_decoder_t                m_decoder{};
-    std::vector<vso_message_t>         m_messages;
-    uint8_t                            m_seq = 1u;
+    vsoFrameDecoder_t                  m_decoder{};
+    std::vector<vsoMessage_t>          m_messages;
+    uint8_t                            m_seq = 1U;
 };
 
-bool hasMsgType(const std::vector<vso_message_t> &msgs, uint8_t type)
+/* ========================================================================== */
+/* Forward Declarations                                                       */
+/* ========================================================================== */
+
+bool            hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type);
+SnapshotHandles extractSnapshotHandles(const std::vector<vsoMessage_t> &msgs);
+void verifySetDeviceVolume(MockWireClient                         &client,
+                           const std::shared_ptr<FakeAudioDevice> &pDev,
+                           uint16_t                                devHandle);
+void verifySetSessionMute(MockWireClient                          &client,
+                          const std::shared_ptr<FakeAudioSession> &pSess,
+                          uint16_t                                 sessHandle);
+void verifyUnsupportedSessionVolume(
+    MockWireClient &client, const std::shared_ptr<FakeAudioSession> &pRoSess,
+    uint16_t roSessHandle);
+void verifyBackendFailureNack(MockWireClient                         &client,
+                              const std::shared_ptr<FakeAudioDevice> &pDev,
+                              uint16_t devHandle);
+void verifyUnknownHandleNack(MockWireClient &client);
+void verifySessionRemoval(MockWireClient                         &client,
+                          const std::shared_ptr<FakeAudioDevice> &pDev,
+                          uint16_t                                sessHandle);
+void verifyPeakBatchMessages(const std::vector<vsoMessage_t> &msgs);
+
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+bool hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type)
 {
+    return std::ranges::any_of(msgs, [type](const vsoMessage_t &msg)
+                               { return msg.header.msgType == type; });
+}
+
+SnapshotHandles extractSnapshotHandles(const std::vector<vsoMessage_t> &msgs)
+{
+    SnapshotHandles handles;
     for (const auto &m : msgs)
     {
-        if (m.header.msg_type == type)
+        if (m.header.msgType == VSO_MSG_DEVICE_ADDED)
         {
-            return true;
+            handles.devHandle = m.body.deviceAdded.deviceHandle;
+        }
+        else if (m.header.msgType == VSO_MSG_SESSION_ADDED)
+        {
+            if (std::string(m.body.sessionAdded.name) == "Music")
+            {
+                handles.sessHandle = m.body.sessionAdded.sessionHandle;
+            }
+            else if (std::string(m.body.sessionAdded.name) == "Restricted")
+            {
+                handles.roSessHandle = m.body.sessionAdded.sessionHandle;
+            }
         }
     }
-    return false;
+    return handles;
+}
+
+void verifySetDeviceVolume(MockWireClient                         &client,
+                           const std::shared_ptr<FakeAudioDevice> &pDev,
+                           uint16_t                                devHandle)
+{
+    vsoMessage_t cmd{};
+    cmd.header.msgType        = VSO_MSG_SET_DEVICE_VOLUME;
+    cmd.body.setVolume.handle = devHandle;
+    cmd.body.setVolume.volume = vsoUq115FromFloat(0.25F);
+    const uint8_t seq         = client.send(cmd);
+
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs)
+        {
+            return hasMsgType(msgs, VSO_MSG_ACK) &&
+                   hasMsgType(msgs, VSO_MSG_DEVICE_UPDATED);
+        }));
+
+    bool bSawAck = false;
+    bool bSawUpd = false;
+    for (const auto &m : client.takeMessages())
+    {
+        if (m.header.msgType == VSO_MSG_ACK && m.body.ack.refSeq == seq)
+        {
+            EXPECT_EQ(m.body.ack.status, VSO_STATUS_OK);
+            bSawAck = true;
+        }
+        else if (m.header.msgType == VSO_MSG_DEVICE_UPDATED)
+        {
+            EXPECT_EQ(m.body.deviceUpdated.deviceHandle, devHandle);
+            EXPECT_EQ(m.body.deviceUpdated.fieldMask, VSO_DEV_FIELD_VOLUME);
+            EXPECT_EQ(m.body.deviceUpdated.volume, vsoUq115FromFloat(0.25F));
+            bSawUpd = true;
+        }
+    }
+    EXPECT_TRUE(bSawAck);
+    EXPECT_TRUE(bSawUpd);
+    EXPECT_FLOAT_EQ(pDev->getVolume(), 0.25F);
+}
+
+void verifySetSessionMute(MockWireClient                          &client,
+                          const std::shared_ptr<FakeAudioSession> &pSess,
+                          uint16_t                                 sessHandle)
+{
+    vsoMessage_t cmd{};
+    cmd.header.msgType        = VSO_MSG_SET_SESSION_MUTE;
+    cmd.body.setMute.handle   = sessHandle;
+    cmd.body.setMute.bIsMuted = 1U;
+    const uint8_t seq         = client.send(cmd);
+
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs)
+        {
+            return hasMsgType(msgs, VSO_MSG_ACK) &&
+                   hasMsgType(msgs, VSO_MSG_SESSION_UPDATED);
+        }));
+
+    bool bSawAck = false;
+    for (const auto &m : client.takeMessages())
+    {
+        if (m.header.msgType == VSO_MSG_ACK && m.body.ack.refSeq == seq)
+        {
+            bSawAck = true;
+        }
+    }
+    EXPECT_TRUE(bSawAck);
+    EXPECT_TRUE(pSess->isMuted());
+}
+
+void verifyUnsupportedSessionVolume(
+    MockWireClient &client, const std::shared_ptr<FakeAudioSession> &pRoSess,
+    uint16_t roSessHandle)
+{
+    vsoMessage_t cmd{};
+    cmd.header.msgType        = VSO_MSG_SET_SESSION_VOLUME;
+    cmd.body.setVolume.handle = roSessHandle;
+    cmd.body.setVolume.volume = vsoUq115FromFloat(0.1F);
+    const uint8_t seq         = client.send(cmd);
+
+    ASSERT_TRUE(client.waitUntil([](const auto &msgs)
+                                 { return hasMsgType(msgs, VSO_MSG_NACK); }));
+    const auto msgs = client.takeMessages();
+    ASSERT_EQ(msgs.size(), 1U);
+    EXPECT_EQ(msgs[0].body.ack.refSeq, seq);
+    EXPECT_EQ(msgs[0].body.ack.status, VSO_STATUS_ERR_UNSUPPORTED);
+    EXPECT_FLOAT_EQ(pRoSess->getVolume(), 1.0F);
+}
+
+void verifyBackendFailureNack(MockWireClient                         &client,
+                              const std::shared_ptr<FakeAudioDevice> &pDev,
+                              uint16_t                                devHandle)
+{
+    pDev->setFailBackend(true);
+    vsoMessage_t cmd{};
+    cmd.header.msgType        = VSO_MSG_SET_DEVICE_MUTE;
+    cmd.body.setMute.handle   = devHandle;
+    cmd.body.setMute.bIsMuted = 1U;
+    client.send(cmd);
+
+    ASSERT_TRUE(client.waitUntil([](const auto &msgs)
+                                 { return hasMsgType(msgs, VSO_MSG_NACK); }));
+    const auto msgs = client.takeMessages();
+    EXPECT_EQ(msgs.back().body.ack.status, VSO_STATUS_ERR_BACKEND_FAILED);
+    pDev->setFailBackend(false);
+}
+
+void verifyUnknownHandleNack(MockWireClient &client)
+{
+    vsoMessage_t cmd{};
+    cmd.header.msgType        = VSO_MSG_SET_DEVICE_VOLUME;
+    cmd.body.setVolume.handle = 9999U;
+    cmd.body.setVolume.volume = VSO_UQ1_15_ONE;
+    client.send(cmd);
+
+    ASSERT_TRUE(client.waitUntil([](const auto &msgs)
+                                 { return hasMsgType(msgs, VSO_MSG_NACK); }));
+    const auto msgs = client.takeMessages();
+    EXPECT_EQ(msgs.back().body.ack.status, VSO_STATUS_ERR_NOT_FOUND);
+}
+
+void verifySessionRemoval(MockWireClient                         &client,
+                          const std::shared_ptr<FakeAudioDevice> &pDev,
+                          uint16_t                                sessHandle)
+{
+    pDev->removeFakeSession("music");
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs)
+        { return hasMsgType(msgs, VSO_MSG_SESSION_REMOVED); }));
+    const auto msgs = client.takeMessages();
+    EXPECT_EQ(msgs.back().body.sessionRemoved.sessionHandle, sessHandle);
+}
+
+void verifyPeakBatchMessages(const std::vector<vsoMessage_t> &msgs)
+{
+    bool bFoundBatch = false;
+    for (const auto &m : msgs)
+    {
+        if (m.header.msgType == VSO_MSG_PEAK_BATCH)
+        {
+            bFoundBatch = true;
+            EXPECT_GE(m.body.peakBatch.count, 1U);
+            EXPECT_LE(m.body.peakBatch.count, 2U);
+        }
+    }
+    EXPECT_TRUE(bFoundBatch);
 }
 
 } // namespace
 
+/* ========================================================================== */
+/* Tests                                                                      */
+/* ========================================================================== */
+
 TEST(ServerSessionTest, HandshakeAndFullSnapshotWithSingleByteChunking)
 {
-    auto mixer = std::make_shared<FakeVolumeMixer>();
-    auto dev1  = std::make_shared<FakeAudioDevice>("Speakers", true, 0.5f, false);
-    auto dev2  = std::make_shared<FakeAudioDevice>("Headphones", false, 1.0f, true);
-    auto sess1 = std::make_shared<FakeAudioSession>("Spotify", 1001u, 0.75f, false);
-    auto sess2 = std::make_shared<FakeAudioSession>("Chrome", 2002u, 0.25f, true);
-    dev1->addFakeSession("s1", sess1);
-    dev2->addFakeSession("s2", sess2);
-    mixer->addFakeDevice("d1", dev1);
-    mixer->addFakeDevice("d2", dev2);
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev1 =
+        std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
+    const auto pDev2 =
+        std::make_shared<FakeAudioDevice>("Headphones", false, 1.0F, true);
+    const auto pSess1 =
+        std::make_shared<FakeAudioSession>("Spotify", 1001U, 0.75F, false);
+    const auto pSess2 =
+        std::make_shared<FakeAudioSession>("Chrome", 2002U, 0.25F, true);
+    pDev1->addFakeSession("s1", pSess1);
+    pDev2->addFakeSession("s2", pSess2);
+    pMixer->addFakeDevice("d1", pDev1);
+    pMixer->addFakeDevice("d2", pDev2);
 
-    auto [serverTransport, clientTransport] = InMemoryTransport::createPair();
-    serverTransport->setMaxReceiveChunkSize(1u); // Stress streaming COBS RX on server
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    pServerTransport->setMaxReceiveChunkSize(
+        1U); // Stress streaming COBS RX on server
 
-    auto bridge = std::make_shared<VmxBridge>(mixer);
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 80ms;
     cfg.heartbeatTimeout  = 0ms;
 
-    ServerSession  session(serverTransport, bridge, cfg);
-    MockWireClient client(clientTransport);
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
 
     ASSERT_TRUE(session.start());
     ASSERT_TRUE(client.start());
 
     // Peak sampling must remain paused until CLIENT_HELLO completes.
     EXPECT_FALSE(session.isSessionConnected());
-    EXPECT_EQ(mixer->lastPeakSamplingPeriod(), 0ms);
+    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 0ms);
 
     client.sendHello();
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
 
     EXPECT_TRUE(session.isSessionConnected());
-    EXPECT_EQ(session.sessionEpoch(), 1u);
-    EXPECT_TRUE(mixer->waitPeakSamplingPeriod(80ms));
+    EXPECT_EQ(session.sessionEpoch(), 1U);
+    EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(80ms));
 
     const auto msgs = client.takeMessages();
-    ASSERT_EQ(msgs.size(), 7u); // SERVER_HELLO, SNAPSHOT_BEGIN, 2x DEV_ADDED, 2x SESS_ADDED, SNAPSHOT_END
+    ASSERT_EQ(msgs.size(),
+              7U); // SERVER_HELLO, SNAPSHOT_BEGIN, 2x DEV_ADDED,
+                   // 2x SESS_ADDED, SNAPSHOT_END
 
-    EXPECT_EQ(msgs[0].header.msg_type, VSO_MSG_SERVER_HELLO);
-    EXPECT_EQ(msgs[0].body.server_hello.session_epoch, 1u);
-    EXPECT_EQ(msgs[0].body.server_hello.active_peak_period_ms, 80u);
+    EXPECT_EQ(msgs[0].header.msgType, VSO_MSG_SERVER_HELLO);
+    EXPECT_EQ(msgs[0].body.serverHello.sessionEpoch, 1U);
+    EXPECT_EQ(msgs[0].body.serverHello.activePeakPeriodMs, 80U);
 
-    EXPECT_EQ(msgs[1].header.msg_type, VSO_MSG_SNAPSHOT_BEGIN);
-    EXPECT_EQ(msgs[1].body.snapshot_begin.device_count, 2u);
-    EXPECT_EQ(msgs[1].body.snapshot_begin.session_count, 2u);
+    EXPECT_EQ(msgs[1].header.msgType, VSO_MSG_SNAPSHOT_BEGIN);
+    EXPECT_EQ(msgs[1].body.snapshotBegin.deviceCount, 2U);
+    EXPECT_EQ(msgs[1].body.snapshotBegin.sessionCount, 2U);
 
-    EXPECT_EQ(msgs[2].header.msg_type, VSO_MSG_DEVICE_ADDED);
-    EXPECT_EQ(msgs[3].header.msg_type, VSO_MSG_DEVICE_ADDED);
-    EXPECT_EQ(msgs[4].header.msg_type, VSO_MSG_SESSION_ADDED);
-    EXPECT_EQ(msgs[5].header.msg_type, VSO_MSG_SESSION_ADDED);
-    EXPECT_EQ(msgs[6].header.msg_type, VSO_MSG_SNAPSHOT_END);
-    EXPECT_EQ(msgs[6].body.snapshot_end.snapshot_id, msgs[1].body.snapshot_begin.snapshot_id);
+    EXPECT_EQ(msgs[2].header.msgType, VSO_MSG_DEVICE_ADDED);
+    EXPECT_EQ(msgs[3].header.msgType, VSO_MSG_DEVICE_ADDED);
+    EXPECT_EQ(msgs[4].header.msgType, VSO_MSG_SESSION_ADDED);
+    EXPECT_EQ(msgs[5].header.msgType, VSO_MSG_SESSION_ADDED);
+    EXPECT_EQ(msgs[6].header.msgType, VSO_MSG_SNAPSHOT_END);
+    EXPECT_EQ(msgs[6].body.snapshotEnd.snapshotId,
+              msgs[1].body.snapshotBegin.snapshotId);
 
     session.stop();
     client.stop();
@@ -201,167 +456,60 @@ TEST(ServerSessionTest, HandshakeAndFullSnapshotWithSingleByteChunking)
 
 TEST(ServerSessionTest, LiveDeltasAndClientCommandsWithAckNack)
 {
-    auto mixer = std::make_shared<FakeVolumeMixer>();
-    auto dev   = std::make_shared<FakeAudioDevice>("Speakers", true, 0.5f, false);
-    auto sess  = std::make_shared<FakeAudioSession>("Music", 4242u, 0.5f, false, vmx::AudioSession::ControlCapability::Full);
-    auto roSess = std::make_shared<FakeAudioSession>(
-        "Restricted", 5555u, 1.0f, false, vmx::AudioSession::ControlCapability::PendingAuthorization);
-    dev->addFakeSession("music", sess);
-    dev->addFakeSession("restricted", roSess);
-    mixer->addFakeDevice("spk", dev);
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev =
+        std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
+    const auto pSess = std::make_shared<FakeAudioSession>(
+        "Music", 4242U, 0.5F, false,
+        vmx::AudioSession::ControlCapability::Full);
+    const auto pRoSess = std::make_shared<FakeAudioSession>(
+        "Restricted", 5555U, 1.0F, false,
+        vmx::AudioSession::ControlCapability::PendingAuthorization);
+    pDev->addFakeSession("music", pSess);
+    pDev->addFakeSession("restricted", pRoSess);
+    pMixer->addFakeDevice("spk", pDev);
 
-    auto [serverTransport, clientTransport] = InMemoryTransport::createPair();
-    auto bridge = std::make_shared<VmxBridge>(mixer);
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
     cfg.heartbeatTimeout  = 0ms;
 
-    ServerSession  session(serverTransport, bridge, cfg);
-    MockWireClient client(clientTransport);
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
 
     ASSERT_TRUE(session.start());
     ASSERT_TRUE(client.start());
 
     client.sendHello();
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
 
-    // Find assigned handles from initial snapshot.
-    uint16_t devHandle    = VSO_INVALID_HANDLE;
-    uint16_t sessHandle   = VSO_INVALID_HANDLE;
-    uint16_t roSessHandle = VSO_INVALID_HANDLE;
-    for (const auto &m : client.takeMessages())
-    {
-        if (m.header.msg_type == VSO_MSG_DEVICE_ADDED)
-        {
-            devHandle = m.body.device_added.device_handle;
-        }
-        else if (m.header.msg_type == VSO_MSG_SESSION_ADDED)
-        {
-            if (std::string(m.body.session_added.name) == "Music")
-            {
-                sessHandle = m.body.session_added.session_handle;
-            }
-            else if (std::string(m.body.session_added.name) == "Restricted")
-            {
-                roSessHandle = m.body.session_added.session_handle;
-            }
-        }
-    }
-    ASSERT_NE(devHandle, VSO_INVALID_HANDLE);
-    ASSERT_NE(sessHandle, VSO_INVALID_HANDLE);
-    ASSERT_NE(roSessHandle, VSO_INVALID_HANDLE);
+    const SnapshotHandles handles =
+        extractSnapshotHandles(client.takeMessages());
+    ASSERT_NE(handles.devHandle, VSO_INVALID_HANDLE);
+    ASSERT_NE(handles.sessHandle, VSO_INVALID_HANDLE);
+    ASSERT_NE(handles.roSessHandle, VSO_INVALID_HANDLE);
 
     // 1. SET_DEVICE_VOLUME -> ACK + live DEVICE_UPDATED delta
-    {
-        vso_message_t cmd{};
-        cmd.header.msg_type       = VSO_MSG_SET_DEVICE_VOLUME;
-        cmd.body.set_volume.handle = devHandle;
-        cmd.body.set_volume.volume = vso_uq1_15_from_float(0.25f);
-        const uint8_t seq = client.send(cmd);
-
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs)
-        {
-            return hasMsgType(msgs, VSO_MSG_ACK) && hasMsgType(msgs, VSO_MSG_DEVICE_UPDATED);
-        }));
-
-        bool sawAck = false;
-        bool sawUpd = false;
-        for (const auto &m : client.takeMessages())
-        {
-            if (m.header.msg_type == VSO_MSG_ACK && m.body.ack.ref_seq == seq)
-            {
-                EXPECT_EQ(m.body.ack.status, VSO_STATUS_OK);
-                sawAck = true;
-            }
-            else if (m.header.msg_type == VSO_MSG_DEVICE_UPDATED)
-            {
-                EXPECT_EQ(m.body.device_updated.device_handle, devHandle);
-                EXPECT_EQ(m.body.device_updated.field_mask, VSO_DEV_FIELD_VOLUME);
-                EXPECT_EQ(m.body.device_updated.volume, vso_uq1_15_from_float(0.25f));
-                sawUpd = true;
-            }
-        }
-        EXPECT_TRUE(sawAck);
-        EXPECT_TRUE(sawUpd);
-        EXPECT_FLOAT_EQ(dev->getVolume(), 0.25f);
-    }
+    verifySetDeviceVolume(client, pDev, handles.devHandle);
 
     // 2. SET_SESSION_MUTE on Full session -> ACK + live SESSION_UPDATED
-    {
-        vso_message_t cmd{};
-        cmd.header.msg_type       = VSO_MSG_SET_SESSION_MUTE;
-        cmd.body.set_mute.handle   = sessHandle;
-        cmd.body.set_mute.is_muted = 1u;
-        const uint8_t seq = client.send(cmd);
+    verifySetSessionMute(client, pSess, handles.sessHandle);
 
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs)
-        {
-            return hasMsgType(msgs, VSO_MSG_ACK) && hasMsgType(msgs, VSO_MSG_SESSION_UPDATED);
-        }));
-
-        bool sawAck = false;
-        for (const auto &m : client.takeMessages())
-        {
-            if (m.header.msg_type == VSO_MSG_ACK && m.body.ack.ref_seq == seq)
-            {
-                sawAck = true;
-            }
-        }
-        EXPECT_TRUE(sawAck);
-        EXPECT_TRUE(sess->isMuted());
-    }
-
-    // 3. SET_SESSION_VOLUME on PendingAuthorization session -> NACK(UNSUPPORTED)
-    {
-        vso_message_t cmd{};
-        cmd.header.msg_type       = VSO_MSG_SET_SESSION_VOLUME;
-        cmd.body.set_volume.handle = roSessHandle;
-        cmd.body.set_volume.volume = vso_uq1_15_from_float(0.1f);
-        const uint8_t seq = client.send(cmd);
-
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_NACK); }));
-        const auto msgs = client.takeMessages();
-        ASSERT_EQ(msgs.size(), 1u);
-        EXPECT_EQ(msgs[0].body.ack.ref_seq, seq);
-        EXPECT_EQ(msgs[0].body.ack.status, VSO_STATUS_ERR_UNSUPPORTED);
-        EXPECT_FLOAT_EQ(roSess->getVolume(), 1.0f);
-    }
+    // 3. SET_SESSION_VOLUME on PendingAuthorization session ->
+    //    NACK(UNSUPPORTED)
+    verifyUnsupportedSessionVolume(client, pRoSess, handles.roSessHandle);
 
     // 4. Backend failure -> NACK(BACKEND_FAILED)
-    {
-        dev->setFailBackend(true);
-        vso_message_t cmd{};
-        cmd.header.msg_type       = VSO_MSG_SET_DEVICE_MUTE;
-        cmd.body.set_mute.handle   = devHandle;
-        cmd.body.set_mute.is_muted = 1u;
-        client.send(cmd);
-
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_NACK); }));
-        const auto msgs = client.takeMessages();
-        EXPECT_EQ(msgs.back().body.ack.status, VSO_STATUS_ERR_BACKEND_FAILED);
-        dev->setFailBackend(false);
-    }
+    verifyBackendFailureNack(client, pDev, handles.devHandle);
 
     // 5. Unknown handle -> NACK(NOT_FOUND)
-    {
-        vso_message_t cmd{};
-        cmd.header.msg_type       = VSO_MSG_SET_DEVICE_VOLUME;
-        cmd.body.set_volume.handle = 9999u;
-        cmd.body.set_volume.volume = VSO_UQ1_15_ONE;
-        client.send(cmd);
-
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_NACK); }));
-        const auto msgs = client.takeMessages();
-        EXPECT_EQ(msgs.back().body.ack.status, VSO_STATUS_ERR_NOT_FOUND);
-    }
+    verifyUnknownHandleNack(client);
 
     // 6. Session removal emits SESSION_REMOVED
-    dev->removeFakeSession("music");
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SESSION_REMOVED); }));
-    {
-        const auto msgs = client.takeMessages();
-        EXPECT_EQ(msgs.back().body.session_removed.session_handle, sessHandle);
-    }
+    verifySessionRemoval(client, pDev, handles.sessHandle);
 
     session.stop();
     client.stop();
@@ -369,123 +517,129 @@ TEST(ServerSessionTest, LiveDeltasAndClientCommandsWithAckNack)
 
 TEST(ServerSessionTest, PeakBatchCoalescing)
 {
-    auto mixer = std::make_shared<FakeVolumeMixer>();
-    auto dev   = std::make_shared<FakeAudioDevice>("Speakers", true);
-    auto sess  = std::make_shared<FakeAudioSession>("Player", 777u);
-    dev->addFakeSession("p1", sess);
-    mixer->addFakeDevice("d1", dev);
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev   = std::make_shared<FakeAudioDevice>("Speakers", true);
+    const auto pSess  = std::make_shared<FakeAudioSession>("Player", 777U);
+    pDev->addFakeSession("p1", pSess);
+    pMixer->addFakeDevice("d1", pDev);
 
-    auto [serverTransport, clientTransport] = InMemoryTransport::createPair();
-    auto bridge = std::make_shared<VmxBridge>(mixer);
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 30ms;
     cfg.housekeepingTick  = 10ms;
     cfg.heartbeatTimeout  = 0ms;
 
-    ServerSession  session(serverTransport, bridge, cfg);
-    MockWireClient client(clientTransport);
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
 
     ASSERT_TRUE(session.start());
     ASSERT_TRUE(client.start());
 
     client.sendHello();
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
     client.takeMessages();
 
-    dev->emitPeak(0.5f);
-    sess->emitPeak(1.0f);
+    pDev->emitPeak(0.5F);
+    pSess->emitPeak(1.0F);
 
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_PEAK_BATCH); }));
-    const auto msgs = client.takeMessages();
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_PEAK_BATCH); }));
+    verifyPeakBatchMessages(client.takeMessages());
 
-    bool foundBatch = false;
-    for (const auto &m : msgs)
-    {
-        if (m.header.msg_type == VSO_MSG_PEAK_BATCH)
-        {
-            foundBatch = true;
-            EXPECT_GE(m.body.peak_batch.count, 1u);
-            EXPECT_LE(m.body.peak_batch.count, 2u);
-        }
-    }
-    EXPECT_TRUE(foundBatch);
-
-    // Orderly stop() must deliver SERVER_GOODBYE to the connected client before closing transport.
+    // Orderly stop() must deliver SERVER_GOODBYE to the connected client
+    // before closing transport.
     session.stop();
-    ASSERT_TRUE(client.waitUntil([](const auto &byeMsgs) { return hasMsgType(byeMsgs, VSO_MSG_SERVER_GOODBYE); }));
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &byeMsgs)
+        { return hasMsgType(byeMsgs, VSO_MSG_SERVER_GOODBYE); }));
     client.stop();
 }
 
 TEST(ServerSessionTest, PingPongHeartbeatTimeoutAndRebootResync)
 {
-    auto mixer = std::make_shared<FakeVolumeMixer>();
-    auto dev   = std::make_shared<FakeAudioDevice>("DAC", true);
-    mixer->addFakeDevice("dac", dev);
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev   = std::make_shared<FakeAudioDevice>("DAC", true);
+    pMixer->addFakeDevice("dac", pDev);
 
-    auto [serverTransport, clientTransport] = InMemoryTransport::createPair();
-    auto bridge = std::make_shared<VmxBridge>(mixer);
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 60ms;
     cfg.heartbeatTimeout  = 120ms;
     cfg.housekeepingTick  = 15ms;
 
-    ServerSession  session(serverTransport, bridge, cfg);
-    MockWireClient client(clientTransport);
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
 
     ASSERT_TRUE(session.start());
     ASSERT_TRUE(client.start());
 
     // Command before handshake -> NACK(INVALID_STATE)
     {
-        vso_message_t ping{};
-        ping.header.msg_type             = VSO_MSG_PING;
-        ping.body.ping_pong.timestamp_ms = 111u;
+        vsoMessage_t ping{};
+        ping.header.msgType            = VSO_MSG_PING;
+        ping.body.pingPong.timestampMs = 111U;
         client.send(ping);
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_NACK); }));
-        EXPECT_EQ(client.takeMessages().back().body.ack.status, VSO_STATUS_ERR_INVALID_STATE);
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_NACK); }));
+        EXPECT_EQ(client.takeMessages().back().body.ack.status,
+                  VSO_STATUS_ERR_INVALID_STATE);
     }
 
     // Handshake -> epoch 1
     client.sendHello();
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
     client.takeMessages();
-    EXPECT_EQ(session.sessionEpoch(), 1u);
+    EXPECT_EQ(session.sessionEpoch(), 1U);
 
     // PING -> PONG echoes timestamp
     {
-        vso_message_t ping{};
-        ping.header.msg_type             = VSO_MSG_PING;
-        ping.body.ping_pong.timestamp_ms = 0x11223344u;
+        vsoMessage_t ping{};
+        ping.header.msgType            = VSO_MSG_PING;
+        ping.body.pingPong.timestampMs = 0x11223344U;
         client.send(ping);
-        ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_PONG); }));
-        EXPECT_EQ(client.takeMessages().back().body.ping_pong.timestamp_ms, 0x11223344u);
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_PONG); }));
+        EXPECT_EQ(client.takeMessages().back().body.pingPong.timestampMs,
+                  0x11223344U);
     }
 
-    // Unsolicited CLIENT_HELLO while Connected simulates STM32 reboot on open UART -> epoch 2
-    client.sendHello(40u);
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
+    // Unsolicited CLIENT_HELLO while Connected simulates STM32 reboot on open
+    // UART -> epoch 2
+    client.sendHello(40U);
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
     {
         const auto msgs = client.takeMessages();
-        EXPECT_EQ(msgs[0].header.msg_type, VSO_MSG_SERVER_HELLO);
-        EXPECT_EQ(msgs[0].body.server_hello.session_epoch, 2u);
-        EXPECT_EQ(msgs[0].body.server_hello.active_peak_period_ms, 40u);
-        EXPECT_TRUE(mixer->waitPeakSamplingPeriod(40ms));
+        EXPECT_EQ(msgs[0].header.msgType, VSO_MSG_SERVER_HELLO);
+        EXPECT_EQ(msgs[0].body.serverHello.sessionEpoch, 2U);
+        EXPECT_EQ(msgs[0].body.serverHello.activePeakPeriodMs, 40U);
+        EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(40ms));
     }
 
-    // Go silent -> heartbeat timeout transitions server to Disconnected and pauses peak sampling
-    ASSERT_TRUE(mixer->waitPeakSamplingPeriod(0ms, 1000ms));
+    // Go silent -> heartbeat timeout transitions server to Disconnected and
+    // pauses peak sampling
+    ASSERT_TRUE(pMixer->waitPeakSamplingPeriod(0ms, 1000ms));
     EXPECT_FALSE(session.isSessionConnected());
 
     // Transport disconnect & reconnect -> fresh handshake -> epoch 3
-    serverTransport->disconnect("client killed");
-    serverTransport->connect();
+    pServerTransport->disconnect("client killed");
+    pServerTransport->connect();
 
     client.sendHello();
-    ASSERT_TRUE(client.waitUntil([](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }));
     EXPECT_TRUE(session.isSessionConnected());
-    EXPECT_EQ(session.sessionEpoch(), 3u);
+    EXPECT_EQ(session.sessionEpoch(), 3U);
 
     session.stop();
     client.stop();

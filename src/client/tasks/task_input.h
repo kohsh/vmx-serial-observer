@@ -1,12 +1,15 @@
 /**
  * @file task_input.h
  * @ingroup vso_client_firmware
- * @brief OS `InputTask` entry point (receives `vso_system_t *` via `pvParameters`).
+ * @brief OS `InputTask` entry point (receives `vsoSystem_t *` via `pArg`).
  */
 #pragma once
 
+/* ==== Public Function Declarations ======================================== */
+
 /**
- * @brief Polls both rotary encoder devices at 100 Hz and queues semantic input events.
- * @param pvParameters Pointer to the root `vso_system_t` object tree.
+ * @brief Polls both rotary encoder devices at 100 Hz and queues semantic input
+ *        events.
+ * @param pArg Pointer to the root `vsoSystem_t` object tree.
  */
-void vso_task_input(void *pvParameters);
+void vsoTaskInput(void *pArg);

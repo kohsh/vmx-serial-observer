@@ -1,14 +1,17 @@
 /**
  * @file usb_pcd.h
- * @brief Portable USB Peripheral Controller Driver (PCD) HAL interface and factory.
+ * @brief Portable USB Peripheral Controller Driver (PCD) HAL interface and
+ *        factory.
  *
  * @addtogroup vso_client_hal
  * @{
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/gpio.h>
 
+/* ==== Standard Library Includes =========================================== */
 #ifndef __cplusplus
 #include <stdalign.h>
 #endif
@@ -17,87 +20,118 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/** @brief Opaque byte storage size for one concrete platform USB PCD instance. */
-#define VSO_HAL_USB_PCD_STORAGE_SIZE  (1536u)
+/* ==== Defines ============================================================= */
 
-/** @brief Portable USB endpoint transfer types matching USB 2.0 `bmAttributes` values. */
-typedef enum vso_usb_ep_type
+/**
+ * @brief Opaque byte storage size for one concrete platform USB PCD instance.
+ */
+#define VSO_HAL_USB_PCD_STORAGE_SIZE (1536U)
+
+/* ==== Types =============================================================== */
+
+/**
+ * @brief Portable USB endpoint transfer types matching USB 2.0 `bmAttributes`
+ *        values.
+ */
+typedef enum vsoUsbEpType
 {
-    VSO_USB_EP_TYPE_CTRL = 0u, /**< Control endpoint (EP0). */
-    VSO_USB_EP_TYPE_ISOC = 1u, /**< Isochronous endpoint. */
-    VSO_USB_EP_TYPE_BULK = 2u, /**< Bulk data endpoint. */
-    VSO_USB_EP_TYPE_INTR = 3u  /**< Interrupt notification endpoint. */
-} vso_usb_ep_type_t;
+    /** Control endpoint (EP0). */
+    VSO_USB_EP_TYPE_CTRL = 0U,
+    /** Isochronous endpoint. */
+    VSO_USB_EP_TYPE_ISOC = 1U,
+    /** Bulk data endpoint. */
+    VSO_USB_EP_TYPE_BULK = 2U,
+    /** Interrupt notification endpoint. */
+    VSO_USB_EP_TYPE_INTR = 3U,
+} vsoUsbEpType_t;
 
 /** @brief Event callback table dispatched from USB controller ISR context. */
-typedef struct vso_hal_usb_pcd_callbacks
+typedef struct vsoHalUsbPcdCallbacks
 {
-    void (*on_reset)(void *ctx);
-    void (*on_disconnect)(void *ctx);
-    void (*on_suspend)(void *ctx);
-    void (*on_setup)(void *ctx, const uint8_t setup[8]);
-    void (*on_data_in)(void *ctx, uint8_t epnum);
-    void (*on_data_out)(void *ctx, uint8_t epnum);
-} vso_hal_usb_pcd_callbacks_t;
+    void (*onReset)(void *pCtx);
+    void (*onDisconnect)(void *pCtx);
+    void (*onSuspend)(void *pCtx);
+    void (*onSetup)(void *pCtx, const uint8_t setup[8]);
+    void (*onDataIn)(void *pCtx, uint8_t epNum);
+    void (*onDataOut)(void *pCtx, uint8_t epNum);
+} vsoHalUsbPcdCallbacks_t;
 
-/** @brief Operations table for a USB full-speed device peripheral controller. */
-typedef struct vso_hal_usb_pcd_ops
+/**
+ * @brief Operations table for a USB full-speed device peripheral controller.
+ */
+typedef struct vsoHalUsbPcdOps
 {
-    bool     (*is_hw_present)(void *ctx);
-    bool     (*start)(void *ctx);
-    void     (*set_address)(void *ctx, uint8_t address);
-    void     (*ep_open)(void *ctx, uint8_t ep_addr, uint16_t max_pkt, vso_usb_ep_type_t ep_type);
-    void     (*ep_close)(void *ctx, uint8_t ep_addr);
-    void     (*ep_flush)(void *ctx, uint8_t ep_addr);
-    void     (*ep_set_stall)(void *ctx, uint8_t ep_addr);
-    void     (*ep_clr_stall)(void *ctx, uint8_t ep_addr);
-    bool     (*ep_transmit)(void *ctx, uint8_t ep_addr, const uint8_t *buf, uint32_t len);
-    bool     (*ep_receive)(void *ctx, uint8_t ep_addr, uint8_t *buf, uint32_t len);
-    uint32_t (*ep_get_rx_count)(void *ctx, uint8_t ep_addr);
-    void     (*get_device_uid)(void *ctx, uint32_t uid_out[3]);
-} vso_hal_usb_pcd_ops_t;
+    bool (*isHwPresent)(void *pCtx);
+    bool (*start)(void *pCtx);
+    void (*setAddress)(void *pCtx, uint8_t address);
+    void (*epOpen)(void *pCtx, uint8_t epAddr, uint16_t maxPkt,
+                   vsoUsbEpType_t epType);
+    void (*epClose)(void *pCtx, uint8_t epAddr);
+    void (*epFlush)(void *pCtx, uint8_t epAddr);
+    void (*epSetStall)(void *pCtx, uint8_t epAddr);
+    void (*epClrStall)(void *pCtx, uint8_t epAddr);
+    bool (*epTransmit)(void *pCtx, uint8_t epAddr, const uint8_t *pBuf,
+                       uint32_t len);
+    bool (*epReceive)(void *pCtx, uint8_t epAddr, uint8_t *pBuf, uint32_t len);
+    uint32_t (*epGetRxCount)(void *pCtx, uint8_t epAddr);
+    void (*getDeviceUid)(void *pCtx, uint32_t uidOut[3]);
+} vsoHalUsbPcdOps_t;
 
 /** @brief Bound USB PCD interface (vtable + backend context pointer). */
-typedef struct vso_hal_usb_pcd
+typedef struct vsoHalUsbPcd
 {
-    const vso_hal_usb_pcd_ops_t *ops; /**< Operations vtable. */
-    void                        *ctx; /**< Concrete HAL instance pointer. */
-} vso_hal_usb_pcd_t;
+    /** Operations vtable. */
+    const vsoHalUsbPcdOps_t *pOps;
+    /** Concrete HAL instance pointer. */
+    void *pCtx;
+} vsoHalUsbPcd_t;
 
-/** @brief Caller-owned concrete USB PCD HAL object (interface + opaque storage). */
-typedef struct vso_hal_usb_pcd_obj
+/**
+ * @brief Caller-owned concrete USB PCD HAL object
+ *        (interface + opaque storage).
+ */
+typedef struct vsoHalUsbPcdObj
 {
-    vso_hal_usb_pcd_t  iface;                                 /**< Bound polymorphic interface. */
-    alignas(8) uint8_t storage[VSO_HAL_USB_PCD_STORAGE_SIZE]; /**< Backend-private state. */
-} vso_hal_usb_pcd_obj_t;
+    /** Bound polymorphic interface. */
+    vsoHalUsbPcd_t iface;
+    /** Backend-private state. */
+    alignas(8) uint8_t storage[VSO_HAL_USB_PCD_STORAGE_SIZE];
+} vsoHalUsbPcdObj_t;
 
 /** @brief Portable USB device controller identifiers. */
-typedef enum vso_usb_id
+typedef enum vsoUsbId
 {
-    VSO_USB_OTG_FS = 0u
-} vso_usb_id_t;
+    VSO_USB_OTG_FS = 0U,
+} vsoUsbId_t;
 
-/** @brief Platform-neutral configuration for a USB device controller instance. */
-typedef struct vso_hal_usb_pcd_config
+/**
+ * @brief Platform-neutral configuration for a USB device controller instance.
+ */
+typedef struct vsoHalUsbPcdConfig
 {
-    vso_usb_id_t                       usb;
-    vso_gpio_af_pin_t                  pin_dm;
-    vso_gpio_af_pin_t                  pin_dp;
-    uint32_t                           irq_prio;
-    const vso_hal_usb_pcd_callbacks_t *callbacks;
-    void                              *cb_ctx;
-} vso_hal_usb_pcd_config_t;
+    vsoUsbId_t                     usb;
+    vsoGpioAfPin_t                 pinDm;
+    vsoGpioAfPin_t                 pinDp;
+    uint32_t                       irqPrio;
+    const vsoHalUsbPcdCallbacks_t *pCallbacks;
+    void                          *pCbCtx;
+} vsoHalUsbPcdConfig_t;
 
-/** @brief Factory binding USB controller config inside @p obj via `VSO_HAL_BACKEND`. */
-bool vso_hal_usb_pcd_create(
-    vso_hal_usb_pcd_obj_t          *obj,
-    const vso_hal_usb_pcd_config_t *cfg);
+/* ==== Public Function Declarations ======================================== */
 
-/** @brief Dispatches the USB controller interrupt for @p obj. */
-void vso_hal_usb_pcd_irq_handler(vso_hal_usb_pcd_obj_t *obj);
+/**
+ * @brief Factory binding USB controller config inside @p pObj via
+ *        `VSO_HAL_BACKEND`.
+ */
+bool vsoHalUsbPcdCreate(vsoHalUsbPcdObj_t          *pObj,
+                        const vsoHalUsbPcdConfig_t *pCfg);
+
+/** @brief Dispatches the USB controller interrupt for @p pObj. */
+void vsoHalUsbPcdIrqHandler(vsoHalUsbPcdObj_t *pObj);
 
 #ifdef __cplusplus
 }

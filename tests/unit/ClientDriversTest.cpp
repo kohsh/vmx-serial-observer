@@ -1,5 +1,13 @@
-#include <gtest/gtest.h>
+/**
+ * @file ClientDriversTest.cpp
+ * @brief Unit tests for portable client_drivers (LED, backlight, encoder,
+ *        ST7789, UART, USB CDC-ACM).
+ */
 
+/* ========================================================================== */
+/* Library Includes                                                           */
+/* ========================================================================== */
+#include <gtest/gtest.h>
 #include <vso/drivers/backlight.h>
 #include <vso/drivers/encoder.h>
 #include <vso/drivers/led.h>
@@ -7,845 +15,949 @@
 #include <vso/drivers/serial_usb.h>
 #include <vso/drivers/st7789.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <cstdint>
 #include <cstring>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
+
+/* ========================================================================== */
+/* Internal Types                                                             */
+/* ========================================================================== */
 
 namespace
 {
 
-/* ==== Shared Fake OS Adapter ============================================ */
-
 struct FakeOs
 {
-    bool           scheduler_running = false;
-    uint32_t       total_delay_ms    = 0u;
-    int            critical_depth    = 0;
-    int            sem_count         = 0;
-    int            mutex_locks       = 0;
-    int            mutex_unlocks     = 0;
-    int            task_notifies     = 0;
-    vso_os_task_t *last_notified     = nullptr;
-    int            sems_created      = 0;
-    int            mutexes_created   = 0;
-    int            sem_token         = 101;
-    int            mutex_token       = 202;
+    bool         bSchedulerRunning = false;
+    uint32_t     totalDelayMs      = 0U;
+    int          criticalDepth     = 0;
+    int          semCount          = 0;
+    int          mutexLocks        = 0;
+    int          mutexUnlocks      = 0;
+    int          taskNotifies      = 0;
+    vsoOsTask_t *pLastNotified     = nullptr;
+    int          semsCreated       = 0;
+    int          mutexesCreated    = 0;
+    int          semToken          = 101;
+    int          mutexToken        = 202;
 
-    std::function<void()> on_sem_take;
+    std::function<void()> onSemTake;
 
-    static vso_os_sem_t *semCreateBinary(void *ctx)
+    static vsoOsSem_t *semCreateBinary(void *pCtx)
     {
-        auto *self = static_cast<FakeOs *>(ctx);
-        self->sems_created++;
-        return reinterpret_cast<vso_os_sem_t *>(&self->sem_token);
+        auto *pSelf = static_cast<FakeOs *>(pCtx);
+        pSelf->semsCreated++;
+        return reinterpret_cast<vsoOsSem_t *>(&pSelf->semToken);
     }
 
-    static vso_os_mutex_t *mutexCreate(void *ctx)
+    static vsoOsMutex_t *mutexCreate(void *pCtx)
     {
-        auto *self = static_cast<FakeOs *>(ctx);
-        self->mutexes_created++;
-        return reinterpret_cast<vso_os_mutex_t *>(&self->mutex_token);
+        auto *pSelf = static_cast<FakeOs *>(pCtx);
+        pSelf->mutexesCreated++;
+        return reinterpret_cast<vsoOsMutex_t *>(&pSelf->mutexToken);
     }
 
-    static void delayMs(void *ctx, uint32_t ms)
+    static void delayMs(void *pCtx, uint32_t ms)
     {
-        static_cast<FakeOs *>(ctx)->total_delay_ms += ms;
+        static_cast<FakeOs *>(pCtx)->totalDelayMs += ms;
     }
 
-    static bool isSchedulerRunning(void *ctx)
+    static bool isSchedulerRunning(void *pCtx)
     {
-        return static_cast<FakeOs *>(ctx)->scheduler_running;
+        return static_cast<FakeOs *>(pCtx)->bSchedulerRunning;
     }
 
-    static void enterCritical(void *ctx)
+    static void enterCritical(void *pCtx)
     {
-        static_cast<FakeOs *>(ctx)->critical_depth++;
+        static_cast<FakeOs *>(pCtx)->criticalDepth++;
     }
 
-    static void exitCritical(void *ctx)
+    static void exitCritical(void *pCtx)
     {
-        static_cast<FakeOs *>(ctx)->critical_depth--;
+        static_cast<FakeOs *>(pCtx)->criticalDepth--;
     }
 
-    static bool semTake(void *ctx, vso_os_sem_t *sem, uint32_t timeout_ms)
+    static bool semTake(void *pCtx, vsoOsSem_t *pSem, uint32_t timeoutMs)
     {
-        (void)sem;
-        auto *self = static_cast<FakeOs *>(ctx);
-        if (self->sem_count == 0 && timeout_ms > 0u && self->on_sem_take)
+        (void)pSem;
+        auto *pSelf = static_cast<FakeOs *>(pCtx);
+        if (pSelf->semCount == 0 && timeoutMs > 0U && pSelf->onSemTake)
         {
-            self->on_sem_take();
+            pSelf->onSemTake();
         }
-        if (self->sem_count > 0)
+        if (pSelf->semCount > 0)
         {
-            self->sem_count--;
+            pSelf->semCount--;
             return true;
         }
         return false;
     }
 
-    static void semGive(void *ctx, vso_os_sem_t *sem)
+    static void semGive(void *pCtx, vsoOsSem_t *pSem)
     {
-        (void)sem;
-        static_cast<FakeOs *>(ctx)->sem_count++;
+        (void)pSem;
+        static_cast<FakeOs *>(pCtx)->semCount++;
     }
 
-    static void semGiveFromIsr(void *ctx, vso_os_sem_t *sem)
+    static void semGiveFromIsr(void *pCtx, vsoOsSem_t *pSem)
     {
-        (void)sem;
-        static_cast<FakeOs *>(ctx)->sem_count++;
+        (void)pSem;
+        static_cast<FakeOs *>(pCtx)->semCount++;
     }
 
-    static bool mutexLock(void *ctx, vso_os_mutex_t *mutex, uint32_t timeout_ms)
+    static bool mutexLock(void *pCtx, vsoOsMutex_t *pMutex, uint32_t timeoutMs)
     {
-        (void)mutex;
-        (void)timeout_ms;
-        static_cast<FakeOs *>(ctx)->mutex_locks++;
+        (void)pMutex;
+        (void)timeoutMs;
+        static_cast<FakeOs *>(pCtx)->mutexLocks++;
         return true;
     }
 
-    static void mutexUnlock(void *ctx, vso_os_mutex_t *mutex)
+    static void mutexUnlock(void *pCtx, vsoOsMutex_t *pMutex)
     {
-        (void)mutex;
-        static_cast<FakeOs *>(ctx)->mutex_unlocks++;
+        (void)pMutex;
+        static_cast<FakeOs *>(pCtx)->mutexUnlocks++;
     }
 
-    static void notifyTaskFromIsr(void *ctx, vso_os_task_t *task)
+    static void notifyTaskFromIsr(void *pCtx, vsoOsTask_t *pTask)
     {
-        auto *self = static_cast<FakeOs *>(ctx);
-        self->task_notifies++;
-        self->last_notified = task;
+        auto *pSelf = static_cast<FakeOs *>(pCtx);
+        pSelf->taskNotifies++;
+        pSelf->pLastNotified = pTask;
     }
 
-    vso_os_t asOs()
+    vsoOs_t asOs()
     {
-        static const vso_os_ops_t kOps = {
-            &FakeOs::isSchedulerRunning,
-            nullptr,
-            nullptr,
-            &FakeOs::delayMs,
-            nullptr,
-            &FakeOs::enterCritical,
-            &FakeOs::exitCritical,
-            &FakeOs::semCreateBinary,
-            &FakeOs::semTake,
-            &FakeOs::semGive,
-            &FakeOs::semGiveFromIsr,
-            &FakeOs::mutexCreate,
-            &FakeOs::mutexLock,
-            &FakeOs::mutexUnlock,
-            nullptr,
-            nullptr,
-            nullptr,
-            nullptr,
-            nullptr,
-            nullptr,
-            nullptr,
-            &FakeOs::notifyTaskFromIsr,
-            nullptr,
-            nullptr,
+        static const vsoOsOps_t kOps = {
+            .isSchedulerRunning    = &FakeOs::isSchedulerRunning,
+            .startScheduler        = nullptr,
+            .nowMs                 = nullptr,
+            .delayMs               = &FakeOs::delayMs,
+            .delayUntilMs          = nullptr,
+            .enterCritical         = &FakeOs::enterCritical,
+            .exitCritical          = &FakeOs::exitCritical,
+            .semCreateBinary       = &FakeOs::semCreateBinary,
+            .semTake               = &FakeOs::semTake,
+            .semGive               = &FakeOs::semGive,
+            .semGiveFromIsr        = &FakeOs::semGiveFromIsr,
+            .mutexCreate           = &FakeOs::mutexCreate,
+            .mutexLock             = &FakeOs::mutexLock,
+            .mutexUnlock           = &FakeOs::mutexUnlock,
+            .queueCreate           = nullptr,
+            .queueSend             = nullptr,
+            .queueReceive          = nullptr,
+            .taskCreate            = nullptr,
+            .taskCurrent           = nullptr,
+            .taskNotifyTake        = nullptr,
+            .taskNotifyGive        = nullptr,
+            .taskNotifyGiveFromIsr = &FakeOs::notifyTaskFromIsr,
+            .getHeapStats          = nullptr,
+            .getTaskStackHwm       = nullptr,
         };
-        return vso_os_t{ &kOps, this };
+        return vsoOs_t{.pOps = &kOps, .pCtx = this};
     }
 };
-
-/* ==== Fake GPIO ========================================================= */
 
 struct FakeGpio
 {
-    bool             level = true;
+    bool              bLevel = true;
     std::vector<bool> writes;
 
-    static bool readPin(void *ctx)
+    static bool readPin(void *pCtx)
     {
-        return static_cast<FakeGpio *>(ctx)->level;
+        return static_cast<FakeGpio *>(pCtx)->bLevel;
     }
 
-    static void writePin(void *ctx, bool high)
+    static void writePin(void *pCtx, bool bHigh)
     {
-        auto *self = static_cast<FakeGpio *>(ctx);
-        self->level = high;
-        self->writes.push_back(high);
+        auto *pSelf   = static_cast<FakeGpio *>(pCtx);
+        pSelf->bLevel = bHigh;
+        pSelf->writes.push_back(bHigh);
     }
 
-    vso_hal_gpio_t asHal()
+    vsoHalGpio_t asHal()
     {
-        static const vso_hal_gpio_ops_t kOps = { &FakeGpio::readPin, &FakeGpio::writePin };
-        return vso_hal_gpio_t{ &kOps, this };
+        static const vsoHalGpioOps_t kOps = {
+            .read  = &FakeGpio::readPin,
+            .write = &FakeGpio::writePin,
+        };
+        return vsoHalGpio_t{.pOps = &kOps, .pCtx = this};
     }
 };
-
-/* ==== Fake PWM ========================================================== */
 
 struct FakePwm
 {
-    bool     started      = false;
-    bool     start_result = true;
-    uint32_t last_compare = 0u;
-    int      set_calls    = 0;
+    bool     bStarted     = false;
+    bool     bStartResult = true;
+    uint32_t lastCompare  = 0U;
+    int      setCalls     = 0;
 
-    static bool start(void *ctx)
+    static bool start(void *pCtx)
     {
-        auto *self = static_cast<FakePwm *>(ctx);
-        self->started = self->start_result;
-        return self->start_result;
+        auto *pSelf     = static_cast<FakePwm *>(pCtx);
+        pSelf->bStarted = pSelf->bStartResult;
+        return pSelf->bStartResult;
     }
 
-    static void setCompare(void *ctx, uint32_t cmp)
+    static void setCompare(void *pCtx, uint32_t cmp)
     {
-        auto *self = static_cast<FakePwm *>(ctx);
-        self->last_compare = cmp;
-        self->set_calls++;
+        auto *pSelf        = static_cast<FakePwm *>(pCtx);
+        pSelf->lastCompare = cmp;
+        pSelf->setCalls++;
     }
 
-    vso_hal_pwm_t asHal()
+    vsoHalPwm_t asHal()
     {
-        static const vso_hal_pwm_ops_t kOps = { &FakePwm::start, &FakePwm::setCompare };
-        return vso_hal_pwm_t{ &kOps, this };
+        static const vsoHalPwmOps_t kOps = {
+            .start      = &FakePwm::start,
+            .setCompare = &FakePwm::setCompare,
+        };
+        return vsoHalPwm_t{.pOps = &kOps, .pCtx = this};
     }
 };
-
-/* ==== Fake Quadrature Timer ============================================= */
 
 struct FakeQuadTimer
 {
-    bool     started = false;
-    uint16_t count   = 0u;
+    bool     bStarted = false;
+    uint16_t count    = 0U;
 
-    static bool start(void *ctx)
+    static bool start(void *pCtx)
     {
-        static_cast<FakeQuadTimer *>(ctx)->started = true;
+        static_cast<FakeQuadTimer *>(pCtx)->bStarted = true;
         return true;
     }
 
-    static uint16_t getCount(void *ctx)
+    static uint16_t getCount(void *pCtx)
     {
-        return static_cast<FakeQuadTimer *>(ctx)->count;
+        return static_cast<FakeQuadTimer *>(pCtx)->count;
     }
 
-    static void setCount(void *ctx, uint16_t c)
+    static void setCount(void *pCtx, uint16_t c)
     {
-        static_cast<FakeQuadTimer *>(ctx)->count = c;
+        static_cast<FakeQuadTimer *>(pCtx)->count = c;
     }
 
-    vso_hal_quad_timer_t asHal()
+    vsoHalQuadTimer_t asHal()
     {
-        static const vso_hal_quad_timer_ops_t kOps = {
-            &FakeQuadTimer::start,
-            &FakeQuadTimer::getCount,
-            &FakeQuadTimer::setCount,
+        static const vsoHalQuadTimerOps_t kOps = {
+            .start    = &FakeQuadTimer::start,
+            .getCount = &FakeQuadTimer::getCount,
+            .setCount = &FakeQuadTimer::setCount,
         };
-        return vso_hal_quad_timer_t{ &kOps, this };
+        return vsoHalQuadTimer_t{.pOps = &kOps, .pCtx = this};
     }
 };
 
-/* ==== Fake SPI ========================================================== */
-
 struct FakeSpiTx
 {
-    bool                 dc_is_data;
-    bool                 cs_was_low;
-    bool                 via_dma;
+    bool                 bDcIsData = false;
+    bool                 bCsWasLow = false;
+    bool                 bViaDma   = false;
     std::vector<uint8_t> bytes;
 };
 
 struct FakeSpi
 {
-    FakeGpio              *cs          = nullptr;
-    FakeGpio              *dc          = nullptr;
-    bool                   dma_ok      = true;
+    FakeGpio              *pCs    = nullptr;
+    FakeGpio              *pDc    = nullptr;
+    bool                   bDmaOk = true;
     std::vector<FakeSpiTx> transfers;
 
-    static bool transmit(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms)
+    static bool transmit(void *pCtx, const uint8_t *pData, uint16_t len,
+                         uint32_t timeoutMs)
     {
-        (void)timeout_ms;
-        auto *self = static_cast<FakeSpi *>(ctx);
-        self->transfers.push_back(FakeSpiTx{
-            self->dc ? self->dc->level : true,
-            self->cs ? (!self->cs->level) : false,
-            false,
-            std::vector<uint8_t>(data, data + len),
+        (void)timeoutMs;
+        auto *pSelf = static_cast<FakeSpi *>(pCtx);
+        pSelf->transfers.push_back(FakeSpiTx{
+            .bDcIsData = (pSelf->pDc != nullptr) ? pSelf->pDc->bLevel : true,
+            .bCsWasLow =
+                (pSelf->pCs != nullptr) ? (!pSelf->pCs->bLevel) : false,
+            .bViaDma = false,
+            .bytes   = std::vector<uint8_t>(pData, pData + len),
         });
         return true;
     }
 
-    static bool transmitDma(void *ctx, const uint8_t *data, uint16_t len)
+    static bool transmitDma(void *pCtx, const uint8_t *pData, uint16_t len)
     {
-        auto *self = static_cast<FakeSpi *>(ctx);
-        if (!self->dma_ok)
+        auto *pSelf = static_cast<FakeSpi *>(pCtx);
+        if (!pSelf->bDmaOk)
         {
             return false;
         }
-        self->transfers.push_back(FakeSpiTx{
-            self->dc ? self->dc->level : true,
-            self->cs ? (!self->cs->level) : false,
-            true,
-            std::vector<uint8_t>(data, data + len),
+        pSelf->transfers.push_back(FakeSpiTx{
+            .bDcIsData = (pSelf->pDc != nullptr) ? pSelf->pDc->bLevel : true,
+            .bCsWasLow =
+                (pSelf->pCs != nullptr) ? (!pSelf->pCs->bLevel) : false,
+            .bViaDma = true,
+            .bytes   = std::vector<uint8_t>(pData, pData + len),
         });
         return true;
     }
 
-    vso_hal_spi_t asHal()
+    vsoHalSpi_t asHal()
     {
-        static const vso_hal_spi_ops_t kOps = { &FakeSpi::transmit, &FakeSpi::transmitDma };
-        return vso_hal_spi_t{ &kOps, this };
+        static const vsoHalSpiOps_t kOps = {
+            .transmit    = &FakeSpi::transmit,
+            .transmitDma = &FakeSpi::transmitDma,
+        };
+        return vsoHalSpi_t{.pOps = &kOps, .pCtx = this};
     }
 };
-
-/* ==== Fake UART ========================================================= */
 
 struct FakeUart
 {
-    bool                 rx_irq_enabled = false;
-    bool                 tx_irq_enabled = false;
-    std::vector<uint8_t> blocking_tx;
-    std::vector<uint8_t> isr_tx;
+    bool                 bRxIrqEnabled = false;
+    bool                 bTxIrqEnabled = false;
+    std::vector<uint8_t> blockingTx;
+    std::vector<uint8_t> isrTx;
 
-    static bool enableRxIrq(void *ctx)
+    static bool enableRxIrq(void *pCtx)
     {
-        static_cast<FakeUart *>(ctx)->rx_irq_enabled = true;
+        static_cast<FakeUart *>(pCtx)->bRxIrqEnabled = true;
         return true;
     }
 
-    static void setTxIrq(void *ctx, bool enable)
+    static void setTxIrq(void *pCtx, bool bEnable)
     {
-        static_cast<FakeUart *>(ctx)->tx_irq_enabled = enable;
+        static_cast<FakeUart *>(pCtx)->bTxIrqEnabled = bEnable;
     }
 
-    static bool transmitBlocking(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms)
+    static bool transmitBlocking(void *pCtx, const uint8_t *pData, uint16_t len,
+                                 uint32_t timeoutMs)
     {
-        (void)timeout_ms;
-        auto *self = static_cast<FakeUart *>(ctx);
-        self->blocking_tx.insert(self->blocking_tx.end(), data, data + len);
+        (void)timeoutMs;
+        auto *pSelf = static_cast<FakeUart *>(pCtx);
+        pSelf->blockingTx.insert(pSelf->blockingTx.end(), pData, pData + len);
         return true;
     }
 
-    static void writeByteIsr(void *ctx, uint8_t byte)
+    static void writeByteIsr(void *pCtx, uint8_t byte)
     {
-        static_cast<FakeUart *>(ctx)->isr_tx.push_back(byte);
+        static_cast<FakeUart *>(pCtx)->isrTx.push_back(byte);
     }
 
-    vso_hal_uart_t asHal()
+    vsoHalUart_t asHal()
     {
-        static const vso_hal_uart_ops_t kOps = {
-            &FakeUart::enableRxIrq,
-            &FakeUart::setTxIrq,
-            &FakeUart::transmitBlocking,
-            &FakeUart::writeByteIsr,
+        static const vsoHalUartOps_t kOps = {
+            .enableRxIrq      = &FakeUart::enableRxIrq,
+            .setTxIrq         = &FakeUart::setTxIrq,
+            .transmitBlocking = &FakeUart::transmitBlocking,
+            .writeByteIsr     = &FakeUart::writeByteIsr,
         };
-        return vso_hal_uart_t{ &kOps, this };
+        return vsoHalUart_t{.pOps = &kOps, .pCtx = this};
     }
 };
 
-/* ==== Fake USB PCD ====================================================== */
-
 struct FakeUsbTx
 {
-    uint8_t              ep_addr;
+    uint8_t              epAddr = 0U;
     std::vector<uint8_t> data;
 };
 
 struct FakeUsbPcd
 {
-    bool                   present       = true;
-    bool                   started       = false;
-    uint8_t                address       = 0u;
-    uint32_t               uid[3]        = { 0x11223344u, 0x55667788u, 0x99AABBCCu };
-    std::vector<uint8_t>   opened_eps;
-    std::vector<uint8_t>   flushed_eps;
-    std::vector<uint8_t>   stalled_eps;
-    std::vector<FakeUsbTx> tx_log;
-    uint8_t               *armed_rx_buf  = nullptr;
-    uint32_t               armed_rx_max  = 0u;
-    uint32_t               last_rx_count = 0u;
+    bool                   bPresent = true;
+    bool                   bStarted = false;
+    uint8_t                address  = 0U;
+    uint32_t               uid[3]   = {0x11223344U, 0x55667788U, 0x99AABBCCU};
+    std::vector<uint8_t>   openedEps;
+    std::vector<uint8_t>   flushedEps;
+    std::vector<uint8_t>   stalledEps;
+    std::vector<FakeUsbTx> txLog;
+    uint8_t               *pArmedRxBuf = nullptr;
+    uint32_t               armedRxMax  = 0U;
+    uint32_t               lastRxCount = 0U;
 
-    static bool isPresent(void *ctx) { return static_cast<FakeUsbPcd *>(ctx)->present; }
-    static bool start(void *ctx)
+    static bool isPresent(void *pCtx)
     {
-        static_cast<FakeUsbPcd *>(ctx)->started = true;
+        return static_cast<FakeUsbPcd *>(pCtx)->bPresent;
+    }
+
+    static bool start(void *pCtx)
+    {
+        static_cast<FakeUsbPcd *>(pCtx)->bStarted = true;
         return true;
     }
-    static void setAddress(void *ctx, uint8_t addr) { static_cast<FakeUsbPcd *>(ctx)->address = addr; }
-    static void epOpen(void *ctx, uint8_t ep, uint16_t max_pkt, vso_usb_ep_type_t type)
+
+    static void setAddress(void *pCtx, uint8_t addr)
     {
-        (void)max_pkt;
+        static_cast<FakeUsbPcd *>(pCtx)->address = addr;
+    }
+
+    static void epOpen(void *pCtx, uint8_t ep, uint16_t maxPkt,
+                       vsoUsbEpType_t type)
+    {
+        (void)maxPkt;
         (void)type;
-        static_cast<FakeUsbPcd *>(ctx)->opened_eps.push_back(ep);
+        static_cast<FakeUsbPcd *>(pCtx)->openedEps.push_back(ep);
     }
-    static void epClose(void *ctx, uint8_t ep) { (void)ctx; (void)ep; }
-    static void epFlush(void *ctx, uint8_t ep) { static_cast<FakeUsbPcd *>(ctx)->flushed_eps.push_back(ep); }
-    static void epSetStall(void *ctx, uint8_t ep) { static_cast<FakeUsbPcd *>(ctx)->stalled_eps.push_back(ep); }
-    static void epClrStall(void *ctx, uint8_t ep) { (void)ctx; (void)ep; }
-    static bool epTransmit(void *ctx, uint8_t ep, const uint8_t *buf, uint32_t len)
+
+    static void epClose(void *pCtx, uint8_t ep)
     {
-        auto *self = static_cast<FakeUsbPcd *>(ctx);
+        (void)pCtx;
+        (void)ep;
+    }
+
+    static void epFlush(void *pCtx, uint8_t ep)
+    {
+        static_cast<FakeUsbPcd *>(pCtx)->flushedEps.push_back(ep);
+    }
+
+    static void epSetStall(void *pCtx, uint8_t ep)
+    {
+        static_cast<FakeUsbPcd *>(pCtx)->stalledEps.push_back(ep);
+    }
+
+    static void epClrStall(void *pCtx, uint8_t ep)
+    {
+        (void)pCtx;
+        (void)ep;
+    }
+
+    static bool epTransmit(void *pCtx, uint8_t ep, const uint8_t *pBuf,
+                           uint32_t len)
+    {
+        auto                *pSelf = static_cast<FakeUsbPcd *>(pCtx);
         std::vector<uint8_t> payload;
-        if (buf != nullptr && len > 0u)
+        if (pBuf != nullptr && len > 0U)
         {
-            payload.assign(buf, buf + len);
+            payload.assign(pBuf, pBuf + len);
         }
-        self->tx_log.push_back(FakeUsbTx{ ep, std::move(payload) });
+        pSelf->txLog.push_back(
+            FakeUsbTx{.epAddr = ep, .data = std::move(payload)});
         return true;
     }
-    static bool epReceive(void *ctx, uint8_t ep, uint8_t *buf, uint32_t len)
+
+    static bool epReceive(void *pCtx, uint8_t ep, uint8_t *pBuf, uint32_t len)
     {
-        auto *self = static_cast<FakeUsbPcd *>(ctx);
-        if (ep == 0x01u)
+        auto *pSelf = static_cast<FakeUsbPcd *>(pCtx);
+        if (ep == 0x01U)
         {
-            self->armed_rx_buf = buf;
-            self->armed_rx_max = len;
+            pSelf->pArmedRxBuf = pBuf;
+            pSelf->armedRxMax  = len;
         }
         return true;
     }
-    static uint32_t epGetRxCount(void *ctx, uint8_t ep)
+
+    static uint32_t epGetRxCount(void *pCtx, uint8_t ep)
     {
         (void)ep;
-        return static_cast<FakeUsbPcd *>(ctx)->last_rx_count;
-    }
-    static void getDeviceUid(void *ctx, uint32_t uid_out[3])
-    {
-        const auto *self = static_cast<const FakeUsbPcd *>(ctx);
-        uid_out[0] = self->uid[0];
-        uid_out[1] = self->uid[1];
-        uid_out[2] = self->uid[2];
+        return static_cast<FakeUsbPcd *>(pCtx)->lastRxCount;
     }
 
-    vso_hal_usb_pcd_t asHal()
+    static void getDeviceUid(void *pCtx, uint32_t uidOut[3])
     {
-        static const vso_hal_usb_pcd_ops_t kOps = {
-            &FakeUsbPcd::isPresent,
-            &FakeUsbPcd::start,
-            &FakeUsbPcd::setAddress,
-            &FakeUsbPcd::epOpen,
-            &FakeUsbPcd::epClose,
-            &FakeUsbPcd::epFlush,
-            &FakeUsbPcd::epSetStall,
-            &FakeUsbPcd::epClrStall,
-            &FakeUsbPcd::epTransmit,
-            &FakeUsbPcd::epReceive,
-            &FakeUsbPcd::epGetRxCount,
-            &FakeUsbPcd::getDeviceUid,
+        const auto *pSelf = static_cast<const FakeUsbPcd *>(pCtx);
+        uidOut[0]         = pSelf->uid[0];
+        uidOut[1]         = pSelf->uid[1];
+        uidOut[2]         = pSelf->uid[2];
+    }
+
+    vsoHalUsbPcd_t asHal()
+    {
+        static const vsoHalUsbPcdOps_t kOps = {
+            .isHwPresent  = &FakeUsbPcd::isPresent,
+            .start        = &FakeUsbPcd::start,
+            .setAddress   = &FakeUsbPcd::setAddress,
+            .epOpen       = &FakeUsbPcd::epOpen,
+            .epClose      = &FakeUsbPcd::epClose,
+            .epFlush      = &FakeUsbPcd::epFlush,
+            .epSetStall   = &FakeUsbPcd::epSetStall,
+            .epClrStall   = &FakeUsbPcd::epClrStall,
+            .epTransmit   = &FakeUsbPcd::epTransmit,
+            .epReceive    = &FakeUsbPcd::epReceive,
+            .epGetRxCount = &FakeUsbPcd::epGetRxCount,
+            .getDeviceUid = &FakeUsbPcd::getDeviceUid,
         };
-        return vso_hal_usb_pcd_t{ &kOps, this };
+        return vsoHalUsbPcd_t{.pOps = &kOps, .pCtx = this};
     }
 };
 
 } // namespace
 
-/* ==== LED Driver Tests ================================================== */
+/* ========================================================================== */
+/* Tests                                                                      */
+/* ========================================================================== */
 
 TEST(ClientDriversTest, LedActiveHighAndActiveLowPolarity)
 {
     FakeGpio pinLow;
     FakeGpio pinHigh;
 
-    vso_led_dev_t ledLow{};
-    vso_led_dev_t ledHigh{};
+    vsoLedDev_t ledLow{};
+    vsoLedDev_t ledHigh{};
 
-    const vso_led_config_t cfgLow  = { nullptr, pinLow.asHal(),  true,  false };
-    const vso_led_config_t cfgHigh = { nullptr, pinHigh.asHal(), false, true };
+    const vsoLedConfig_t cfgLow = {
+        .pGpioCfg   = nullptr,
+        .gpio       = pinLow.asHal(),
+        .bActiveLow = true,
+        .bInitialOn = false,
+    };
+    const vsoLedConfig_t cfgHigh = {
+        .pGpioCfg   = nullptr,
+        .gpio       = pinHigh.asHal(),
+        .bActiveLow = false,
+        .bInitialOn = true,
+    };
 
-    ASSERT_TRUE(vso_led_init(&ledLow, &cfgLow));
-    ASSERT_TRUE(vso_led_init(&ledHigh, &cfgHigh));
+    ASSERT_TRUE(vsoLedInit(&ledLow, &cfgLow));
+    ASSERT_TRUE(vsoLedInit(&ledHigh, &cfgHigh));
 
-    EXPECT_FALSE(vso_led_get(&ledLow));
-    EXPECT_TRUE(pinLow.level); /* active-low OFF -> HIGH */
-    EXPECT_TRUE(vso_led_get(&ledHigh));
-    EXPECT_TRUE(pinHigh.level); /* active-high ON -> HIGH */
+    EXPECT_FALSE(vsoLedGet(&ledLow));
+    EXPECT_TRUE(pinLow.bLevel); // active-low OFF -> HIGH
+    EXPECT_TRUE(vsoLedGet(&ledHigh));
+    EXPECT_TRUE(pinHigh.bLevel); // active-high ON -> HIGH
 
-    vso_led_set(&ledLow, true);
-    EXPECT_TRUE(vso_led_get(&ledLow));
-    EXPECT_FALSE(pinLow.level); /* active-low ON -> LOW */
+    vsoLedSet(&ledLow, true);
+    EXPECT_TRUE(vsoLedGet(&ledLow));
+    EXPECT_FALSE(pinLow.bLevel); // active-low ON -> LOW
 
-    vso_led_set(&ledHigh, false);
-    EXPECT_FALSE(vso_led_get(&ledHigh));
-    EXPECT_FALSE(pinHigh.level); /* active-high OFF -> LOW */
+    vsoLedSet(&ledHigh, false);
+    EXPECT_FALSE(vsoLedGet(&ledHigh));
+    EXPECT_FALSE(pinHigh.bLevel); // active-high OFF -> LOW
 }
-
-/* ==== Backlight Driver Tests ============================================ */
 
 TEST(ClientDriversTest, BacklightScalingClampingAndMultipleInstances)
 {
     FakePwm pwmA;
     FakePwm pwmB;
 
-    vso_backlight_dev_t devA{};
-    vso_backlight_dev_t devB{};
+    vsoBacklightDev_t devA{};
+    vsoBacklightDev_t devB{};
 
-    const vso_backlight_config_t cfgA = { nullptr, pwmA.asHal(), 1000u, 150u, false };
-    const vso_backlight_config_t cfgB = { nullptr, pwmB.asHal(), 100u, 25u, true };
+    const vsoBacklightConfig_t cfgA = {
+        .pPwmCfg    = nullptr,
+        .pwm        = pwmA.asHal(),
+        .maxCompare = 1000U,
+        .initialPct = 150U,
+        .bActiveLow = false,
+    };
+    const vsoBacklightConfig_t cfgB = {
+        .pPwmCfg    = nullptr,
+        .pwm        = pwmB.asHal(),
+        .maxCompare = 100U,
+        .initialPct = 25U,
+        .bActiveLow = true,
+    };
 
-    ASSERT_TRUE(vso_backlight_init(&devA, &cfgA));
-    ASSERT_TRUE(vso_backlight_init(&devB, &cfgB));
+    ASSERT_TRUE(vsoBacklightInit(&devA, &cfgA));
+    ASSERT_TRUE(vsoBacklightInit(&devB, &cfgB));
 
-    EXPECT_TRUE(pwmA.started);
-    EXPECT_EQ(vso_backlight_get(&devA), 100u);
-    EXPECT_EQ(pwmA.last_compare, 1000u);
+    EXPECT_TRUE(pwmA.bStarted);
+    EXPECT_EQ(vsoBacklightGet(&devA), 100U);
+    EXPECT_EQ(pwmA.lastCompare, 1000U);
 
-    EXPECT_TRUE(pwmB.started);
-    EXPECT_EQ(vso_backlight_get(&devB), 25u);
-    EXPECT_EQ(pwmB.last_compare, 75u); /* active-low inversion */
+    EXPECT_TRUE(pwmB.bStarted);
+    EXPECT_EQ(vsoBacklightGet(&devB), 25U);
+    EXPECT_EQ(pwmB.lastCompare, 75U); // active-low inversion
 
-    vso_backlight_set(&devA, 40u);
-    EXPECT_EQ(vso_backlight_get(&devA), 40u);
-    EXPECT_EQ(pwmA.last_compare, 400u);
-    EXPECT_EQ(pwmB.last_compare, 75u); /* untouched */
+    vsoBacklightSet(&devA, 40U);
+    EXPECT_EQ(vsoBacklightGet(&devA), 40U);
+    EXPECT_EQ(pwmA.lastCompare, 400U);
+    EXPECT_EQ(pwmB.lastCompare, 75U); // untouched
 }
-
-/* ==== Encoder Driver Tests ============================================== */
 
 TEST(ClientDriversTest, EncoderDetentsWraparoundDebounceAndLongPress)
 {
     FakeQuadTimer timNav;
     FakeGpio      swNav;
-    swNav.level = true; /* idle HIGH (active-low) */
+    swNav.bLevel = true; // idle HIGH (active-low)
 
-    vso_encoder_dev_t encNav{};
-    const vso_encoder_config_t cfg = {
-        nullptr,
-        nullptr,
-        timNav.asHal(),
-        swNav.asHal(),
-        4,
-        20u,
-        700u,
-        true,
-        true,
+    vsoEncoderDev_t          encNav{};
+    const vsoEncoderConfig_t cfg = {
+        .pTimerCfg        = nullptr,
+        .pButtonCfg       = nullptr,
+        .timer            = timNav.asHal(),
+        .button           = swNav.asHal(),
+        .countsPerDetent  = 4,
+        .debounceMs       = 20U,
+        .longPressMs      = 700U,
+        .bButtonActiveLow = true,
+        .bEnableLongPress = true,
     };
-    ASSERT_TRUE(vso_encoder_init(&encNav, &cfg));
-    EXPECT_TRUE(timNav.started);
+    ASSERT_TRUE(vsoEncoderInit(&encNav, &cfg));
+    EXPECT_TRUE(timNav.bStarted);
 
-    vso_encoder_event_t ev[4]{};
+    vsoEncoderEvent_t ev[4]{};
 
-    /* Partial counts (+2) do not fire a detent yet; next +2 emits +1 detent. */
-    timNav.count = 2u;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    timNav.count = 4u;
-    ASSERT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 1u);
+    // Partial counts (+2) do not fire a detent yet; next +2 emits +1 detent.
+    timNav.count = 2U;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    timNav.count = 4U;
+    ASSERT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 1U);
     EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_ROTATE);
     EXPECT_EQ(ev[0].delta, 1);
 
-    /* Counter wraparound backward across 0 -> 0xFFFC (-8 counts = -2 detents). */
-    timNav.count = 0xFFFCu;
-    ASSERT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 1u);
+    // Counter wraparound backward across 0 -> 0xFFFC (-8 counts = -2 detents).
+    timNav.count = 0xFFFCU;
+    ASSERT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 1U);
     EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_ROTATE);
     EXPECT_EQ(ev[0].delta, -2);
 
-    /* Short glitch (< 20 ms) is ignored by debouncer. */
-    swNav.level = false;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    swNav.level = true;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
+    // Short glitch (< 20 ms) is ignored by debouncer.
+    swNav.bLevel = false;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    swNav.bLevel = true;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
 
-    /* Stable press + release emits short press once. */
-    swNav.level = false;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    swNav.level = true;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    ASSERT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 1u);
+    // Stable press + release emits short press once.
+    swNav.bLevel = false;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    swNav.bLevel = true;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    ASSERT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 1U);
     EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_SHORT_PRESS);
 
-    /* Long press (>= 700 ms) emits LONG_PRESS and suppresses short press on release. */
-    swNav.level = false;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u); /* edge */
-    EXPECT_EQ(vso_encoder_poll(&encNav, 20u, ev, 4u), 0u); /* becomes stable */
-    ASSERT_EQ(vso_encoder_poll(&encNav, 700u, ev, 4u), 1u);
+    // Long press (>= 700 ms) emits LONG_PRESS and suppresses short press.
+    swNav.bLevel = false;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U); // edge
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 20U, ev, 4U), 0U); // becomes stable
+    ASSERT_EQ(vsoEncoderPoll(&encNav, 700U, ev, 4U), 1U);
     EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_LONG_PRESS);
 
-    swNav.level = true;
-    EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
-    EXPECT_EQ(vso_encoder_poll(&encNav, 20u, ev, 4u), 0u);
+    swNav.bLevel = true;
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 10U, ev, 4U), 0U);
+    EXPECT_EQ(vsoEncoderPoll(&encNav, 20U, ev, 4U), 0U);
 }
-
-/* ==== ST7789 Display Driver Tests ======================================= */
 
 TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
 {
     FakeGpio cs;
     FakeGpio dc;
     FakeGpio rst;
-    FakeSpi  spi{ &cs, &dc, true, {} };
+    FakeSpi  spi{.pCs = &cs, .pDc = &dc, .bDmaOk = true, .transfers = {}};
     FakeOs   os;
-    os.scheduler_running = true;
-    int fakeSemToken     = 1;
-    auto *fakeSem        = reinterpret_cast<vso_os_sem_t *>(&fakeSemToken);
+    os.bSchedulerRunning = true;
+    int   fakeSemToken   = 1;
+    auto *pFakeSem       = reinterpret_cast<vsoOsSem_t *>(&fakeSemToken);
 
-    vso_st7789_dev_t lcd{};
-    const vso_st7789_config_t cfg = {
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        spi.asHal(),
-        cs.asHal(),
-        dc.asHal(),
-        rst.asHal(),
-        os.asOs(),
-        fakeSem,
-        VSO_ST7789_MADCTL_LANDSCAPE,
-        VSO_ST7789_COLMOD_RGB565,
+    vsoSt7789Dev_t          lcd{};
+    const vsoSt7789Config_t cfg = {
+        .pSpiCfg     = nullptr,
+        .pCsCfg      = nullptr,
+        .pDcCfg      = nullptr,
+        .pRstCfg     = nullptr,
+        .spi         = spi.asHal(),
+        .cs          = cs.asHal(),
+        .dc          = dc.asHal(),
+        .rst         = rst.asHal(),
+        .os          = os.asOs(),
+        .pDmaDoneSem = pFakeSem,
+        .madctl      = VSO_ST7789_MADCTL_LANDSCAPE,
+        .colmod      = VSO_ST7789_COLMOD_RGB565,
     };
 
-    ASSERT_TRUE(vso_st7789_init(&lcd, &cfg));
-    EXPECT_GT(os.total_delay_ms, 300u);
-    EXPECT_TRUE(rst.level);
-    EXPECT_TRUE(cs.level);
-    ASSERT_GE(spi.transfers.size(), 9u);
-    EXPECT_EQ(spi.transfers[0].bytes, std::vector<uint8_t>({ 0x01u })); /* SWRESET */
-    EXPECT_EQ(spi.transfers[1].bytes, std::vector<uint8_t>({ 0x11u })); /* SLPOUT */
-    EXPECT_EQ(spi.transfers[2].bytes, std::vector<uint8_t>({ 0x3Au })); /* COLMOD */
-    EXPECT_EQ(spi.transfers[3].bytes, std::vector<uint8_t>({ 0x55u }));
-    EXPECT_EQ(spi.transfers[4].bytes, std::vector<uint8_t>({ 0x36u })); /* MADCTL */
-    EXPECT_EQ(spi.transfers[5].bytes, std::vector<uint8_t>({ 0xA0u }));
+    ASSERT_TRUE(vsoSt7789Init(&lcd, &cfg));
+    EXPECT_GT(os.totalDelayMs, 300U);
+    EXPECT_TRUE(rst.bLevel);
+    EXPECT_TRUE(cs.bLevel);
+    ASSERT_GE(spi.transfers.size(), 9U);
+    EXPECT_EQ(spi.transfers[0].bytes, std::vector<uint8_t>({0x01U})); // SWRESET
+    EXPECT_EQ(spi.transfers[1].bytes, std::vector<uint8_t>({0x11U})); // SLPOUT
+    EXPECT_EQ(spi.transfers[2].bytes, std::vector<uint8_t>({0x3AU})); // COLMOD
+    EXPECT_EQ(spi.transfers[3].bytes, std::vector<uint8_t>({0x55U}));
+    EXPECT_EQ(spi.transfers[4].bytes, std::vector<uint8_t>({0x36U})); // MADCTL
+    EXPECT_EQ(spi.transfers[5].bytes, std::vector<uint8_t>({0xA0U}));
 
     spi.transfers.clear();
-    uint16_t pixels[3] = { 0x1234u, 0xABCDu, 0xF800u };
-    vso_st7789_flush_rect(&lcd, 0u, 0u, 2u, 0u, pixels);
+    uint16_t pixels[3] = {0x1234U, 0xABCDU, 0xF800U};
+    vsoSt7789FlushRect(&lcd, 0U, 0U, 2U, 0U, pixels);
 
-    /* Verify in-place byte-swap to big-endian SPI wire order and DMA submission. */
+    // Verify in-place byte-swap to big-endian SPI wire order and DMA.
     ASSERT_FALSE(spi.transfers.empty());
     const auto &last = spi.transfers.back();
-    EXPECT_TRUE(last.via_dma);
-    EXPECT_TRUE(last.dc_is_data);
-    EXPECT_TRUE(last.cs_was_low);
-    EXPECT_EQ(last.bytes, std::vector<uint8_t>({ 0x12u, 0x34u, 0xABu, 0xCDu, 0xF8u, 0x00u }));
-    EXPECT_FALSE(cs.level); /* CS remains LOW while DMA is in flight */
-    EXPECT_TRUE(lcd.dma_busy);
+    EXPECT_TRUE(last.bViaDma);
+    EXPECT_TRUE(last.bDcIsData);
+    EXPECT_TRUE(last.bCsWasLow);
+    EXPECT_EQ(last.bytes,
+              std::vector<uint8_t>({0x12U, 0x34U, 0xABU, 0xCDU, 0xF8U, 0x00U}));
+    EXPECT_FALSE(cs.bLevel); // CS remains LOW while DMA is in flight
+    EXPECT_TRUE(lcd.bDmaBusy);
 
-    /* Simulated DMA TX-complete ISR releases CS and gives semaphore. */
-    vso_st7789_on_tx_cplt_isr(&lcd);
-    EXPECT_TRUE(cs.level);
-    EXPECT_FALSE(lcd.dma_busy);
-    EXPECT_EQ(os.sem_count, 1);
+    // Simulated DMA TX-complete ISR releases CS and gives semaphore.
+    vsoSt7789OnTxCpltIsr(&lcd);
+    EXPECT_TRUE(cs.bLevel);
+    EXPECT_FALSE(lcd.bDmaBusy);
+    EXPECT_EQ(os.semCount, 1);
 }
-
-/* ==== UART Driver Tests ================================================= */
 
 TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
 {
     FakeUart hw;
     FakeOs   os;
-    int             fakeSemTok   = 1;
-    int             fakeMutexTok = 2;
-    int             fakeTaskTok  = 3;
-    auto           *fakeSem      = reinterpret_cast<vso_os_sem_t *>(&fakeSemTok);
-    auto           *fakeMutex    = reinterpret_cast<vso_os_mutex_t *>(&fakeMutexTok);
-    auto           *fakeTask     = reinterpret_cast<vso_os_task_t *>(&fakeTaskTok);
+    int      fakeSemTok   = 1;
+    int      fakeMutexTok = 2;
+    int      fakeTaskTok  = 3;
+    auto    *pFakeSem     = reinterpret_cast<vsoOsSem_t *>(&fakeSemTok);
+    auto    *pFakeMutex   = reinterpret_cast<vsoOsMutex_t *>(&fakeMutexTok);
+    auto    *pFakeTask    = reinterpret_cast<vsoOsTask_t *>(&fakeTaskTok);
 
-    vso_serial_uart_dev_t dev{};
-    const vso_serial_uart_config_t cfg = {
-        nullptr,
-        hw.asHal(),
-        os.asOs(),
-        fakeSem,
-        fakeMutex,
-        fakeTask,
-        0x00u,
+    vsoSerialUartDev_t          dev{};
+    const vsoSerialUartConfig_t cfg = {
+        .pUartCfg      = nullptr,
+        .uart          = hw.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = pFakeSem,
+        .pTxMutex      = pFakeMutex,
+        .pRxNotifyTask = pFakeTask,
+        .rxWakeByte    = 0x00U,
     };
-    ASSERT_TRUE(vso_serial_uart_init(&dev, &cfg));
-    EXPECT_TRUE(hw.rx_irq_enabled);
+    ASSERT_TRUE(vsoSerialUartInit(&dev, &cfg));
+    EXPECT_TRUE(hw.bRxIrqEnabled);
 
-    /* Feed RX bytes ending with configured wake byte (0x00) -> task notification fires. */
-    const uint8_t rxMsg[] = { 0x11u, 0x22u, 0x33u, 0x00u };
-    for (uint8_t b : rxMsg)
+    // Feed RX bytes ending with configured wake byte (0x00) -> task notifies.
+    const uint8_t rxMsg[] = {0x11U, 0x22U, 0x33U, 0x00U};
+    for (const uint8_t b : rxMsg)
     {
-        vso_serial_uart_on_rx_byte_isr(&dev, b);
+        vsoSerialUartOnRxByteIsr(&dev, b);
     }
-    EXPECT_EQ(os.task_notifies, 1);
-    EXPECT_EQ(os.last_notified, fakeTask);
+    EXPECT_EQ(os.taskNotifies, 1);
+    EXPECT_EQ(os.pLastNotified, pFakeTask);
 
     uint8_t out[8]{};
-    EXPECT_EQ(vso_serial_uart_read(&dev, out, sizeof(out)), sizeof(rxMsg));
+    EXPECT_EQ(vsoSerialUartRead(&dev, out, sizeof(out)), sizeof(rxMsg));
     EXPECT_EQ(std::memcmp(out, rxMsg, sizeof(rxMsg)), 0);
 
-    /* Early-boot polling write (scheduler not running). */
-    const uint8_t bootMsg[] = { 'O', 'K' };
-    ASSERT_TRUE(vso_serial_uart_write(&dev, bootMsg, sizeof(bootMsg)));
-    EXPECT_EQ(hw.blocking_tx, std::vector<uint8_t>({ 'O', 'K' }));
+    // Early-boot polling write (scheduler not running).
+    const uint8_t bootMsg[] = {'O', 'K'};
+    ASSERT_TRUE(vsoSerialUartWrite(&dev, bootMsg, sizeof(bootMsg)));
+    EXPECT_EQ(hw.blockingTx, std::vector<uint8_t>({'O', 'K'}));
 
-    /* Interrupt-driven TX once scheduler is running. */
-    os.scheduler_running = true;
-    os.on_sem_take       = [&]() {
-        while (hw.tx_irq_enabled)
+    // Interrupt-driven TX once scheduler is running.
+    os.bSchedulerRunning = true;
+    os.onSemTake         = [&]
+    {
+        while (hw.bTxIrqEnabled)
         {
-            vso_serial_uart_on_tx_empty_isr(&dev);
+            vsoSerialUartOnTxEmptyIsr(&dev);
         }
     };
-    const uint8_t irqMsg[] = { 0xAAu, 0xBBu, 0xCCu };
-    ASSERT_TRUE(vso_serial_uart_write(&dev, irqMsg, sizeof(irqMsg)));
-    EXPECT_FALSE(hw.tx_irq_enabled);
-    EXPECT_EQ(hw.isr_tx, std::vector<uint8_t>({ 0xAAu, 0xBBu, 0xCCu }));
-    EXPECT_EQ(os.mutex_locks, 1);
-    EXPECT_EQ(os.mutex_unlocks, 1);
+    const uint8_t irqMsg[] = {0xAAU, 0xBBU, 0xCCU};
+    ASSERT_TRUE(vsoSerialUartWrite(&dev, irqMsg, sizeof(irqMsg)));
+    EXPECT_FALSE(hw.bTxIrqEnabled);
+    EXPECT_EQ(hw.isrTx, std::vector<uint8_t>({0xAAU, 0xBBU, 0xCCU}));
+    EXPECT_EQ(os.mutexLocks, 1);
+    EXPECT_EQ(os.mutexUnlocks, 1);
 }
-
-/* ==== USB CDC-ACM Driver Tests ========================================== */
 
 TEST(ClientDriversTest, SerialUsbAbsentHardwareReturnsFalseCleanly)
 {
     FakeUsbPcd pcd;
-    pcd.present = false;
+    pcd.bPresent = false;
     FakeOs os;
 
-    vso_serial_usb_dev_t dev{};
-    const vso_serial_usb_config_t cfg = {
-        nullptr, pcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
+    vsoSerialUsbDev_t          dev{};
+    const vsoSerialUsbConfig_t cfg = {
+        .pPcdCfg       = nullptr,
+        .pcd           = pcd.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = nullptr,
+        .pTxMutex      = nullptr,
+        .pRxNotifyTask = nullptr,
+        .vid           = 0x1234U,
+        .pid           = 0x5678U,
+        .pManufacturer = nullptr,
+        .pProduct      = nullptr,
+        .pSerialPrefix = nullptr,
     };
-    EXPECT_FALSE(vso_serial_usb_init(&dev, &cfg));
-    EXPECT_FALSE(vso_serial_usb_is_present(&dev));
-    EXPECT_FALSE(vso_serial_usb_is_ready(&dev));
-    EXPECT_FALSE(pcd.started);
+    EXPECT_FALSE(vsoSerialUsbInit(&dev, &cfg));
+    EXPECT_FALSE(vsoSerialUsbIsPresent(&dev));
+    EXPECT_FALSE(vsoSerialUsbIsReady(&dev));
+    EXPECT_FALSE(pcd.bStarted);
 }
 
 TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
 {
     FakeUsbPcd pcd;
     FakeOs     os;
-    os.scheduler_running = true;
-    int   fakeSemTok   = 1;
-    int   fakeMutexTok = 2;
-    int   fakeTaskTok  = 3;
-    auto *fakeSem      = reinterpret_cast<vso_os_sem_t *>(&fakeSemTok);
-    auto *fakeMutex    = reinterpret_cast<vso_os_mutex_t *>(&fakeMutexTok);
-    auto *fakeTask     = reinterpret_cast<vso_os_task_t *>(&fakeTaskTok);
+    os.bSchedulerRunning = true;
+    int   fakeSemTok     = 1;
+    int   fakeMutexTok   = 2;
+    int   fakeTaskTok    = 3;
+    auto *pFakeSem       = reinterpret_cast<vsoOsSem_t *>(&fakeSemTok);
+    auto *pFakeMutex     = reinterpret_cast<vsoOsMutex_t *>(&fakeMutexTok);
+    auto *pFakeTask      = reinterpret_cast<vsoOsTask_t *>(&fakeTaskTok);
 
-    vso_serial_usb_dev_t dev{};
-    const vso_serial_usb_config_t cfg = {
-        nullptr,
-        pcd.asHal(),
-        os.asOs(),
-        fakeSem,
-        fakeMutex,
-        fakeTask,
-        0x1234u,
-        0x5678u,
-        "VMX Serial Observer",
-        "VSO Audio Controller",
-        "VSO",
+    vsoSerialUsbDev_t          dev{};
+    const vsoSerialUsbConfig_t cfg = {
+        .pPcdCfg       = nullptr,
+        .pcd           = pcd.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = pFakeSem,
+        .pTxMutex      = pFakeMutex,
+        .pRxNotifyTask = pFakeTask,
+        .vid           = 0x1234U,
+        .pid           = 0x5678U,
+        .pManufacturer = "VMX Serial Observer",
+        .pProduct      = "VSO Audio Controller",
+        .pSerialPrefix = "VSO",
     };
 
-    ASSERT_TRUE(vso_serial_usb_init(&dev, &cfg));
-    EXPECT_TRUE(vso_serial_usb_is_present(&dev));
-    EXPECT_FALSE(vso_serial_usb_is_ready(&dev));
+    ASSERT_TRUE(vsoSerialUsbInit(&dev, &cfg));
+    EXPECT_TRUE(vsoSerialUsbIsPresent(&dev));
+    EXPECT_FALSE(vsoSerialUsbIsReady(&dev));
 
-    /* 1. Bus reset opens EP0 IN/OUT. */
-    vso_serial_usb_on_reset_isr(&dev);
-    EXPECT_EQ(pcd.opened_eps, std::vector<uint8_t>({ 0x00u, 0x80u }));
+    // 1. Bus reset opens EP0 IN/OUT.
+    vsoSerialUsbOnResetIsr(&dev);
+    EXPECT_EQ(pcd.openedEps, std::vector<uint8_t>({0x00U, 0x80U}));
 
-    /* 1b. GET_DESCRIPTOR(DEVICE) reflects configured VID/PID in little-endian order. */
-    const uint8_t getDevDescSetup[8] = { 0x80u, 0x06u, 0x00u, 0x01u, 0x00u, 0x00u, 0x12u, 0x00u };
-    vso_serial_usb_on_setup_isr(&dev, getDevDescSetup);
-    ASSERT_FALSE(pcd.tx_log.empty());
-    const auto &devDesc = pcd.tx_log.back().data;
-    ASSERT_EQ(devDesc.size(), 18u);
-    EXPECT_EQ(devDesc[8], 0x34u);
-    EXPECT_EQ(devDesc[9], 0x12u);
-    EXPECT_EQ(devDesc[10], 0x78u);
-    EXPECT_EQ(devDesc[11], 0x56u);
+    // 1b. GET_DESCRIPTOR(DEVICE) reflects configured VID/PID in LE order.
+    const uint8_t getDevDescSetup[8] = {
+        0x80U, 0x06U, 0x00U, 0x01U, 0x00U, 0x00U, 0x12U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, getDevDescSetup);
+    ASSERT_FALSE(pcd.txLog.empty());
+    const auto &devDesc = pcd.txLog.back().data;
+    ASSERT_EQ(devDesc.size(), 18U);
+    EXPECT_EQ(devDesc[8], 0x34U);
+    EXPECT_EQ(devDesc[9], 0x12U);
+    EXPECT_EQ(devDesc[10], 0x78U);
+    EXPECT_EQ(devDesc[11], 0x56U);
 
-    /* 2. GET_DESCRIPTOR(String 3 = Serial) encodes deterministic "VSO-<12 hex>" UTF-16LE. */
-    const uint8_t getSerialSetup[8] = { 0x80u, 0x06u, 0x03u, 0x03u, 0x09u, 0x04u, 0x40u, 0x00u };
-    vso_serial_usb_on_setup_isr(&dev, getSerialSetup);
-    ASSERT_FALSE(pcd.tx_log.empty());
-    const auto &serDesc = pcd.tx_log.back().data;
-    ASSERT_EQ(serDesc.size(), 2u + 16u * 2u);
+    // 2. GET_DESCRIPTOR(String 3 = Serial) encodes "VSO-<12 hex>" UTF-16LE.
+    const uint8_t getSerialSetup[8] = {
+        0x80U, 0x06U, 0x03U, 0x03U, 0x09U, 0x04U, 0x40U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, getSerialSetup);
+    ASSERT_FALSE(pcd.txLog.empty());
+    const auto &serDesc = pcd.txLog.back().data;
+    ASSERT_EQ(serDesc.size(), 2U + (16U * 2U));
     std::string decodedSerial;
-    for (size_t i = 2u; i < serDesc.size(); i += 2u)
+    for (size_t i = 2U; i < serDesc.size(); i += 2U)
     {
         decodedSerial.push_back(static_cast<char>(serDesc[i]));
     }
     EXPECT_EQ(decodedSerial.substr(0, 4), "VSO-");
-    EXPECT_EQ(decodedSerial.size(), 16u);
+    EXPECT_EQ(decodedSerial.size(), 16U);
 
-    /* 3. SET_CONFIGURATION(1) configures CDC endpoints and posts CONFIGURED event. */
-    const uint8_t setCfg1[8] = { 0x00u, 0x09u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u };
-    vso_serial_usb_on_setup_isr(&dev, setCfg1);
-    EXPECT_TRUE(vso_serial_usb_is_ready(&dev));
-    EXPECT_FALSE(vso_serial_usb_is_dtr_active(&dev));
-    EXPECT_EQ(vso_serial_usb_take_events(&dev), VSO_USB_EVENT_CONFIGURED);
-
-    /* 4. CDC SET_CONTROL_LINE_STATE DTR=1 -> DTR_ASSERTED; DTR=0 -> DTR_DROPPED + EP flush. */
-    const uint8_t dtrOn[8]  = { 0x21u, 0x22u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u };
-    const uint8_t dtrOff[8] = { 0x21u, 0x22u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u };
-    vso_serial_usb_on_setup_isr(&dev, dtrOn);
-    EXPECT_TRUE(vso_serial_usb_is_dtr_active(&dev));
-    EXPECT_EQ(vso_serial_usb_take_events(&dev), VSO_USB_EVENT_DTR_ASSERTED);
-
-    pcd.flushed_eps.clear();
-    vso_serial_usb_on_setup_isr(&dev, dtrOff);
-    EXPECT_FALSE(vso_serial_usb_is_dtr_active(&dev));
-    EXPECT_EQ(vso_serial_usb_take_events(&dev), VSO_USB_EVENT_DTR_DROPPED);
-    EXPECT_EQ(pcd.flushed_eps, std::vector<uint8_t>({ 0x81u }));
-
-    /* 5. Bulk OUT data arrives into ring buffer and wakes RX task. */
-    ASSERT_NE(pcd.armed_rx_buf, nullptr);
-    pcd.armed_rx_buf[0] = 0x5Au;
-    pcd.armed_rx_buf[1] = 0xA5u;
-    pcd.armed_rx_buf[2] = 0x00u;
-    pcd.last_rx_count   = 3u;
-    vso_serial_usb_on_data_out_isr(&dev, 1u);
-    uint8_t rxRead[8]{};
-    EXPECT_EQ(vso_serial_usb_read(&dev, rxRead, sizeof(rxRead)), 3u);
-    EXPECT_EQ(rxRead[0], 0x5Au);
-    EXPECT_EQ(rxRead[1], 0xA5u);
-    EXPECT_EQ(rxRead[2], 0x00u);
-
-    /* 6. Bulk IN write of exact 64-byte payload automatically triggers a ZLP before completing. */
-    pcd.tx_log.clear();
-    std::vector<uint8_t> exact64(64u, 0x7Eu);
-    os.on_sem_take = [&]() {
-        /* First DataIn completes the 64-byte packet -> driver queues ZLP; second completes ZLP. */
-        vso_serial_usb_on_data_in_isr(&dev, 1u);
-        vso_serial_usb_on_data_in_isr(&dev, 1u);
+    // 3. SET_CONFIGURATION(1) configures CDC endpoints and posts CONFIGURED.
+    const uint8_t setCfg1[8] = {
+        0x00U, 0x09U, 0x01U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
     };
-    ASSERT_TRUE(vso_serial_usb_write(&dev, exact64.data(), exact64.size()));
-    ASSERT_EQ(pcd.tx_log.size(), 2u);
-    EXPECT_EQ(pcd.tx_log[0].ep_addr, 0x81u);
-    EXPECT_EQ(pcd.tx_log[0].data.size(), 64u);
-    EXPECT_EQ(pcd.tx_log[1].ep_addr, 0x81u);
-    EXPECT_EQ(pcd.tx_log[1].data.size(), 0u); /* ZLP */
+    vsoSerialUsbOnSetupIsr(&dev, setCfg1);
+    EXPECT_TRUE(vsoSerialUsbIsReady(&dev));
+    EXPECT_FALSE(vsoSerialUsbIsDtrActive(&dev));
+    EXPECT_EQ(vsoSerialUsbTakeEvents(&dev), VSO_USB_EVENT_CONFIGURED);
+
+    // 4. CDC SET_CONTROL_LINE_STATE DTR=1 -> ASSERTED; DTR=0 -> DROPPED.
+    const uint8_t dtrOn[8] = {
+        0x21U, 0x22U, 0x01U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    const uint8_t dtrOff[8] = {
+        0x21U, 0x22U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, dtrOn);
+    EXPECT_TRUE(vsoSerialUsbIsDtrActive(&dev));
+    EXPECT_EQ(vsoSerialUsbTakeEvents(&dev), VSO_USB_EVENT_DTR_ASSERTED);
+
+    pcd.flushedEps.clear();
+    vsoSerialUsbOnSetupIsr(&dev, dtrOff);
+    EXPECT_FALSE(vsoSerialUsbIsDtrActive(&dev));
+    EXPECT_EQ(vsoSerialUsbTakeEvents(&dev), VSO_USB_EVENT_DTR_DROPPED);
+    EXPECT_EQ(pcd.flushedEps, std::vector<uint8_t>({0x81U}));
+
+    // 5. Bulk OUT data arrives into ring buffer and wakes RX task.
+    ASSERT_NE(pcd.pArmedRxBuf, nullptr);
+    pcd.pArmedRxBuf[0] = 0x5AU;
+    pcd.pArmedRxBuf[1] = 0xA5U;
+    pcd.pArmedRxBuf[2] = 0x00U;
+    pcd.lastRxCount    = 3U;
+    vsoSerialUsbOnDataOutIsr(&dev, 1U);
+    uint8_t rxRead[8]{};
+    EXPECT_EQ(vsoSerialUsbRead(&dev, rxRead, sizeof(rxRead)), 3U);
+    EXPECT_EQ(rxRead[0], 0x5AU);
+    EXPECT_EQ(rxRead[1], 0xA5U);
+    EXPECT_EQ(rxRead[2], 0x00U);
+
+    // 6. Bulk IN write of exact 64-byte payload automatically triggers a ZLP.
+    pcd.txLog.clear();
+    const std::vector<uint8_t> exact64(64U, 0x7EU);
+    os.onSemTake = [&]
+    {
+        // First DataIn completes 64-byte packet -> queues ZLP; second finishes.
+        vsoSerialUsbOnDataInIsr(&dev, 1U);
+        vsoSerialUsbOnDataInIsr(&dev, 1U);
+    };
+    ASSERT_TRUE(vsoSerialUsbWrite(&dev, exact64.data(), exact64.size()));
+    ASSERT_EQ(pcd.txLog.size(), 2U);
+    EXPECT_EQ(pcd.txLog[0].epAddr, 0x81U);
+    EXPECT_EQ(pcd.txLog[0].data.size(), 64U);
+    EXPECT_EQ(pcd.txLog[1].epAddr, 0x81U);
+    EXPECT_EQ(pcd.txLog[1].data.size(), 0U); // ZLP
 }
 
 TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
 {
-    FakeOs   os;
-    FakeGpio cs;
-    FakeGpio dc;
-    FakeGpio rst;
-    FakeSpi  spi{ &cs, &dc, true, {} };
-    FakeUart uartHw;
+    FakeOs     os;
+    FakeGpio   cs;
+    FakeGpio   dc;
+    FakeGpio   rst;
+    FakeSpi    spi{.pCs = &cs, .pDc = &dc, .bDmaOk = true, .transfers = {}};
+    FakeUart   uartHw;
     FakeUsbPcd usbPcd;
 
-    vso_st7789_dev_t lcd{};
-    const vso_st7789_config_t lcdCfg = {
-        nullptr, nullptr, nullptr, nullptr,
-        spi.asHal(), cs.asHal(), dc.asHal(), rst.asHal(), os.asOs(), nullptr, 0u, 0u
+    vsoSt7789Dev_t          lcd{};
+    const vsoSt7789Config_t lcdCfg = {
+        .pSpiCfg     = nullptr,
+        .pCsCfg      = nullptr,
+        .pDcCfg      = nullptr,
+        .pRstCfg     = nullptr,
+        .spi         = spi.asHal(),
+        .cs          = cs.asHal(),
+        .dc          = dc.asHal(),
+        .rst         = rst.asHal(),
+        .os          = os.asOs(),
+        .pDmaDoneSem = nullptr,
+        .madctl      = 0U,
+        .colmod      = 0U,
     };
-    ASSERT_TRUE(vso_st7789_init(&lcd, &lcdCfg));
-    EXPECT_NE(lcd.dma_done_sem, nullptr);
-    EXPECT_EQ(os.sems_created, 1);
+    ASSERT_TRUE(vsoSt7789Init(&lcd, &lcdCfg));
+    EXPECT_NE(lcd.pDmaDoneSem, nullptr);
+    EXPECT_EQ(os.semsCreated, 1);
 
-    vso_serial_uart_dev_t uart{};
-    const vso_serial_uart_config_t uartCfg = {
-        nullptr, uartHw.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x00u
+    vsoSerialUartDev_t          uart{};
+    const vsoSerialUartConfig_t uartCfg = {
+        .pUartCfg      = nullptr,
+        .uart          = uartHw.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = nullptr,
+        .pTxMutex      = nullptr,
+        .pRxNotifyTask = nullptr,
+        .rxWakeByte    = 0x00U,
     };
-    ASSERT_TRUE(vso_serial_uart_init(&uart, &uartCfg));
-    EXPECT_NE(uart.tx_done_sem, nullptr);
-    EXPECT_NE(uart.tx_mutex, nullptr);
-    EXPECT_EQ(os.sems_created, 2);
-    EXPECT_EQ(os.mutexes_created, 1);
+    ASSERT_TRUE(vsoSerialUartInit(&uart, &uartCfg));
+    EXPECT_NE(uart.pTxDoneSem, nullptr);
+    EXPECT_NE(uart.pTxMutex, nullptr);
+    EXPECT_EQ(os.semsCreated, 2);
+    EXPECT_EQ(os.mutexesCreated, 1);
 
-    vso_serial_usb_dev_t usb{};
-    const vso_serial_usb_config_t usbCfg = {
-        nullptr, usbPcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
+    vsoSerialUsbDev_t          usb{};
+    const vsoSerialUsbConfig_t usbCfg = {
+        .pPcdCfg       = nullptr,
+        .pcd           = usbPcd.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = nullptr,
+        .pTxMutex      = nullptr,
+        .pRxNotifyTask = nullptr,
+        .vid           = 0x1234U,
+        .pid           = 0x5678U,
+        .pManufacturer = nullptr,
+        .pProduct      = nullptr,
+        .pSerialPrefix = nullptr,
     };
-    ASSERT_TRUE(vso_serial_usb_init(&usb, &usbCfg));
-    EXPECT_NE(usb.tx_done_sem, nullptr);
-    EXPECT_NE(usb.tx_mutex, nullptr);
-    EXPECT_EQ(os.sems_created, 3);
-    EXPECT_EQ(os.mutexes_created, 2);
+    ASSERT_TRUE(vsoSerialUsbInit(&usb, &usbCfg));
+    EXPECT_NE(usb.pTxDoneSem, nullptr);
+    EXPECT_NE(usb.pTxMutex, nullptr);
+    EXPECT_EQ(os.semsCreated, 3);
+    EXPECT_EQ(os.mutexesCreated, 2);
 }

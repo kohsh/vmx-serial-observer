@@ -1,0 +1,56 @@
+# VMX Serial Observer — clang-format configuration (C11 & C++20)
+BasedOnStyle: LLVM
+
+# Indentation & line width
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 80
+ContinuationIndentWidth: 4
+
+# Braces & blocks (Allman everywhere, no single-line if/functions)
+BreakBeforeBraces: Allman
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Inline
+AllowShortCaseLabelsOnASingleLine: true
+IndentCaseLabels: true
+IndentExternBlock: NoIndent
+NamespaceIndentation: None
+FixNamespaceComments: true
+
+# Pointers & references
+PointerAlignment: Right
+ReferenceAlignment: Pointer
+
+# Column alignment
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+  AlignCompound: true
+  PadOperators: true
+AlignConsecutiveBitFields: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveMacros: Consecutive
+AlignEscapedNewlines: Right
+AlignOperands: Align
+AlignTrailingComments:
+  Kind: Always
+  OverEmptyLines: 0
+
+# Includes (sort alphabetically within each labeled section; preserve section blocks)
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+
+# Comments & spacing
+ReflowComments: false
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+SpaceBeforeParens: ControlStatements
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+SpacesInAngles: Never
+SortUsingDeclarations: LexicographicNumeric

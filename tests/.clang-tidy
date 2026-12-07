@@ -1,0 +1,6 @@
+# VMX Serial Observer — GoogleTest unit test clang-tidy overrides
+# Ignore macro-expanded complexity from GoogleTest EXPECT_*/ASSERT_* macros.
+InheritParentConfig: true
+
+CheckOptions:
+  readability-function-cognitive-complexity.IgnoreMacros: true

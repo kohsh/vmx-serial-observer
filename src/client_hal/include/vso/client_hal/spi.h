@@ -1,14 +1,17 @@
 /**
  * @file spi.h
- * @brief Portable SPI master TX (polling + optional DMA) HAL interface and factory.
+ * @brief Portable SPI master TX (polling + optional DMA) HAL interface and
+ *        factory.
  *
  * @addtogroup vso_client_hal
  * @{
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/gpio.h>
 
+/* ==== Standard Library Includes =========================================== */
 #ifndef __cplusplus
 #include <stdalign.h>
 #endif
@@ -17,113 +20,143 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/** @brief Opaque byte storage size for one concrete platform SPI + TX DMA instance. */
-#define VSO_HAL_SPI_STORAGE_SIZE  (256u)
+/* ==== Defines ============================================================= */
 
-/** @brief Callback invoked in ISR context when an SPI DMA TX transfer completes. */
-typedef void (*vso_hal_spi_tx_cplt_fn)(void *ctx);
+/**
+ * @brief Opaque byte storage size for one concrete platform SPI + TX DMA
+ *        instance.
+ */
+#define VSO_HAL_SPI_STORAGE_SIZE (256U)
+
+/* ==== Types =============================================================== */
+
+/**
+ * @brief Callback invoked in ISR context when an SPI DMA TX transfer completes.
+ */
+typedef void (*vsoHalSpiTxCpltFn_t)(void *pCtx);
 
 /** @brief Operations table for an 8-bit SPI master transmitter. */
-typedef struct vso_hal_spi_ops
+typedef struct vsoHalSpiOps
 {
-    bool (*transmit)(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms);
-    bool (*transmit_dma)(void *ctx, const uint8_t *data, uint16_t len);
-} vso_hal_spi_ops_t;
+    bool (*transmit)(void *pCtx, const uint8_t *pData, uint16_t len,
+                     uint32_t timeoutMs);
+    bool (*transmitDma)(void *pCtx, const uint8_t *pData, uint16_t len);
+} vsoHalSpiOps_t;
 
 /** @brief Bound SPI bus interface (vtable + backend context pointer). */
-typedef struct vso_hal_spi
+typedef struct vsoHalSpi
 {
-    const vso_hal_spi_ops_t *ops; /**< Operations vtable. */
-    void                    *ctx; /**< Concrete HAL instance pointer. */
-} vso_hal_spi_t;
+    /** Operations vtable. */
+    const vsoHalSpiOps_t *pOps;
+    /** Concrete HAL instance pointer. */
+    void *pCtx;
+} vsoHalSpi_t;
 
-/** @brief Caller-owned concrete SPI + TX DMA HAL object (interface + opaque storage). */
-typedef struct vso_hal_spi_obj
+/**
+ * @brief Caller-owned concrete SPI + TX DMA HAL object
+ *        (interface + opaque storage).
+ */
+typedef struct vsoHalSpiObj
 {
-    vso_hal_spi_t      iface;                             /**< Bound polymorphic interface. */
-    alignas(8) uint8_t storage[VSO_HAL_SPI_STORAGE_SIZE]; /**< Backend-private state. */
-} vso_hal_spi_obj_t;
+    /** Bound polymorphic interface. */
+    vsoHalSpi_t iface;
+    /** Backend-private state. */
+    alignas(8) uint8_t storage[VSO_HAL_SPI_STORAGE_SIZE];
+} vsoHalSpiObj_t;
 
 /** @brief Portable SPI bus instance identifiers. */
-typedef enum vso_spi_id
+typedef enum vsoSpiId
 {
-    VSO_SPI_1 = 0u,
+    VSO_SPI_1 = 0U,
     VSO_SPI_2,
-    VSO_SPI_3
-} vso_spi_id_t;
+    VSO_SPI_3,
+} vsoSpiId_t;
 
 /** @brief Portable SPI clock divider prescaler options. */
-typedef enum vso_spi_prescaler
+typedef enum vsoSpiPrescaler
 {
-    VSO_SPI_PRESCALER_2 = 0u,
+    VSO_SPI_PRESCALER_2 = 0U,
     VSO_SPI_PRESCALER_4,
     VSO_SPI_PRESCALER_8,
     VSO_SPI_PRESCALER_16,
     VSO_SPI_PRESCALER_32,
     VSO_SPI_PRESCALER_64,
     VSO_SPI_PRESCALER_128,
-    VSO_SPI_PRESCALER_256
-} vso_spi_prescaler_t;
+    VSO_SPI_PRESCALER_256,
+} vsoSpiPrescaler_t;
 
-/** @brief Portable SPI DMA stream binding descriptor (`enabled == false` disables DMA). */
-typedef struct vso_spi_dma_config
+/**
+ * @brief Portable SPI DMA stream binding descriptor
+ *        (`bEnabled == false` disables DMA).
+ */
+typedef struct vsoSpiDmaConfig
 {
-    bool     enabled;
-    uint8_t  controller; /**< DMA controller number (e.g. 1 or 2). */
-    uint8_t  stream;     /**< Stream index (0..7). */
-    uint8_t  channel;    /**< Channel selection (0..7). */
-    uint32_t irq_prio;   /**< Interrupt preemption priority. */
-} vso_spi_dma_config_t;
+    bool bEnabled;
+    /** DMA controller number (e.g. 1 or 2). */
+    uint8_t controller;
+    /** Stream index (0..7). */
+    uint8_t stream;
+    /** Channel selection (0..7). */
+    uint8_t channel;
+    /** Interrupt preemption priority. */
+    uint32_t irqPrio;
+} vsoSpiDmaConfig_t;
 
-/** @brief Platform-neutral configuration for an SPI master + optional TX DMA stream. */
-typedef struct vso_hal_spi_config
+/**
+ * @brief Platform-neutral configuration for an SPI master + optional TX DMA
+ *        stream.
+ */
+typedef struct vsoHalSpiConfig
 {
-    vso_spi_id_t           spi;
-    vso_spi_prescaler_t    prescaler;
-    vso_gpio_af_pin_t      pin_sck;
-    vso_gpio_af_pin_t      pin_mosi;
-    vso_spi_dma_config_t   dma_tx;
-    vso_hal_spi_tx_cplt_fn tx_cplt_cb;
-    void                  *tx_cplt_ctx;
-} vso_hal_spi_config_t;
+    vsoSpiId_t          spi;
+    vsoSpiPrescaler_t   prescaler;
+    vsoGpioAfPin_t      pinSck;
+    vsoGpioAfPin_t      pinMosi;
+    vsoSpiDmaConfig_t   dmaTx;
+    vsoHalSpiTxCpltFn_t txCpltCb;
+    void               *pTxCpltCtx;
+} vsoHalSpiConfig_t;
 
-/** @brief Factory initializing @p obj in-place via the active `VSO_HAL_BACKEND`. */
-bool vso_hal_spi_create(
-    vso_hal_spi_obj_t          *obj,
-    const vso_hal_spi_config_t *cfg);
+/* ==== Public Function Declarations ======================================== */
 
-/** @brief Dispatches the TX DMA stream interrupt for @p obj. */
-void vso_hal_spi_dma_tx_irq_handler(vso_hal_spi_obj_t *obj);
+/**
+ * @brief Factory initializing @p pObj in-place via the active
+ *        `VSO_HAL_BACKEND`.
+ */
+bool vsoHalSpiCreate(vsoHalSpiObj_t *pObj, const vsoHalSpiConfig_t *pCfg);
 
-/** @brief Dispatches the SPI peripheral interrupt for @p obj. */
-void vso_hal_spi_irq_handler(vso_hal_spi_obj_t *obj);
+/** @brief Dispatches the TX DMA stream interrupt for @p pObj. */
+void vsoHalSpiDmaTxIrqHandler(vsoHalSpiObj_t *pObj);
+
+/** @brief Dispatches the SPI peripheral interrupt for @p pObj. */
+void vsoHalSpiIrqHandler(vsoHalSpiObj_t *pObj);
 
 /** @brief Performs a blocking SPI transmit on a bound SPI bus. */
-static inline bool vso_hal_spi_transmit(
-    const vso_hal_spi_t *spi,
-    const uint8_t       *data,
-    uint16_t             len,
-    uint32_t             timeout_ms)
+static inline bool vsoHalSpiTransmit(const vsoHalSpi_t *pSpi,
+                                     const uint8_t *pData, uint16_t len,
+                                     uint32_t timeoutMs)
 {
-    if (spi != NULL && spi->ops != NULL && spi->ops->transmit != NULL)
+    if (pSpi != NULL && pSpi->pOps != NULL && pSpi->pOps->transmit != NULL)
     {
-        return spi->ops->transmit(spi->ctx, data, len, timeout_ms);
+        return pSpi->pOps->transmit(pSpi->pCtx, pData, len, timeoutMs);
     }
     return false;
 }
 
-/** @brief Starts an asynchronous DMA SPI transmit (returns false if unavailable or busy). */
-static inline bool vso_hal_spi_transmit_dma(
-    const vso_hal_spi_t *spi,
-    const uint8_t       *data,
-    uint16_t             len)
+/**
+ * @brief Starts an asynchronous DMA SPI transmit (returns false if unavailable
+ *        or busy).
+ */
+static inline bool vsoHalSpiTransmitDma(const vsoHalSpi_t *pSpi,
+                                        const uint8_t *pData, uint16_t len)
 {
-    if (spi != NULL && spi->ops != NULL && spi->ops->transmit_dma != NULL)
+    if (pSpi != NULL && pSpi->pOps != NULL && pSpi->pOps->transmitDma != NULL)
     {
-        return spi->ops->transmit_dma(spi->ctx, data, len);
+        return pSpi->pOps->transmitDma(pSpi->pCtx, pData, len);
     }
     return false;
 }

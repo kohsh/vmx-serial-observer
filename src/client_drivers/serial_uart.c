@@ -1,46 +1,60 @@
 /**
  * @file serial_uart.c
- * @brief Portable SPSC ring-buffer RX + interrupt-driven TX UART driver (zero globals).
+ * @brief Portable SPSC ring-buffer RX + interrupt-driven TX UART driver
+ *        (zero globals).
  */
+
+/* ========================================================================== */
+/* Application Includes                                                       */
+/* ========================================================================== */
 #include <vso/drivers/serial_uart.h>
 
+/* ========================================================================== */
+/* Standard Library Includes                                                  */
+/* ========================================================================== */
 #include <string.h>
 
-#define RX_RING_MASK       (VSO_UART_RX_RING_SIZE - 1u)
-#define UART_POLL_TMO_MS   (250u)
-#define UART_MUTEX_TMO_MS  (250u)
-#define UART_TX_TMO_MS     (500u)
+/* ========================================================================== */
+/* Defines                                                                    */
+/* ========================================================================== */
 
-static void uart_rx_byte_cb(void *ctx, uint8_t byte)
-{
-    vso_serial_uart_on_rx_byte_isr((vso_serial_uart_dev_t *)ctx, byte);
-}
+#define RX_RING_MASK      (VSO_UART_RX_RING_SIZE - 1U)
+#define UART_POLL_TMO_MS  (250U)
+#define UART_MUTEX_TMO_MS (250U)
+#define UART_TX_TMO_MS    (500U)
 
-static void uart_tx_empty_cb(void *ctx)
-{
-    vso_serial_uart_on_tx_empty_isr((vso_serial_uart_dev_t *)ctx);
-}
+/* ========================================================================== */
+/* Forward Declarations                                                       */
+/* ========================================================================== */
 
-bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_config_t *cfg)
+static void s_uartRxByteCb(void *pCtx, uint8_t byte);
+static void s_uartTxEmptyCb(void *pCtx);
+
+/* ========================================================================== */
+/* Public Function Implementations                                            */
+/* ========================================================================== */
+
+bool vsoSerialUartInit(vsoSerialUartDev_t          *pDev,
+                       const vsoSerialUartConfig_t *pCfg)
 {
-    if (dev == NULL || cfg == NULL)
+    if (pDev == NULL || pCfg == NULL)
     {
         return false;
     }
 
-    memset(dev, 0, sizeof(*dev));
+    memset(pDev, 0, sizeof(*pDev));
 
-    if (cfg->uart.ops != NULL)
+    if (pCfg->uart.pOps != NULL)
     {
-        dev->uart.iface = cfg->uart;
+        pDev->uart.iface = pCfg->uart;
     }
-    else if (cfg->uart_cfg != NULL)
+    else if (pCfg->pUartCfg != NULL)
     {
-        vso_hal_uart_config_t hw_cfg = *cfg->uart_cfg;
-        hw_cfg.rx_byte_cb            = uart_rx_byte_cb;
-        hw_cfg.tx_empty_cb           = uart_tx_empty_cb;
-        hw_cfg.cb_ctx                = dev;
-        if (!vso_hal_uart_create(&dev->uart, &hw_cfg))
+        vsoHalUartConfig_t hwCfg = *pCfg->pUartCfg;
+        hwCfg.rxByteCb           = s_uartRxByteCb;
+        hwCfg.txEmptyCb          = s_uartTxEmptyCb;
+        hwCfg.pCbCtx             = pDev;
+        if (!vsoHalUartCreate(&pDev->uart, &hwCfg))
         {
             return false;
         }
@@ -50,129 +64,130 @@ bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_conf
         return false;
     }
 
-    dev->os             = cfg->os;
-    dev->tx_done_sem    = cfg->tx_done_sem;
-    dev->tx_mutex       = cfg->tx_mutex;
-    dev->rx_notify_task = cfg->rx_notify_task;
-    dev->rx_wake_byte   = cfg->rx_wake_byte;
+    pDev->os            = pCfg->os;
+    pDev->pTxDoneSem    = pCfg->pTxDoneSem;
+    pDev->pTxMutex      = pCfg->pTxMutex;
+    pDev->pRxNotifyTask = pCfg->pRxNotifyTask;
+    pDev->rxWakeByte    = pCfg->rxWakeByte;
 
-    if (dev->tx_done_sem == NULL &&
-        dev->os.ops != NULL &&
-        dev->os.ops->sem_create_binary != NULL)
+    if (pDev->pTxDoneSem == NULL && pDev->os.pOps != NULL &&
+        pDev->os.pOps->semCreateBinary != NULL)
     {
-        dev->tx_done_sem = vso_os_sem_create_binary(&dev->os);
-        if (dev->tx_done_sem == NULL)
+        pDev->pTxDoneSem = vsoOsSemCreateBinary(&pDev->os);
+        if (pDev->pTxDoneSem == NULL)
         {
             return false;
         }
     }
-    if (dev->tx_mutex == NULL &&
-        dev->os.ops != NULL &&
-        dev->os.ops->mutex_create != NULL)
+    if (pDev->pTxMutex == NULL && pDev->os.pOps != NULL &&
+        pDev->os.pOps->mutexCreate != NULL)
     {
-        dev->tx_mutex = vso_os_mutex_create(&dev->os);
-        if (dev->tx_mutex == NULL)
-        {
-            return false;
-        }
-    }
-
-    if (dev->uart.iface.ops->enable_rx_irq != NULL)
-    {
-        if (!dev->uart.iface.ops->enable_rx_irq(dev->uart.iface.ctx))
+        pDev->pTxMutex = vsoOsMutexCreate(&pDev->os);
+        if (pDev->pTxMutex == NULL)
         {
             return false;
         }
     }
 
-    dev->initialized = true;
+    if (pDev->uart.iface.pOps->enableRxIrq != NULL)
+    {
+        if (!pDev->uart.iface.pOps->enableRxIrq(pDev->uart.iface.pCtx))
+        {
+            return false;
+        }
+    }
+
+    pDev->bInitialized = true;
     return true;
 }
 
-void vso_serial_uart_set_rx_task(vso_serial_uart_dev_t *dev, vso_os_task_t *rx_notify_task)
+void vsoSerialUartSetRxTask(vsoSerialUartDev_t *pDev,
+                            vsoOsTask_t        *pRxNotifyTask)
 {
-    if (dev == NULL)
+    if (pDev == NULL)
     {
         return;
     }
 
-    vso_os_enter_critical(&dev->os);
-    dev->rx_notify_task = rx_notify_task;
-    vso_os_exit_critical(&dev->os);
+    vsoOsEnterCritical(&pDev->os);
+    pDev->pRxNotifyTask = pRxNotifyTask;
+    vsoOsExitCritical(&pDev->os);
 }
 
-size_t vso_serial_uart_read(vso_serial_uart_dev_t *dev, uint8_t *dst, size_t max_len)
+size_t vsoSerialUartRead(vsoSerialUartDev_t *pDev, uint8_t *pDst, size_t maxLen)
 {
-    if (dev == NULL || !dev->initialized || dst == NULL || max_len == 0u)
+    if (pDev == NULL || !pDev->bInitialized || pDst == NULL || maxLen == 0U)
     {
-        return 0u;
+        return 0U;
     }
 
-    size_t   count = 0u;
-    uint32_t tail  = dev->rx_tail;
-    uint32_t head  = dev->rx_head;
+    size_t   count = 0U;
+    uint32_t tail  = pDev->rxTail;
+    uint32_t head  = pDev->rxHead;
 
-    while (count < max_len && tail != head)
+    while (count < maxLen && tail != head)
     {
-        dst[count++] = dev->rx_ring[tail & RX_RING_MASK];
+        pDst[count++] = pDev->rxRing[tail & RX_RING_MASK];
         tail++;
     }
 
-    dev->rx_tail = tail;
+    pDev->rxTail = tail;
     return count;
 }
 
-bool vso_serial_uart_write(vso_serial_uart_dev_t *dev, const uint8_t *data, size_t len)
+bool vsoSerialUartWrite(vsoSerialUartDev_t *pDev, const uint8_t *pData,
+                        size_t len)
 {
-    if (dev == NULL || !dev->initialized || data == NULL || len == 0u || len > VSO_UART_TX_BUF_SIZE)
+    if (pDev == NULL || !pDev->bInitialized || pData == NULL || len == 0U ||
+        len > VSO_UART_TX_BUF_SIZE)
     {
         return false;
     }
 
-    if (!vso_os_is_scheduler_running(&dev->os) ||
-        dev->tx_done_sem == NULL ||
-        dev->uart.iface.ops->set_tx_irq == NULL)
+    if (!vsoOsIsSchedulerRunning(&pDev->os) || pDev->pTxDoneSem == NULL ||
+        pDev->uart.iface.pOps->setTxIrq == NULL)
     {
-        if (dev->uart.iface.ops->transmit_blocking == NULL)
+        if (pDev->uart.iface.pOps->transmitBlocking == NULL)
         {
             return false;
         }
-        return dev->uart.iface.ops->transmit_blocking(dev->uart.iface.ctx, data, (uint16_t)len, UART_POLL_TMO_MS);
+        return pDev->uart.iface.pOps->transmitBlocking(
+            pDev->uart.iface.pCtx, pData, (uint16_t)len, UART_POLL_TMO_MS);
     }
 
-    if (!vso_os_mutex_lock(&dev->os, dev->tx_mutex, UART_MUTEX_TMO_MS))
+    if (!vsoOsMutexLock(&pDev->os, pDev->pTxMutex, UART_MUTEX_TMO_MS))
     {
         return false;
     }
 
-    memcpy(dev->tx_buf, data, len);
-    dev->tx_pos = 0u;
-    dev->tx_len = (uint32_t)len;
+    memcpy(pDev->txBuf, pData, len);
+    pDev->txPos = 0U;
+    pDev->txLen = (uint32_t)len;
 
     /* Ensure semaphore is clear before arming TXE interrupt. */
-    (void)vso_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
-    dev->uart.iface.ops->set_tx_irq(dev->uart.iface.ctx, true);
+    (void)vsoOsSemTake(&pDev->os, pDev->pTxDoneSem, 0U);
+    pDev->uart.iface.pOps->setTxIrq(pDev->uart.iface.pCtx, true);
 
-    bool ok = vso_os_sem_take(&dev->os, dev->tx_done_sem, UART_TX_TMO_MS);
-    if (!ok)
+    bool bOk = vsoOsSemTake(&pDev->os, pDev->pTxDoneSem, UART_TX_TMO_MS);
+    if (!bOk)
     {
-        dev->uart.iface.ops->set_tx_irq(dev->uart.iface.ctx, false);
-        dev->tx_len = 0u;
+        pDev->uart.iface.pOps->setTxIrq(pDev->uart.iface.pCtx, false);
+        pDev->txLen = 0U;
     }
 
-    vso_os_mutex_unlock(&dev->os, dev->tx_mutex);
-    return ok;
+    vsoOsMutexUnlock(&pDev->os, pDev->pTxMutex);
+    return bOk;
 }
 
-void vso_serial_uart_write_str(vso_serial_uart_dev_t *dev, const char *str)
+void vsoSerialUartWriteStr(vsoSerialUartDev_t *pDev, const char *pStr)
 {
-    if (dev == NULL || !dev->initialized || str == NULL)
+    if (pDev == NULL || !pDev->bInitialized || pStr == NULL)
     {
         return;
     }
 
-    size_t len = strlen(str);
-    size_t off = 0u;
+    size_t len = strlen(pStr);
+    size_t off = 0U;
     while (off < len)
     {
         size_t chunk = len - off;
@@ -180,74 +195,95 @@ void vso_serial_uart_write_str(vso_serial_uart_dev_t *dev, const char *str)
         {
             chunk = VSO_UART_TX_BUF_SIZE;
         }
-        (void)vso_serial_uart_write(dev, (const uint8_t *)&str[off], chunk);
+        (void)vsoSerialUartWrite(pDev, (const uint8_t *)&pStr[off], chunk);
         off += chunk;
     }
 }
 
-void vso_serial_uart_write_polling_str(vso_serial_uart_dev_t *dev, const char *str)
+void vsoSerialUartWritePollingStr(vsoSerialUartDev_t *pDev, const char *pStr)
 {
-    if (dev == NULL || !dev->initialized || str == NULL ||
-        dev->uart.iface.ops == NULL || dev->uart.iface.ops->transmit_blocking == NULL)
+    if (pDev == NULL || !pDev->bInitialized || pStr == NULL ||
+        pDev->uart.iface.pOps == NULL ||
+        pDev->uart.iface.pOps->transmitBlocking == NULL)
     {
         return;
     }
 
-    size_t len = strlen(str);
-    if (len > 0u)
+    size_t len = strlen(pStr);
+    if (len > 0U)
     {
-        (void)dev->uart.iface.ops->transmit_blocking(
-            dev->uart.iface.ctx, (const uint8_t *)str, (uint16_t)len, 100u);
+        (void)pDev->uart.iface.pOps->transmitBlocking(
+            pDev->uart.iface.pCtx, (const uint8_t *)pStr, (uint16_t)len, 100U);
     }
 }
 
-void vso_serial_uart_on_rx_byte_isr(vso_serial_uart_dev_t *dev, uint8_t byte)
+void vsoSerialUartOnRxByteIsr(vsoSerialUartDev_t *pDev, uint8_t byte)
 {
-    if (dev == NULL || !dev->initialized)
+    if (pDev == NULL || !pDev->bInitialized)
     {
         return;
     }
 
-    uint32_t head = dev->rx_head;
-    if ((head - dev->rx_tail) < VSO_UART_RX_RING_SIZE)
+    uint32_t head = pDev->rxHead;
+    if ((head - pDev->rxTail) < VSO_UART_RX_RING_SIZE)
     {
-        dev->rx_ring[head & RX_RING_MASK] = byte;
-        dev->rx_head = head + 1u;
+        pDev->rxRing[head & RX_RING_MASK] = byte;
+        pDev->rxHead                      = head + 1U;
     }
 
-    /* Notify RX task on configured wake delimiter byte or every 64 bytes to batch wakeups. */
-    if (dev->rx_notify_task != NULL &&
-        (byte == dev->rx_wake_byte || ((dev->rx_head - dev->rx_tail) & 63u) == 0u))
+    /*
+     * Notify RX task on configured wake delimiter byte or every 64 bytes to
+     * batch wakeups.
+     */
+    if (pDev->pRxNotifyTask != NULL &&
+        (byte == pDev->rxWakeByte ||
+         ((pDev->rxHead - pDev->rxTail) & 63U) == 0U))
     {
-        vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
+        vsoOsTaskNotifyGiveFromIsr(&pDev->os, pDev->pRxNotifyTask);
     }
 }
 
-void vso_serial_uart_on_tx_empty_isr(vso_serial_uart_dev_t *dev)
+void vsoSerialUartOnTxEmptyIsr(vsoSerialUartDev_t *pDev)
 {
-    if (dev == NULL || !dev->initialized || dev->uart.iface.ops == NULL)
+    if (pDev == NULL || !pDev->bInitialized || pDev->uart.iface.pOps == NULL)
     {
         return;
     }
 
-    if (dev->tx_pos < dev->tx_len && dev->uart.iface.ops->write_byte_isr != NULL)
+    if (pDev->txPos < pDev->txLen &&
+        pDev->uart.iface.pOps->writeByteIsr != NULL)
     {
-        dev->uart.iface.ops->write_byte_isr(dev->uart.iface.ctx, dev->tx_buf[dev->tx_pos++]);
+        pDev->uart.iface.pOps->writeByteIsr(pDev->uart.iface.pCtx,
+                                            pDev->txBuf[pDev->txPos++]);
     }
-    if (dev->tx_pos >= dev->tx_len)
+    if (pDev->txPos >= pDev->txLen)
     {
-        if (dev->uart.iface.ops->set_tx_irq != NULL)
+        if (pDev->uart.iface.pOps->setTxIrq != NULL)
         {
-            dev->uart.iface.ops->set_tx_irq(dev->uart.iface.ctx, false);
+            pDev->uart.iface.pOps->setTxIrq(pDev->uart.iface.pCtx, false);
         }
-        vso_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
+        vsoOsSemGiveFromIsr(&pDev->os, pDev->pTxDoneSem);
     }
 }
 
-void vso_serial_uart_irq_handler(vso_serial_uart_dev_t *dev)
+void vsoSerialUartIrqHandler(vsoSerialUartDev_t *pDev)
 {
-    if (dev != NULL)
+    if (pDev != NULL)
     {
-        vso_hal_uart_irq_handler(&dev->uart);
+        vsoHalUartIrqHandler(&pDev->uart);
     }
+}
+
+/* ========================================================================== */
+/* Static Function Implementations                                            */
+/* ========================================================================== */
+
+static void s_uartRxByteCb(void *pCtx, uint8_t byte)
+{
+    vsoSerialUartOnRxByteIsr((vsoSerialUartDev_t *)pCtx, byte);
+}
+
+static void s_uartTxEmptyCb(void *pCtx)
+{
+    vsoSerialUartOnTxEmptyIsr((vsoSerialUartDev_t *)pCtx);
 }
