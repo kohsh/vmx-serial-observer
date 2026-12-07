@@ -54,6 +54,7 @@ jobs:
       - name: Verify generated site layout
         run: |
           test -f build/docs/html/index.html
+          test -f build/docs/html/build_dependency_graph.svg
           test -f build/docs/html/group__build__architecture.html
           test -f build/docs/html/group__testing__strategy.html
           test -f build/docs/html/group__vso__wire__protocol.html

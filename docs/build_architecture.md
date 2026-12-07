@@ -72,114 +72,18 @@ Key mechanics in the `cmake/` bootstrap scripts:
 
 ---
 
-## Component Dependency Graph (What Feeds Into What)
+## Component Dependency Graph (Bottom-Up & Testing Offshoots)
 
-The five portable **C11** subdirectories in `src/` compile on **both** host and firmware presets, feeding up into either the **C++20 host executables & test harness** (`host`) or the **bare-metal FreeRTOS `client.elf` binary** (`firmware`).
+Reading strictly from **bottom (`Tier 0`) to top (`Tier 5`)**, external `FetchContent`/system dependencies feed into thin **C11 interfaces** and leaf **protocol/transport** libraries, which compose into testable **UI-free core libraries**, branch into **final host/firmware executables**, and feed directly into the three **testing & emulation offshoots** (`61` GoogleTest unit cases + `2` two-process CTests + `7`-check Renode HIL):
 
-@dot "End-to-End Build Dependency Graph"
-digraph build_dependency_graph {
-    rankdir=TB;
-    compound=true;
-    fontname="Helvetica";
-    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", margin="0.14,0.08"];
-    edge [fontname="Helvetica", fontsize=9, color="#475569"];
+![VMX Serial Observer Bottom-Up Component Dependency Graph](docs/build_dependency_graph.svg)
 
-    subgraph cluster_shared {
-        label="Shared Portable C11 Layer (Compiled on Both VSO_TARGET=host and VSO_TARGET=firmware)";
-        style="rounded";
-        color="#d97706";
-        fontcolor="#b45309";
+*(Regenerate via `python3 tools/docs/generate_build_graph.py` — enforces orthogonal routing, semicircle line jumps, strictly 3 link visibilities, and zero overlaps.)*
 
-        wp [label="vso::wire_protocol\n(vso_wire_protocol STATIC)\ncobs | crc16 | frame | codec", fillcolor="#fef3c7", color="#d97706", URL="\ref vso_wire_protocol"];
-        cc [label="vso::client_core\n(vso_client_core STATIC)\nstate | proto | app | gfx | font | ui", fillcolor="#ffedd5", color="#ea580c", URL="\ref vso_client_core"];
-        hal_if [label="vso::client_hal_if\n(vso_client_hal_if INTERFACE)\ngpio | pwm | quad_timer | spi | system | timebase | uart | usb_pcd", fillcolor="#fef9c3", color="#ca8a04", URL="\ref vso_client_hal"];
-        hal_impl [label="vso::client_hal (vso_client_hal STATIC)\nhost: host/host_hal_stub.c\nfirmware: stm32f4/stm32_*.c (+ PRIVATE HAL::STM32::F4)", fillcolor="#fef9c3", color="#ca8a04", URL="\ref vso_client_hal"];
-        os_if [label="vso::client_os_if\n(vso_client_os_if INTERFACE)\nos.h", fillcolor="#ecfccb", color="#65a30d", URL="\ref vso_client_os"];
-
-        drv_simple [label="vso::driver_led | vso::driver_backlight | vso::driver_encoder\n(3 standalone STATIC libs -> vso::client_drivers)", fillcolor="#fed7aa", color="#c2410c", URL="\ref vso_client_drivers"];
-        drv_os [label="vso::driver_st7789 | vso::driver_serial_uart | vso::driver_serial_usb\n(3 standalone STATIC libs -> vso::client_drivers)", fillcolor="#fed7aa", color="#c2410c", URL="\ref vso_client_drivers"];
-
-        cc -> wp [label="PUBLIC"];
-        hal_impl -> hal_if [label="PUBLIC"];
-        drv_simple -> hal_impl [label="PUBLIC"];
-        drv_os -> hal_impl [label="PUBLIC"];
-        drv_os -> os_if [label="PUBLIC"];
-    }
-
-    subgraph cluster_firmware {
-        label="Firmware Build Only (VSO_TARGET=firmware -> arm-none-eabi-gcc)";
-        style="rounded";
-        color="#db2777";
-        fontcolor="#9d174d";
-
-        os_impl [label="vso::client_os (STATIC)\nfreertos/os_freertos.c\n(+ PRIVATE freertos_kernel)", fillcolor="#fce7f3", color="#db2777", URL="\ref vso_client_os"];
-        hal_startup [label="vso::client_hal_startup (INTERFACE)\nCMSIS::STM32::F411CE | STM32::NoSys", fillcolor="#fce7f3", color="#db2777", URL="\ref vso_client_hal"];
-        board [label="vso::board (OBJECT)\nboards/stm32f411ce_blackpill/\nboard_config | board_irqs | syscalls | sysmem", fillcolor="#fbcfe8", color="#be185d", URL="\ref vso_client_firmware"];
-        client_elf [label="client (client.elf EXECUTABLE)\nmain.c | system_context.c\ntasks/task_{protocol,input,display}.c", fillcolor="#f9a8d4", color="#9d174d", URL="\ref vso_client_firmware"];
-
-        os_impl -> os_if [label="PUBLIC"];
-        os_impl -> hal_if [label="PRIVATE"];
-        board -> hal_if [label="PUBLIC"];
-        board -> os_if [label="PUBLIC"];
-        board -> cc [label="PUBLIC"];
-        board -> drv_simple [label="PUBLIC vso::client_drivers"];
-        board -> drv_os [label="PUBLIC vso::client_drivers"];
-
-        client_elf -> board [label="PRIVATE"];
-        client_elf -> wp [label="PRIVATE"];
-        client_elf -> cc [label="PRIVATE"];
-        client_elf -> drv_simple [label="PRIVATE"];
-        client_elf -> drv_os [label="PRIVATE"];
-        client_elf -> hal_impl [label="PRIVATE"];
-        client_elf -> os_impl [label="PRIVATE"];
-        client_elf -> hal_startup [label="PRIVATE"];
-    }
-
-    subgraph cluster_host {
-        label="Host Build Only (VSO_TARGET=host -> C++20 Native Toolchain)";
-        style="rounded";
-        color="#2563eb";
-        fontcolor="#1d4ed8";
-
-        transport [label="vso::server_transport (STATIC)\nInMemory | TcpServer | TcpClient | Serial | Discovery\n(+ PRIVATE asio_standalone)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vso_server_transport"];
-        srv_core [label="vso::server_core (STATIC)\nVmxBridge | ServerSession\n(+ PUBLIC vmx::core)", fillcolor="#bfdbfe", color="#1d4ed8", URL="\ref vso_server"];
-        srv_exe [label="server (EXECUTABLE)\nserver/main.cpp\n(+ PRIVATE CLI11, fmt)", fillcolor="#93c5fd", color="#1e40af", URL="\ref vso_server"];
-
-        cli_core [label="vso::server_test_client (STATIC)\nvso_server_test_client_core\nClientModel", fillcolor="#e0e7ff", color="#4f46e5", URL="\ref vso_server_test_client"];
-        cli_exe [label="server_test_client (EXECUTABLE)\nHeadlessRunner | InteractiveRunner\n(+ PRIVATE FTXUI, CLI11, fmt)", fillcolor="#c7d2fe", color="#4338ca", URL="\ref vso_server_test_client"];
-
-        sim_core [label="vso::client_front_panel_sim (STATIC)\nvso_client_front_panel_sim_core\nPanelProtocol | KnobController | RenodeBridgeClient", fillcolor="#d1fae5", color="#059669", URL="\ref vso_client_front_panel_sim"];
-        sim_exe [label="client_front_panel_sim (EXECUTABLE)\nmain.cpp (+ PRIVATE SDL2)", fillcolor="#a7f3d0", color="#047857", URL="\ref vso_client_front_panel_sim"];
-
-        unit_tests [label="vso_unit_tests (EXECUTABLE)\n55 GoogleTest cases\n(+ PRIVATE GTest::gtest_main, gmock)", fillcolor="#ede9fe", color="#7c3aed", URL="\ref testing_strategy"];
-        int_tests [label="Tier 4 Python CTests + Tier 5 Renode HIL\nTwoProcessTcpLifecycle | TwoProcessSerialPty\nsim/renode/run_e2e.py & sim/run_emulator.py", fillcolor="#f3e8ff", color="#9333ea", URL="\ref testing_strategy"];
-
-        srv_core -> wp [label="PUBLIC"];
-        srv_core -> transport [label="PUBLIC"];
-        srv_exe -> srv_core [label="PRIVATE"];
-
-        cli_core -> wp [label="PUBLIC"];
-        cli_core -> transport [label="PUBLIC"];
-        cli_exe -> cli_core [label="PRIVATE"];
-
-        sim_core -> cc [label="PUBLIC"];
-        sim_exe -> sim_core [label="PRIVATE"];
-
-        unit_tests -> srv_core [label="PRIVATE"];
-        unit_tests -> cc [label="PRIVATE"];
-        unit_tests -> drv_simple [label="PRIVATE"];
-        unit_tests -> drv_os [label="PRIVATE"];
-        unit_tests -> cli_core [label="PRIVATE"];
-        unit_tests -> sim_core [label="PRIVATE"];
-
-        srv_exe -> int_tests [label="runtime", style=dotted];
-        cli_exe -> int_tests [label="runtime", style=dotted];
-        sim_exe -> int_tests [label="runtime", style=dotted];
-    }
-
-    client_elf -> int_tests [label="Tier 5 Renode ELF", style=dotted, color="#db2777"];
-}
-@enddot
+How to read the bottom-up tiers and the **three** connecting line types (with redundant `PUBLIC` transitive edges reduced for readability):
+- **Solid blue lines (`PUBLIC`):** Public headers and link interfaces propagate upward to dependent targets (for example, `vso::wire_protocol` into `vso::client_core` / `vso::server_core` / `vso::server_test_client`, and `vso::client_hal` / `vso::client_core` upward through `vso::client_drivers` and `vso::board`).
+- **Dotted amber lines (`INTERFACE`):** Header-only / linker-flag contracts (`STM32CubeF4 & CMSIS` -> `vso::client_hal_startup`) and black-box runtime/emulation interfaces (`client.elf`, `client_front_panel_sim`, `server`, `server_test_client` exercised by **Tier 4 Two-Process Integration** and **Tier 5 Renode Full-ELF HIL**).
+- **Dashed pink lines (`PRIVATE`):** Implementation-only libraries, third-party SDKs (`STM32CubeF4`, `FreeRTOS-Kernel`, `Standalone Asio`, `SDL2`, `FTXUI`, `CLI11 & fmt`), executable composition (`client.elf`, `server`, `server_test_client`, `client_front_panel_sim`), external test runners (`Renode v1.17.1`, `GoogleTest v1.17.0`, `Python 3 & CTest`), and the direct `vso_unit_tests` links into Tiers 1–3 UI-free core targets (`vso::client_drivers`, `vso::client_core`, `vso::client_front_panel_sim`, `vso::server_core`, `vso::server_test_client`). They terminate strictly inside their consuming target and never leak upward.
 
 Notice two intentional architectural bridges in the dependency graph:
 1. **`vso::client_drivers` umbrella (`vso_client_drivers`):** Links the six individually compiled driver static libraries (`vso::driver_led`, `vso::driver_backlight`, `vso::driver_encoder`, `vso::driver_st7789`, `vso::driver_serial_uart`, `vso::driver_serial_usb`) together while allowing host unit tests (`ClientDriversTest`) or embedded apps to inspect or link drivers cleanly against `vso::client_hal` (`host_hal_stub.c` on host) and header-only `vso::client_os_if`.
