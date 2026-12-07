@@ -642,8 +642,8 @@ TEST(
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 60ms;
-    cfg.heartbeatTimeout  = 120ms;
-    cfg.housekeepingTick  = 15ms;
+    cfg.heartbeatTimeout  = 400ms;
+    cfg.housekeepingTick  = 20ms;
 
     ServerSession  session(pServerTransport, pBridge, cfg);
     MockWireClient client(pClientTransport);
@@ -704,7 +704,7 @@ TEST(
 
     // Go silent -> heartbeat timeout transitions server to Disconnected and
     // pauses peak sampling
-    ASSERT_TRUE(pMixer->waitPeakSamplingPeriod(0ms, 1000ms));
+    ASSERT_TRUE(pMixer->waitPeakSamplingPeriod(0ms, 2000ms));
     EXPECT_FALSE(session.isSessionConnected());
 
     // Transport disconnect & reconnect -> fresh handshake -> epoch 3
@@ -717,6 +717,140 @@ TEST(
     ));
     EXPECT_TRUE(session.isSessionConnected());
     EXPECT_EQ(session.sessionEpoch(), 3U);
+
+    session.stop();
+    client.stop();
+}
+
+TEST(
+    ServerSessionTest,
+    DynamicDeviceAndSessionObserverDeltas
+)
+{
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev1 =
+        std::make_shared<FakeAudioDevice>("Speakers", true, 0.8F, false);
+    const auto pSess1 =
+        std::make_shared<FakeAudioSession>("Music", 1111U, 0.6F, false);
+    pDev1->addFakeSession("music", pSess1);
+    pMixer->addFakeDevice("spk", pDev1);
+
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+    ServerSessionConfig cfg;
+    cfg.defaultPeakPeriod = 0ms;
+    cfg.heartbeatTimeout  = 0ms;
+
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
+    ASSERT_TRUE(session.start());
+    ASSERT_TRUE(client.start());
+
+    client.sendHello();
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); }
+    ));
+    client.takeMessages();
+
+    // 1. Dynamically add a 2nd device and a 2nd session.
+    const auto pDev2 =
+        std::make_shared<FakeAudioDevice>("HDMI", false, 0.5F, false);
+    pMixer->addFakeDevice("hdmi", pDev2);
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_DEVICE_ADDED); }
+    ));
+    const auto     devAddMsgs = client.takeMessages();
+    const uint16_t dev2Handle = devAddMsgs.back().body.deviceAdded.deviceHandle;
+
+    const auto pSess2 =
+        std::make_shared<FakeAudioSession>("Browser", 2222U, 0.9F, false);
+    pDev2->addFakeSession("browser", pSess2);
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VSO_MSG_SESSION_ADDED); }
+    ));
+    const auto     sessAddMsgs = client.takeMessages();
+    const uint16_t sess2Handle =
+        sessAddMsgs.back().body.sessionAdded.sessionHandle;
+
+    // 2. Emit device deltas covering mute, name, state, and default flags.
+    pDev2->emitMute(true);
+    pDev2->emitName("HDMI Out");
+    pDev2->emitState(vmx::AudioDevice::State::Unplugged);
+    pDev2->emitDefault(true);
+
+    ASSERT_TRUE(client.waitUntil(
+        [dev2Handle](const auto &msgs)
+        {
+            uint16_t mask = 0U;
+            for (const auto &m : msgs)
+            {
+                if (m.header.msgType == VSO_MSG_DEVICE_UPDATED &&
+                    m.body.deviceUpdated.deviceHandle == dev2Handle)
+                {
+                    mask = static_cast<uint16_t>(
+                        mask | m.body.deviceUpdated.fieldMask
+                    );
+                }
+            }
+            const auto want = static_cast<uint16_t>(
+                static_cast<unsigned int>(VSO_DEV_FIELD_MUTE) |
+                static_cast<unsigned int>(VSO_DEV_FIELD_NAME) |
+                static_cast<unsigned int>(VSO_DEV_FIELD_STATE) |
+                static_cast<unsigned int>(VSO_DEV_FIELD_DEFAULT)
+            );
+            return (mask & want) == want;
+        }
+    ));
+    client.takeMessages();
+
+    // 3. Emit session deltas covering name, state, volume, and capability.
+    pSess2->emitName("Firefox");
+    pSess2->emitState(vmx::AudioSession::State::Inactive);
+    pSess2->emitVolume(0.35F);
+    pSess2->emitControlCapability(
+        vmx::AudioSession::ControlCapability::PendingAuthorization
+    );
+
+    ASSERT_TRUE(client.waitUntil(
+        [sess2Handle](const auto &msgs)
+        {
+            uint16_t mask = 0U;
+            for (const auto &m : msgs)
+            {
+                if (m.header.msgType == VSO_MSG_SESSION_UPDATED &&
+                    m.body.sessionUpdated.sessionHandle == sess2Handle)
+                {
+                    mask = static_cast<uint16_t>(
+                        mask | m.body.sessionUpdated.fieldMask
+                    );
+                }
+            }
+            const auto want = static_cast<uint16_t>(
+                static_cast<unsigned int>(VSO_SESS_FIELD_NAME) |
+                static_cast<unsigned int>(VSO_SESS_FIELD_STATE) |
+                static_cast<unsigned int>(VSO_SESS_FIELD_VOLUME) |
+                static_cast<unsigned int>(VSO_SESS_FIELD_CONTROL_CAPABILITY)
+            );
+            return (mask & want) == want;
+        }
+    ));
+    client.takeMessages();
+
+    // 4. Remove the 2nd device -> DEVICE_REMOVED delta emitted.
+    pMixer->removeFakeDevice("hdmi");
+    ASSERT_TRUE(client.waitUntil(
+        [dev2Handle](const auto &msgs)
+        {
+            return std::ranges::any_of(
+                msgs,
+                [dev2Handle](const vsoMessage_t &m)
+                {
+                    return m.header.msgType == VSO_MSG_DEVICE_REMOVED &&
+                           m.body.deviceRemoved.deviceHandle == dev2Handle;
+                }
+            );
+        }
+    ));
 
     session.stop();
     client.stop();

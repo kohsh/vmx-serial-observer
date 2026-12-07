@@ -93,6 +93,7 @@ void verifyInitialSnapshot(
 void verifyCommandsAndPeaks(
     ClientModel                             &client,
     ClientWaiter                            &waiter,
+    const std::shared_ptr<FakeVolumeMixer>  &pMixer,
     const std::shared_ptr<FakeAudioDevice>  &pDev,
     const std::shared_ptr<FakeAudioSession> &pSess,
     uint16_t                                 devHandle,
@@ -144,6 +145,7 @@ verifyCommandsAndPeaks
 (
     ClientModel                             &client,
     ClientWaiter                            &waiter,
+    const std::shared_ptr<FakeVolumeMixer>  &pMixer,
     const std::shared_ptr<FakeAudioDevice>  &pDev,
     const std::shared_ptr<FakeAudioSession> &pSess,
     uint16_t                                 devHandle,
@@ -173,6 +175,35 @@ verifyCommandsAndPeaks
                    s.devices[0].peak == vsoUq115FromFloat(0.5F) &&
                    !s.sessions.empty() && s.sessions[0].peak == VSO_UQ1_15_ONE;
         }
+    ));
+
+    // Remaining ClientModel control commands & PING/PONG RTT.
+    const uint32_t prevAcks = client.snapshot().stats.acksReceived;
+    ASSERT_TRUE(client.setDeviceMute(devHandle, true));
+    ASSERT_TRUE(client.setSessionVolume(sessHandle, 0.35F));
+    ASSERT_TRUE(client.setPeakPeriod(100U));
+    ASSERT_TRUE(waiter.waitUntil(
+        client,
+        [prevAcks](const ClientSnapshot &s)
+        {
+            return s.stats.acksReceived >= (prevAcks + 3U) &&
+                   !s.devices.empty() && s.devices[0].bIsMuted &&
+                   !s.sessions.empty() &&
+                   s.sessions[0].volume == vsoUq115FromFloat(0.35F);
+        }
+    ));
+    ASSERT_TRUE(pMixer->waitPeakSamplingPeriod(100ms));
+
+    const uint32_t prevSnapshots = client.snapshot().stats.snapshotsCompleted;
+    ASSERT_TRUE(client.requestSnapshot());
+    ASSERT_TRUE(waiter.waitUntil(
+        client, [prevSnapshots](const ClientSnapshot &s)
+        { return s.stats.snapshotsCompleted > prevSnapshots; }
+    ));
+
+    ASSERT_TRUE(client.sendPing());
+    ASSERT_TRUE(waiter.waitUntil(
+        client, [](const ClientSnapshot &s) { return s.stats.lastRttMs >= 0; }
     ));
 }
 
@@ -270,7 +301,9 @@ TEST(
     verifyInitialSnapshot(client, waiter, devHandle, sessHandle);
 
     // 2. Client commands + 3. Peak batch propagation
-    verifyCommandsAndPeaks(client, waiter, pDev, pSess, devHandle, sessHandle);
+    verifyCommandsAndPeaks(
+        client, waiter, pMixer, pDev, pSess, devHandle, sessHandle
+    );
 
     // 4. Unsolicited re-handshake (epoch 2) + 5. Transport reconnect (epoch 3)
     verifyRehandshakeAndReconnect(client, waiter, pServerTransport);

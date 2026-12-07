@@ -166,6 +166,36 @@ def main():
                 label="client1",
             )
 
+            c1.stdin.write("ping\n")
+            c1.stdin.flush()
+
+            c1.stdin.write("set-peak 100\n")
+            c1.stdin.flush()
+            wait_for_line(
+                c1_out,
+                r"EVENT PROTOCOL RX ACK .*msg=SET_PEAK_PERIOD status=OK",
+                timeout=3.0,
+                label="client1",
+            )
+
+            c1.stdin.write("resync\n")
+            c1.stdin.flush()
+            wait_for_line(
+                c1_out,
+                r"EVENT SNAPSHOT_COMPLETE epoch=1 devices=2 sessions=2",
+                timeout=3.0,
+                label="client1",
+            )
+
+            c1.stdin.write("stats\n")
+            c1.stdin.flush()
+            wait_for_line(
+                c1_out,
+                r"STATS state=CONNECTED epoch=1 .*rtt_ms=\d+",
+                timeout=3.0,
+                label="client1",
+            )
+
             # Unsolicited re-handshake (simulated MCU reboot)
             c1.stdin.write("rehello\n")
             c1.stdin.flush()

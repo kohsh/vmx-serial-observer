@@ -4,15 +4,26 @@
  *        controller.
  */
 
+/* ==== Application Includes ================================================ */
+#include "FakeVmx.h"
+
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
+#include <vso/server/ServerSession.h>
+#include <vso/server/VmxBridge.h>
+#include <vso/server_transport/InMemoryTransport.h>
 #include <vso/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <span>
 #include <vector>
 
 /* ==== Internal Types ====================================================== */
@@ -439,4 +450,267 @@ TEST(
     // Idempotent when already disconnected.
     EXPECT_FALSE(vsoClientProtoNotifyLinkDown(&proto, 260U));
     EXPECT_EQ(proto.diag.reconnects, 2U);
+}
+
+TEST(
+    ClientCoreTest,
+    SessionAndDeviceUpdateRemovalAndDirectProtoCommands
+)
+{
+    vsoClientState_t state{};
+    vsoClientStateInit(&state);
+
+    CaptureTx        tx;
+    vsoClientProto_t proto{};
+    vsoClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+
+    vsoClientApp_t app{};
+    vsoClientAppInit(&app);
+
+    performHandshakeAndSnapshot(proto, tx, 100U);
+    tx.sent.clear();
+
+    // Verify const lookups before/after SESSION_UPDATED delta.
+    EXPECT_EQ(vsoClientStateFindDeviceConst(&state, 9999U), nullptr);
+    EXPECT_EQ(vsoClientStateFindSessionConst(&state, 9999U), nullptr);
+    ASSERT_NE(vsoClientStateFindDeviceConst(&state, 10U), nullptr);
+
+    vsoMessage_t sessUpd{};
+    sessUpd.header.version                    = VSO_PROTOCOL_VERSION;
+    sessUpd.header.msgType                    = VSO_MSG_SESSION_UPDATED;
+    sessUpd.body.sessionUpdated.sessionHandle = 101U;
+    sessUpd.body.sessionUpdated.fieldMask     = static_cast<uint8_t>(
+        static_cast<unsigned int>(VSO_SESS_FIELD_VOLUME) |
+        static_cast<unsigned int>(VSO_SESS_FIELD_MUTE) |
+        static_cast<unsigned int>(VSO_SESS_FIELD_STATE) |
+        static_cast<unsigned int>(VSO_SESS_FIELD_CONTROL_CAPABILITY) |
+        static_cast<unsigned int>(VSO_SESS_FIELD_NAME)
+    );
+    sessUpd.body.sessionUpdated.volume            = vsoUq115FromPercent(35U);
+    sessUpd.body.sessionUpdated.bIsMuted          = 1U;
+    sessUpd.body.sessionUpdated.state             = VSO_SESSION_STATE_INACTIVE;
+    sessUpd.body.sessionUpdated.controlCapability = VSO_CONTROL_PENDING_AUTH;
+    vsoCopyName(
+        sessUpd.body.sessionUpdated.name, &sessUpd.body.sessionUpdated.nameLen,
+        "Spotify Beta", 12U
+    );
+    feedMessage(proto, sessUpd, 200U);
+
+    const auto *pSessConst = vsoClientStateFindSessionConst(&state, 101U);
+    ASSERT_NE(pSessConst, nullptr);
+    EXPECT_EQ(vsoUq115ToPercent(pSessConst->volume), 35U);
+    EXPECT_EQ(pSessConst->bIsMuted, 1U);
+    EXPECT_EQ(pSessConst->state, VSO_SESSION_STATE_INACTIVE);
+    EXPECT_EQ(pSessConst->controlCapability, VSO_CONTROL_PENDING_AUTH);
+    EXPECT_STREQ(pSessConst->name, "Spotify Beta");
+
+    // Remove session 102 and device 20; remaining device 10 and session 101
+    // stay intact and selected.
+    vsoMessage_t sessRem{};
+    sessRem.header.version                    = VSO_PROTOCOL_VERSION;
+    sessRem.header.msgType                    = VSO_MSG_SESSION_REMOVED;
+    sessRem.body.sessionRemoved.sessionHandle = 102U;
+    feedMessage(proto, sessRem, 210U);
+    EXPECT_EQ(state.sessionCount, 1U);
+
+    vsoMessage_t devRem{};
+    devRem.header.version                  = VSO_PROTOCOL_VERSION;
+    devRem.header.msgType                  = VSO_MSG_DEVICE_REMOVED;
+    devRem.body.deviceRemoved.deviceHandle = 20U;
+    feedMessage(proto, devRem, 220U);
+    EXPECT_EQ(state.deviceCount, 1U);
+    EXPECT_EQ(state.itemCount, 2U);
+    EXPECT_TRUE(state.bHasSelection);
+
+    // Direct mute command updates optimistic local mirror + transmits frame.
+    ASSERT_TRUE(vsoClientProtoSendMute(&proto, true, 10U, true));
+    EXPECT_EQ(vsoClientStateFindDeviceConst(&state, 10U)->bIsMuted, 1U);
+    ASSERT_FALSE(tx.sent.empty());
+    EXPECT_EQ(tx.sent.back().header.msgType, VSO_MSG_SET_DEVICE_MUTE);
+    tx.sent.clear();
+
+    // Cycle to SETTINGS -> RESYNC (row 3) -> short mute press sends
+    // REQUEST_SNAPSHOT.
+    for (int i = 0; i < 3; ++i)
+    {
+        const vsoInputEvent_t modeEv{.kind = VSO_INPUT_MODE_PRESS, .delta = 0};
+        (void)vsoClientAppHandleInput(
+            &app, &proto, &modeEv, 230U + static_cast<uint32_t>(i)
+        );
+    }
+    ASSERT_EQ(app.mode, VSO_APP_MODE_SETTINGS);
+
+    const vsoInputEvent_t navResync{.kind = VSO_INPUT_NAV_DELTA, .delta = 3};
+    (void)vsoClientAppHandleInput(&app, &proto, &navResync, 240U);
+    const vsoInputEvent_t triggerResync{
+        .kind  = VSO_INPUT_MUTE_PRESS,
+        .delta = 0,
+    };
+    const auto resyncAct =
+        vsoClientAppHandleInput(&app, &proto, &triggerResync, 245U);
+    EXPECT_TRUE(resyncAct.bUiDirty);
+    ASSERT_FALSE(tx.sent.empty());
+    EXPECT_EQ(tx.sent.back().header.msgType, VSO_MSG_REQUEST_SNAPSHOT);
+    tx.sent.clear();
+
+    // Cycle to DIAGNOSTICS -> toggle page scroll -> mute press sends PING.
+    const vsoInputEvent_t diagModeEv{.kind = VSO_INPUT_MODE_PRESS, .delta = 0};
+    (void)vsoClientAppHandleInput(&app, &proto, &diagModeEv, 250U);
+    ASSERT_EQ(app.mode, VSO_APP_MODE_DIAGNOSTICS);
+
+    const vsoInputEvent_t diagDown{.kind = VSO_INPUT_NAV_DELTA, .delta = 1};
+    EXPECT_TRUE(
+        vsoClientAppHandleInput(&app, &proto, &diagDown, 255U).bUiDirty
+    );
+    EXPECT_EQ(app.diagScroll, 1U);
+    const vsoInputEvent_t diagUp{.kind = VSO_INPUT_NAV_DELTA, .delta = -1};
+    EXPECT_TRUE(vsoClientAppHandleInput(&app, &proto, &diagUp, 260U).bUiDirty);
+    EXPECT_EQ(app.diagScroll, 0U);
+
+    const vsoInputEvent_t diagPing{.kind = VSO_INPUT_MUTE_PRESS, .delta = 0};
+    EXPECT_TRUE(
+        vsoClientAppHandleInput(&app, &proto, &diagPing, 300U).bUiDirty
+    );
+    ASSERT_FALSE(tx.sent.empty());
+    EXPECT_EQ(tx.sent.back().header.msgType, VSO_MSG_PING);
+    EXPECT_EQ(tx.sent.back().body.pingPong.timestampMs, 300U);
+
+    vsoMessage_t pong{};
+    pong.header.version            = VSO_PROTOCOL_VERSION;
+    pong.header.msgType            = VSO_MSG_PONG;
+    pong.body.pingPong.timestampMs = 300U;
+    feedMessage(proto, pong, 312U);
+    EXPECT_EQ(proto.diag.lastRttMs, 12U);
+}
+
+TEST(
+    ClientCoreTest,
+    InProcessC11ClientInteropsWithCppServerSession
+)
+{
+    using namespace std::chrono_literals;
+    using vso::server::ServerSession;
+    using vso::server::ServerSessionConfig;
+    using vso::server::VmxBridge;
+    using vso::server_transport::InMemoryTransport;
+    using vso::server_transport::TransportCallbacks;
+    using vso::testing::FakeAudioDevice;
+    using vso::testing::FakeAudioSession;
+    using vso::testing::FakeVolumeMixer;
+
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev =
+        std::make_shared<FakeAudioDevice>("Monitors", true, 0.70F, false);
+    const auto pSess =
+        std::make_shared<FakeAudioSession>("DAW", 4444U, 0.50F, false);
+    pDev->addFakeSession("daw", pSess);
+    pMixer->addFakeDevice("mon", pDev);
+
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    pClientTransport->setMaxReceiveChunkSize(1U);
+
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+    ServerSessionConfig srvCfg;
+    srvCfg.defaultPeakPeriod = 0ms;
+    srvCfg.heartbeatTimeout  = 0ms;
+
+    ServerSession server(pServerTransport, pBridge, srvCfg);
+
+    std::mutex              rxMutex;
+    std::condition_variable rxCv;
+    std::vector<uint8_t>    rxPending;
+    vsoClientState_t        state{};
+    vsoClientStateInit(&state);
+    vsoClientProto_t proto{};
+    vsoClientApp_t   app{};
+    vsoClientAppInit(&app);
+
+    struct TransportCtx
+    {
+        std::shared_ptr<InMemoryTransport> pTransport;
+    } txCtx{pClientTransport};
+
+    const auto c11Tx = [](const uint8_t *pFrame, size_t frameLen,
+                          void *pUd) -> bool
+    {
+        const auto *pCtx = static_cast<const TransportCtx *>(pUd);
+        return pCtx->pTransport->send(
+            std::span<const uint8_t>(pFrame, frameLen)
+        );
+    };
+
+    vsoClientProtoInit(&proto, &state, c11Tx, &txCtx);
+
+    pClientTransport->setCallbacks(
+        TransportCallbacks{
+            .onConnected    = [] {},
+            .onDisconnected = [](const std::string &) {},
+            .onBytesReceived =
+                [&](std::span<const uint8_t> data)
+            {
+                {
+                    const std::scoped_lock lock(rxMutex);
+                    rxPending.insert(rxPending.end(), data.begin(), data.end());
+                }
+                rxCv.notify_all();
+            },
+        }
+    );
+
+    uint32_t   clockMs   = 100U;
+    const auto pumpUntil = [&](const auto &pred) -> bool
+    {
+        const auto deadline = std::chrono::steady_clock::now() + 2000ms;
+        while (!pred())
+        {
+            std::vector<uint8_t> chunk;
+            {
+                std::unique_lock<std::mutex> lock(rxMutex);
+                if (rxPending.empty())
+                {
+                    if (!rxCv.wait_until(
+                            lock, deadline, [&] { return !rxPending.empty(); }
+                        ))
+                    {
+                        return pred();
+                    }
+                }
+                chunk.swap(rxPending);
+            }
+            clockMs += 2U;
+            vsoClientProtoFeedBytes(
+                &proto, chunk.data(), chunk.size(), clockMs
+            );
+        }
+        return true;
+    };
+
+    ASSERT_TRUE(server.start());
+    ASSERT_TRUE(pClientTransport->start());
+
+    // Drive C11 CLIENT_HELLO across InMemoryTransport to C++20 ServerSession.
+    vsoClientProtoTick(&proto, 100U);
+
+    ASSERT_TRUE(pumpUntil(
+        [&]
+        {
+            return proto.linkState == VSO_LINK_READY &&
+                   state.deviceCount == 1U && state.sessionCount == 1U;
+        }
+    ));
+
+    // Drive C11 input controller -> optimistic update + wire commands -> C++20
+    // ServerSession -> FakeVmx backend + ACK back to C11 client.
+    const vsoInputEvent_t muteEv{.kind = VSO_INPUT_MUTE_PRESS, .delta = 0};
+    (void)vsoClientAppHandleInput(&app, &proto, &muteEv, 200U);
+    const vsoInputEvent_t volEv{.kind = VSO_INPUT_VOL_DELTA, .delta = -2};
+    (void)vsoClientAppHandleInput(&app, &proto, &volEv, 210U);
+
+    ASSERT_TRUE(pumpUntil([&] { return proto.diag.acksOk >= 2U; }));
+
+    EXPECT_TRUE(pDev->isMuted());
+    EXPECT_LT(pDev->getVolume(), 0.70F);
+
+    pClientTransport->stop();
+    server.stop();
 }

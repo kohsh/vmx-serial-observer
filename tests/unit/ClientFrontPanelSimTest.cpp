@@ -469,6 +469,31 @@ TEST(
     EXPECT_EQ(rel[0], (PanelCommand{PanelCommand::Kind::Button, 1U, 0}));
     EXPECT_FALSE(ctrl.isTimedHoldActive());
     EXPECT_FALSE(ctrl.knob1().bPressed);
+
+    // Direct setButton() + invalid channel guard.
+    const auto btnDown = ctrl.setButton(1U, true);
+    ASSERT_EQ(btnDown.size(), 1U);
+    EXPECT_EQ(btnDown[0], (PanelCommand{PanelCommand::Kind::Button, 1U, 1}));
+    EXPECT_TRUE(ctrl.knob1().bPressed);
+
+    const auto btnUp = ctrl.setButton(1U, false);
+    ASSERT_EQ(btnUp.size(), 1U);
+    EXPECT_EQ(btnUp[0], (PanelCommand{PanelCommand::Kind::Button, 1U, 0}));
+    EXPECT_FALSE(ctrl.knob1().bPressed);
+    EXPECT_TRUE(ctrl.setButton(9U, true).empty());
+
+    // Custom geometry constructor preserves caller-specified knob centers.
+    KnobWidget customK1{};
+    customK1.id = 1U;
+    customK1.cx = 111;
+    customK1.cy = 222;
+    KnobWidget customK2{};
+    customK2.id = 2U;
+    customK2.cx = 333;
+    customK2.cy = 444;
+    const FrontPanelInputController customCtrl(customK1, customK2);
+    EXPECT_EQ(customCtrl.knob1().cx, 111);
+    EXPECT_EQ(customCtrl.knob2().cy, 444);
 }
 
 TEST(
@@ -488,11 +513,13 @@ TEST(
     std::atomic<bool>          bServerOk{false};
     std::array<uint8_t, 4>     rxCmd1{};
     std::array<uint8_t, 4>     rxCmd2{};
+    std::array<uint8_t, 4>     rxCmd3{};
+    std::array<uint8_t, 4>     rxCmd4{};
     const std::vector<uint8_t> txFrame =
         buildWireFrame(true, 65U, kLcdWidth, kLcdHeight, 0x5A5AU);
 
     std::thread mockRenode(
-        [listenSock, &txFrame, &rxCmd1, &rxCmd2, &bServerOk]
+        [listenSock, &txFrame, &rxCmd1, &rxCmd2, &rxCmd3, &rxCmd4, &bServerOk]
         {
             const TestSocket peer = ::accept(listenSock, nullptr, nullptr);
             if (peer == kInvalidTestSocket)
@@ -511,7 +538,11 @@ TEST(
                 bOk2 && recvExactTest(peer, rxCmd1.data(), rxCmd1.size());
             const bool bOk4 =
                 bOk3 && recvExactTest(peer, rxCmd2.data(), rxCmd2.size());
-            bServerOk.store(bOk4);
+            const bool bOk5 =
+                bOk4 && recvExactTest(peer, rxCmd3.data(), rxCmd3.size());
+            const bool bOk6 =
+                bOk5 && recvExactTest(peer, rxCmd4.data(), rxCmd4.size());
+            bServerOk.store(bOk6);
             closeTestSocket(peer);
         }
     );
@@ -523,10 +554,21 @@ TEST(
         [&client] { return client.isConnected() && client.frameCount() >= 1U; }
     ));
 
+    const PanelSnapshot directSnap = client.snapshot();
+    EXPECT_TRUE(directSnap.bConnected);
+    EXPECT_GE(directSnap.frameCount, 1U);
+    EXPECT_EQ(directSnap.backlightPct, 65U);
+
     verifyLoopbackSnapshot(client);
 
     EXPECT_TRUE(client.sendEncoder(2U, -3));
     EXPECT_TRUE(client.sendButton(1U, true));
+    EXPECT_TRUE(
+        client.sendCommand(PanelCommand{PanelCommand::Kind::Encoder, 1U, 1})
+    );
+    EXPECT_TRUE(
+        client.sendCommand(PanelCommand{PanelCommand::Kind::Button, 2U, 0})
+    );
 
     mockRenode.join();
     EXPECT_TRUE(bServerOk.load());
@@ -534,6 +576,8 @@ TEST(
         rxCmd1, (std::array<uint8_t, 4>{'E', 2U, static_cast<uint8_t>(-3), 0U})
     );
     EXPECT_EQ(rxCmd2, (std::array<uint8_t, 4>{'B', 1U, 1U, 0U}));
+    EXPECT_EQ(rxCmd3, (std::array<uint8_t, 4>{'E', 1U, 1U, 0U}));
+    EXPECT_EQ(rxCmd4, (std::array<uint8_t, 4>{'B', 2U, 0U, 0U}));
 
     client.stop();
     closeTestSocket(listenSock);

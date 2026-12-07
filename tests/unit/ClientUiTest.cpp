@@ -234,3 +234,72 @@ TEST(
     );
     EXPECT_TRUE(bAllBlack);
 }
+
+TEST(
+    ClientUiTest,
+    WaitingOverlayAndDiagnosticsSystemPage
+)
+{
+    vsoClientState_t emptyState{};
+    vsoClientStateInit(&emptyState);
+
+    vsoClientApp_t app{};
+    vsoClientAppInit(&app);
+
+    vsoClientDiag_t diag{};
+    diag.linkState = VSO_LINK_DISCONNECTED;
+
+    std::array<uint16_t, kStripPixels> bufA{};
+    std::array<uint16_t, kStripPixels> bufB{};
+    MockDisplay                        disp;
+    const vsoUiTarget_t                target{
+        .pStripBufA = bufA.data(),
+        .pStripBufB = bufB.data(),
+        .pFlushFn   = &MockDisplay::flushFn,
+        .pUserData  = &disp,
+    };
+
+    // Disconnected empty state renders Waiting overlay (exercises
+    // s_drawWaitingOverlay).
+    EXPECT_EQ(
+        vsoUiRender(&target, &app, &emptyState, &diag, VSO_UI_ALL_STRIPS_MASK),
+        VSO_UI_STRIP_COUNT
+    );
+    EXPECT_GE(disp.uniqueColors(), 3U);
+
+    // Handshaking empty state also renders cleanly.
+    diag.linkState = VSO_LINK_HANDSHAKING;
+    EXPECT_EQ(
+        vsoUiRender(&target, &app, &emptyState, &diag, VSO_UI_ALL_STRIPS_MASK),
+        VSO_UI_STRIP_COUNT
+    );
+
+    // Connected Diagnostics Mode: Link Page (scroll 0) vs System Page (scroll 1
+    // -> s_drawDiagPageSystem).
+    const auto sampleState   = makeSampleState();
+    app.mode                 = VSO_APP_MODE_DIAGNOSTICS;
+    diag.linkState           = VSO_LINK_READY;
+    diag.rtosFreeHeapBytes   = 24576U;
+    diag.rtosMinHeapBytes    = 16384U;
+    diag.rtosProtoStackHwm   = 210U;
+    diag.rtosInputStackHwm   = 140U;
+    diag.rtosDisplayStackHwm = 260U;
+    diag.pBoardName          = "BlackPill";
+
+    app.diagScroll = 0U;
+    EXPECT_EQ(
+        vsoUiRender(&target, &app, &sampleState, &diag, VSO_UI_ALL_STRIPS_MASK),
+        VSO_UI_STRIP_COUNT
+    );
+    const auto linkPageFb = disp.fb;
+
+    app.diagScroll = 1U;
+    EXPECT_EQ(
+        vsoUiRender(&target, &app, &sampleState, &diag, VSO_UI_ALL_STRIPS_MASK),
+        VSO_UI_STRIP_COUNT
+    );
+    const auto sysPageFb = disp.fb;
+
+    EXPECT_NE(linkPageFb, sysPageFb);
+    EXPECT_GE(disp.uniqueColors(), 4U);
+}

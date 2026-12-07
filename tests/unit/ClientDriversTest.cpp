@@ -441,9 +441,12 @@ struct FakeUsbPcd
     std::vector<uint8_t>   flushedEps;
     std::vector<uint8_t>   stalledEps;
     std::vector<FakeUsbTx> txLog;
-    uint8_t               *pArmedRxBuf = nullptr;
-    uint32_t               armedRxMax  = 0U;
-    uint32_t               lastRxCount = 0U;
+    uint8_t               *pArmedRxBuf    = nullptr;
+    uint32_t               armedRxMax     = 0U;
+    uint32_t               lastRxCount    = 0U;
+    uint8_t               *pEp0RxBuf      = nullptr;
+    uint32_t               ep0RxMax       = 0U;
+    uint32_t               ep0LastRxCount = 0U;
 
     static bool isPresent(
         void *pCtx
@@ -546,6 +549,11 @@ struct FakeUsbPcd
             pSelf->pArmedRxBuf = pBuf;
             pSelf->armedRxMax  = len;
         }
+        else if (ep == 0x00U)
+        {
+            pSelf->pEp0RxBuf = pBuf;
+            pSelf->ep0RxMax  = len;
+        }
         return true;
     }
 
@@ -554,8 +562,12 @@ struct FakeUsbPcd
         uint8_t ep
     )
     {
-        (void)ep;
-        return static_cast<FakeUsbPcd *>(pCtx)->lastRxCount;
+        const auto *pSelf = static_cast<const FakeUsbPcd *>(pCtx);
+        if (ep == 0x00U)
+        {
+            return pSelf->ep0LastRxCount;
+        }
+        return pSelf->lastRxCount;
     }
 
     static void getDeviceUid(
@@ -1093,4 +1105,238 @@ TEST(
     EXPECT_NE(usb.pTxMutex, nullptr);
     EXPECT_EQ(os.semsCreated, 3);
     EXPECT_EQ(os.mutexesCreated, 2);
+}
+
+TEST(
+    ClientDriversTest,
+    St7789WaitIdleAndUartStringHelpers
+)
+{
+    FakeGpio cs;
+    FakeGpio dc;
+    FakeGpio rst;
+    FakeSpi  spi{.pCs = &cs, .pDc = &dc, .bDmaOk = true, .transfers = {}};
+    FakeOs   os;
+    os.bSchedulerRunning = true;
+    int   fakeSemTok     = 1;
+    auto *pFakeSem       = reinterpret_cast<vsoOsSem_t *>(&fakeSemTok);
+
+    vsoSt7789Dev_t          lcd{};
+    const vsoSt7789Config_t lcdCfg = {
+        .pSpiCfg     = nullptr,
+        .pCsCfg      = nullptr,
+        .pDcCfg      = nullptr,
+        .pRstCfg     = nullptr,
+        .spi         = spi.asHal(),
+        .cs          = cs.asHal(),
+        .dc          = dc.asHal(),
+        .rst         = rst.asHal(),
+        .os          = os.asOs(),
+        .pDmaDoneSem = pFakeSem,
+        .madctl      = VSO_ST7789_MADCTL_LANDSCAPE,
+        .colmod      = VSO_ST7789_COLMOD_RGB565,
+    };
+    ASSERT_TRUE(vsoSt7789Init(&lcd, &lcdCfg));
+
+    uint16_t pixels[2] = {0x1111U, 0x2222U};
+    vsoSt7789FlushRect(&lcd, 0U, 0U, 1U, 0U, pixels);
+    EXPECT_TRUE(lcd.bDmaBusy);
+    EXPECT_FALSE(cs.bLevel);
+
+    // Waiting while DMA is active consumes completion semaphore and releases CS.
+    os.onSemTake = [&]
+    {
+        vsoSt7789OnTxCpltIsr(&lcd);
+    };
+    vsoSt7789WaitIdle(&lcd);
+    EXPECT_FALSE(lcd.bDmaBusy);
+    EXPECT_TRUE(cs.bLevel);
+
+    // Waiting again while already idle returns immediately without taking
+    // semaphore.
+    int semTakesBefore = 0;
+    os.onSemTake       = [&]
+    {
+        semTakesBefore++;
+    };
+    vsoSt7789WaitIdle(&lcd);
+    EXPECT_EQ(semTakesBefore, 0);
+
+    // UART deferred task binding + polling/interrupt string helpers.
+    FakeUart hw;
+    FakeOs   uartOs;
+    int      uartSemTok   = 1;
+    int      uartMutexTok = 2;
+    int      uartTaskTok  = 3;
+    auto    *pUartSem     = reinterpret_cast<vsoOsSem_t *>(&uartSemTok);
+    auto    *pUartMutex   = reinterpret_cast<vsoOsMutex_t *>(&uartMutexTok);
+    auto    *pUartTask    = reinterpret_cast<vsoOsTask_t *>(&uartTaskTok);
+
+    vsoSerialUartDev_t          uartDev{};
+    const vsoSerialUartConfig_t uartCfg = {
+        .pUartCfg      = nullptr,
+        .uart          = hw.asHal(),
+        .os            = uartOs.asOs(),
+        .pTxDoneSem    = pUartSem,
+        .pTxMutex      = pUartMutex,
+        .pRxNotifyTask = nullptr,
+        .rxWakeByte    = 0x00U,
+    };
+    ASSERT_TRUE(vsoSerialUartInit(&uartDev, &uartCfg));
+    vsoSerialUartSetRxTask(&uartDev, pUartTask);
+
+    vsoSerialUartOnRxByteIsr(&uartDev, 0x00U);
+    EXPECT_EQ(uartOs.taskNotifies, 1);
+    EXPECT_EQ(uartOs.pLastNotified, pUartTask);
+
+    vsoSerialUartWritePollingStr(&uartDev, "BOOT\n");
+    EXPECT_EQ(hw.blockingTx, std::vector<uint8_t>({'B', 'O', 'O', 'T', '\n'}));
+
+    // vsoSerialUartWriteStr routes via polling before scheduler starts, then
+    // ISR TX after scheduler starts.
+    vsoSerialUartWriteStr(&uartDev, "PRE");
+    EXPECT_EQ(
+        hw.blockingTx,
+        std::vector<uint8_t>({'B', 'O', 'O', 'T', '\n', 'P', 'R', 'E'})
+    );
+
+    uartOs.bSchedulerRunning = true;
+    uartOs.onSemTake         = [&]
+    {
+        while (hw.bTxIrqEnabled)
+        {
+            vsoSerialUartOnTxEmptyIsr(&uartDev);
+        }
+    };
+    vsoSerialUartWriteStr(&uartDev, "LOG1\n");
+    EXPECT_EQ(hw.isrTx, std::vector<uint8_t>({'L', 'O', 'G', '1', '\n'}));
+}
+
+TEST(
+    ClientDriversTest,
+    SerialUsbControlStallSuspendDisconnectAndLineCoding
+)
+{
+    FakeUsbPcd pcd;
+    FakeOs     os;
+    os.bSchedulerRunning = true;
+    int   fakeSemTok     = 1;
+    int   fakeMutexTok   = 2;
+    int   fakeTaskTok    = 3;
+    auto *pFakeSem       = reinterpret_cast<vsoOsSem_t *>(&fakeSemTok);
+    auto *pFakeMutex     = reinterpret_cast<vsoOsMutex_t *>(&fakeMutexTok);
+    auto *pFakeTask      = reinterpret_cast<vsoOsTask_t *>(&fakeTaskTok);
+
+    vsoSerialUsbDev_t          dev{};
+    const vsoSerialUsbConfig_t cfg = {
+        .pPcdCfg       = nullptr,
+        .pcd           = pcd.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = pFakeSem,
+        .pTxMutex      = pFakeMutex,
+        .pRxNotifyTask = nullptr,
+        .vid           = 0x1234U,
+        .pid           = 0x5678U,
+        .pManufacturer = "VMX Serial Observer",
+        .pProduct      = "VSO Audio Controller",
+        .pSerialPrefix = "VSO",
+    };
+    ASSERT_TRUE(vsoSerialUsbInit(&dev, &cfg));
+    vsoSerialUsbSetRxTask(&dev, pFakeTask);
+    vsoSerialUsbOnResetIsr(&dev);
+
+    // 1. SET_ADDRESS(5) updates PCD address + sends zero-length status IN.
+    const uint8_t setAddr5[8] = {
+        0x00U, 0x05U, 0x05U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, setAddr5);
+    EXPECT_EQ(pcd.address, 5U);
+
+    // 2. Multi-packet GET_DESCRIPTOR(CONFIG, wLength=67) -> 64B then 3B on
+    //    EP0 IN (0x00).
+    pcd.txLog.clear();
+    const uint8_t getCfgDesc[8] = {
+        0x80U, 0x06U, 0x00U, 0x02U, 0x00U, 0x00U, 0x43U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, getCfgDesc);
+    ASSERT_EQ(pcd.txLog.size(), 1U);
+    EXPECT_EQ(pcd.txLog[0].epAddr, 0x00U);
+    EXPECT_EQ(pcd.txLog[0].data.size(), 64U);
+
+    vsoSerialUsbOnDataInIsr(&dev, 0U);
+    ASSERT_EQ(pcd.txLog.size(), 2U);
+    EXPECT_EQ(pcd.txLog[1].epAddr, 0x00U);
+    EXPECT_EQ(pcd.txLog[1].data.size(), 3U);
+    vsoSerialUsbOnDataInIsr(&dev, 0U);
+
+    // 3. GET_LINE_CODING + SET_LINE_CODING (7 bytes) via EP0 DATA OUT stage.
+    pcd.txLog.clear();
+    const uint8_t getLineCoding[8] = {
+        0xA1U, 0x21U, 0x00U, 0x00U, 0x00U, 0x00U, 0x07U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, getLineCoding);
+    ASSERT_EQ(pcd.txLog.size(), 1U);
+    EXPECT_EQ(pcd.txLog[0].data.size(), 7U);
+    vsoSerialUsbOnDataInIsr(&dev, 0U);
+
+    pcd.txLog.clear();
+    const uint8_t setLineCoding[8] = {
+        0x21U, 0x20U, 0x00U, 0x00U, 0x00U, 0x00U, 0x07U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, setLineCoding);
+    ASSERT_NE(pcd.pEp0RxBuf, nullptr);
+    EXPECT_EQ(pcd.ep0RxMax, 7U);
+    const uint8_t coding9600[7] = {
+        0x80U, 0x25U, 0x00U, 0x00U, 0x00U, 0x00U, 0x08U,
+    };
+    std::memcpy(pcd.pEp0RxBuf, coding9600, sizeof(coding9600));
+    pcd.ep0LastRxCount = 7U;
+    vsoSerialUsbOnDataOutIsr(&dev, 0U);
+    ASSERT_FALSE(pcd.txLog.empty());
+    EXPECT_TRUE(pcd.txLog.back().data.empty()); // Status ZLP sent on EP0 IN
+
+    // Verify updated line coding is returned by subsequent GET_LINE_CODING.
+    pcd.txLog.clear();
+    vsoSerialUsbOnSetupIsr(&dev, getLineCoding);
+    ASSERT_EQ(pcd.txLog.size(), 1U);
+    EXPECT_EQ(
+        pcd.txLog[0].data, std::vector<uint8_t>(coding9600, coding9600 + 7U)
+    );
+
+    // 4. Unsupported standard setup request stalls EP0 IN and OUT.
+    pcd.stalledEps.clear();
+    const uint8_t bogusSetup[8] = {
+        0x80U, 0xFFU, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, bogusSetup);
+    EXPECT_EQ(pcd.stalledEps, std::vector<uint8_t>({0x80U, 0x00U}));
+
+    // 5. SET_CONFIGURATION(1) -> SUSPEND ISR -> DISCONNECTED event + task
+    //    notify.
+    const uint8_t setCfg1[8] = {
+        0x00U, 0x09U, 0x01U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    vsoSerialUsbOnSetupIsr(&dev, setCfg1);
+    ASSERT_TRUE(vsoSerialUsbIsReady(&dev));
+    (void)vsoSerialUsbTakeEvents(&dev);
+
+    vsoSerialUsbOnSuspendIsr(&dev);
+    EXPECT_FALSE(vsoSerialUsbIsReady(&dev));
+    EXPECT_EQ(
+        vsoSerialUsbTakeEvents(&dev) & VSO_USB_EVENT_DISCONNECTED,
+        VSO_USB_EVENT_DISCONNECTED
+    );
+    EXPECT_GT(os.taskNotifies, 0);
+
+    // 6. Reconfigure then DISCONNECT ISR -> DISCONNECTED event.
+    vsoSerialUsbOnSetupIsr(&dev, setCfg1);
+    ASSERT_TRUE(vsoSerialUsbIsReady(&dev));
+    (void)vsoSerialUsbTakeEvents(&dev);
+
+    vsoSerialUsbOnDisconnectIsr(&dev);
+    EXPECT_FALSE(vsoSerialUsbIsReady(&dev));
+    EXPECT_EQ(
+        vsoSerialUsbTakeEvents(&dev) & VSO_USB_EVENT_DISCONNECTED,
+        VSO_USB_EVENT_DISCONNECTED
+    );
 }

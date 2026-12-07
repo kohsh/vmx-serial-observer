@@ -301,6 +301,7 @@ TEST(
         EXPECT_EQ(serverRec.copyReceived(), binaryPayload);
 
         ASSERT_TRUE(server.send(binaryPayload));
+        server.flush(50ms);
         ASSERT_TRUE(client1Rec.waitBytes(binaryPayload.size()));
         EXPECT_EQ(client1Rec.copyReceived(), binaryPayload);
 
@@ -354,6 +355,10 @@ TEST(
     EndpointRecorder   clientRec;
     client.setCallbacks(clientRec.makeCallbacks());
     ASSERT_TRUE(client.start());
+
+    // Allow initial connect attempt to fail and schedule reconnect timer
+    // before bringing server up.
+    std::this_thread::sleep_for(80ms);
 
     // Start server shortly after client begins retrying.
     TcpServerTransport server("127.0.0.1", port);
