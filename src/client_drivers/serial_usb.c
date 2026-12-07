@@ -643,6 +643,27 @@ bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_
     }
     dev->usb_present = true;
 
+    if (dev->tx_done_sem == NULL &&
+        dev->os.ops != NULL &&
+        dev->os.ops->sem_create_binary != NULL)
+    {
+        dev->tx_done_sem = vso_os_sem_create_binary(&dev->os);
+        if (dev->tx_done_sem == NULL)
+        {
+            return false;
+        }
+    }
+    if (dev->tx_mutex == NULL &&
+        dev->os.ops != NULL &&
+        dev->os.ops->mutex_create != NULL)
+    {
+        dev->tx_mutex = vso_os_mutex_create(&dev->os);
+        if (dev->tx_mutex == NULL)
+        {
+            return false;
+        }
+    }
+
     if (dev->pcd.ops->start == NULL || !dev->pcd.ops->start(dev->pcd.ctx))
     {
         return false;

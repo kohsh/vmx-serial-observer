@@ -8,20 +8,22 @@
 #include <stddef.h>
 #include <string.h>
 
-struct vso_hal_pwm_handle
+typedef struct stm32_pwm
 {
     TIM_HandleTypeDef htim;
     uint32_t          channel;
-};
+} stm32_pwm_t;
 
-_Static_assert(sizeof(struct vso_hal_pwm_handle) <= sizeof(vso_hal_pwm_storage_t),
+_Static_assert(sizeof(stm32_pwm_t) <= VSO_HAL_PWM_STORAGE_SIZE,
                "VSO_HAL_PWM_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(struct vso_hal_pwm_handle) <= _Alignof(vso_hal_pwm_storage_t),
-               "vso_hal_pwm_storage_t alignment is insufficient");
+_Static_assert(_Alignof(stm32_pwm_t) <= 8u,
+               "stm32_pwm_t alignment exceeds storage alignment");
+_Static_assert((offsetof(vso_hal_pwm_obj_t, storage) % 8u) == 0u,
+               "vso_hal_pwm_obj_t.storage must be 8-byte aligned");
 
 static bool stm32_pwm_start(void *ctx)
 {
-    struct vso_hal_pwm_handle *hw = (struct vso_hal_pwm_handle *)ctx;
+    stm32_pwm_t *hw = (stm32_pwm_t *)ctx;
     if (hw == NULL || hw->htim.Instance == NULL)
     {
         return false;
@@ -31,7 +33,7 @@ static bool stm32_pwm_start(void *ctx)
 
 static void stm32_pwm_set_compare(void *ctx, uint32_t cmp)
 {
-    struct vso_hal_pwm_handle *hw = (struct vso_hal_pwm_handle *)ctx;
+    stm32_pwm_t *hw = (stm32_pwm_t *)ctx;
     if (hw == NULL || hw->htim.Instance == NULL)
     {
         return;
@@ -44,22 +46,22 @@ static const vso_hal_pwm_ops_t kStm32PwmOps = {
     .set_compare = stm32_pwm_set_compare
 };
 
-vso_hal_pwm_handle_t *vso_hal_pwm_create(
-    vso_hal_pwm_storage_t      *storage,
+bool vso_hal_pwm_create(
+    vso_hal_pwm_obj_t          *obj,
     const vso_hal_pwm_config_t *cfg)
 {
-    if (storage == NULL || cfg == NULL)
+    if (obj == NULL || cfg == NULL)
     {
-        return NULL;
+        return false;
     }
 
     TIM_TypeDef *tim_inst = vso_map_timer(cfg->timer);
     if (tim_inst == NULL)
     {
-        return NULL;
+        return false;
     }
 
-    struct vso_hal_pwm_handle *hw = (struct vso_hal_pwm_handle *)(void *)storage;
+    stm32_pwm_t *hw = (stm32_pwm_t *)(void *)obj->storage;
     memset(hw, 0, sizeof(*hw));
     hw->channel = vso_map_timer_channel(cfg->channel);
 
@@ -76,7 +78,7 @@ vso_hal_pwm_handle_t *vso_hal_pwm_create(
 
     if (HAL_TIM_PWM_Init(&hw->htim) != HAL_OK)
     {
-        return NULL;
+        return false;
     }
 
     TIM_OC_InitTypeDef oc = { 0 };
@@ -90,14 +92,10 @@ vso_hal_pwm_handle_t *vso_hal_pwm_create(
 
     if (HAL_TIM_PWM_ConfigChannel(&hw->htim, &oc, hw->channel) != HAL_OK)
     {
-        return NULL;
+        return false;
     }
 
-    return hw;
-}
-
-vso_hal_pwm_t vso_hal_pwm_as_interface(vso_hal_pwm_handle_t *handle)
-{
-    vso_hal_pwm_t h = { .ops = &kStm32PwmOps, .ctx = handle };
-    return h;
+    obj->iface.ops = &kStm32PwmOps;
+    obj->iface.ctx = hw;
+    return true;
 }

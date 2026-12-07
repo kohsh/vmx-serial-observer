@@ -27,8 +27,26 @@ struct FakeOs
     int            mutex_unlocks     = 0;
     int            task_notifies     = 0;
     vso_os_task_t *last_notified     = nullptr;
+    int            sems_created      = 0;
+    int            mutexes_created   = 0;
+    int            sem_token         = 101;
+    int            mutex_token       = 202;
 
     std::function<void()> on_sem_take;
+
+    static vso_os_sem_t *semCreateBinary(void *ctx)
+    {
+        auto *self = static_cast<FakeOs *>(ctx);
+        self->sems_created++;
+        return reinterpret_cast<vso_os_sem_t *>(&self->sem_token);
+    }
+
+    static vso_os_mutex_t *mutexCreate(void *ctx)
+    {
+        auto *self = static_cast<FakeOs *>(ctx);
+        self->mutexes_created++;
+        return reinterpret_cast<vso_os_mutex_t *>(&self->mutex_token);
+    }
 
     static void delayMs(void *ctx, uint32_t ms)
     {
@@ -109,11 +127,11 @@ struct FakeOs
             nullptr,
             &FakeOs::enterCritical,
             &FakeOs::exitCritical,
-            nullptr,
+            &FakeOs::semCreateBinary,
             &FakeOs::semTake,
             &FakeOs::semGive,
             &FakeOs::semGiveFromIsr,
-            nullptr,
+            &FakeOs::mutexCreate,
             &FakeOs::mutexLock,
             &FakeOs::mutexUnlock,
             nullptr,
@@ -737,4 +755,43 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
     EXPECT_EQ(pcd.tx_log[0].data.size(), 64u);
     EXPECT_EQ(pcd.tx_log[1].ep_addr, 0x81u);
     EXPECT_EQ(pcd.tx_log[1].data.size(), 0u); /* ZLP */
+}
+
+TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
+{
+    FakeOs   os;
+    FakeGpio cs;
+    FakeGpio dc;
+    FakeGpio rst;
+    FakeSpi  spi{ &cs, &dc, true, {} };
+    FakeUart uartHw;
+    FakeUsbPcd usbPcd;
+
+    vso_st7789_dev_t lcd{};
+    const vso_st7789_config_t lcdCfg = {
+        spi.asHal(), cs.asHal(), dc.asHal(), rst.asHal(), os.asOs(), nullptr, 0u, 0u
+    };
+    ASSERT_TRUE(vso_st7789_init(&lcd, &lcdCfg));
+    EXPECT_NE(lcd.dma_done_sem, nullptr);
+    EXPECT_EQ(os.sems_created, 1);
+
+    vso_serial_uart_dev_t uart{};
+    const vso_serial_uart_config_t uartCfg = {
+        uartHw.asHal(), os.asOs(), nullptr, nullptr, nullptr
+    };
+    ASSERT_TRUE(vso_serial_uart_init(&uart, &uartCfg));
+    EXPECT_NE(uart.tx_done_sem, nullptr);
+    EXPECT_NE(uart.tx_mutex, nullptr);
+    EXPECT_EQ(os.sems_created, 2);
+    EXPECT_EQ(os.mutexes_created, 1);
+
+    vso_serial_usb_dev_t usb{};
+    const vso_serial_usb_config_t usbCfg = {
+        usbPcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr
+    };
+    ASSERT_TRUE(vso_serial_usb_init(&usb, &usbCfg));
+    EXPECT_NE(usb.tx_done_sem, nullptr);
+    EXPECT_NE(usb.tx_mutex, nullptr);
+    EXPECT_EQ(os.sems_created, 3);
+    EXPECT_EQ(os.mutexes_created, 2);
 }

@@ -1,10 +1,10 @@
 /**
  * @file board_irqs.c
  * @ingroup vso_client_firmware
- * @brief Thin ARM Cortex-M vector bridge forwarding IRQs to opaque handles in `g_vso_system.hal`.
+ * @brief Thin ARM Cortex-M vector bridge forwarding IRQs to device-owned HAL objects in `g_vso_system`.
  *
  * Contains zero STM32 headers and zero FreeRTOS headers; bridges fixed void(void) hardware
- * interrupt vectors and the board timebase storage hook directly into `src/client/hal/`.
+ * interrupt vectors and the board timebase hook directly into `vso::hal`.
  */
 #include "board_pinout.h"
 #include "system_context.h"
@@ -25,14 +25,14 @@ void OTG_FS_IRQHandler(void);
 /* ==== Board Timebase Hook ================================================ */
 
 bool vso_board_get_timebase(
-    vso_hal_timebase_storage_t **out_storage,
-    vso_hal_timebase_config_t   *out_cfg)
+    vso_hal_timebase_obj_t    **out_obj,
+    vso_hal_timebase_config_t  *out_cfg)
 {
-    if (out_storage == NULL || out_cfg == NULL)
+    if (out_obj == NULL || out_cfg == NULL)
     {
         return false;
     }
-    *out_storage     = &g_vso_system.hal.timebase_storage;
+    *out_obj         = &g_vso_system.timebase;
     out_cfg->timer   = VSO_TIMEBASE_TIMER;
     out_cfg->tick_hz = VSO_TIMEBASE_TICK_HZ;
     return true;
@@ -73,25 +73,25 @@ void DebugMon_Handler(void)
 
 void TIM1_TRG_COM_TIM11_IRQHandler(void)
 {
-    vso_hal_timebase_irq_handler(&g_vso_system.hal.timebase_storage);
+    vso_hal_timebase_irq_handler(&g_vso_system.timebase);
 }
 
 void USART1_IRQHandler(void)
 {
-    vso_hal_uart_irq_handler(g_vso_system.hal.uart);
+    vso_hal_uart_irq_handler(&g_vso_system.devices.serial_uart.hal);
 }
 
 void DMA2_Stream3_IRQHandler(void)
 {
-    vso_hal_spi_dma_tx_irq_handler(g_vso_system.hal.lcd_spi);
+    vso_hal_spi_dma_tx_irq_handler(&g_vso_system.devices.display.spi);
 }
 
 void SPI1_IRQHandler(void)
 {
-    vso_hal_spi_irq_handler(g_vso_system.hal.lcd_spi);
+    vso_hal_spi_irq_handler(&g_vso_system.devices.display.spi);
 }
 
 void OTG_FS_IRQHandler(void)
 {
-    vso_hal_usb_pcd_irq_handler(g_vso_system.hal.usb_pcd);
+    vso_hal_usb_pcd_irq_handler(&g_vso_system.devices.serial_usb.pcd);
 }

@@ -30,10 +30,10 @@ void vso_task_input(void *pvParameters)
     {
         vso_os_delay_until_ms(&sys->os.api, &lastWake, VSO_INPUT_POLL_PERIOD_MS);
 
-        size_t n1 = vso_encoder_poll(&sys->devices.enc_nav, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
+        size_t n1 = vso_encoder_poll(&sys->devices.enc_nav.dev, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
         dispatch_events(sys, events, n1);
 
-        size_t n2 = vso_encoder_poll(&sys->devices.enc_vol, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
+        size_t n2 = vso_encoder_poll(&sys->devices.enc_vol.dev, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
         dispatch_events(sys, events, n2);
     }
 }

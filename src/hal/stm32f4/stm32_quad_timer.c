@@ -8,19 +8,21 @@
 #include <stddef.h>
 #include <string.h>
 
-struct vso_hal_quad_timer_handle
+typedef struct stm32_quad_timer
 {
     TIM_HandleTypeDef htim;
-};
+} stm32_quad_timer_t;
 
-_Static_assert(sizeof(struct vso_hal_quad_timer_handle) <= sizeof(vso_hal_quad_timer_storage_t),
+_Static_assert(sizeof(stm32_quad_timer_t) <= VSO_HAL_QUAD_TIMER_STORAGE_SIZE,
                "VSO_HAL_QUAD_TIMER_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(struct vso_hal_quad_timer_handle) <= _Alignof(vso_hal_quad_timer_storage_t),
-               "vso_hal_quad_timer_storage_t alignment is insufficient");
+_Static_assert(_Alignof(stm32_quad_timer_t) <= 8u,
+               "stm32_quad_timer_t alignment exceeds storage alignment");
+_Static_assert((offsetof(vso_hal_quad_timer_obj_t, storage) % 8u) == 0u,
+               "vso_hal_quad_timer_obj_t.storage must be 8-byte aligned");
 
 static bool stm32_quad_start(void *ctx)
 {
-    struct vso_hal_quad_timer_handle *hw = (struct vso_hal_quad_timer_handle *)ctx;
+    stm32_quad_timer_t *hw = (stm32_quad_timer_t *)ctx;
     if (hw == NULL || hw->htim.Instance == NULL)
     {
         return false;
@@ -30,7 +32,7 @@ static bool stm32_quad_start(void *ctx)
 
 static uint16_t stm32_quad_get_count(void *ctx)
 {
-    struct vso_hal_quad_timer_handle *hw = (struct vso_hal_quad_timer_handle *)ctx;
+    stm32_quad_timer_t *hw = (stm32_quad_timer_t *)ctx;
     if (hw == NULL || hw->htim.Instance == NULL)
     {
         return 0u;
@@ -40,7 +42,7 @@ static uint16_t stm32_quad_get_count(void *ctx)
 
 static void stm32_quad_set_count(void *ctx, uint16_t count)
 {
-    struct vso_hal_quad_timer_handle *hw = (struct vso_hal_quad_timer_handle *)ctx;
+    stm32_quad_timer_t *hw = (stm32_quad_timer_t *)ctx;
     if (hw == NULL || hw->htim.Instance == NULL)
     {
         return;
@@ -54,22 +56,22 @@ static const vso_hal_quad_timer_ops_t kStm32QuadTimerOps = {
     .set_count = stm32_quad_set_count
 };
 
-vso_hal_quad_timer_handle_t *vso_hal_quad_timer_create(
-    vso_hal_quad_timer_storage_t      *storage,
+bool vso_hal_quad_timer_create(
+    vso_hal_quad_timer_obj_t          *obj,
     const vso_hal_quad_timer_config_t *cfg)
 {
-    if (storage == NULL || cfg == NULL)
+    if (obj == NULL || cfg == NULL)
     {
-        return NULL;
+        return false;
     }
 
     TIM_TypeDef *tim_inst = vso_map_timer(cfg->timer);
     if (tim_inst == NULL)
     {
-        return NULL;
+        return false;
     }
 
-    struct vso_hal_quad_timer_handle *hw = (struct vso_hal_quad_timer_handle *)(void *)storage;
+    stm32_quad_timer_t *hw = (stm32_quad_timer_t *)(void *)obj->storage;
     memset(hw, 0, sizeof(*hw));
 
     vso_enable_timer_clk(cfg->timer);
@@ -96,14 +98,10 @@ vso_hal_quad_timer_handle_t *vso_hal_quad_timer_create(
 
     if (HAL_TIM_Encoder_Init(&hw->htim, &enc) != HAL_OK)
     {
-        return NULL;
+        return false;
     }
 
-    return hw;
-}
-
-vso_hal_quad_timer_t vso_hal_quad_timer_as_interface(vso_hal_quad_timer_handle_t *handle)
-{
-    vso_hal_quad_timer_t h = { .ops = &kStm32QuadTimerOps, .ctx = handle };
-    return h;
+    obj->iface.ops = &kStm32QuadTimerOps;
+    obj->iface.ctx = hw;
+    return true;
 }

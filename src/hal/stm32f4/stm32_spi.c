@@ -8,25 +8,27 @@
 #include <stddef.h>
 #include <string.h>
 
-struct vso_hal_spi_handle
+typedef struct stm32_spi
 {
     SPI_HandleTypeDef      hspi; /**< Must remain first member for container recovery in HAL callback. */
     DMA_HandleTypeDef      hdma_tx;
     bool                   has_dma;
     vso_hal_spi_tx_cplt_fn tx_cplt_cb;
     void                  *tx_cplt_ctx;
-};
+} stm32_spi_t;
 
-_Static_assert(offsetof(struct vso_hal_spi_handle, hspi) == 0u,
-               "vso_hal_spi_handle.hspi must be the first struct member");
-_Static_assert(sizeof(struct vso_hal_spi_handle) <= sizeof(vso_hal_spi_storage_t),
+_Static_assert(offsetof(stm32_spi_t, hspi) == 0u,
+               "stm32_spi_t.hspi must be the first struct member");
+_Static_assert(sizeof(stm32_spi_t) <= VSO_HAL_SPI_STORAGE_SIZE,
                "VSO_HAL_SPI_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(struct vso_hal_spi_handle) <= _Alignof(vso_hal_spi_storage_t),
-               "vso_hal_spi_storage_t alignment is insufficient");
+_Static_assert(_Alignof(stm32_spi_t) <= 8u,
+               "stm32_spi_t alignment exceeds storage alignment");
+_Static_assert((offsetof(vso_hal_spi_obj_t, storage) % 8u) == 0u,
+               "vso_hal_spi_obj_t.storage must be 8-byte aligned");
 
 static bool stm32_spi_transmit(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms)
 {
-    struct vso_hal_spi_handle *hw = (struct vso_hal_spi_handle *)ctx;
+    stm32_spi_t *hw = (stm32_spi_t *)ctx;
     if (hw == NULL || hw->hspi.Instance == NULL || data == NULL || len == 0u)
     {
         return false;
@@ -36,7 +38,7 @@ static bool stm32_spi_transmit(void *ctx, const uint8_t *data, uint16_t len, uin
 
 static bool stm32_spi_transmit_dma(void *ctx, const uint8_t *data, uint16_t len)
 {
-    struct vso_hal_spi_handle *hw = (struct vso_hal_spi_handle *)ctx;
+    stm32_spi_t *hw = (stm32_spi_t *)ctx;
     if (hw == NULL || !hw->has_dma || hw->hspi.Instance == NULL || data == NULL || len == 0u)
     {
         return false;
@@ -49,22 +51,22 @@ static const vso_hal_spi_ops_t kStm32SpiOps = {
     .transmit_dma = stm32_spi_transmit_dma
 };
 
-vso_hal_spi_handle_t *vso_hal_spi_create(
-    vso_hal_spi_storage_t      *storage,
+bool vso_hal_spi_create(
+    vso_hal_spi_obj_t          *obj,
     const vso_hal_spi_config_t *cfg)
 {
-    if (storage == NULL || cfg == NULL)
+    if (obj == NULL || cfg == NULL)
     {
-        return NULL;
+        return false;
     }
 
     SPI_TypeDef *spi_inst = vso_map_spi(cfg->spi);
     if (spi_inst == NULL)
     {
-        return NULL;
+        return false;
     }
 
-    struct vso_hal_spi_handle *hw = (struct vso_hal_spi_handle *)(void *)storage;
+    stm32_spi_t *hw = (stm32_spi_t *)(void *)obj->storage;
     memset(hw, 0, sizeof(*hw));
     hw->tx_cplt_cb  = cfg->tx_cplt_cb;
     hw->tx_cplt_ctx = cfg->tx_cplt_ctx;
@@ -78,7 +80,7 @@ vso_hal_spi_handle_t *vso_hal_spi_create(
         DMA_Stream_TypeDef *stream = vso_map_dma_stream(cfg->dma_tx.controller, cfg->dma_tx.stream);
         if (stream == NULL)
         {
-            return NULL;
+            return false;
         }
         vso_enable_dma_clk(cfg->dma_tx.controller);
 
@@ -95,7 +97,7 @@ vso_hal_spi_handle_t *vso_hal_spi_create(
 
         if (HAL_DMA_Init(&hw->hdma_tx) != HAL_OK)
         {
-            return NULL;
+            return false;
         }
         __HAL_LINKDMA(&hw->hspi, hdmatx, hw->hdma_tx);
 
@@ -120,31 +122,37 @@ vso_hal_spi_handle_t *vso_hal_spi_create(
 
     if (HAL_SPI_Init(&hw->hspi) != HAL_OK)
     {
-        return NULL;
+        return false;
     }
 
-    return hw;
+    obj->iface.ops = &kStm32SpiOps;
+    obj->iface.ctx = hw;
+    return true;
 }
 
-vso_hal_spi_t vso_hal_spi_as_interface(vso_hal_spi_handle_t *handle)
+void vso_hal_spi_dma_tx_irq_handler(vso_hal_spi_obj_t *obj)
 {
-    vso_hal_spi_t h = { .ops = &kStm32SpiOps, .ctx = handle };
-    return h;
-}
-
-void vso_hal_spi_dma_tx_irq_handler(vso_hal_spi_handle_t *handle)
-{
-    if (handle != NULL && handle->has_dma)
+    if (obj == NULL || obj->iface.ctx == NULL)
     {
-        HAL_DMA_IRQHandler(&handle->hdma_tx);
+        return;
+    }
+    stm32_spi_t *hw = (stm32_spi_t *)obj->iface.ctx;
+    if (hw->has_dma)
+    {
+        HAL_DMA_IRQHandler(&hw->hdma_tx);
     }
 }
 
-void vso_hal_spi_irq_handler(vso_hal_spi_handle_t *handle)
+void vso_hal_spi_irq_handler(vso_hal_spi_obj_t *obj)
 {
-    if (handle != NULL && handle->hspi.Instance != NULL)
+    if (obj == NULL || obj->iface.ctx == NULL)
     {
-        HAL_SPI_IRQHandler(&handle->hspi);
+        return;
+    }
+    stm32_spi_t *hw = (stm32_spi_t *)obj->iface.ctx;
+    if (hw->hspi.Instance != NULL)
+    {
+        HAL_SPI_IRQHandler(&hw->hspi);
     }
 }
 
@@ -154,7 +162,7 @@ void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
     {
         return;
     }
-    struct vso_hal_spi_handle *hw = (struct vso_hal_spi_handle *)hspi;
+    stm32_spi_t *hw = (stm32_spi_t *)hspi;
     if (hw->tx_cplt_cb != NULL)
     {
         hw->tx_cplt_cb(hw->tx_cplt_ctx);

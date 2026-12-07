@@ -22,14 +22,11 @@ extern "C" {
 /** @brief Opaque byte storage size for one platform timebase HAL instance. */
 #define VSO_HAL_TIMEBASE_STORAGE_SIZE  (96u)
 
-/** @brief Opaque handle representing an initialized HAL tick timebase timer. */
-typedef struct vso_hal_timebase_handle vso_hal_timebase_handle_t;
-
-/** @brief Caller-owned aligned storage for one opaque timebase instance. */
-typedef struct vso_hal_timebase_storage
+/** @brief Caller-owned concrete timebase HAL object. */
+typedef struct vso_hal_timebase_obj
 {
-    alignas(8) uint8_t opaque[VSO_HAL_TIMEBASE_STORAGE_SIZE];
-} vso_hal_timebase_storage_t;
+    alignas(8) uint8_t storage[VSO_HAL_TIMEBASE_STORAGE_SIZE]; /**< Backend-private state. */
+} vso_hal_timebase_obj_t;
 
 /** @brief Platform-neutral configuration for the dedicated HAL tick timer. */
 typedef struct vso_hal_timebase_config
@@ -39,14 +36,14 @@ typedef struct vso_hal_timebase_config
 } vso_hal_timebase_config_t;
 
 /**
- * @brief Board-provided hook supplying caller-owned timebase storage and configuration.
+ * @brief Board-provided hook supplying caller-owned timebase object and configuration.
  */
 bool vso_board_get_timebase(
-    vso_hal_timebase_storage_t **out_storage,
-    vso_hal_timebase_config_t   *out_cfg);
+    vso_hal_timebase_obj_t    **out_obj,
+    vso_hal_timebase_config_t  *out_cfg);
 
-/** @brief Handles the hardware timer update interrupt for @p storage. */
-void vso_hal_timebase_irq_handler(vso_hal_timebase_storage_t *storage);
+/** @brief Handles the hardware timer update interrupt for @p obj. */
+void vso_hal_timebase_irq_handler(vso_hal_timebase_obj_t *obj);
 
 #ifdef __cplusplus
 }

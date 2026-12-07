@@ -45,64 +45,73 @@
 #define VSO_INPUT_POLL_PERIOD_MS        (10u)
 #define VSO_DISPLAY_FRAME_PERIOD_MS     (25u) /* Up to 40 FPS */
 
-/** @brief Opaque HAL storage blocks and initialized opaque peripheral handles. */
-typedef struct vso_system_hal
-{
-    vso_hal_timebase_storage_t    timebase_storage;
-    vso_hal_gpio_storage_t        led_gpio_storage;
-    vso_hal_gpio_storage_t        lcd_cs_gpio_storage;
-    vso_hal_gpio_storage_t        lcd_dc_gpio_storage;
-    vso_hal_gpio_storage_t        lcd_rst_gpio_storage;
-    vso_hal_gpio_storage_t        enc_nav_sw_gpio_storage;
-    vso_hal_gpio_storage_t        enc_vol_sw_gpio_storage;
-    vso_hal_pwm_storage_t         backlight_pwm_storage;
-    vso_hal_quad_timer_storage_t  enc_nav_timer_storage;
-    vso_hal_quad_timer_storage_t  enc_vol_timer_storage;
-    vso_hal_spi_storage_t         lcd_spi_storage;
-    vso_hal_uart_storage_t        uart_storage;
-    vso_hal_usb_pcd_storage_t     usb_pcd_storage;
-
-    vso_hal_gpio_handle_t        *led_gpio;
-    vso_hal_gpio_handle_t        *lcd_cs_gpio;
-    vso_hal_gpio_handle_t        *lcd_dc_gpio;
-    vso_hal_gpio_handle_t        *lcd_rst_gpio;
-    vso_hal_gpio_handle_t        *enc_nav_sw_gpio;
-    vso_hal_gpio_handle_t        *enc_vol_sw_gpio;
-    vso_hal_pwm_handle_t         *backlight_pwm;
-    vso_hal_quad_timer_handle_t  *enc_nav_timer;
-    vso_hal_quad_timer_handle_t  *enc_vol_timer;
-    vso_hal_spi_handle_t         *lcd_spi;
-    vso_hal_uart_handle_t        *uart;
-    vso_hal_usb_pcd_handle_t     *usb_pcd;
-} vso_system_hal_t;
-
-/** @brief Bound OS backend interface and all opaque OS synchronization/task handles. */
+/** @brief System-wide OS backend interface and shared synchronization/task handles. */
 typedef struct vso_system_os
 {
     vso_os_t        api;
     vso_os_mutex_t *state_mutex;
     vso_os_queue_t *input_queue;
-    vso_os_sem_t   *display_dma_sem;
-    vso_os_sem_t   *uart_tx_done_sem;
-    vso_os_mutex_t *uart_tx_mutex;
-    vso_os_sem_t   *usb_tx_done_sem;
-    vso_os_mutex_t *usb_tx_mutex;
     vso_os_task_t  *protocol_task;
     vso_os_task_t  *input_task;
     vso_os_task_t  *display_task;
 } vso_system_os_t;
 
-/** @brief All portable driver device instances connected to the board. */
+/** @brief Status LED device owning its GPIO HAL resource. */
+typedef struct vso_board_led
+{
+    vso_hal_gpio_obj_t gpio;
+    bool               active_low;
+} vso_board_led_t;
+
+/** @brief Backlight device owning its PWM HAL resource and portable driver state. */
+typedef struct vso_board_backlight
+{
+    vso_hal_pwm_obj_t   pwm;
+    vso_backlight_dev_t dev;
+} vso_board_backlight_t;
+
+/** @brief Display device owning its SPI+DMA/GPIO HAL resources and ST7789 driver state. */
+typedef struct vso_board_display
+{
+    vso_hal_spi_obj_t  spi;
+    vso_hal_gpio_obj_t cs;
+    vso_hal_gpio_obj_t dc;
+    vso_hal_gpio_obj_t rst;
+    vso_st7789_dev_t   dev;
+} vso_board_display_t;
+
+/** @brief Rotary encoder device owning its quadrature timer/button HAL resources and driver. */
+typedef struct vso_board_encoder
+{
+    vso_hal_quad_timer_obj_t timer;
+    vso_hal_gpio_obj_t       button;
+    vso_encoder_dev_t        dev;
+} vso_board_encoder_t;
+
+/** @brief UART serial device owning its UART HAL resource and portable driver state. */
+typedef struct vso_board_uart
+{
+    vso_hal_uart_obj_t    hal;
+    vso_serial_uart_dev_t dev;
+} vso_board_uart_t;
+
+/** @brief USB-C CDC serial device owning its USB PCD HAL resource and portable driver state. */
+typedef struct vso_board_usb
+{
+    vso_hal_usb_pcd_obj_t pcd;
+    vso_serial_usb_dev_t  dev;
+} vso_board_usb_t;
+
+/** @brief All connected board devices, each owning its own HAL resources and driver state. */
 typedef struct vso_system_devices
 {
-    vso_hal_gpio_t        status_led;
-    bool                  status_led_active_low;
-    vso_backlight_dev_t   backlight;
-    vso_st7789_dev_t      display;
-    vso_encoder_dev_t     enc_nav;
-    vso_encoder_dev_t     enc_vol;
-    vso_serial_uart_dev_t serial_uart;
-    vso_serial_usb_dev_t  serial_usb;
+    vso_board_led_t       status_led;
+    vso_board_backlight_t backlight;
+    vso_board_display_t   display;
+    vso_board_encoder_t   enc_nav;
+    vso_board_encoder_t   enc_vol;
+    vso_board_uart_t      serial_uart;
+    vso_board_usb_t       serial_usb;
 } vso_system_devices_t;
 
 /** @brief Shared portable client core state, render snapshots, and ping-pong strip buffers. */
@@ -125,10 +134,10 @@ typedef struct vso_system_core
 /** @brief Root global object tree for the entire embedded client firmware. */
 typedef struct vso_system
 {
-    vso_system_hal_t     hal;
-    vso_system_os_t      os;
-    vso_system_devices_t devices;
-    vso_system_core_t    core;
+    vso_hal_timebase_obj_t timebase;  /**< System-wide 1 kHz hardware HAL tick timer. */
+    vso_system_os_t        os;        /**< System-wide OS backend, shared IPC, and tasks. */
+    vso_system_devices_t   devices;   /**< Connected devices (each owning its HAL + driver). */
+    vso_system_core_t      core;      /**< Portable client core state & render buffers. */
 } vso_system_t;
 
 /** @brief The single global system object tree (instantiated once in `main.c`). */

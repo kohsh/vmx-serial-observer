@@ -23,17 +23,29 @@ extern "C" {
 /** @brief Opaque byte storage size for one concrete platform SPI + TX DMA instance. */
 #define VSO_HAL_SPI_STORAGE_SIZE  (256u)
 
-/** @brief Opaque handle representing an initialized SPI master + TX DMA peripheral. */
-typedef struct vso_hal_spi_handle vso_hal_spi_handle_t;
-
-/** @brief Caller-owned aligned storage for one opaque SPI instance. */
-typedef struct vso_hal_spi_storage
-{
-    alignas(8) uint8_t opaque[VSO_HAL_SPI_STORAGE_SIZE];
-} vso_hal_spi_storage_t;
-
 /** @brief Callback invoked in ISR context when an SPI DMA TX transfer completes. */
 typedef void (*vso_hal_spi_tx_cplt_fn)(void *ctx);
+
+/** @brief Operations table for an 8-bit SPI master transmitter. */
+typedef struct vso_hal_spi_ops
+{
+    bool (*transmit)(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms);
+    bool (*transmit_dma)(void *ctx, const uint8_t *data, uint16_t len);
+} vso_hal_spi_ops_t;
+
+/** @brief Bound SPI bus interface (vtable + backend context pointer). */
+typedef struct vso_hal_spi
+{
+    const vso_hal_spi_ops_t *ops; /**< Operations vtable. */
+    void                    *ctx; /**< Concrete HAL instance pointer. */
+} vso_hal_spi_t;
+
+/** @brief Caller-owned concrete SPI + TX DMA HAL object (interface + opaque storage). */
+typedef struct vso_hal_spi_obj
+{
+    vso_hal_spi_t      iface;                             /**< Bound polymorphic interface. */
+    alignas(8) uint8_t storage[VSO_HAL_SPI_STORAGE_SIZE]; /**< Backend-private state. */
+} vso_hal_spi_obj_t;
 
 /** @brief Platform-neutral configuration for an SPI master + optional TX DMA stream. */
 typedef struct vso_hal_spi_config
@@ -47,33 +59,16 @@ typedef struct vso_hal_spi_config
     void                   *tx_cplt_ctx;
 } vso_hal_spi_config_t;
 
-/** @brief Operations table for an 8-bit SPI master transmitter. */
-typedef struct vso_hal_spi_ops
-{
-    bool (*transmit)(void *ctx, const uint8_t *data, uint16_t len, uint32_t timeout_ms);
-    bool (*transmit_dma)(void *ctx, const uint8_t *data, uint16_t len);
-} vso_hal_spi_ops_t;
-
-/** @brief Bound SPI bus interface handle (vtable + backend instance pointer). */
-typedef struct vso_hal_spi
-{
-    const vso_hal_spi_ops_t *ops; /**< Operations vtable. */
-    void                    *ctx; /**< Concrete HAL SPI handle passed by pointer. */
-} vso_hal_spi_t;
-
-/** @brief Factory initializing SPI + optional TX DMA inside @p storage via `VSO_HAL_BACKEND`. */
-vso_hal_spi_handle_t *vso_hal_spi_create(
-    vso_hal_spi_storage_t      *storage,
+/** @brief Factory initializing @p obj in-place via the active `VSO_HAL_BACKEND`. */
+bool vso_hal_spi_create(
+    vso_hal_spi_obj_t          *obj,
     const vso_hal_spi_config_t *cfg);
 
-/** @brief Wraps an opaque SPI handle into the portable `vso_hal_spi_t` interface. */
-vso_hal_spi_t vso_hal_spi_as_interface(vso_hal_spi_handle_t *handle);
+/** @brief Dispatches the TX DMA stream interrupt for @p obj. */
+void vso_hal_spi_dma_tx_irq_handler(vso_hal_spi_obj_t *obj);
 
-/** @brief Dispatches the TX DMA stream interrupt for opaque handle @p handle. */
-void vso_hal_spi_dma_tx_irq_handler(vso_hal_spi_handle_t *handle);
-
-/** @brief Dispatches the SPI peripheral interrupt for opaque handle @p handle. */
-void vso_hal_spi_irq_handler(vso_hal_spi_handle_t *handle);
+/** @brief Dispatches the SPI peripheral interrupt for @p obj. */
+void vso_hal_spi_irq_handler(vso_hal_spi_obj_t *obj);
 
 /** @brief Performs a blocking SPI transmit on a bound SPI bus. */
 static inline bool vso_hal_spi_transmit(

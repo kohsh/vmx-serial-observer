@@ -7,27 +7,27 @@
 
 #include <stddef.h>
 
-struct vso_hal_timebase_handle
+typedef struct stm32_timebase
 {
     TIM_HandleTypeDef htim;
     IRQn_Type         irqn;
-};
+} stm32_timebase_t;
 
-_Static_assert(sizeof(struct vso_hal_timebase_handle) <= sizeof(vso_hal_timebase_storage_t),
+_Static_assert(sizeof(stm32_timebase_t) <= VSO_HAL_TIMEBASE_STORAGE_SIZE,
                "VSO_HAL_TIMEBASE_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(struct vso_hal_timebase_handle) <= _Alignof(vso_hal_timebase_storage_t),
-               "vso_hal_timebase_storage_t alignment is insufficient");
+_Static_assert(_Alignof(stm32_timebase_t) <= 8u,
+               "stm32_timebase_t alignment exceeds storage alignment");
 
-static struct vso_hal_timebase_handle *from_storage(vso_hal_timebase_storage_t *storage)
+static stm32_timebase_t *from_obj(vso_hal_timebase_obj_t *obj)
 {
-    return (struct vso_hal_timebase_handle *)(void *)storage;
+    return (stm32_timebase_t *)(void *)obj->storage;
 }
 
 HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
 {
-    vso_hal_timebase_storage_t *storage = NULL;
-    vso_hal_timebase_config_t   cfg     = { 0 };
-    if (!vso_board_get_timebase(&storage, &cfg) || storage == NULL || cfg.tick_hz == 0u)
+    vso_hal_timebase_obj_t   *obj = NULL;
+    vso_hal_timebase_config_t cfg = { 0 };
+    if (!vso_board_get_timebase(&obj, &cfg) || obj == NULL || cfg.tick_hz == 0u)
     {
         return HAL_ERROR;
     }
@@ -38,7 +38,7 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
         return HAL_ERROR;
     }
 
-    struct vso_hal_timebase_handle *tb = from_storage(storage);
+    stm32_timebase_t  *tb        = from_obj(obj);
     RCC_ClkInitTypeDef clkConfig = { 0 };
     uint32_t           pFLatency = 0u;
 
@@ -87,11 +87,11 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
 
 void HAL_SuspendTick(void)
 {
-    vso_hal_timebase_storage_t *storage = NULL;
-    vso_hal_timebase_config_t   cfg     = { 0 };
-    if (vso_board_get_timebase(&storage, &cfg) && storage != NULL)
+    vso_hal_timebase_obj_t   *obj = NULL;
+    vso_hal_timebase_config_t cfg = { 0 };
+    if (vso_board_get_timebase(&obj, &cfg) && obj != NULL)
     {
-        struct vso_hal_timebase_handle *tb = from_storage(storage);
+        stm32_timebase_t *tb = from_obj(obj);
         if (tb->htim.Instance != NULL)
         {
             __HAL_TIM_DISABLE_IT(&tb->htim, TIM_IT_UPDATE);
@@ -101,11 +101,11 @@ void HAL_SuspendTick(void)
 
 void HAL_ResumeTick(void)
 {
-    vso_hal_timebase_storage_t *storage = NULL;
-    vso_hal_timebase_config_t   cfg     = { 0 };
-    if (vso_board_get_timebase(&storage, &cfg) && storage != NULL)
+    vso_hal_timebase_obj_t   *obj = NULL;
+    vso_hal_timebase_config_t cfg = { 0 };
+    if (vso_board_get_timebase(&obj, &cfg) && obj != NULL)
     {
-        struct vso_hal_timebase_handle *tb = from_storage(storage);
+        stm32_timebase_t *tb = from_obj(obj);
         if (tb->htim.Instance != NULL)
         {
             __HAL_TIM_ENABLE_IT(&tb->htim, TIM_IT_UPDATE);
@@ -115,11 +115,11 @@ void HAL_ResumeTick(void)
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
-    vso_hal_timebase_storage_t *storage = NULL;
-    vso_hal_timebase_config_t   cfg     = { 0 };
-    if (vso_board_get_timebase(&storage, &cfg) && storage != NULL)
+    vso_hal_timebase_obj_t   *obj = NULL;
+    vso_hal_timebase_config_t cfg = { 0 };
+    if (vso_board_get_timebase(&obj, &cfg) && obj != NULL)
     {
-        struct vso_hal_timebase_handle *tb = from_storage(storage);
+        stm32_timebase_t *tb = from_obj(obj);
         if (htim == &tb->htim)
         {
             HAL_IncTick();
@@ -127,13 +127,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     }
 }
 
-void vso_hal_timebase_irq_handler(vso_hal_timebase_storage_t *storage)
+void vso_hal_timebase_irq_handler(vso_hal_timebase_obj_t *obj)
 {
-    if (storage == NULL)
+    if (obj == NULL)
     {
         return;
     }
-    struct vso_hal_timebase_handle *tb = from_storage(storage);
+    stm32_timebase_t *tb = from_obj(obj);
     if (tb->htim.Instance != NULL)
     {
         HAL_TIM_IRQHandler(&tb->htim);

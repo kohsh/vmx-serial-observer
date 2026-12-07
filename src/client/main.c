@@ -24,10 +24,10 @@ int __io_putchar(int ch);
 
 int __io_putchar(int ch)
 {
-    if (vso_serial_usb_is_present(&g_vso_system.devices.serial_usb))
+    if (vso_serial_usb_is_present(&g_vso_system.devices.serial_usb.dev))
     {
         uint8_t b = (uint8_t)ch;
-        (void)vso_serial_uart_write(&g_vso_system.devices.serial_uart, &b, 1u);
+        (void)vso_serial_uart_write(&g_vso_system.devices.serial_uart.dev, &b, 1u);
     }
     return ch;
 }

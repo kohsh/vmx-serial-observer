@@ -123,6 +123,16 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
     dev->rst          = cfg->rst;
     dev->os           = cfg->os;
     dev->dma_done_sem = cfg->dma_done_sem;
+    if (dev->dma_done_sem == NULL &&
+        dev->os.ops != NULL &&
+        dev->os.ops->sem_create_binary != NULL)
+    {
+        dev->dma_done_sem = vso_os_sem_create_binary(&dev->os);
+        if (dev->dma_done_sem == NULL)
+        {
+            return false;
+        }
+    }
     dev->madctl       = (cfg->madctl != 0u) ? cfg->madctl : VSO_ST7789_MADCTL_LANDSCAPE;
     dev->colmod       = (cfg->colmod != 0u) ? cfg->colmod : VSO_ST7789_COLMOD_RGB565;
     dev->dma_busy     = false;

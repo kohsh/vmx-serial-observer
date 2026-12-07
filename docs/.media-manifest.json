@@ -20,7 +20,7 @@
         "sim/renode/VsoFrontPanel.cs": "1befcdc1f9625ac595e2645ffc8f772dbe83905c0e5124e6166b8c8f9947f199",
         "sim/renode/stm32f411ce_vso.repl": "3a7e796cbb454ab6532bf6d74ce5fa2ac6c64a1a51f2a4925bc37e61449ed332",
         "src/client/include/board_pinout.h": "98ca14a7db88b5f83654528ad335f4bf57fe5d1d0a9af4fcd1db240cea39c74e",
-        "src/client/main.c": "ac03ca267348960d9fecf38ed77b0283bc3a12907577c8b59de127d09cdbbfb1",
+        "src/client/main.c": "508b0a6f0d42e11995d2da6ad725de97cdca2ffa0794f54138739c03ab90229c",
         "src/client_core/client_app.c": "053f7ceaea9b4ff9364ea0f9a8d1c9ac156e9c2bd2b92f87d0ee4bdd0e3dcca8",
         "src/client_core/client_ui.c": "9715e86fdde8cff9dc25ff9526dd01dd05da779b2de28d6feaea2bac4937acb4",
         "src/client_core/include/vso/client_core/client_app.h": "75a1dd191ba90d9713fb711ada493acf79b7098005f34cbc84784e8113dd2ad9",

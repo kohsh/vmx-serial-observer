@@ -76,13 +76,13 @@ static bool link_tx_adapter(const uint8_t *frame, size_t len, void *user_data)
     {
         return false;
     }
-    if (vso_serial_usb_is_present(&sys->devices.serial_usb))
+    if (vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
     {
         /* Production VSO protocol runs exclusively over native USB-C CDC on real silicon. */
-        return vso_serial_usb_write(&sys->devices.serial_usb, frame, len);
+        return vso_serial_usb_write(&sys->devices.serial_usb.dev, frame, len);
     }
     /* Emulators without USB OTG FS silicon (e.g. Renode): use emulated UART. */
-    return vso_serial_uart_write(&sys->devices.serial_uart, frame, len);
+    return vso_serial_uart_write(&sys->devices.serial_uart.dev, frame, len);
 }
 
 /* ==== Board Initialization =============================================== */
@@ -123,13 +123,11 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .speed        = VSO_GPIO_SPEED_LOW,
         .initial_high = true
     };
-    sys->hal.led_gpio = vso_hal_gpio_create(&sys->hal.led_gpio_storage, &led_cfg);
-    if (sys->hal.led_gpio == NULL)
+    if (!vso_hal_gpio_create(&sys->devices.status_led.gpio, &led_cfg))
     {
         return false;
     }
-    sys->devices.status_led            = vso_hal_gpio_as_interface(sys->hal.led_gpio);
-    sys->devices.status_led_active_low = true;
+    sys->devices.status_led.active_low = true;
 
     /* 3. Portable client core models (state, app, protocol engine). */
     vso_client_state_init(&sys->core.audio_state);
@@ -137,27 +135,15 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
     vso_client_proto_init(&sys->core.proto, &sys->core.audio_state, link_tx_adapter, sys);
     sys->core.dirty_strips = VSO_UI_ALL_STRIPS_MASK;
 
-    /* 4. Opaque OS synchronization primitives (all owned inside sys->os). */
-    sys->os.state_mutex      = vso_os_mutex_create(&sys->os.api);
-    sys->os.input_queue      = vso_os_queue_create(&sys->os.api, VSO_INPUT_QUEUE_LENGTH, sizeof(vso_input_event_t));
-    sys->os.display_dma_sem  = vso_os_sem_create_binary(&sys->os.api);
-    sys->os.uart_tx_done_sem = vso_os_sem_create_binary(&sys->os.api);
-    sys->os.uart_tx_mutex    = vso_os_mutex_create(&sys->os.api);
-    sys->os.usb_tx_done_sem  = vso_os_sem_create_binary(&sys->os.api);
-    sys->os.usb_tx_mutex     = vso_os_mutex_create(&sys->os.api);
-
-    if (sys->os.state_mutex == NULL ||
-        sys->os.input_queue == NULL ||
-        sys->os.display_dma_sem == NULL ||
-        sys->os.uart_tx_done_sem == NULL ||
-        sys->os.uart_tx_mutex == NULL ||
-        sys->os.usb_tx_done_sem == NULL ||
-        sys->os.usb_tx_mutex == NULL)
+    /* 4. System-wide OS synchronization primitives (device-private handles are owned by drivers). */
+    sys->os.state_mutex = vso_os_mutex_create(&sys->os.api);
+    sys->os.input_queue = vso_os_queue_create(&sys->os.api, VSO_INPUT_QUEUE_LENGTH, sizeof(vso_input_event_t));
+    if (sys->os.state_mutex == NULL || sys->os.input_queue == NULL)
     {
         return false;
     }
 
-    /* 5. UART HAL + portable UART driver (debug console on real silicon; VSO link in Renode). */
+    /* 5. UART device (debug console on real silicon; VSO link in Renode). */
     const vso_hal_uart_config_t uart_hw_cfg = {
         .uart        = VSO_UART_INSTANCE,
         .baudrate    = VSO_UART_BAUDRATE,
@@ -166,22 +152,21 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .irq_prio    = VSO_IRQ_PRIO_UART,
         .rx_byte_cb  = uart_rx_trampoline,
         .tx_empty_cb = uart_tx_empty_trampoline,
-        .cb_ctx      = &sys->devices.serial_uart
+        .cb_ctx      = &sys->devices.serial_uart.dev
     };
-    sys->hal.uart = vso_hal_uart_create(&sys->hal.uart_storage, &uart_hw_cfg);
-    if (sys->hal.uart == NULL)
+    if (!vso_hal_uart_create(&sys->devices.serial_uart.hal, &uart_hw_cfg))
     {
         return false;
     }
 
     const vso_serial_uart_config_t uart_drv_cfg = {
-        .uart           = vso_hal_uart_as_interface(sys->hal.uart),
+        .uart           = sys->devices.serial_uart.hal.iface,
         .os             = sys->os.api,
-        .tx_done_sem    = sys->os.uart_tx_done_sem,
-        .tx_mutex       = sys->os.uart_tx_mutex,
+        .tx_done_sem    = NULL, /* Created and owned by serial_uart driver. */
+        .tx_mutex       = NULL, /* Created and owned by serial_uart driver. */
         .rx_notify_task = NULL
     };
-    if (!vso_serial_uart_init(&sys->devices.serial_uart, &uart_drv_cfg))
+    if (!vso_serial_uart_init(&sys->devices.serial_uart.dev, &uart_drv_cfg))
     {
         return false;
     }
@@ -201,16 +186,15 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .speed        = VSO_GPIO_SPEED_LOW,
         .initial_high = true
     };
-    sys->hal.enc_nav_timer   = vso_hal_quad_timer_create(&sys->hal.enc_nav_timer_storage, &enc_nav_tim_cfg);
-    sys->hal.enc_nav_sw_gpio = vso_hal_gpio_create(&sys->hal.enc_nav_sw_gpio_storage, &enc_nav_sw_cfg);
-    if (sys->hal.enc_nav_timer == NULL || sys->hal.enc_nav_sw_gpio == NULL)
+    if (!vso_hal_quad_timer_create(&sys->devices.enc_nav.timer, &enc_nav_tim_cfg) ||
+        !vso_hal_gpio_create(&sys->devices.enc_nav.button, &enc_nav_sw_cfg))
     {
         return false;
     }
 
     const vso_encoder_config_t enc_nav_drv_cfg = {
-        .timer             = vso_hal_quad_timer_as_interface(sys->hal.enc_nav_timer),
-        .button            = vso_hal_gpio_as_interface(sys->hal.enc_nav_sw_gpio),
+        .timer             = sys->devices.enc_nav.timer.iface,
+        .button            = sys->devices.enc_nav.button.iface,
         .counts_per_detent = VSO_ENC_DEFAULT_COUNTS_PER_DETENT,
         .debounce_ms       = VSO_BTN_DEFAULT_DEBOUNCE_MS,
         .long_press_ms     = VSO_BTN_DEFAULT_LONG_PRESS_MS,
@@ -219,7 +203,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .short_press_kind  = VSO_INPUT_MODE_PRESS,
         .long_press_kind   = VSO_INPUT_MODE_LONG_PRESS
     };
-    if (!vso_encoder_init(&sys->devices.enc_nav, &enc_nav_drv_cfg))
+    if (!vso_encoder_init(&sys->devices.enc_nav.dev, &enc_nav_drv_cfg))
     {
         return false;
     }
@@ -239,16 +223,15 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .speed        = VSO_GPIO_SPEED_LOW,
         .initial_high = true
     };
-    sys->hal.enc_vol_timer   = vso_hal_quad_timer_create(&sys->hal.enc_vol_timer_storage, &enc_vol_tim_cfg);
-    sys->hal.enc_vol_sw_gpio = vso_hal_gpio_create(&sys->hal.enc_vol_sw_gpio_storage, &enc_vol_sw_cfg);
-    if (sys->hal.enc_vol_timer == NULL || sys->hal.enc_vol_sw_gpio == NULL)
+    if (!vso_hal_quad_timer_create(&sys->devices.enc_vol.timer, &enc_vol_tim_cfg) ||
+        !vso_hal_gpio_create(&sys->devices.enc_vol.button, &enc_vol_sw_cfg))
     {
         return false;
     }
 
     const vso_encoder_config_t enc_vol_drv_cfg = {
-        .timer             = vso_hal_quad_timer_as_interface(sys->hal.enc_vol_timer),
-        .button            = vso_hal_gpio_as_interface(sys->hal.enc_vol_sw_gpio),
+        .timer             = sys->devices.enc_vol.timer.iface,
+        .button            = sys->devices.enc_vol.button.iface,
         .counts_per_detent = VSO_ENC_DEFAULT_COUNTS_PER_DETENT,
         .debounce_ms       = VSO_BTN_DEFAULT_DEBOUNCE_MS,
         .long_press_ms     = VSO_BTN_DEFAULT_LONG_PRESS_MS,
@@ -257,7 +240,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .short_press_kind  = VSO_INPUT_MUTE_PRESS,
         .long_press_kind   = VSO_INPUT_NONE
     };
-    if (!vso_encoder_init(&sys->devices.enc_vol, &enc_vol_drv_cfg))
+    if (!vso_encoder_init(&sys->devices.enc_vol.dev, &enc_vol_drv_cfg))
     {
         return false;
     }
@@ -269,30 +252,29 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .pin_dp    = { VSO_USB_PORT, VSO_USB_DP_PIN, VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_VERY_HIGH, VSO_USB_AF },
         .irq_prio  = VSO_IRQ_PRIO_USB,
         .callbacks = &kUsbPcdCallbacks,
-        .cb_ctx    = &sys->devices.serial_usb
+        .cb_ctx    = &sys->devices.serial_usb.dev
     };
-    sys->hal.usb_pcd = vso_hal_usb_pcd_create(&sys->hal.usb_pcd_storage, &usb_hw_cfg);
-    return sys->hal.usb_pcd != NULL;
+    return vso_hal_usb_pcd_create(&sys->devices.serial_usb.pcd, &usb_hw_cfg);
 }
 
 bool vso_system_start_usb(vso_system_t *sys, vso_os_task_t *rx_task)
 {
-    if (sys == NULL || sys->hal.usb_pcd == NULL)
+    if (sys == NULL || sys->devices.serial_usb.pcd.iface.ops == NULL)
     {
         return false;
     }
 
     const vso_serial_usb_config_t usb_drv_cfg = {
-        .pcd            = vso_hal_usb_pcd_as_interface(sys->hal.usb_pcd),
+        .pcd            = sys->devices.serial_usb.pcd.iface,
         .os             = sys->os.api,
-        .tx_done_sem    = sys->os.usb_tx_done_sem,
-        .tx_mutex       = sys->os.usb_tx_mutex,
+        .tx_done_sem    = NULL, /* Created and owned by serial_usb driver when USB silicon exists. */
+        .tx_mutex       = NULL, /* Created and owned by serial_usb driver when USB silicon exists. */
         .rx_notify_task = rx_task,
         .manufacturer   = "VMX Serial Observer",
         .product        = "VSO Audio Controller",
         .serial_prefix  = "VSO"
     };
-    return vso_serial_usb_init(&sys->devices.serial_usb, &usb_drv_cfg);
+    return vso_serial_usb_init(&sys->devices.serial_usb.dev, &usb_drv_cfg);
 }
 
 bool vso_system_init_display(vso_system_t *sys)
@@ -302,7 +284,7 @@ bool vso_system_init_display(vso_system_t *sys)
         return false;
     }
 
-    /* 1. Backlight PWM: TIM2_CH2 (PA1) @ 20 kHz. */
+    /* 1. Backlight device: TIM2_CH2 (PA1) @ 20 kHz. */
     const vso_hal_pwm_config_t bl_hw_cfg = {
         .timer     = VSO_LCD_BL_TIMER,
         .channel   = VSO_LCD_BL_CHANNEL,
@@ -310,24 +292,23 @@ bool vso_system_init_display(vso_system_t *sys)
         .period    = 99u,
         .pin       = { VSO_LCD_BL_PORT, VSO_LCD_BL_PIN, VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_LOW, VSO_LCD_BL_AF }
     };
-    sys->hal.backlight_pwm = vso_hal_pwm_create(&sys->hal.backlight_pwm_storage, &bl_hw_cfg);
-    if (sys->hal.backlight_pwm == NULL)
+    if (!vso_hal_pwm_create(&sys->devices.backlight.pwm, &bl_hw_cfg))
     {
         return false;
     }
 
     const vso_backlight_config_t bl_drv_cfg = {
-        .pwm         = vso_hal_pwm_as_interface(sys->hal.backlight_pwm),
+        .pwm         = sys->devices.backlight.pwm.iface,
         .max_compare = 100u,
         .initial_pct = sys->core.app.settings.backlight_pct,
         .active_low  = false
     };
-    if (!vso_backlight_init(&sys->devices.backlight, &bl_drv_cfg))
+    if (!vso_backlight_init(&sys->devices.backlight.dev, &bl_drv_cfg))
     {
         return false;
     }
 
-    /* 2. LCD Control GPIOs: CS, DC, RST. */
+    /* 2. Display control GPIOs: CS, DC, RST. */
     const vso_hal_gpio_config_t cs_cfg = {
         .port = VSO_LCD_CS_PORT, .pin = VSO_LCD_CS_PIN,
         .mode = VSO_GPIO_MODE_OUTPUT_PP, .pull = VSO_GPIO_PULL_NONE, .speed = VSO_GPIO_SPEED_HIGH,
@@ -343,15 +324,14 @@ bool vso_system_init_display(vso_system_t *sys)
         .mode = VSO_GPIO_MODE_OUTPUT_PP, .pull = VSO_GPIO_PULL_NONE, .speed = VSO_GPIO_SPEED_HIGH,
         .initial_high = true
     };
-    sys->hal.lcd_cs_gpio  = vso_hal_gpio_create(&sys->hal.lcd_cs_gpio_storage, &cs_cfg);
-    sys->hal.lcd_dc_gpio  = vso_hal_gpio_create(&sys->hal.lcd_dc_gpio_storage, &dc_cfg);
-    sys->hal.lcd_rst_gpio = vso_hal_gpio_create(&sys->hal.lcd_rst_gpio_storage, &rst_cfg);
-    if (sys->hal.lcd_cs_gpio == NULL || sys->hal.lcd_dc_gpio == NULL || sys->hal.lcd_rst_gpio == NULL)
+    if (!vso_hal_gpio_create(&sys->devices.display.cs, &cs_cfg) ||
+        !vso_hal_gpio_create(&sys->devices.display.dc, &dc_cfg) ||
+        !vso_hal_gpio_create(&sys->devices.display.rst, &rst_cfg))
     {
         return false;
     }
 
-    /* 3. SPI + TX DMA. */
+    /* 3. Display SPI + TX DMA. */
     const vso_hal_spi_config_t spi_hw_cfg = {
         .spi       = VSO_LCD_SPI,
         .prescaler = VSO_LCD_SPI_PRESCALER,
@@ -365,26 +345,25 @@ bool vso_system_init_display(vso_system_t *sys)
             .irq_prio   = VSO_IRQ_PRIO_SPI_DMA
         },
         .tx_cplt_cb  = spi_tx_cplt_trampoline,
-        .tx_cplt_ctx = &sys->devices.display
+        .tx_cplt_ctx = &sys->devices.display.dev
     };
-    sys->hal.lcd_spi = vso_hal_spi_create(&sys->hal.lcd_spi_storage, &spi_hw_cfg);
-    if (sys->hal.lcd_spi == NULL)
+    if (!vso_hal_spi_create(&sys->devices.display.spi, &spi_hw_cfg))
     {
         return false;
     }
 
     /* 4. ST7789VW portable display driver. */
     const vso_st7789_config_t lcd_drv_cfg = {
-        .spi          = vso_hal_spi_as_interface(sys->hal.lcd_spi),
-        .cs           = vso_hal_gpio_as_interface(sys->hal.lcd_cs_gpio),
-        .dc           = vso_hal_gpio_as_interface(sys->hal.lcd_dc_gpio),
-        .rst          = vso_hal_gpio_as_interface(sys->hal.lcd_rst_gpio),
+        .spi          = sys->devices.display.spi.iface,
+        .cs           = sys->devices.display.cs.iface,
+        .dc           = sys->devices.display.dc.iface,
+        .rst          = sys->devices.display.rst.iface,
         .os           = sys->os.api,
-        .dma_done_sem = sys->os.display_dma_sem,
+        .dma_done_sem = NULL, /* Created and owned by st7789 driver. */
         .madctl       = VSO_ST7789_MADCTL_LANDSCAPE,
         .colmod       = VSO_ST7789_COLMOD_RGB565
     };
-    return vso_st7789_init(&sys->devices.display, &lcd_drv_cfg);
+    return vso_st7789_init(&sys->devices.display.dev, &lcd_drv_cfg);
 }
 
 /* ==== Runtime System Helpers ============================================= */
@@ -395,8 +374,8 @@ void vso_system_set_status_led(const vso_system_t *sys, bool on)
     {
         return;
     }
-    bool pin_high = sys->devices.status_led_active_low ? (!on) : on;
-    vso_hal_gpio_write(&sys->devices.status_led, pin_high);
+    bool pin_high = sys->devices.status_led.active_low ? (!on) : on;
+    vso_hal_gpio_write(&sys->devices.status_led.gpio.iface, pin_high);
 }
 
 void vso_system_mark_dirty_strips(vso_system_t *sys, uint16_t mask)
@@ -437,16 +416,16 @@ void vso_system_restore_dirty_strips(vso_system_t *sys, uint16_t mask)
 
 void vso_system_debug_puts_polling(vso_system_t *sys, const char *msg)
 {
-    if (sys == NULL || msg == NULL || !vso_serial_usb_is_present(&sys->devices.serial_usb))
+    if (sys == NULL || msg == NULL || !vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
     {
         return;
     }
-    vso_serial_uart_write_polling_str(&sys->devices.serial_uart, msg);
+    vso_serial_uart_write_polling_str(&sys->devices.serial_uart.dev, msg);
 }
 
 void vso_system_debug_log(vso_system_t *sys, const char *fmt, ...)
 {
-    if (sys == NULL || fmt == NULL || !vso_serial_usb_is_present(&sys->devices.serial_usb))
+    if (sys == NULL || fmt == NULL || !vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
     {
         /* In Renode emulation (no OTG_FS silicon), UART carries binary VSO frames. */
         return;
@@ -483,7 +462,7 @@ void vso_system_debug_log(vso_system_t *sys, const char *fmt, ...)
         line[sizeof(line) - 1u] = '\0';
     }
 
-    vso_serial_uart_write_str(&sys->devices.serial_uart, line);
+    vso_serial_uart_write_str(&sys->devices.serial_uart.dev, line);
 }
 
 void vso_system_fatal_halt(vso_system_t *sys, const char *reason)

@@ -25,6 +25,27 @@ bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_conf
     dev->tx_mutex       = cfg->tx_mutex;
     dev->rx_notify_task = cfg->rx_notify_task;
 
+    if (dev->tx_done_sem == NULL &&
+        dev->os.ops != NULL &&
+        dev->os.ops->sem_create_binary != NULL)
+    {
+        dev->tx_done_sem = vso_os_sem_create_binary(&dev->os);
+        if (dev->tx_done_sem == NULL)
+        {
+            return false;
+        }
+    }
+    if (dev->tx_mutex == NULL &&
+        dev->os.ops != NULL &&
+        dev->os.ops->mutex_create != NULL)
+    {
+        dev->tx_mutex = vso_os_mutex_create(&dev->os);
+        if (dev->tx_mutex == NULL)
+        {
+            return false;
+        }
+    }
+
     if (dev->uart.ops->enable_rx_irq != NULL)
     {
         if (!dev->uart.ops->enable_rx_irq(dev->uart.ctx))

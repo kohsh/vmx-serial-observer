@@ -23,15 +23,6 @@ extern "C" {
 /** @brief Opaque byte storage size for one concrete platform USB PCD instance. */
 #define VSO_HAL_USB_PCD_STORAGE_SIZE  (1536u)
 
-/** @brief Opaque handle representing a configured USB device controller instance. */
-typedef struct vso_hal_usb_pcd_handle vso_hal_usb_pcd_handle_t;
-
-/** @brief Caller-owned aligned storage for one opaque USB PCD instance. */
-typedef struct vso_hal_usb_pcd_storage
-{
-    alignas(8) uint8_t opaque[VSO_HAL_USB_PCD_STORAGE_SIZE];
-} vso_hal_usb_pcd_storage_t;
-
 /** @brief Portable USB endpoint transfer types matching USB 2.0 `bmAttributes` values. */
 typedef enum vso_usb_ep_type
 {
@@ -52,17 +43,6 @@ typedef struct vso_hal_usb_pcd_callbacks
     void (*on_data_out)(void *ctx, uint8_t epnum);
 } vso_hal_usb_pcd_callbacks_t;
 
-/** @brief Platform-neutral configuration for a USB device controller instance. */
-typedef struct vso_hal_usb_pcd_config
-{
-    vso_usb_id_t                       usb;
-    vso_gpio_af_pin_t                  pin_dm;
-    vso_gpio_af_pin_t                  pin_dp;
-    uint32_t                           irq_prio;
-    const vso_hal_usb_pcd_callbacks_t *callbacks;
-    void                              *cb_ctx;
-} vso_hal_usb_pcd_config_t;
-
 /** @brief Operations table for a USB full-speed device peripheral controller. */
 typedef struct vso_hal_usb_pcd_ops
 {
@@ -80,23 +60,38 @@ typedef struct vso_hal_usb_pcd_ops
     void     (*get_device_uid)(void *ctx, uint32_t uid_out[3]);
 } vso_hal_usb_pcd_ops_t;
 
-/** @brief Bound USB PCD interface handle (vtable + backend instance pointer). */
+/** @brief Bound USB PCD interface (vtable + backend context pointer). */
 typedef struct vso_hal_usb_pcd
 {
     const vso_hal_usb_pcd_ops_t *ops; /**< Operations vtable. */
-    void                        *ctx; /**< Concrete HAL USB PCD handle passed by pointer. */
+    void                        *ctx; /**< Concrete HAL instance pointer. */
 } vso_hal_usb_pcd_t;
 
-/** @brief Factory binding USB controller config inside @p storage via `VSO_HAL_BACKEND`. */
-vso_hal_usb_pcd_handle_t *vso_hal_usb_pcd_create(
-    vso_hal_usb_pcd_storage_t      *storage,
+/** @brief Caller-owned concrete USB PCD HAL object (interface + opaque storage). */
+typedef struct vso_hal_usb_pcd_obj
+{
+    vso_hal_usb_pcd_t  iface;                                 /**< Bound polymorphic interface. */
+    alignas(8) uint8_t storage[VSO_HAL_USB_PCD_STORAGE_SIZE]; /**< Backend-private state. */
+} vso_hal_usb_pcd_obj_t;
+
+/** @brief Platform-neutral configuration for a USB device controller instance. */
+typedef struct vso_hal_usb_pcd_config
+{
+    vso_usb_id_t                       usb;
+    vso_gpio_af_pin_t                  pin_dm;
+    vso_gpio_af_pin_t                  pin_dp;
+    uint32_t                           irq_prio;
+    const vso_hal_usb_pcd_callbacks_t *callbacks;
+    void                              *cb_ctx;
+} vso_hal_usb_pcd_config_t;
+
+/** @brief Factory binding USB controller config inside @p obj via `VSO_HAL_BACKEND`. */
+bool vso_hal_usb_pcd_create(
+    vso_hal_usb_pcd_obj_t          *obj,
     const vso_hal_usb_pcd_config_t *cfg);
 
-/** @brief Wraps an opaque USB PCD handle into the portable `vso_hal_usb_pcd_t` interface. */
-vso_hal_usb_pcd_t vso_hal_usb_pcd_as_interface(vso_hal_usb_pcd_handle_t *handle);
-
-/** @brief Dispatches the USB controller interrupt for opaque handle @p handle. */
-void vso_hal_usb_pcd_irq_handler(vso_hal_usb_pcd_handle_t *handle);
+/** @brief Dispatches the USB controller interrupt for @p obj. */
+void vso_hal_usb_pcd_irq_handler(vso_hal_usb_pcd_obj_t *obj);
 
 #ifdef __cplusplus
 }

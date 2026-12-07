@@ -8,22 +8,24 @@
 #include <stddef.h>
 #include <string.h>
 
-struct vso_hal_uart_handle
+typedef struct stm32_uart
 {
     UART_HandleTypeDef       huart;
     vso_hal_uart_rx_byte_fn  rx_byte_cb;
     vso_hal_uart_tx_empty_fn tx_empty_cb;
     void                    *cb_ctx;
-};
+} stm32_uart_t;
 
-_Static_assert(sizeof(struct vso_hal_uart_handle) <= sizeof(vso_hal_uart_storage_t),
+_Static_assert(sizeof(stm32_uart_t) <= VSO_HAL_UART_STORAGE_SIZE,
                "VSO_HAL_UART_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(struct vso_hal_uart_handle) <= _Alignof(vso_hal_uart_storage_t),
-               "vso_hal_uart_storage_t alignment is insufficient");
+_Static_assert(_Alignof(stm32_uart_t) <= 8u,
+               "stm32_uart_t alignment exceeds storage alignment");
+_Static_assert((offsetof(vso_hal_uart_obj_t, storage) % 8u) == 0u,
+               "vso_hal_uart_obj_t.storage must be 8-byte aligned");
 
 static bool stm32_uart_enable_rx_irq(void *ctx)
 {
-    struct vso_hal_uart_handle *hw = (struct vso_hal_uart_handle *)ctx;
+    stm32_uart_t *hw = (stm32_uart_t *)ctx;
     if (hw == NULL || hw->huart.Instance == NULL)
     {
         return false;
@@ -34,7 +36,7 @@ static bool stm32_uart_enable_rx_irq(void *ctx)
 
 static void stm32_uart_set_tx_irq(void *ctx, bool enable)
 {
-    struct vso_hal_uart_handle *hw = (struct vso_hal_uart_handle *)ctx;
+    stm32_uart_t *hw = (stm32_uart_t *)ctx;
     if (hw == NULL || hw->huart.Instance == NULL)
     {
         return;
@@ -55,7 +57,7 @@ static bool stm32_uart_transmit_blocking(
     uint16_t       len,
     uint32_t       timeout_ms)
 {
-    struct vso_hal_uart_handle *hw = (struct vso_hal_uart_handle *)ctx;
+    stm32_uart_t *hw = (stm32_uart_t *)ctx;
     if (hw == NULL || hw->huart.Instance == NULL || data == NULL || len == 0u)
     {
         return false;
@@ -65,7 +67,7 @@ static bool stm32_uart_transmit_blocking(
 
 static void stm32_uart_write_byte_isr(void *ctx, uint8_t byte)
 {
-    struct vso_hal_uart_handle *hw = (struct vso_hal_uart_handle *)ctx;
+    stm32_uart_t *hw = (stm32_uart_t *)ctx;
     if (hw != NULL && hw->huart.Instance != NULL)
     {
         hw->huart.Instance->DR = byte;
@@ -79,22 +81,22 @@ static const vso_hal_uart_ops_t kStm32UartOps = {
     .write_byte_isr    = stm32_uart_write_byte_isr
 };
 
-vso_hal_uart_handle_t *vso_hal_uart_create(
-    vso_hal_uart_storage_t      *storage,
+bool vso_hal_uart_create(
+    vso_hal_uart_obj_t          *obj,
     const vso_hal_uart_config_t *cfg)
 {
-    if (storage == NULL || cfg == NULL)
+    if (obj == NULL || cfg == NULL)
     {
-        return NULL;
+        return false;
     }
 
     USART_TypeDef *uart_inst = vso_map_uart(cfg->uart);
     if (uart_inst == NULL)
     {
-        return NULL;
+        return false;
     }
 
-    struct vso_hal_uart_handle *hw = (struct vso_hal_uart_handle *)(void *)storage;
+    stm32_uart_t *hw = (stm32_uart_t *)(void *)obj->storage;
     memset(hw, 0, sizeof(*hw));
     hw->rx_byte_cb  = cfg->rx_byte_cb;
     hw->tx_empty_cb = cfg->tx_empty_cb;
@@ -119,26 +121,27 @@ vso_hal_uart_handle_t *vso_hal_uart_create(
 
     if (HAL_UART_Init(&hw->huart) != HAL_OK)
     {
-        return NULL;
+        return false;
     }
 
-    return hw;
+    obj->iface.ops = &kStm32UartOps;
+    obj->iface.ctx = hw;
+    return true;
 }
 
-vso_hal_uart_t vso_hal_uart_as_interface(vso_hal_uart_handle_t *handle)
+void vso_hal_uart_irq_handler(vso_hal_uart_obj_t *obj)
 {
-    vso_hal_uart_t h = { .ops = &kStm32UartOps, .ctx = handle };
-    return h;
-}
-
-void vso_hal_uart_irq_handler(vso_hal_uart_handle_t *handle)
-{
-    if (handle == NULL || handle->huart.Instance == NULL)
+    if (obj == NULL || obj->iface.ctx == NULL)
+    {
+        return;
+    }
+    stm32_uart_t *hw = (stm32_uart_t *)obj->iface.ctx;
+    if (hw->huart.Instance == NULL)
     {
         return;
     }
 
-    USART_TypeDef *uart = handle->huart.Instance;
+    USART_TypeDef *uart = hw->huart.Instance;
     uint32_t       sr   = uart->SR;
     uint32_t       cr1  = uart->CR1;
 
@@ -146,22 +149,22 @@ void vso_hal_uart_irq_handler(vso_hal_uart_handle_t *handle)
     if ((sr & (USART_SR_RXNE | USART_SR_ORE | USART_SR_FE | USART_SR_NE | USART_SR_PE)) != 0u)
     {
         uint8_t byte = (uint8_t)(uart->DR & 0xFFu);
-        if ((sr & USART_SR_RXNE) != 0u && handle->rx_byte_cb != NULL)
+        if ((sr & USART_SR_RXNE) != 0u && hw->rx_byte_cb != NULL)
         {
-            handle->rx_byte_cb(handle->cb_ctx, byte);
+            hw->rx_byte_cb(hw->cb_ctx, byte);
         }
     }
 
     /* Handle TXE interrupt for non-blocking frame transmission. */
     if (((sr & USART_SR_TXE) != 0u) && ((cr1 & USART_CR1_TXEIE) != 0u))
     {
-        if (handle->tx_empty_cb != NULL)
+        if (hw->tx_empty_cb != NULL)
         {
-            handle->tx_empty_cb(handle->cb_ctx);
+            hw->tx_empty_cb(hw->cb_ctx);
         }
         else
         {
-            __HAL_UART_DISABLE_IT(&handle->huart, UART_IT_TXE);
+            __HAL_UART_DISABLE_IT(&hw->huart, UART_IT_TXE);
         }
     }
 }
