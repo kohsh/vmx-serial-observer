@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <vso/hal/types.h>
+#include <vso/hal/gpio.h>
 
 #ifndef __cplusplus
 #include <stdalign.h>
@@ -51,6 +51,14 @@ typedef struct vso_hal_uart_obj
     vso_hal_uart_t     iface;                              /**< Bound polymorphic interface. */
     alignas(8) uint8_t storage[VSO_HAL_UART_STORAGE_SIZE]; /**< Backend-private state. */
 } vso_hal_uart_obj_t;
+
+/** @brief Portable UART instance identifiers. */
+typedef enum vso_uart_id
+{
+    VSO_UART_1 = 0u,
+    VSO_UART_2,
+    VSO_UART_6
+} vso_uart_id_t;
 
 /** @brief Platform-neutral configuration for a hardware UART peripheral. */
 typedef struct vso_hal_uart_config

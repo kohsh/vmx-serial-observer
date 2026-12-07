@@ -3,10 +3,37 @@
  * @brief STM32F4 hardware quadrature timer HAL implementation (opaque handle, zero globals).
  */
 #include <vso/hal/quad_timer.h>
-#include "stm32_map.h"
+
+#include <stm32f4xx_hal.h>
 
 #include <stddef.h>
 #include <string.h>
+
+static TIM_TypeDef *map_quad_timer(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 1u: return TIM1;
+        case 2u: return TIM2;
+        case 3u: return TIM3;
+        case 4u: return TIM4;
+        case 5u: return TIM5;
+        default: return NULL;
+    }
+}
+
+static void enable_quad_timer_clk(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 1u: __HAL_RCC_TIM1_CLK_ENABLE(); break;
+        case 2u: __HAL_RCC_TIM2_CLK_ENABLE(); break;
+        case 3u: __HAL_RCC_TIM3_CLK_ENABLE(); break;
+        case 4u: __HAL_RCC_TIM4_CLK_ENABLE(); break;
+        case 5u: __HAL_RCC_TIM5_CLK_ENABLE(); break;
+        default: break;
+    }
+}
 
 typedef struct stm32_quad_timer
 {
@@ -65,7 +92,7 @@ bool vso_hal_quad_timer_create(
         return false;
     }
 
-    TIM_TypeDef *tim_inst = vso_map_timer(cfg->timer);
+    TIM_TypeDef *tim_inst = map_quad_timer(cfg->timer_id);
     if (tim_inst == NULL)
     {
         return false;
@@ -74,9 +101,11 @@ bool vso_hal_quad_timer_create(
     stm32_quad_timer_t *hw = (stm32_quad_timer_t *)(void *)obj->storage;
     memset(hw, 0, sizeof(*hw));
 
-    vso_enable_timer_clk(cfg->timer);
-    vso_init_af_pin(&cfg->pin_a);
-    vso_init_af_pin(&cfg->pin_b);
+    enable_quad_timer_clk(cfg->timer_id);
+    if (!vso_hal_gpio_configure_af(&cfg->pin_a) || !vso_hal_gpio_configure_af(&cfg->pin_b))
+    {
+        return false;
+    }
 
     hw->htim.Instance               = tim_inst;
     hw->htim.Init.Prescaler         = 0u;

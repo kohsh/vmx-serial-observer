@@ -3,10 +3,55 @@
  * @brief STM32F4 Timer PWM channel HAL implementation (opaque handle, zero globals).
  */
 #include <vso/hal/pwm.h>
-#include "stm32_map.h"
+
+#include <stm32f4xx_hal.h>
 
 #include <stddef.h>
 #include <string.h>
+
+static TIM_TypeDef *map_pwm_timer(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 1u:  return TIM1;
+        case 2u:  return TIM2;
+        case 3u:  return TIM3;
+        case 4u:  return TIM4;
+        case 5u:  return TIM5;
+        case 9u:  return TIM9;
+        case 10u: return TIM10;
+        case 11u: return TIM11;
+        default:  return NULL;
+    }
+}
+
+static void enable_pwm_timer_clk(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 1u:  __HAL_RCC_TIM1_CLK_ENABLE();  break;
+        case 2u:  __HAL_RCC_TIM2_CLK_ENABLE();  break;
+        case 3u:  __HAL_RCC_TIM3_CLK_ENABLE();  break;
+        case 4u:  __HAL_RCC_TIM4_CLK_ENABLE();  break;
+        case 5u:  __HAL_RCC_TIM5_CLK_ENABLE();  break;
+        case 9u:  __HAL_RCC_TIM9_CLK_ENABLE();  break;
+        case 10u: __HAL_RCC_TIM10_CLK_ENABLE(); break;
+        case 11u: __HAL_RCC_TIM11_CLK_ENABLE(); break;
+        default: break;
+    }
+}
+
+static uint32_t map_pwm_channel(vso_pwm_channel_t ch)
+{
+    switch (ch)
+    {
+        case VSO_PWM_CH_1: return TIM_CHANNEL_1;
+        case VSO_PWM_CH_2: return TIM_CHANNEL_2;
+        case VSO_PWM_CH_3: return TIM_CHANNEL_3;
+        case VSO_PWM_CH_4: return TIM_CHANNEL_4;
+        default:           return TIM_CHANNEL_1;
+    }
+}
 
 typedef struct stm32_pwm
 {
@@ -55,7 +100,7 @@ bool vso_hal_pwm_create(
         return false;
     }
 
-    TIM_TypeDef *tim_inst = vso_map_timer(cfg->timer);
+    TIM_TypeDef *tim_inst = map_pwm_timer(cfg->timer_id);
     if (tim_inst == NULL)
     {
         return false;
@@ -63,10 +108,13 @@ bool vso_hal_pwm_create(
 
     stm32_pwm_t *hw = (stm32_pwm_t *)(void *)obj->storage;
     memset(hw, 0, sizeof(*hw));
-    hw->channel = vso_map_timer_channel(cfg->channel);
+    hw->channel = map_pwm_channel(cfg->channel);
 
-    vso_enable_timer_clk(cfg->timer);
-    vso_init_af_pin(&cfg->pin);
+    enable_pwm_timer_clk(cfg->timer_id);
+    if (!vso_hal_gpio_configure_af(&cfg->pin))
+    {
+        return false;
+    }
 
     hw->htim.Instance               = tim_inst;
     hw->htim.Init.Prescaler         = cfg->prescaler;

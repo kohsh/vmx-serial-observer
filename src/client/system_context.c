@@ -173,7 +173,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
 
     /* 6. Encoder 1 (NAV: TIM4 + pushbutton) -> Mode cycle & long-press sleep. */
     const vso_hal_quad_timer_config_t enc_nav_tim_cfg = {
-        .timer     = VSO_ENC1_TIMER,
+        .timer_id  = VSO_ENC1_TIMER,
         .ic_filter = 6u,
         .pin_a     = { VSO_ENC1_A_PORT, VSO_ENC1_A_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC1_TIMER_AF },
         .pin_b     = { VSO_ENC1_B_PORT, VSO_ENC1_B_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC1_TIMER_AF }
@@ -210,7 +210,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
 
     /* 7. Encoder 2 (VOL: TIM3 + pushbutton) -> Volume & mute toggle. */
     const vso_hal_quad_timer_config_t enc_vol_tim_cfg = {
-        .timer     = VSO_ENC2_TIMER,
+        .timer_id  = VSO_ENC2_TIMER,
         .ic_filter = 6u,
         .pin_a     = { VSO_ENC2_A_PORT, VSO_ENC2_A_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC2_TIMER_AF },
         .pin_b     = { VSO_ENC2_B_PORT, VSO_ENC2_B_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC2_TIMER_AF }
@@ -286,7 +286,7 @@ bool vso_system_init_display(vso_system_t *sys)
 
     /* 1. Backlight device: TIM2_CH2 (PA1) @ 20 kHz. */
     const vso_hal_pwm_config_t bl_hw_cfg = {
-        .timer     = VSO_LCD_BL_TIMER,
+        .timer_id  = VSO_LCD_BL_TIMER,
         .channel   = VSO_LCD_BL_CHANNEL,
         .prescaler = 47u,
         .period    = 99u,

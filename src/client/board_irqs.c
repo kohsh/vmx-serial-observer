@@ -32,9 +32,9 @@ bool vso_board_get_timebase(
     {
         return false;
     }
-    *out_obj         = &g_vso_system.timebase;
-    out_cfg->timer   = VSO_TIMEBASE_TIMER;
-    out_cfg->tick_hz = VSO_TIMEBASE_TICK_HZ;
+    *out_obj          = &g_vso_system.timebase;
+    out_cfg->timer_id = VSO_TIMEBASE_TIMER;
+    out_cfg->tick_hz  = VSO_TIMEBASE_TICK_HZ;
     return true;
 }
 

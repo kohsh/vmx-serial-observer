@@ -15,7 +15,11 @@
  */
 #pragma once
 
-#include <vso/hal/types.h>
+#include <vso/hal/gpio.h>
+#include <vso/hal/pwm.h>
+#include <vso/hal/spi.h>
+#include <vso/hal/uart.h>
+#include <vso/hal/usb_pcd.h>
 
 #include <stdint.h>
 
@@ -26,7 +30,7 @@
 #define VSO_LCD_STRIP_COUNT         (VSO_LCD_HEIGHT / VSO_LCD_STRIP_HEIGHT)
 
 /* ==== Dedicated HAL Tick Timebase (TIM11 @ 1 kHz) ======================== */
-#define VSO_TIMEBASE_TIMER          VSO_TIMER_11
+#define VSO_TIMEBASE_TIMER          (11u)
 #define VSO_TIMEBASE_TICK_HZ        (1000u)
 
 /* ==== GMT020-02 LCD (SPI1 + GPIO Control + TIM2_CH2 PWM Backlight) ======= */
@@ -46,14 +50,14 @@
 #define VSO_LCD_CS_PORT             VSO_GPIO_PORT_A
 #define VSO_LCD_CS_PIN              (2u)
 
-#define VSO_LCD_BL_TIMER            VSO_TIMER_2
-#define VSO_LCD_BL_CHANNEL          VSO_TIMER_CH_2
+#define VSO_LCD_BL_TIMER            (2u)
+#define VSO_LCD_BL_CHANNEL          VSO_PWM_CH_2
 #define VSO_LCD_BL_PORT             VSO_GPIO_PORT_A
 #define VSO_LCD_BL_PIN              (1u)
 #define VSO_LCD_BL_AF               (1u)
 
 /* ==== Encoder 1: Select / Nav + Mode Cycle (Contiguous Left Header) ====== */
-#define VSO_ENC1_TIMER              VSO_TIMER_4
+#define VSO_ENC1_TIMER              (4u)
 #define VSO_ENC1_A_PORT             VSO_GPIO_PORT_B
 #define VSO_ENC1_A_PIN              (6u)   /* TIM4_CH1 (AF2) */
 #define VSO_ENC1_B_PORT             VSO_GPIO_PORT_B
@@ -63,7 +67,7 @@
 #define VSO_ENC1_SW_PIN             (8u)   /* Active-low, internal pull-up */
 
 /* ==== Encoder 2: Volume + Mute Toggle (Contiguous Left Header) =========== */
-#define VSO_ENC2_TIMER              VSO_TIMER_3
+#define VSO_ENC2_TIMER              (3u)
 #define VSO_ENC2_A_PORT             VSO_GPIO_PORT_B
 #define VSO_ENC2_A_PIN              (4u)   /* TIM3_CH1 (AF2) */
 #define VSO_ENC2_B_PORT             VSO_GPIO_PORT_B

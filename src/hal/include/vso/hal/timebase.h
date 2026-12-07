@@ -7,8 +7,6 @@
  */
 #pragma once
 
-#include <vso/hal/types.h>
-
 #ifndef __cplusplus
 #include <stdalign.h>
 #endif
@@ -31,8 +29,8 @@ typedef struct vso_hal_timebase_obj
 /** @brief Platform-neutral configuration for the dedicated HAL tick timer. */
 typedef struct vso_hal_timebase_config
 {
-    vso_timer_id_t timer;   /**< Hardware timer identifier (e.g. VSO_TIMER_11). */
-    uint32_t       tick_hz; /**< Tick interrupt frequency in Hz (typically 1000). */
+    uint8_t  timer_id; /**< Hardware timer instance number (e.g. `11` for TIM11). */
+    uint32_t tick_hz;  /**< Tick interrupt frequency in Hz (typically 1000). */
 } vso_hal_timebase_config_t;
 
 /**

@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <vso/hal/types.h>
+#include <vso/hal/gpio.h>
 
 #ifndef __cplusplus
 #include <stdalign.h>
@@ -48,7 +48,7 @@ typedef struct vso_hal_quad_timer_obj
 /** @brief Platform-neutral configuration for a hardware quadrature encoder timer. */
 typedef struct vso_hal_quad_timer_config
 {
-    vso_timer_id_t    timer;
+    uint8_t           timer_id;  /**< Hardware timer instance number (e.g. `3`, `4`). */
     uint32_t          ic_filter; /**< Input capture glitch filter [0..15]. */
     vso_gpio_af_pin_t pin_a;
     vso_gpio_af_pin_t pin_b;

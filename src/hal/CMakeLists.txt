@@ -36,14 +36,12 @@ if(VSO_TARGET STREQUAL "firmware")
 
     add_library(vso_hal STATIC
       ${vso_hal_stm32f4_sources}
-      stm32f4/stm32_map.h
       include/vso/hal/gpio.h
       include/vso/hal/pwm.h
       include/vso/hal/quad_timer.h
       include/vso/hal/spi.h
       include/vso/hal/system.h
       include/vso/hal/timebase.h
-      include/vso/hal/types.h
       include/vso/hal/uart.h
       include/vso/hal/usb_pcd.h
     )
@@ -57,7 +55,6 @@ if(VSO_TARGET STREQUAL "firmware")
 
     target_include_directories(vso_hal
       PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/stm32f4
         ${VSO_STM32_HAL_CONF_DIR}
     )
 

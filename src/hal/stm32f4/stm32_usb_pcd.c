@@ -3,7 +3,8 @@
  * @brief STM32F4 USB OTG FS PCD HAL implementation (opaque handle, zero globals).
  */
 #include <vso/hal/usb_pcd.h>
-#include "stm32_map.h"
+
+#include <stm32f4xx_hal.h>
 
 #include <stddef.h>
 #include <string.h>
@@ -62,8 +63,10 @@ static bool stm32_usb_start(void *ctx)
     }
 
     __HAL_RCC_USB_OTG_FS_CLK_ENABLE();
-    vso_init_af_pin(&hw->cfg.pin_dm);
-    vso_init_af_pin(&hw->cfg.pin_dp);
+    if (!vso_hal_gpio_configure_af(&hw->cfg.pin_dm) || !vso_hal_gpio_configure_af(&hw->cfg.pin_dp))
+    {
+        return false;
+    }
 
     HAL_NVIC_SetPriority(OTG_FS_IRQn, hw->cfg.irq_prio, 0u);
     HAL_NVIC_EnableIRQ(OTG_FS_IRQn);

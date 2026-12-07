@@ -4,7 +4,10 @@
  *
  * Implemented by the active `VSO_HAL_BACKEND` inside `vso::hal`.
  *
- * @addtogroup vso_hal
+ * @defgroup vso_hal Portable Hardware Abstraction Layer (HAL)
+ * @brief Target-swappable C11 hardware abstraction interfaces (`vso::hal_if`) and
+ *        factory-dispatched platform implementations (`vso::hal`, currently STM32F4
+ *        via `VSO_HAL_BACKEND=stm32f4`).
  * @{
  */
 #pragma once

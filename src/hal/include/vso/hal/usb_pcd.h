@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <vso/hal/types.h>
+#include <vso/hal/gpio.h>
 
 #ifndef __cplusplus
 #include <stdalign.h>
@@ -73,6 +73,12 @@ typedef struct vso_hal_usb_pcd_obj
     vso_hal_usb_pcd_t  iface;                                 /**< Bound polymorphic interface. */
     alignas(8) uint8_t storage[VSO_HAL_USB_PCD_STORAGE_SIZE]; /**< Backend-private state. */
 } vso_hal_usb_pcd_obj_t;
+
+/** @brief Portable USB device controller identifiers. */
+typedef enum vso_usb_id
+{
+    VSO_USB_OTG_FS = 0u
+} vso_usb_id_t;
 
 /** @brief Platform-neutral configuration for a USB device controller instance. */
 typedef struct vso_hal_usb_pcd_config

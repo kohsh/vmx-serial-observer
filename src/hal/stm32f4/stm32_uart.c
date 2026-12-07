@@ -3,10 +3,44 @@
  * @brief STM32F4 USART HAL implementation (opaque handle, zero globals).
  */
 #include <vso/hal/uart.h>
-#include "stm32_map.h"
+
+#include <stm32f4xx_hal.h>
 
 #include <stddef.h>
 #include <string.h>
+
+static USART_TypeDef *map_uart(vso_uart_id_t id)
+{
+    switch (id)
+    {
+        case VSO_UART_1: return USART1;
+        case VSO_UART_2: return USART2;
+        case VSO_UART_6: return USART6;
+        default:         return NULL;
+    }
+}
+
+static void enable_uart_clk(vso_uart_id_t id)
+{
+    switch (id)
+    {
+        case VSO_UART_1: __HAL_RCC_USART1_CLK_ENABLE(); break;
+        case VSO_UART_2: __HAL_RCC_USART2_CLK_ENABLE(); break;
+        case VSO_UART_6: __HAL_RCC_USART6_CLK_ENABLE(); break;
+        default: break;
+    }
+}
+
+static IRQn_Type map_uart_irqn(vso_uart_id_t id)
+{
+    switch (id)
+    {
+        case VSO_UART_1: return USART1_IRQn;
+        case VSO_UART_2: return USART2_IRQn;
+        case VSO_UART_6: return USART6_IRQn;
+        default:         return USART1_IRQn;
+    }
+}
 
 typedef struct stm32_uart
 {
@@ -90,7 +124,7 @@ bool vso_hal_uart_create(
         return false;
     }
 
-    USART_TypeDef *uart_inst = vso_map_uart(cfg->uart);
+    USART_TypeDef *uart_inst = map_uart(cfg->uart);
     if (uart_inst == NULL)
     {
         return false;
@@ -102,11 +136,13 @@ bool vso_hal_uart_create(
     hw->tx_empty_cb = cfg->tx_empty_cb;
     hw->cb_ctx      = cfg->cb_ctx;
 
-    vso_enable_uart_clk(cfg->uart);
-    vso_init_af_pin(&cfg->pin_tx);
-    vso_init_af_pin(&cfg->pin_rx);
+    enable_uart_clk(cfg->uart);
+    if (!vso_hal_gpio_configure_af(&cfg->pin_tx) || !vso_hal_gpio_configure_af(&cfg->pin_rx))
+    {
+        return false;
+    }
 
-    IRQn_Type irqn = vso_map_uart_irqn(cfg->uart);
+    IRQn_Type irqn = map_uart_irqn(cfg->uart);
     HAL_NVIC_SetPriority(irqn, cfg->irq_prio, 0u);
     HAL_NVIC_EnableIRQ(irqn);
 

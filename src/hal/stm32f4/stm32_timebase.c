@@ -3,9 +3,53 @@
  * @brief STM32F4 dedicated timer HAL timebase implementation (zero globals, opaque storage).
  */
 #include <vso/hal/timebase.h>
-#include "stm32_map.h"
+
+#include <stm32f4xx_hal.h>
 
 #include <stddef.h>
+
+static TIM_TypeDef *map_timebase_timer(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 2u:  return TIM2;
+        case 3u:  return TIM3;
+        case 4u:  return TIM4;
+        case 5u:  return TIM5;
+        case 9u:  return TIM9;
+        case 10u: return TIM10;
+        case 11u: return TIM11;
+        default:  return NULL;
+    }
+}
+
+static void enable_timebase_timer_clk(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 2u:  __HAL_RCC_TIM2_CLK_ENABLE();  break;
+        case 3u:  __HAL_RCC_TIM3_CLK_ENABLE();  break;
+        case 4u:  __HAL_RCC_TIM4_CLK_ENABLE();  break;
+        case 5u:  __HAL_RCC_TIM5_CLK_ENABLE();  break;
+        case 9u:  __HAL_RCC_TIM9_CLK_ENABLE();  break;
+        case 10u: __HAL_RCC_TIM10_CLK_ENABLE(); break;
+        case 11u: __HAL_RCC_TIM11_CLK_ENABLE(); break;
+        default: break;
+    }
+}
+
+static IRQn_Type map_timebase_timer_irqn(uint8_t timer_id)
+{
+    switch (timer_id)
+    {
+        case 2u:  return TIM2_IRQn;
+        case 3u:  return TIM3_IRQn;
+        case 4u:  return TIM4_IRQn;
+        case 5u:  return TIM5_IRQn;
+        case 11u: return TIM1_TRG_COM_TIM11_IRQn;
+        default:  return TIM1_TRG_COM_TIM11_IRQn;
+    }
+}
 
 typedef struct stm32_timebase
 {
@@ -32,7 +76,7 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
         return HAL_ERROR;
     }
 
-    TIM_TypeDef *tim_inst = vso_map_timer(cfg.timer);
+    TIM_TypeDef *tim_inst = map_timebase_timer(cfg.timer_id);
     if (tim_inst == NULL)
     {
         return HAL_ERROR;
@@ -42,7 +86,7 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
     RCC_ClkInitTypeDef clkConfig = { 0 };
     uint32_t           pFLatency = 0u;
 
-    vso_enable_timer_clk(cfg.timer);
+    enable_timebase_timer_clk(cfg.timer_id);
 
     /* Compute APB2 timer clock (doubles when APB2 prescaler != 1). */
     HAL_RCC_GetClockConfig(&clkConfig, &pFLatency);
@@ -54,7 +98,7 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
 
     const uint32_t prescaler = (timClock / 1000000u) - 1u;
 
-    tb->irqn                        = vso_map_timer_irqn(cfg.timer);
+    tb->irqn                        = map_timebase_timer_irqn(cfg.timer_id);
     tb->htim.Instance               = tim_inst;
     tb->htim.Init.Period            = (1000000u / cfg.tick_hz) - 1u;
     tb->htim.Init.Prescaler         = prescaler;

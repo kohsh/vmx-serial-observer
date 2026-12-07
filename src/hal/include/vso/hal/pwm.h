@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <vso/hal/types.h>
+#include <vso/hal/gpio.h>
 
 #ifndef __cplusplus
 #include <stdalign.h>
@@ -44,14 +44,23 @@ typedef struct vso_hal_pwm_obj
     alignas(8) uint8_t storage[VSO_HAL_PWM_STORAGE_SIZE]; /**< Backend-private state. */
 } vso_hal_pwm_obj_t;
 
+/** @brief Portable PWM output channel identifiers. */
+typedef enum vso_pwm_channel
+{
+    VSO_PWM_CH_1 = 0u,
+    VSO_PWM_CH_2,
+    VSO_PWM_CH_3,
+    VSO_PWM_CH_4
+} vso_pwm_channel_t;
+
 /** @brief Platform-neutral configuration for a timer PWM output channel. */
 typedef struct vso_hal_pwm_config
 {
-    vso_timer_id_t      timer;
-    vso_timer_channel_t channel;
-    uint32_t            prescaler;
-    uint32_t            period;
-    vso_gpio_af_pin_t   pin;
+    uint8_t           timer_id;  /**< Hardware timer instance number (e.g. `2` for TIM2). */
+    vso_pwm_channel_t channel;
+    uint32_t          prescaler;
+    uint32_t          period;
+    vso_gpio_af_pin_t pin;
 } vso_hal_pwm_config_t;
 
 /** @brief Factory initializing @p obj in-place via the active `VSO_HAL_BACKEND`. */
