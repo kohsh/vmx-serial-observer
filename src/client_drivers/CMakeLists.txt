@@ -17,7 +17,7 @@ add_library(vso_driver_led STATIC
   include/vso/drivers/led.h
 )
 add_library(vso::driver_led ALIAS vso_driver_led)
-target_link_libraries(vso_driver_led PUBLIC vso::hal)
+target_link_libraries(vso_driver_led PUBLIC vso::client_hal)
 vso_configure_driver_target(vso_driver_led)
 
 # 2. Backlight PWM Driver (standalone static library)
@@ -26,7 +26,7 @@ add_library(vso_driver_backlight STATIC
   include/vso/drivers/backlight.h
 )
 add_library(vso::driver_backlight ALIAS vso_driver_backlight)
-target_link_libraries(vso_driver_backlight PUBLIC vso::hal)
+target_link_libraries(vso_driver_backlight PUBLIC vso::client_hal)
 vso_configure_driver_target(vso_driver_backlight)
 
 # 3. Quadrature Encoder + Pushbutton Driver (standalone static library)
@@ -37,7 +37,7 @@ add_library(vso_driver_encoder STATIC
 add_library(vso::driver_encoder ALIAS vso_driver_encoder)
 target_link_libraries(vso_driver_encoder
   PUBLIC
-    vso::hal
+    vso::client_hal
 )
 vso_configure_driver_target(vso_driver_encoder)
 
@@ -49,8 +49,8 @@ add_library(vso_driver_st7789 STATIC
 add_library(vso::driver_st7789 ALIAS vso_driver_st7789)
 target_link_libraries(vso_driver_st7789
   PUBLIC
-    vso::hal
-    vso::os_if
+    vso::client_hal
+    vso::client_os_if
 )
 vso_configure_driver_target(vso_driver_st7789)
 
@@ -62,8 +62,8 @@ add_library(vso_driver_serial_uart STATIC
 add_library(vso::driver_serial_uart ALIAS vso_driver_serial_uart)
 target_link_libraries(vso_driver_serial_uart
   PUBLIC
-    vso::hal
-    vso::os_if
+    vso::client_hal
+    vso::client_os_if
 )
 vso_configure_driver_target(vso_driver_serial_uart)
 
@@ -75,8 +75,8 @@ add_library(vso_driver_serial_usb STATIC
 add_library(vso::driver_serial_usb ALIAS vso_driver_serial_usb)
 target_link_libraries(vso_driver_serial_usb
   PUBLIC
-    vso::hal
-    vso::os_if
+    vso::client_hal
+    vso::client_os_if
 )
 vso_configure_driver_target(vso_driver_serial_usb)
 

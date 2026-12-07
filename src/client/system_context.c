@@ -2,7 +2,7 @@
  * @file system_context.c
  * @ingroup vso_client_firmware
  * @brief Board-agnostic wiring of `vso_system_t` using `vso_board_get_config()`,
- *        `vso::hal`, and `vso::os` factories.
+ *        `vso::client_hal`, and `vso::client_os` factories.
  *
  * Contains zero board-specific pinout headers, zero MCU vendor headers, and zero RTOS
  * kernel headers; reads all pin, clock, USB, and peripheral descriptors from the active

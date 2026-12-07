@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include <vso/hal/gpio.h>
+#include <vso/client_hal/gpio.h>
 
 #include <stdbool.h>
 

@@ -2,7 +2,7 @@
  * @file board_pinout.h
  * @ingroup vso_client_firmware
  * @brief Conflict-free WeAct Black Pill (STM32F411CEU6) pinout and hardware constants
- *        expressed in platform-neutral @ref vso_hal identifiers (zero STM32 headers).
+ *        expressed in platform-neutral @ref vso_client_hal identifiers (zero STM32 headers).
  *
  * Private to `src/client/boards/stm32f411ce_blackpill/`. Preserves SWD (PA13/PA14),
  * USB-C OTG FS (PA11/PA12), onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2),
@@ -10,11 +10,11 @@
  */
 #pragma once
 
-#include <vso/hal/gpio.h>
-#include <vso/hal/pwm.h>
-#include <vso/hal/spi.h>
-#include <vso/hal/uart.h>
-#include <vso/hal/usb_pcd.h>
+#include <vso/client_hal/gpio.h>
+#include <vso/client_hal/pwm.h>
+#include <vso/client_hal/spi.h>
+#include <vso/client_hal/uart.h>
+#include <vso/client_hal/usb_pcd.h>
 
 #include <stdint.h>
 

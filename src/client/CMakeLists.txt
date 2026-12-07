@@ -28,16 +28,16 @@ set_source_files_properties(${vso_client_app_sources}
 )
 
 # Application links ONLY against portable interfaces, the active board package (`vso::board`),
-# and factory-selected backends (`vso::hal`, `vso::os`) — zero MCU vendor or RTOS headers leak in.
+# and factory-selected backends (`vso::client_hal`, `vso::client_os`) — zero MCU vendor or RTOS headers leak in.
 target_link_libraries(client
   PRIVATE
     vso::board
     vso::wire_protocol
     vso::client_core
     vso::client_drivers
-    vso::hal
-    vso::os
-    vso::hal_startup
+    vso::client_hal
+    vso::client_os
+    vso::client_hal_startup
 )
 
 target_include_directories(client

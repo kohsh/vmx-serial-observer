@@ -29,8 +29,8 @@ target_include_directories(vso_board
 
 target_link_libraries(vso_board
   PUBLIC
-    vso::hal_if
-    vso::os_if
+    vso::client_hal_if
+    vso::client_os_if
     vso::client_drivers
     vso::client_core
 )

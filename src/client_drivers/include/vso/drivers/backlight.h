@@ -1,16 +1,16 @@
 /**
  * @file backlight.h
- * @brief Portable PWM backlight driver decoupled from hardware timers via @ref vso_hal.
+ * @brief Portable PWM backlight driver decoupled from hardware timers via @ref vso_client_hal.
  *
  * @defgroup vso_client_drivers Portable Client Peripheral Drivers
  * @brief Standalone, host-testable C11 device drivers with zero global state. Every
  *        driver operates strictly on an instance object (`vso_*_dev_t`) passed by pointer
- *        and interacts with hardware via @ref vso_hal and OS primitives via @ref vso_os.
+ *        and interacts with hardware via @ref vso_client_hal and OS primitives via @ref vso_client_os.
  * @{
  */
 #pragma once
 
-#include <vso/hal/pwm.h>
+#include <vso/client_hal/pwm.h>
 
 #include <stdbool.h>
 #include <stdint.h>

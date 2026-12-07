@@ -5,7 +5,7 @@
  *        to device-owned HAL objects in `g_vso_system`.
  *
  * Contains zero STM32 headers and zero FreeRTOS headers; bridges fixed void(void) hardware
- * interrupt vectors and the board timebase hook directly into `vso::hal`.
+ * interrupt vectors and the board timebase hook directly into `vso::client_hal`.
  */
 #include "board_pinout.h"
 #include "system_context.h"

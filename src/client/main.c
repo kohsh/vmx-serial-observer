@@ -4,7 +4,7 @@
  * @brief Embedded audio-mixer controller entry point (zero MCU or RTOS headers).
  *
  * Instantiates the single global object tree (`g_vso_system`), initializes hardware and
- * OS primitives through `vso::hal` and `vso::os` factories, spawns the three decoupled
+ * OS primitives through `vso::client_hal` and `vso::client_os` factories, spawns the three decoupled
  * tasks (`task_protocol`, `task_input`, `task_display`), and starts the OS scheduler.
  */
 #include "system_context.h"

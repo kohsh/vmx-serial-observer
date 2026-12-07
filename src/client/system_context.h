@@ -4,8 +4,8 @@
  * @brief Single global firmware object tree (`vso_system_t`) owning all opaque HAL objects,
  *        opaque OS handles, portable driver devices, and client core state.
  *
- * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware (`vso::hal`) and
- * OS (`vso::os`) abstractions are cleanly separated into distinct subtrees.
+ * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware (`vso::client_hal`) and
+ * OS (`vso::client_os`) abstractions are cleanly separated into distinct subtrees.
  */
 #pragma once
 
@@ -21,8 +21,8 @@
 #include <vso/drivers/serial_uart.h>
 #include <vso/drivers/serial_usb.h>
 #include <vso/drivers/st7789.h>
-#include <vso/hal/timebase.h>
-#include <vso/os/os.h>
+#include <vso/client_hal/timebase.h>
+#include <vso/client_os/os.h>
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -11,8 +11,8 @@
  */
 #pragma once
 
-#include <vso/hal/gpio.h>
-#include <vso/hal/quad_timer.h>
+#include <vso/client_hal/gpio.h>
+#include <vso/client_hal/quad_timer.h>
 
 #include <stdbool.h>
 #include <stddef.h>

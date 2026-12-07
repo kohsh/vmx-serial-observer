@@ -5,16 +5,16 @@
  * Implements USB EP0 enumeration, CDC-ACM class requests (including DTR lifecycle
  * detection), lock-free Bulk OUT RX ring buffer, and Bulk IN framing with 64-byte ZLP
  * termination. Operates strictly on a caller-owned `vso_serial_usb_dev_t` instance
- * passed by pointer, interacting with USB controller silicon via @ref vso_hal and OS
- * primitives via @ref vso_os.
+ * passed by pointer, interacting with USB controller silicon via @ref vso_client_hal and OS
+ * primitives via @ref vso_client_os.
  *
  * @addtogroup vso_client_drivers
  * @{
  */
 #pragma once
 
-#include <vso/hal/usb_pcd.h>
-#include <vso/os/os.h>
+#include <vso/client_hal/usb_pcd.h>
+#include <vso/client_os/os.h>
 
 #include <stdbool.h>
 #include <stddef.h>

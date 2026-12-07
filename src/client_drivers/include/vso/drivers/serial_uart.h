@@ -3,15 +3,15 @@
  * @brief Portable lock-free SPSC ring-buffer RX and interrupt-driven TX UART driver.
  *
  * Operates strictly on a caller-owned `vso_serial_uart_dev_t` instance passed by pointer
- * and accesses UART registers via @ref vso_hal and OS primitives via @ref vso_os.
+ * and accesses UART registers via @ref vso_client_hal and OS primitives via @ref vso_client_os.
  *
  * @addtogroup vso_client_drivers
  * @{
  */
 #pragma once
 
-#include <vso/hal/uart.h>
-#include <vso/os/os.h>
+#include <vso/client_hal/uart.h>
+#include <vso/client_os/os.h>
 
 #include <stdbool.h>
 #include <stddef.h>

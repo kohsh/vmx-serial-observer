@@ -9,20 +9,20 @@
  *
  * @defgroup vso_client_firmware Embedded Client Firmware
  * @brief Board-agnostic embedded application built around a single global object tree
- *        (`vso_system_t g_vso_system`), factory-backed @ref vso_hal and @ref vso_os
+ *        (`vso_system_t g_vso_system`), factory-backed @ref vso_client_hal and @ref vso_client_os
  *        libraries, standalone C11 drivers, pluggable BSPs (`src/client/boards/<VSO_BOARD>/`),
  *        and dedicated per-task translation units (`task_*.c`).
  * @{
  */
 #pragma once
 
-#include <vso/hal/gpio.h>
-#include <vso/hal/pwm.h>
-#include <vso/hal/quad_timer.h>
-#include <vso/hal/spi.h>
-#include <vso/hal/system.h>
-#include <vso/hal/uart.h>
-#include <vso/hal/usb_pcd.h>
+#include <vso/client_hal/gpio.h>
+#include <vso/client_hal/pwm.h>
+#include <vso/client_hal/quad_timer.h>
+#include <vso/client_hal/spi.h>
+#include <vso/client_hal/system.h>
+#include <vso/client_hal/uart.h>
+#include <vso/client_hal/usb_pcd.h>
 
 #include <stdbool.h>
 #include <stdint.h>

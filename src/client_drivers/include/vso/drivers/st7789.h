@@ -2,7 +2,7 @@
  * @file st7789.h
  * @brief Portable ST7789VW 320x240 SPI+DMA display driver with LVGL-ready flush API.
  *
- * Decoupled from MCU peripherals via @ref vso_hal and OS synchronization via @ref vso_os.
+ * Decoupled from MCU peripherals via @ref vso_client_hal and OS synchronization via @ref vso_client_os.
  * All hardware handles (SPI, CS, DC, RST) and the optional DMA completion semaphore are
  * injected into `vso_st7789_dev_t` at initialization time.
  *
@@ -11,9 +11,9 @@
  */
 #pragma once
 
-#include <vso/hal/gpio.h>
-#include <vso/hal/spi.h>
-#include <vso/os/os.h>
+#include <vso/client_hal/gpio.h>
+#include <vso/client_hal/spi.h>
+#include <vso/client_os/os.h>
 
 #include <stdbool.h>
 #include <stdint.h>
