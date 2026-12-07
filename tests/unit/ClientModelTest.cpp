@@ -3,23 +3,17 @@
  * @brief End-to-end unit tests for `vso::server_test_client::ClientModel`.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include "FakeVmx.h"
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 #include <vso/server_test_client/ClientModel.h>
 #include <vso/server_transport/InMemoryTransport.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -46,9 +40,7 @@ using vso::testing::FakeAudioDevice;
 using vso::testing::FakeAudioSession;
 using vso::testing::FakeVolumeMixer;
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 struct ClientWaiter
 {
@@ -87,9 +79,7 @@ struct ClientWaiter
     }
 };
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 void verifyInitialSnapshot(ClientModel &client, ClientWaiter &waiter,
                            uint16_t &devHandle, uint16_t &sessHandle);
@@ -101,9 +91,7 @@ void verifyRehandshakeAndReconnect(
     ClientModel &client, ClientWaiter &waiter,
     const std::shared_ptr<InMemoryTransport> &pServerTransport);
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 void verifyInitialSnapshot(ClientModel &client, ClientWaiter &waiter,
                            uint16_t &devHandle, uint16_t &sessHandle)
@@ -192,9 +180,7 @@ void verifyRehandshakeAndReconnect(
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(ClientModelTest, EndToEndSnapshotCommandsPeaksAndReconnect)
 {

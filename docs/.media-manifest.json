@@ -3,10 +3,10 @@
   "targets": {
     "demo": {
       "inputs": {
-        "src/server/ServerSession.cpp": "3c91821e9580fe94100275340cbe0dc6314ae217b03a13c9dffac4b4bdaf35a7",
-        "src/server/main.cpp": "d336a0058e872807899fe343acded1bdfa96dab96e5ea8ef7d92ab6c272223e3",
-        "src/server_test_client/InteractiveRunner.cpp": "cadf8e67065c8fff41b6790da96b6dab3a83dc70f90709c0d0fa98cf1d1e52be",
-        "src/server_test_client/main.cpp": "66dc8401a724b601faa41a90ae94c9adc0417913ad80db88b9e57ba6bfafca2a",
+        "src/server/ServerSession.cpp": "c62973f1674fb5bbec41e02292da72d591ad9e711abdeb9723e89c5ab3b42c7d",
+        "src/server/main.cpp": "ab3bc73a819150b324ad272419396e8df2fb61c0b5623c92e2fecdc1ef6c90d9",
+        "src/server_test_client/InteractiveRunner.cpp": "22d34c2fee844d4b5cf1950a73c817926eec26dba087ea86fcd6820bcef76bb3",
+        "src/server_test_client/main.cpp": "d537d7c303d80cf8623ed417d710d1e252793a6f7e307498033493b516bcff22",
         "src/wire_protocol/include/vso/wire_protocol/vmx_serial_if.h": "3a4005f0a07fa549065f9e93530fb978ab7b48ac77ab6b35cb2217f8196151df",
         "tools/media/record_demo_gif.py": "706fadbec52fde68127d15e64b623a10b0e08bec1a22531d479e1174e783c2be"
       },
@@ -26,7 +26,7 @@
         "src/client_core/client_ui.c": "222971714a72b527e5ce1027e586669ced0f0bcca224f2f05d05c7cf1d80f2ab",
         "src/client_core/include/vso/client_core/client_app.h": "6a03447050c87b80955aff1fa1876d99ac4cf48327454d410b9e43acdaf50849",
         "src/client_core/include/vso/client_core/client_ui.h": "8e495574f9c334d78700d56207e1c5e9646068217f8091c4bb36f7b3d8a09d35",
-        "src/client_front_panel_sim/KnobController.cpp": "eaf076b767b5c60c730097e837f00a60d3acc4422a4249a9ad6b1db94f65a20c",
+        "src/client_front_panel_sim/KnobController.cpp": "6db5b17db458c7835c33b0df0feed1f0086ef9d601ef1eb6deeabbdde045b7e8",
         "tools/media/record_emulator_gif.py": "fbef7c0e073ff7fd47421f4ed4109fc3d9088139695d113b1f0559e37cf18804"
       },
       "output": "docs/emulator_demo.gif",

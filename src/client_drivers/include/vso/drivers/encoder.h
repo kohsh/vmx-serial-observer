@@ -12,15 +12,11 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/gpio.h>
 #include <vso/client_hal/quad_timer.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -30,9 +26,7 @@ extern "C"
 {
 #endif
 
-/* ========================================================================== */
-/* Defines                                                                    */
-/* ========================================================================== */
+/* ==== Defines ============================================================= */
 
 /**
  * @brief Default quadrature counts per mechanical detent (4 for full-cycle EC11
@@ -47,9 +41,7 @@ extern "C"
 #define VSO_BTN_DEFAULT_DEBOUNCE_MS   (20U)
 #define VSO_BTN_DEFAULT_LONG_PRESS_MS (700U)
 
-/* ========================================================================== */
-/* Types                                                                      */
-/* ========================================================================== */
+/* ==== Types =============================================================== */
 
 /** @brief Hardware-level events emitted by a rotary encoder switch. */
 typedef enum vsoEncoderEventKind
@@ -123,9 +115,7 @@ typedef struct vsoEncoderDev
     bool     bInitialized;
 } vsoEncoderDev_t;
 
-/* ========================================================================== */
-/* Public Function Declarations                                               */
-/* ========================================================================== */
+/* ==== Public Function Declarations ======================================== */
 
 /**
  * @brief Initializes an encoder device, zeros its quadrature counter, and

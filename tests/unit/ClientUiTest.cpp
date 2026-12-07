@@ -3,25 +3,19 @@
  * @brief Unit tests for client_core strip-buffered 320x240 UI renderer.
  */
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/client_core/client_ui.h>
 #include <vso/wire_protocol/codec.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include <set>
 #include <vector>
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -69,9 +63,7 @@ struct MockDisplay
     }
 };
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 vsoClientState_t makeSampleState()
 {
@@ -122,9 +114,7 @@ vsoClientState_t makeSampleState()
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(ClientUiTest, AllFiveModesRenderDistinctFramesWithPingPongBuffers)
 {

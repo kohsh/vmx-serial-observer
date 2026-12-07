@@ -4,24 +4,18 @@
  *        controller.
  */
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
 #include <vso/wire_protocol/codec.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <cstring>
 #include <vector>
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -53,9 +47,7 @@ struct CaptureTx
     }
 };
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 void feedMessage(vsoClientProto_t &proto, const vsoMessage_t &msg,
                  uint32_t nowMs)
@@ -147,9 +139,7 @@ void performHandshakeAndSnapshot(vsoClientProto_t &proto, CaptureTx &tx,
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(ClientCoreTest, SnapshotOrderingAndSelectionPersistence)
 {

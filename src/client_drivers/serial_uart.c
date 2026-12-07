@@ -4,35 +4,25 @@
  *        (zero globals).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/drivers/serial_uart.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
-/* ========================================================================== */
-/* Defines                                                                    */
-/* ========================================================================== */
+/* ==== Defines ============================================================= */
 
 #define RX_RING_MASK      (VSO_UART_RX_RING_SIZE - 1U)
 #define UART_POLL_TMO_MS  (250U)
 #define UART_MUTEX_TMO_MS (250U)
 #define UART_TX_TMO_MS    (500U)
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 static void s_uartRxByteCb(void *pCtx, uint8_t byte);
 static void s_uartTxEmptyCb(void *pCtx);
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 bool vsoSerialUartInit(vsoSerialUartDev_t          *pDev,
                        const vsoSerialUartConfig_t *pCfg)
@@ -274,9 +264,7 @@ void vsoSerialUartIrqHandler(vsoSerialUartDev_t *pDev)
     }
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 static void s_uartRxByteCb(void *pCtx, uint8_t byte)
 {

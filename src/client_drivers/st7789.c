@@ -4,19 +4,13 @@
  *        state).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/drivers/st7789.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
-/* ========================================================================== */
-/* Defines                                                                    */
-/* ========================================================================== */
+/* ==== Defines ============================================================= */
 
 #define ST7789_CMD_SWRESET (0x01U)
 #define ST7789_CMD_SLPOUT  (0x11U)
@@ -32,9 +26,7 @@
 #define ST7789_TX_TIMEOUT_MS  (100U)
 #define ST7789_DMA_TIMEOUT_MS (500U)
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 static inline uint32_t s_rev16Pair(uint32_t val);
 static void            s_spiTxCpltCb(void *pCtx);
@@ -50,9 +42,7 @@ static void s_setAddressWindowCsHeld(const vsoSt7789Dev_t *pDev, uint16_t x0,
 static bool s_bindGpio(vsoHalGpioObj_t *pDst, vsoHalGpio_t iface,
                        const vsoHalGpioConfig_t *pHwCfg);
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 bool vsoSt7789Init(vsoSt7789Dev_t *pDev, const vsoSt7789Config_t *pCfg)
 {
@@ -249,9 +239,7 @@ void vsoSt7789DmaTxIrqHandler(vsoSt7789Dev_t *pDev)
     }
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 static inline uint32_t s_rev16Pair(uint32_t val)
 {

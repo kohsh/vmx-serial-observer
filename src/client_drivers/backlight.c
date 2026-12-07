@@ -3,25 +3,17 @@
  * @brief Portable PWM backlight driver implementation (zero global state).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/drivers/backlight.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 static uint32_t s_pctToCompare(const vsoBacklightDev_t *pDev, uint8_t pct);
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 bool vsoBacklightInit(vsoBacklightDev_t *pDev, const vsoBacklightConfig_t *pCfg)
 {
@@ -81,9 +73,7 @@ uint8_t vsoBacklightGet(const vsoBacklightDev_t *pDev)
     return (pDev != NULL) ? pDev->currentPct : 0U;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 static uint32_t s_pctToCompare(const vsoBacklightDev_t *pDev, uint8_t pct)
 {

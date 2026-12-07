@@ -4,23 +4,17 @@
  * @ingroup vso_client_front_panel_sim
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/client_front_panel_sim/KnobController.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cstdlib>
 
 namespace vso::client_front_panel_sim
 {
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 bool hitKnob(const KnobWidget &knob, int mx, int my)
 {
@@ -241,9 +235,7 @@ std::vector<PanelCommand> FrontPanelInputController::onMouseUp(bool bLeftButton)
     return out;
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 KnobWidget *FrontPanelInputController::findKnob(uint8_t id)
 {

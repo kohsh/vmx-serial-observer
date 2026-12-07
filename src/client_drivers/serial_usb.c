@@ -4,19 +4,13 @@
  *        global state).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/drivers/serial_usb.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
-/* ========================================================================== */
-/* Defines                                                                    */
-/* ========================================================================== */
+/* ==== Defines ============================================================= */
 
 #define USB_RX_RING_MASK    (VSO_USB_RX_RING_SIZE - 1U)
 #define USB_EP0_MAX_PKT     (64U)
@@ -48,9 +42,7 @@
 #define CDC_REQ_SET_CONTROL_LINE_STATE (0x22U)
 #define CDC_REQ_SEND_BREAK             (0x23U)
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 static uint16_t s_buildAsciiStringDesc(const char *pAscii, uint8_t *pDst,
                                        size_t maxDst);
@@ -77,9 +69,7 @@ static void s_usbSetupCb(void *pCtx, const uint8_t setup[8]);
 static void s_usbDataInCb(void *pCtx, uint8_t epNum);
 static void s_usbDataOutCb(void *pCtx, uint8_t epNum);
 
-/* ========================================================================== */
-/* Immutable USB 2.0 Full-Speed CDC-ACM Descriptors                           */
-/* ========================================================================== */
+/* ==== Immutable USB 2.0 Full-Speed CDC-ACM Descriptors ==================== */
 
 static const uint8_t deviceDescTemplate[18] = {
     18U,                  /* bLength */
@@ -217,9 +207,7 @@ static const vsoHalUsbPcdCallbacks_t usbPcdCallbacks = {
     .onDataOut    = s_usbDataOutCb,
 };
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 bool vsoSerialUsbInit(vsoSerialUsbDev_t *pDev, const vsoSerialUsbConfig_t *pCfg)
 {
@@ -617,9 +605,7 @@ void vsoSerialUsbIrqHandler(vsoSerialUsbDev_t *pDev)
     }
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 static uint16_t s_buildAsciiStringDesc(const char *pAscii, uint8_t *pDst,
                                        size_t maxDst)

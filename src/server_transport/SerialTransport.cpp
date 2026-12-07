@@ -4,19 +4,13 @@
  * implementation.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server_transport/SerialTransport.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <asio.hpp>
 
-/* ========================================================================== */
-/* System Includes                                                            */
-/* ========================================================================== */
+/* ==== System Includes ===================================================== */
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -27,9 +21,7 @@
 #include <termios.h>
 #endif
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -44,9 +36,7 @@
 namespace vso::server_transport
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -107,9 +97,7 @@ struct SerialTransport::Impl
     static void kickWrite(Impl *pSelf);
 };
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -119,9 +107,7 @@ bool        isIgnorableSerialOptionError(const asio::error_code &ec);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 SerialTransport::SerialTransport(SerialConfig config)
     : m_pImpl(std::make_unique<Impl>(std::move(config)))
@@ -276,9 +262,7 @@ std::string SerialTransport::endpointDescription() const
            std::to_string(m_pImpl->config.baudRate);
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 SerialTransport::Impl::Impl(SerialConfig cfg)
     : config(std::move(cfg)),
@@ -644,9 +628,7 @@ void SerialTransport::Impl::kickWrite(Impl *pSelf)
     pSelf->doWrite();
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

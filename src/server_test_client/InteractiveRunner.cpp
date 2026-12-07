@@ -4,14 +4,10 @@
  *        rendering live `vso::server_test_client::ClientSnapshot` state.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include "InteractiveRunner.h"
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <fmt/format.h>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
@@ -19,9 +15,7 @@
 #include <ftxui/dom/elements.hpp>
 #include <vso/wire_protocol/vmx_serial_if.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -37,9 +31,7 @@
 namespace vso::server_test_client
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -82,9 +74,7 @@ struct InteractiveState
         "UI ready — arrow keys adjust volume, 'h' simulates MCU reboot";
 };
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 unsigned int          toPercent(vsoUq115_t raw);
 std::string           truncateLabel(const std::string &text, size_t maxChars);
@@ -124,9 +114,7 @@ bool handleCommandEvent(
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 int runInteractive(
     ClientModel &model,
@@ -238,9 +226,7 @@ int runInteractive(
     return ui.bStartFailed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

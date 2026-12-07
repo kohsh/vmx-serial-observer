@@ -4,14 +4,10 @@
  * macOS IOKit, Linux sysfs).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server_transport/SerialDiscovery.h>
 
-/* ========================================================================== */
-/* System Includes                                                            */
-/* ========================================================================== */
+/* ==== System Includes ===================================================== */
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -26,9 +22,7 @@
 #include <IOKit/usb/IOUSBLib.h>
 #endif
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -41,9 +35,7 @@
 namespace vso::server_transport
 {
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -79,9 +71,7 @@ void        enumerateSerialPortsLinux(std::vector<SerialPortInfo> &ports);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 std::vector<SerialPortInfo> enumerateSerialPorts()
 {
@@ -191,9 +181,7 @@ std::string formatSerialPortInfo(const SerialPortInfo &info)
     return out;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

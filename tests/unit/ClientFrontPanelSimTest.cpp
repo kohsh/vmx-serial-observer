@@ -4,17 +4,13 @@
  *        and Renode bridge client.
  */
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/client_front_panel_sim/KnobController.h>
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 #include <vso/client_front_panel_sim/RenodeBridgeClient.h>
 
-/* ========================================================================== */
-/* System Includes                                                            */
-/* ========================================================================== */
+/* ==== System Includes ===================================================== */
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -28,9 +24,7 @@
 #include <unistd.h>
 #endif
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -47,9 +41,7 @@ namespace
 
 using namespace vso::client_front_panel_sim;
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 #ifdef _WIN32
 using TestSocket                        = SOCKET;
@@ -66,9 +58,7 @@ struct CapturedFrame
     uint16_t    lastPx;
 };
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 std::vector<uint8_t> buildWireFrame(bool bLedOn, uint8_t backlightPct,
                                     uint16_t width, uint16_t height,
@@ -82,9 +72,7 @@ void verifyCapturedFrames(const FrameStreamParser          &parser,
                           const std::vector<CapturedFrame> &captured);
 void verifyLoopbackSnapshot(RenodeBridgeClient &client);
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 std::vector<uint8_t> buildWireFrame(bool bLedOn, uint8_t backlightPct,
                                     uint16_t width, uint16_t height,
@@ -257,9 +245,7 @@ void verifyLoopbackSnapshot(RenodeBridgeClient &client)
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(ClientFrontPanelSimTest, CommandEncodingAndBacklightAlpha)
 {

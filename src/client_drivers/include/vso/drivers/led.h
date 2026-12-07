@@ -7,14 +7,10 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/gpio.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 
 #ifdef __cplusplus
@@ -22,9 +18,7 @@ extern "C"
 {
 #endif
 
-/* ========================================================================== */
-/* Types                                                                      */
-/* ========================================================================== */
+/* ==== Types =============================================================== */
 
 /** @brief Configuration passed to `vsoLedInit()`. */
 typedef struct vsoLedConfig
@@ -52,9 +46,7 @@ typedef struct vsoLedDev
     bool bInitialized;
 } vsoLedDev_t;
 
-/* ========================================================================== */
-/* Public Function Declarations                                               */
-/* ========================================================================== */
+/* ==== Public Function Declarations ======================================== */
 
 /** @brief Initializes an LED device and its owned GPIO HAL resource. */
 bool vsoLedInit(vsoLedDev_t *pDev, const vsoLedConfig_t *pCfg);

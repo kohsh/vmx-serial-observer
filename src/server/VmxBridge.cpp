@@ -4,27 +4,19 @@
  *        generation, and command dispatch.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server/VmxBridge.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/wire_protocol/codec.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <utility>
 
 namespace vso::server
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
 {
@@ -161,9 +153,7 @@ class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
     uint16_t   m_sessionHandle;
 };
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 VmxBridge::VmxBridge(std::shared_ptr<vmx::VolumeMixer> pMixer)
     : m_pMixer(std::move(pMixer))
@@ -475,9 +465,7 @@ vsoStatus_t VmxBridge::executeCommand(const vsoMessage_t &cmd)
     }
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 uint16_t VmxBridge::allocateHandleLocked()
 {

@@ -4,9 +4,7 @@
  *        auto-detection.
  */
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/server_transport/InMemoryTransport.h>
 #include <vso/server_transport/SerialDiscovery.h>
@@ -14,9 +12,7 @@
 #include <vso/server_transport/TcpClientTransport.h>
 #include <vso/server_transport/TcpServerTransport.h>
 
-/* ========================================================================== */
-/* System Includes                                                            */
-/* ========================================================================== */
+/* ==== System Includes ===================================================== */
 #ifdef __APPLE__
 #include <fcntl.h>
 #include <termios.h>
@@ -24,9 +20,7 @@
 #include <util.h>
 #endif
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -50,9 +44,7 @@ using vso::server_transport::TcpClientTransport;
 using vso::server_transport::TcpServerTransport;
 using vso::server_transport::TransportCallbacks;
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 struct EndpointRecorder
 {
@@ -137,17 +129,13 @@ struct EndpointRecorder
 
 #ifdef __APPLE__
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 bool                 openRawPty(int &masterFd, int &slaveFd, char *pSlaveName);
 std::vector<uint8_t> readFdUntilSize(int fd, size_t targetSize,
                                      std::chrono::milliseconds timeout);
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 bool openRawPty(int &masterFd, int &slaveFd, char *pSlaveName)
 {
@@ -197,9 +185,7 @@ std::vector<uint8_t> readFdUntilSize(int fd, size_t targetSize,
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(TransportTest, InMemoryBidirectionalAndChunking)
 {

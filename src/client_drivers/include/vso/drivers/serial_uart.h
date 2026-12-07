@@ -12,15 +12,11 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/uart.h>
 #include <vso/client_os/os.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -30,9 +26,7 @@ extern "C"
 {
 #endif
 
-/* ========================================================================== */
-/* Defines                                                                    */
-/* ========================================================================== */
+/* ==== Defines ============================================================= */
 
 /** @brief RX ring-buffer capacity in bytes (must be a power of two). */
 #define VSO_UART_RX_RING_SIZE (2048U)
@@ -40,9 +34,7 @@ extern "C"
 /** @brief TX staging buffer capacity in bytes. */
 #define VSO_UART_TX_BUF_SIZE (320U)
 
-/* ========================================================================== */
-/* Types                                                                      */
-/* ========================================================================== */
+/* ==== Types =============================================================== */
 
 /** @brief Configuration passed to `vsoSerialUartInit()`. */
 typedef struct vsoSerialUartConfig
@@ -86,9 +78,7 @@ typedef struct vsoSerialUartDev
     bool              bInitialized;
 } vsoSerialUartDev_t;
 
-/* ========================================================================== */
-/* Public Function Declarations                                               */
-/* ========================================================================== */
+/* ==== Public Function Declarations ======================================== */
 
 /**
  * @brief Initializes a UART serial device instance and enables hardware RX

@@ -5,23 +5,17 @@
  * @ingroup vso_client_front_panel_sim
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cstring>
 
 namespace vso::client_front_panel_sim
 {
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t encId,
                                                          int8_t  detents)
@@ -227,9 +221,7 @@ FrameStreamParser::feed(const uint8_t *pData, size_t len,
     return emitted;
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 void FrameStreamParser::rescanHeaderBytes(const uint8_t *pBytes, size_t len)
 {

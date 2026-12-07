@@ -4,19 +4,13 @@
  *        state machine and audio mirror.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server_test_client/ClientModel.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/wire_protocol/codec.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -27,9 +21,7 @@
 namespace vso::server_test_client
 {
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -39,9 +31,7 @@ std::string formatPercent(vsoUq115_t value);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 const char *clientStateToString(ClientState state)
 {
@@ -353,9 +343,7 @@ bool ClientModel::sendPing()
     return sendMessage(msg, "ts=" + std::to_string(ts));
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 void ClientModel::onTransportConnected()
 {
@@ -933,9 +921,7 @@ ClientCallbacks ClientModel::copyCallbacks() const
     return m_callbacks;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

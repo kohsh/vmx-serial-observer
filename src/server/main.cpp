@@ -7,15 +7,11 @@
  *        `vso::server_transport::SerialTransport` (plus `--mock-mixer`).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <CLI/CLI.hpp>
 #include <fmt/core.h>
 #include <vmx/VolumeMixer.h>
@@ -23,9 +19,7 @@
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpServerTransport.h>
 
-/* ========================================================================== */
-/* System Includes                                                            */
-/* ========================================================================== */
+/* ==== System Includes ===================================================== */
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -33,9 +27,7 @@
 #include <windows.h>
 #endif
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -53,9 +45,7 @@
 #include <thread>
 #include <utility>
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -248,9 +238,7 @@ struct ScopedLogGuard
 
 } // namespace
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -268,9 +256,7 @@ int throwableMain(int argc, char *const *ppArgv);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 /**
  * @brief      Process entry point
@@ -300,9 +286,7 @@ int main(int argc, char *ppArgv[])
     return EXIT_FAILURE;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

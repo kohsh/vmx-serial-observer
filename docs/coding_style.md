@@ -34,7 +34,7 @@ This document defines the canonical formatting, linting, naming, and file layout
 
 ## 3. File Section Ordering
 
-Order file sections consistently with 80-column section banners (omitting empty sections):
+Order file sections consistently with single-line 80-column section banners (`/* ==== Section Title ===...=== */`, omitting empty sections):
 
 1. **Includes** — strictly in order:
    1. `Application Includes` (module's own header / internal headers)

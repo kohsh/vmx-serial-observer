@@ -3,22 +3,16 @@
  * @brief Unit tests for wire_protocol COBS + CRC-16 streaming frame codec.
  */
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/wire_protocol/frame.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <cstdint>
 #include <vector>
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -28,9 +22,7 @@ struct CaptureContext
     std::vector<std::vector<uint8_t>> packets;
 };
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 void onFrame(const uint8_t *pPacket, size_t packetLen, void *pUserData)
 {
@@ -78,9 +70,7 @@ void appendEncodedFrame(std::vector<uint8_t>       &stream,
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(FrameTest, EncodeDecodeRoundTripSingleByteStreaming)
 {

@@ -4,19 +4,13 @@
  *        client logging.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server/ServerSession.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/wire_protocol/codec.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -26,9 +20,7 @@
 namespace vso::server
 {
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -39,9 +31,7 @@ std::string formatCommandDetail(const vsoMessage_t &msg);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 ServerSession::ServerSession(
     std::shared_ptr<vso::server_transport::ITransport> pTransport,
@@ -191,9 +181,7 @@ ServerSessionStats ServerSession::stats() const
     return out;
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 void ServerSession::onTransportConnected()
 {
@@ -563,9 +551,7 @@ void ServerSession::log(const std::string &line) const
     }
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

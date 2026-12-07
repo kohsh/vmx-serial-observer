@@ -3,23 +3,17 @@
  * @brief Deterministic in-memory byte-pipe transport implementation.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server_transport/InMemoryTransport.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <vector>
 
 namespace vso::server_transport
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 struct InMemoryTransport::SharedLink
 {
@@ -29,9 +23,7 @@ struct InMemoryTransport::SharedLink
     std::weak_ptr<InMemoryTransport> pEndpoints[2];
 };
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 std::pair<std::shared_ptr<InMemoryTransport>,
           std::shared_ptr<InMemoryTransport>>
@@ -236,9 +228,7 @@ void InMemoryTransport::injectIncomingBytes(std::span<const uint8_t> data)
     }
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 InMemoryTransport::InMemoryTransport(std::shared_ptr<SharedLink> pLink,
                                      bool bIsFirst, std::string name)

@@ -12,18 +12,14 @@
  * detents and pushbutton press/release events back into the emulated STM32.
  */
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <SDL.h>
 #include <vso/client_core/gfx.h>
 #include <vso/client_front_panel_sim/KnobController.h>
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 #include <vso/client_front_panel_sim/RenodeBridgeClient.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -34,9 +30,7 @@
 #include <string>
 #include <vector>
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -60,9 +54,7 @@ constexpr int kLcdY  = 36;
 
 } // namespace
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -92,9 +84,7 @@ int  runApp(int argc, const char *const *ppArgv);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 int main(int argc, char **argv) // NOLINT(misc-const-correctness)
 {
@@ -114,9 +104,7 @@ int main(int argc, char **argv) // NOLINT(misc-const-correctness)
     }
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

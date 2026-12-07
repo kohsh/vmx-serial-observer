@@ -6,15 +6,11 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/client_front_panel_sim/KnobController.h>
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <atomic>
 #include <cstdint>

@@ -15,15 +15,11 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/client_hal/usb_pcd.h>
 #include <vso/client_os/os.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -33,9 +29,7 @@ extern "C"
 {
 #endif
 
-/* ========================================================================== */
-/* Defines                                                                    */
-/* ========================================================================== */
+/* ==== Defines ============================================================= */
 
 /** @brief USB CDC RX ring-buffer capacity in bytes (power of two). */
 #define VSO_USB_RX_RING_SIZE (2048U)
@@ -59,9 +53,7 @@ extern "C"
 #define VSO_USB_EVENT_DTR_DROPPED ((uint32_t)(1U << 3U))
 /** @} */
 
-/* ========================================================================== */
-/* Types                                                                      */
-/* ========================================================================== */
+/* ==== Types =============================================================== */
 
 /** @brief Internal EP0 control-transfer state machine phases. */
 typedef enum vsoUsbEp0State
@@ -142,9 +134,7 @@ typedef struct vsoSerialUsbDev
     volatile bool bTxNeedsZlp;
 } vsoSerialUsbDev_t;
 
-/* ========================================================================== */
-/* Public Function Declarations                                               */
-/* ========================================================================== */
+/* ==== Public Function Declarations ======================================== */
 
 /**
  * @brief Probes USB PCD silicon presence, initializes device state, and starts

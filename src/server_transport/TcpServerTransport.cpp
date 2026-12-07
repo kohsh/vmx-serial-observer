@@ -3,19 +3,13 @@
  * @brief Single-client Standalone Asio TCP server transport implementation.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server_transport/TcpServerTransport.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <asio.hpp>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -28,9 +22,7 @@
 namespace vso::server_transport
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -83,9 +75,7 @@ struct TcpServerTransport::Impl
     static void kickWrite(Impl *pSelf);
 };
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 TcpServerTransport::TcpServerTransport(std::string bindHost, uint16_t port)
     : m_pImpl(std::make_unique<Impl>(std::move(bindHost), port))
@@ -280,9 +270,7 @@ uint16_t TcpServerTransport::boundPort() const
     return m_pImpl->boundPort.load(std::memory_order_acquire);
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 TcpServerTransport::Impl::Impl(std::string host, uint16_t port)
     : bindHost(std::move(host)), requestedPort(port)

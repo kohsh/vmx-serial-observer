@@ -7,24 +7,18 @@
  *        `vso::server_test_client::runHeadless()`.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include "HeadlessRunner.h"
 #include "InteractiveRunner.h"
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <CLI/CLI.hpp>
 #include <fmt/core.h>
 #include <vso/server_test_client/ClientModel.h>
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpClientTransport.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -34,9 +28,7 @@
 #include <string>
 #include <utility>
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -47,9 +39,7 @@ int  throwableMain(int argc, char *ppArgv[]);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 int main(int argc, char *ppArgv[])
 {
@@ -70,9 +60,7 @@ int main(int argc, char *ppArgv[])
     return EXIT_FAILURE;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

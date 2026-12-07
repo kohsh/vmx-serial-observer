@@ -7,23 +7,17 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/server_test_client/ClientModel.h>
 #include <vso/server_transport/TcpClientTransport.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <memory>
 
 namespace vso::server_test_client
 {
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 /**
  * @brief Runs `server_test_client/main.cpp` in interactive FTXUI fullscreen

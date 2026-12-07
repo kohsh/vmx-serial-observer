@@ -4,14 +4,10 @@
  *        `vso::server::VmxBridge`.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include "FakeVmx.h"
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
@@ -19,9 +15,7 @@
 #include <vso/wire_protocol/codec.h>
 #include <vso/wire_protocol/frame.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -49,9 +43,7 @@ using vso::testing::FakeAudioDevice;
 using vso::testing::FakeAudioSession;
 using vso::testing::FakeVolumeMixer;
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 struct SnapshotHandles
 {
@@ -175,9 +167,7 @@ class MockWireClient
     uint8_t                            m_seq = 1U;
 };
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 bool            hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type);
 SnapshotHandles extractSnapshotHandles(const std::vector<vsoMessage_t> &msgs);
@@ -199,9 +189,7 @@ void verifySessionRemoval(MockWireClient                         &client,
                           uint16_t                                sessHandle);
 void verifyPeakBatchMessages(const std::vector<vsoMessage_t> &msgs);
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 bool hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type)
 {
@@ -381,9 +369,7 @@ void verifyPeakBatchMessages(const std::vector<vsoMessage_t> &msgs)
 
 } // namespace
 
-/* ========================================================================== */
-/* Tests                                                                      */
-/* ========================================================================== */
+/* ==== Tests =============================================================== */
 
 TEST(ServerSessionTest, HandshakeAndFullSnapshotWithSingleByteChunking)
 {

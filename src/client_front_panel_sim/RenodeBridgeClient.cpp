@@ -5,14 +5,10 @@
  * @ingroup vso_client_front_panel_sim
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/client_front_panel_sim/RenodeBridgeClient.h>
 
-/* ========================================================================== */
-/* System Includes                                                            */
-/* ========================================================================== */
+/* ==== System Includes ===================================================== */
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -28,18 +24,14 @@
 #include <unistd.h>
 #endif
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <chrono>
 #include <cstring>
 
 namespace vso::client_front_panel_sim
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -54,9 +46,7 @@ constexpr NativeSocket kInvalidNativeSocket = -1;
 
 } // namespace
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 namespace
 {
@@ -68,9 +58,7 @@ bool sendAll(NativeSocket sock, const uint8_t *pBuf, size_t len);
 
 } // namespace
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 RenodeBridgeClient::RenodeBridgeClient(std::string host, uint16_t port)
     : m_host(std::move(host)), m_port(port),
@@ -179,9 +167,7 @@ uint64_t RenodeBridgeClient::frameCount() const
     return m_state.frameCount;
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 bool RenodeBridgeClient::sendRaw(
     const std::array<uint8_t, kCommandPacketSize> &cmd)
@@ -318,9 +304,7 @@ void RenodeBridgeClient::rxLoop()
     }
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 namespace
 {

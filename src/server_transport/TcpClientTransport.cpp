@@ -4,19 +4,13 @@
  * drop/reconnect.
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/server_transport/TcpClientTransport.h>
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <asio.hpp>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <atomic>
 #include <deque>
@@ -28,9 +22,7 @@
 namespace vso::server_transport
 {
 
-/* ========================================================================== */
-/* Internal Types                                                             */
-/* ========================================================================== */
+/* ==== Internal Types ====================================================== */
 
 namespace
 {
@@ -84,9 +76,7 @@ struct TcpClientTransport::Impl
     static void kickWrite(Impl *pSelf);
 };
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 TcpClientTransport::TcpClientTransport(
     std::string host, uint16_t port, bool bAutoReconnect,
@@ -245,9 +235,7 @@ void TcpClientTransport::reconnect()
                });
 }
 
-/* ========================================================================== */
-/* Private Function Implementations                                           */
-/* ========================================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 TcpClientTransport::Impl::Impl(std::string h, uint16_t p, bool bReconnect,
                                std::chrono::milliseconds interval)

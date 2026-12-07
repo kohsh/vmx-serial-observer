@@ -3,28 +3,20 @@
  * @brief Portable quadrature encoder + pushbutton debouncer (zero globals).
  */
 
-/* ========================================================================== */
-/* Application Includes                                                       */
-/* ========================================================================== */
+/* ==== Application Includes ================================================ */
 #include <vso/drivers/encoder.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 static int16_t s_sampleDetents(vsoEncoderDev_t *pDev);
 static void s_pollButton(vsoEncoderDev_t *pDev, bool bRawPressed, uint32_t dtMs,
                          vsoEncoderEvent_t *pOutEvents, size_t *pOutCount,
                          size_t maxEvents);
 
-/* ========================================================================== */
-/* Public Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Public Function Implementations ===================================== */
 
 bool vsoEncoderInit(vsoEncoderDev_t *pDev, const vsoEncoderConfig_t *pCfg)
 {
@@ -113,9 +105,7 @@ size_t vsoEncoderPoll(vsoEncoderDev_t *pDev, uint32_t dtMs,
     return count;
 }
 
-/* ========================================================================== */
-/* Static Function Implementations                                            */
-/* ========================================================================== */
+/* ==== Static Function Implementations ===================================== */
 
 static int16_t s_sampleDetents(vsoEncoderDev_t *pDev)
 {

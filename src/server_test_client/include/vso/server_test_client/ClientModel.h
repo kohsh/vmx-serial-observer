@@ -10,16 +10,12 @@
  */
 #pragma once
 
-/* ========================================================================== */
-/* Library Includes                                                           */
-/* ========================================================================== */
+/* ==== Library Includes ==================================================== */
 #include <vso/server_transport/ITransport.h>
 #include <vso/wire_protocol/frame.h>
 #include <vso/wire_protocol/vmx_serial_if.h>
 
-/* ========================================================================== */
-/* Standard Library Includes                                                  */
-/* ========================================================================== */
+/* ==== Standard Library Includes =========================================== */
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -38,9 +34,7 @@
 namespace vso::server_test_client
 {
 
-/* ========================================================================== */
-/* Types                                                                      */
-/* ========================================================================== */
+/* ==== Types =============================================================== */
 
 /** @brief Connection and synchronization lifecycle state of ClientModel. */
 enum class ClientState : uint8_t
@@ -321,9 +315,7 @@ class ClientModel
     std::thread m_housekeepingThread;
 };
 
-/* ========================================================================== */
-/* Forward Declarations                                                       */
-/* ========================================================================== */
+/* ==== Forward Declarations ================================================ */
 
 /** @name Enum-to-String Formatting Helpers
  * @{ */
