@@ -54,7 +54,8 @@ MEDIA_TARGETS: dict[str, dict[str, object]] = {
         "watch": [
             "tools/media/record_emulator_gif.py",
             "src/client/main.c",
-            "src/client/include/board_pinout.h",
+            "src/client/boards/stm32f411ce_blackpill/board_pinout.h",
+            "src/client/boards/stm32f411ce_blackpill/board_config.c",
             "src/client_core/client_ui.c",
             "src/client_core/client_app.c",
             "src/client_core/include/vso/client_core/client_ui.h",

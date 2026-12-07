@@ -105,7 +105,7 @@ static void draw_waiting_overlay(vso_gfx_t *g, const vso_client_diag_t *diag)
     (void)snprintf(
         status_line,
         sizeof(status_line),
-        "Link: %s  (USB-C / USART1)",
+        "Link: %s  (USB-C / UART)",
         link_state_short(ls));
     vso_gfx_draw_text(g, 42, 116, status_line, 38u, VSO_COL_TEXT, 1u);
     vso_gfx_draw_text(g, 42, 134, "Sending CLIENT_HELLO every 1.0s...", 38u, VSO_COL_TEXT_DIM, 1u);
@@ -552,7 +552,11 @@ static void draw_mode_diagnostics(
         (void)snprintf(buf, sizeof(buf), "%lu", (unsigned long)state->completed_snapshots);
         draw_diag_row(g, 6, "SNAPSHOTS", buf, VSO_COL_TEXT);
 
-        draw_diag_row(g, 7, "BOARD", "STM32F411CE [2/2]", VSO_COL_TEXT_DIM);
+        const char *board = (diag->board_name != NULL && diag->board_name[0] != '\0')
+                                ? diag->board_name
+                                : "Embedded";
+        (void)snprintf(buf, sizeof(buf), "%s [2/2]", board);
+        draw_diag_row(g, 7, "BOARD", buf, VSO_COL_TEXT_DIM);
     }
 }
 

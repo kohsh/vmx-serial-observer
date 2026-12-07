@@ -1,13 +1,14 @@
 /**
  * @file system_context.c
  * @ingroup vso_client_firmware
- * @brief Board-specific wiring of `vso_system_t` using factory-backed HAL & OS libraries.
+ * @brief Board-agnostic wiring of `vso_system_t` using `vso_board_get_config()`,
+ *        `vso::hal`, and `vso::os` factories.
  *
- * Contains zero MCU vendor headers and zero RTOS kernel headers; binds `board_pinout.h`
- * constants through `vso_hal_*_create()` and `vso_os_create()` into `vso_system_t`.
+ * Contains zero board-specific pinout headers, zero MCU vendor headers, and zero RTOS
+ * kernel headers; reads all pin, clock, USB, and peripheral descriptors from the active
+ * `VSO_BOARD` package via `vso_board_get_config()`.
  */
 #include "system_context.h"
-#include "board_pinout.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -99,19 +100,15 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         return false;
     }
 
-    /* 1. System clock tree (25 MHz HSE -> 96 MHz SYSCLK / HCLK / APB2, 48 MHz APB1 & USB). */
-    const vso_hal_clock_config_t clk_cfg = {
-        .pll_m             = 25u,
-        .pll_n             = 192u,
-        .pll_p             = 2u,
-        .pll_q             = 4u,
-        .ahb_div           = 1u,
-        .apb1_div          = 2u,
-        .apb2_div          = 1u,
-        .flash_wait_states = 3u,
-        .voltage_scale     = 1u
-    };
-    if (!vso_hal_system_clock_init(&clk_cfg))
+    const vso_board_config_t *board = vso_board_get_config();
+    if (board == NULL)
+    {
+        return false;
+    }
+    sys->board = board;
+
+    /* 1. System clock tree from active board configuration. */
+    if (!vso_hal_system_clock_init(&board->clock))
     {
         return false;
     }
@@ -119,20 +116,12 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
     /* Obtain the configured OS backend via the OS factory (e.g. FreeRTOS). */
     sys->os.api = vso_os_create();
 
-    /* 2. Status LED (active-low, starts OFF). */
-    const vso_hal_gpio_config_t led_cfg = {
-        .port         = VSO_LED_PORT,
-        .pin          = VSO_LED_PIN,
-        .mode         = VSO_GPIO_MODE_OUTPUT_PP,
-        .pull         = VSO_GPIO_PULL_NONE,
-        .speed        = VSO_GPIO_SPEED_LOW,
-        .initial_high = true
-    };
-    if (!vso_hal_gpio_create(&sys->devices.status_led.gpio, &led_cfg))
+    /* 2. Status LED. */
+    if (!vso_hal_gpio_create(&sys->devices.status_led.gpio, &board->led_gpio))
     {
         return false;
     }
-    sys->devices.status_led.active_low = true;
+    sys->devices.status_led.active_low = board->led_active_low;
 
     /* 3. Portable client core models (state, app, protocol engine). */
     vso_client_state_init(&sys->core.audio_state);
@@ -148,17 +137,11 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         return false;
     }
 
-    /* 5. UART device (debug console on real silicon; VSO link in Renode). */
-    const vso_hal_uart_config_t uart_hw_cfg = {
-        .uart        = VSO_UART_INSTANCE,
-        .baudrate    = VSO_UART_BAUDRATE,
-        .pin_tx      = { VSO_UART_TX_PORT, VSO_UART_TX_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_VERY_HIGH, VSO_UART_AF },
-        .pin_rx      = { VSO_UART_RX_PORT, VSO_UART_RX_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_VERY_HIGH, VSO_UART_AF },
-        .irq_prio    = VSO_IRQ_PRIO_UART,
-        .rx_byte_cb  = uart_rx_trampoline,
-        .tx_empty_cb = uart_tx_empty_trampoline,
-        .cb_ctx      = &sys->devices.serial_uart.dev
-    };
+    /* 5. UART device (debug console on USB-equipped boards; fallback link in emulators). */
+    vso_hal_uart_config_t uart_hw_cfg = board->uart;
+    uart_hw_cfg.rx_byte_cb            = uart_rx_trampoline;
+    uart_hw_cfg.tx_empty_cb           = uart_tx_empty_trampoline;
+    uart_hw_cfg.cb_ctx                = &sys->devices.serial_uart.dev;
     if (!vso_hal_uart_create(&sys->devices.serial_uart.hal, &uart_hw_cfg))
     {
         return false;
@@ -177,23 +160,9 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         return false;
     }
 
-    /* 6. Encoder 1 (NAV: TIM4 + pushbutton) -> Mode cycle & long-press sleep. */
-    const vso_hal_quad_timer_config_t enc_nav_tim_cfg = {
-        .timer_id  = VSO_ENC1_TIMER,
-        .ic_filter = 6u,
-        .pin_a     = { VSO_ENC1_A_PORT, VSO_ENC1_A_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC1_TIMER_AF },
-        .pin_b     = { VSO_ENC1_B_PORT, VSO_ENC1_B_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC1_TIMER_AF }
-    };
-    const vso_hal_gpio_config_t enc_nav_sw_cfg = {
-        .port         = VSO_ENC1_SW_PORT,
-        .pin          = VSO_ENC1_SW_PIN,
-        .mode         = VSO_GPIO_MODE_INPUT,
-        .pull         = VSO_GPIO_PULL_UP,
-        .speed        = VSO_GPIO_SPEED_LOW,
-        .initial_high = true
-    };
-    if (!vso_hal_quad_timer_create(&sys->devices.enc_nav.timer, &enc_nav_tim_cfg) ||
-        !vso_hal_gpio_create(&sys->devices.enc_nav.button, &enc_nav_sw_cfg))
+    /* 6. Navigation rotary encoder + pushbutton (mode cycle & long-press sleep). */
+    if (!vso_hal_quad_timer_create(&sys->devices.enc_nav.timer, &board->enc_nav_timer) ||
+        !vso_hal_gpio_create(&sys->devices.enc_nav.button, &board->enc_nav_button))
     {
         return false;
     }
@@ -204,7 +173,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .counts_per_detent = VSO_ENC_DEFAULT_COUNTS_PER_DETENT,
         .debounce_ms       = VSO_BTN_DEFAULT_DEBOUNCE_MS,
         .long_press_ms     = VSO_BTN_DEFAULT_LONG_PRESS_MS,
-        .button_active_low = true,
+        .button_active_low = board->enc_nav_active_low,
         .enable_long_press = true
     };
     if (!vso_encoder_init(&sys->devices.enc_nav.dev, &enc_nav_drv_cfg))
@@ -212,23 +181,9 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         return false;
     }
 
-    /* 7. Encoder 2 (VOL: TIM3 + pushbutton) -> Volume & mute toggle. */
-    const vso_hal_quad_timer_config_t enc_vol_tim_cfg = {
-        .timer_id  = VSO_ENC2_TIMER,
-        .ic_filter = 6u,
-        .pin_a     = { VSO_ENC2_A_PORT, VSO_ENC2_A_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC2_TIMER_AF },
-        .pin_b     = { VSO_ENC2_B_PORT, VSO_ENC2_B_PIN, VSO_GPIO_PULL_UP, VSO_GPIO_SPEED_LOW, VSO_ENC2_TIMER_AF }
-    };
-    const vso_hal_gpio_config_t enc_vol_sw_cfg = {
-        .port         = VSO_ENC2_SW_PORT,
-        .pin          = VSO_ENC2_SW_PIN,
-        .mode         = VSO_GPIO_MODE_INPUT,
-        .pull         = VSO_GPIO_PULL_UP,
-        .speed        = VSO_GPIO_SPEED_LOW,
-        .initial_high = true
-    };
-    if (!vso_hal_quad_timer_create(&sys->devices.enc_vol.timer, &enc_vol_tim_cfg) ||
-        !vso_hal_gpio_create(&sys->devices.enc_vol.button, &enc_vol_sw_cfg))
+    /* 7. Volume rotary encoder + pushbutton (volume & mute toggle). */
+    if (!vso_hal_quad_timer_create(&sys->devices.enc_vol.timer, &board->enc_vol_timer) ||
+        !vso_hal_gpio_create(&sys->devices.enc_vol.button, &board->enc_vol_button))
     {
         return false;
     }
@@ -239,7 +194,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .counts_per_detent = VSO_ENC_DEFAULT_COUNTS_PER_DETENT,
         .debounce_ms       = VSO_BTN_DEFAULT_DEBOUNCE_MS,
         .long_press_ms     = VSO_BTN_DEFAULT_LONG_PRESS_MS,
-        .button_active_low = true,
+        .button_active_low = board->enc_vol_active_low,
         .enable_long_press = false
     };
     if (!vso_encoder_init(&sys->devices.enc_vol.dev, &enc_vol_drv_cfg))
@@ -248,20 +203,15 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
     }
 
     /* 8. Bind USB PCD HAL configuration (started in task_protocol once scheduler is live). */
-    const vso_hal_usb_pcd_config_t usb_hw_cfg = {
-        .usb       = VSO_USB_INSTANCE,
-        .pin_dm    = { VSO_USB_PORT, VSO_USB_DM_PIN, VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_VERY_HIGH, VSO_USB_AF },
-        .pin_dp    = { VSO_USB_PORT, VSO_USB_DP_PIN, VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_VERY_HIGH, VSO_USB_AF },
-        .irq_prio  = VSO_IRQ_PRIO_USB,
-        .callbacks = &kUsbPcdCallbacks,
-        .cb_ctx    = &sys->devices.serial_usb.dev
-    };
+    vso_hal_usb_pcd_config_t usb_hw_cfg = board->usb_pcd;
+    usb_hw_cfg.callbacks                = &kUsbPcdCallbacks;
+    usb_hw_cfg.cb_ctx                   = &sys->devices.serial_usb.dev;
     return vso_hal_usb_pcd_create(&sys->devices.serial_usb.pcd, &usb_hw_cfg);
 }
 
 bool vso_system_start_usb(vso_system_t *sys, vso_os_task_t *rx_task)
 {
-    if (sys == NULL || sys->devices.serial_usb.pcd.iface.ops == NULL)
+    if (sys == NULL || sys->board == NULL || sys->devices.serial_usb.pcd.iface.ops == NULL)
     {
         return false;
     }
@@ -272,38 +222,35 @@ bool vso_system_start_usb(vso_system_t *sys, vso_os_task_t *rx_task)
         .tx_done_sem    = NULL, /* Created and owned by serial_usb driver when USB silicon exists. */
         .tx_mutex       = NULL, /* Created and owned by serial_usb driver when USB silicon exists. */
         .rx_notify_task = rx_task,
-        .manufacturer   = "VMX Serial Observer",
-        .product        = "VSO Audio Controller",
-        .serial_prefix  = "VSO"
+        .vid            = sys->board->usb_vid,
+        .pid            = sys->board->usb_pid,
+        .manufacturer   = sys->board->usb_manufacturer,
+        .product        = sys->board->usb_product,
+        .serial_prefix  = sys->board->usb_serial_prefix
     };
     return vso_serial_usb_init(&sys->devices.serial_usb.dev, &usb_drv_cfg);
 }
 
 bool vso_system_init_display(vso_system_t *sys)
 {
-    if (sys == NULL)
+    if (sys == NULL || sys->board == NULL)
     {
         return false;
     }
 
-    /* 1. Backlight device: TIM2_CH2 (PA1) @ 20 kHz. */
-    const vso_hal_pwm_config_t bl_hw_cfg = {
-        .timer_id  = VSO_LCD_BL_TIMER,
-        .channel   = VSO_LCD_BL_CHANNEL,
-        .prescaler = 47u,
-        .period    = 99u,
-        .pin       = { VSO_LCD_BL_PORT, VSO_LCD_BL_PIN, VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_LOW, VSO_LCD_BL_AF }
-    };
-    if (!vso_hal_pwm_create(&sys->devices.backlight.pwm, &bl_hw_cfg))
+    const vso_board_config_t *board = sys->board;
+
+    /* 1. Backlight PWM device. */
+    if (!vso_hal_pwm_create(&sys->devices.backlight.pwm, &board->backlight_pwm))
     {
         return false;
     }
 
     const vso_backlight_config_t bl_drv_cfg = {
         .pwm         = sys->devices.backlight.pwm.iface,
-        .max_compare = 100u,
+        .max_compare = board->backlight_max_cmp,
         .initial_pct = sys->core.app.settings.backlight_pct,
-        .active_low  = false
+        .active_low  = board->backlight_active_low
     };
     if (!vso_backlight_init(&sys->devices.backlight.dev, &bl_drv_cfg))
     {
@@ -311,44 +258,17 @@ bool vso_system_init_display(vso_system_t *sys)
     }
 
     /* 2. Display control GPIOs: CS, DC, RST. */
-    const vso_hal_gpio_config_t cs_cfg = {
-        .port = VSO_LCD_CS_PORT, .pin = VSO_LCD_CS_PIN,
-        .mode = VSO_GPIO_MODE_OUTPUT_PP, .pull = VSO_GPIO_PULL_NONE, .speed = VSO_GPIO_SPEED_HIGH,
-        .initial_high = true
-    };
-    const vso_hal_gpio_config_t dc_cfg = {
-        .port = VSO_LCD_DC_PORT, .pin = VSO_LCD_DC_PIN,
-        .mode = VSO_GPIO_MODE_OUTPUT_PP, .pull = VSO_GPIO_PULL_NONE, .speed = VSO_GPIO_SPEED_HIGH,
-        .initial_high = true
-    };
-    const vso_hal_gpio_config_t rst_cfg = {
-        .port = VSO_LCD_RST_PORT, .pin = VSO_LCD_RST_PIN,
-        .mode = VSO_GPIO_MODE_OUTPUT_PP, .pull = VSO_GPIO_PULL_NONE, .speed = VSO_GPIO_SPEED_HIGH,
-        .initial_high = true
-    };
-    if (!vso_hal_gpio_create(&sys->devices.display.cs, &cs_cfg) ||
-        !vso_hal_gpio_create(&sys->devices.display.dc, &dc_cfg) ||
-        !vso_hal_gpio_create(&sys->devices.display.rst, &rst_cfg))
+    if (!vso_hal_gpio_create(&sys->devices.display.cs, &board->lcd_cs) ||
+        !vso_hal_gpio_create(&sys->devices.display.dc, &board->lcd_dc) ||
+        !vso_hal_gpio_create(&sys->devices.display.rst, &board->lcd_rst))
     {
         return false;
     }
 
     /* 3. Display SPI + TX DMA. */
-    const vso_hal_spi_config_t spi_hw_cfg = {
-        .spi       = VSO_LCD_SPI,
-        .prescaler = VSO_LCD_SPI_PRESCALER,
-        .pin_sck   = { VSO_LCD_SCK_PORT,  VSO_LCD_SCK_PIN,  VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_VERY_HIGH, VSO_LCD_SPI_AF },
-        .pin_mosi  = { VSO_LCD_MOSI_PORT, VSO_LCD_MOSI_PIN, VSO_GPIO_PULL_NONE, VSO_GPIO_SPEED_VERY_HIGH, VSO_LCD_SPI_AF },
-        .dma_tx    = {
-            .enabled    = true,
-            .controller = VSO_SPI_TX_DMA_CONTROLLER,
-            .stream     = VSO_SPI_TX_DMA_STREAM,
-            .channel    = VSO_SPI_TX_DMA_CHANNEL,
-            .irq_prio   = VSO_IRQ_PRIO_SPI_DMA
-        },
-        .tx_cplt_cb  = spi_tx_cplt_trampoline,
-        .tx_cplt_ctx = &sys->devices.display.dev
-    };
+    vso_hal_spi_config_t spi_hw_cfg = board->lcd_spi;
+    spi_hw_cfg.tx_cplt_cb           = spi_tx_cplt_trampoline;
+    spi_hw_cfg.tx_cplt_ctx          = &sys->devices.display.dev;
     if (!vso_hal_spi_create(&sys->devices.display.spi, &spi_hw_cfg))
     {
         return false;
@@ -362,8 +282,8 @@ bool vso_system_init_display(vso_system_t *sys)
         .rst          = sys->devices.display.rst.iface,
         .os           = sys->os.api,
         .dma_done_sem = NULL, /* Created and owned by st7789 driver. */
-        .madctl       = VSO_ST7789_MADCTL_LANDSCAPE,
-        .colmod       = VSO_ST7789_COLMOD_RGB565
+        .madctl       = board->lcd_madctl,
+        .colmod       = board->lcd_colmod
     };
     return vso_st7789_init(&sys->devices.display.dev, &lcd_drv_cfg);
 }

@@ -118,6 +118,7 @@ void vso_task_display(void *pvParameters)
                                                                ? vso_os_get_task_stack_hwm(&sys->os.api, sys->os.input_task)
                                                                : 0u;
             sys->core.render_diag.rtos_display_stack_hwm = vso_os_get_task_stack_hwm(&sys->os.api, NULL);
+            sys->core.render_diag.board_name             = (sys->board != NULL) ? sys->board->name : NULL;
 
             (void)vso_ui_render(
                 &uiTarget, &sys->core.app, &sys->core.render_state, &sys->core.render_diag, dirty);

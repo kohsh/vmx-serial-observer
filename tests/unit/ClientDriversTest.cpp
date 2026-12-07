@@ -654,7 +654,9 @@ TEST(ClientDriversTest, SerialUsbAbsentHardwareReturnsFalseCleanly)
     FakeOs os;
 
     vso_serial_usb_dev_t dev{};
-    const vso_serial_usb_config_t cfg = { pcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
+    const vso_serial_usb_config_t cfg = {
+        pcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
+    };
     EXPECT_FALSE(vso_serial_usb_init(&dev, &cfg));
     EXPECT_FALSE(vso_serial_usb_is_present(&dev));
     EXPECT_FALSE(vso_serial_usb_is_ready(&dev));
@@ -680,6 +682,8 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
         fakeSem,
         fakeMutex,
         fakeTask,
+        0x1234u,
+        0x5678u,
         "VMX Serial Observer",
         "VSO Audio Controller",
         "VSO",
@@ -692,6 +696,17 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
     /* 1. Bus reset opens EP0 IN/OUT. */
     vso_serial_usb_on_reset_isr(&dev);
     EXPECT_EQ(pcd.opened_eps, std::vector<uint8_t>({ 0x00u, 0x80u }));
+
+    /* 1b. GET_DESCRIPTOR(DEVICE) reflects configured VID/PID in little-endian order. */
+    const uint8_t getDevDescSetup[8] = { 0x80u, 0x06u, 0x00u, 0x01u, 0x00u, 0x00u, 0x12u, 0x00u };
+    vso_serial_usb_on_setup_isr(&dev, getDevDescSetup);
+    ASSERT_FALSE(pcd.tx_log.empty());
+    const auto &devDesc = pcd.tx_log.back().data;
+    ASSERT_EQ(devDesc.size(), 18u);
+    EXPECT_EQ(devDesc[8], 0x34u);
+    EXPECT_EQ(devDesc[9], 0x12u);
+    EXPECT_EQ(devDesc[10], 0x78u);
+    EXPECT_EQ(devDesc[11], 0x56u);
 
     /* 2. GET_DESCRIPTOR(String 3 = Serial) encodes deterministic "VSO-<12 hex>" UTF-16LE. */
     const uint8_t getSerialSetup[8] = { 0x80u, 0x06u, 0x03u, 0x03u, 0x09u, 0x04u, 0x40u, 0x00u };
@@ -786,7 +801,7 @@ TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
 
     vso_serial_usb_dev_t usb{};
     const vso_serial_usb_config_t usbCfg = {
-        usbPcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr
+        usbPcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
     };
     ASSERT_TRUE(vso_serial_usb_init(&usb, &usbCfg));
     EXPECT_NE(usb.tx_done_sem, nullptr);

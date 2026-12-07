@@ -26,7 +26,7 @@ static size_t link_rx_read(vso_system_t *sys, uint8_t *dst, size_t max_len)
 {
     if (vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
     {
-        /* Real STM32F411CE hardware: USART1 is debug-only; never consume protocol bytes from it. */
+        /* USB-equipped hardware: debug UART is log-only; never consume protocol bytes from it. */
         return vso_serial_usb_read(&sys->devices.serial_usb.dev, dst, max_len);
     }
     return vso_serial_uart_read(&sys->devices.serial_uart.dev, dst, max_len);
@@ -46,12 +46,14 @@ void vso_task_protocol(void *pvParameters)
     if (vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
     {
         /* Dedicated separation on real hardware: USB-C CDC = production protocol,
-         * USART1 (Mini Debugger) = debug console exclusively. */
+         * board debug UART = debug console exclusively. */
         vso_serial_uart_set_rx_task(&sys->devices.serial_uart.dev, NULL);
         vso_system_debug_log(
             sys,
-            "STM32F411CE boot (96 MHz, RTOS) | prod=USB-C CDC (%s) | debug=USART1 115200",
-            usb_ok ? "started" : "init-failed");
+            "%s | prod=USB-C CDC (%s) | debug=%s",
+            (sys->board != NULL && sys->board->boot_banner != NULL) ? sys->board->boot_banner : "VSO boot",
+            usb_ok ? "started" : "init-failed",
+            (sys->board != NULL && sys->board->debug_uart_label != NULL) ? sys->board->debug_uart_label : "UART");
     }
     else
     {
@@ -105,7 +107,7 @@ void vso_task_protocol(void *pvParameters)
             }
         }
 
-        /* Drain all queued protocol bytes (USB-C CDC on real hardware; USART1 only in Renode). */
+        /* Drain all queued protocol bytes (USB-C CDC on USB-equipped hardware; UART in emulator). */
         size_t n = link_rx_read(sys, rxChunk, sizeof(rxChunk));
         while (n > 0u)
         {

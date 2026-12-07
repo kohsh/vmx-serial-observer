@@ -1,17 +1,12 @@
 /**
  * @file board_pinout.h
- * @brief Conflict-free WeAct Black Pill (STM32F411CEU6) board configuration using
- *        platform-neutral @ref vso_hal identifiers (zero MCU vendor headers or macros).
+ * @ingroup vso_client_firmware
+ * @brief Conflict-free WeAct Black Pill (STM32F411CEU6) pinout and hardware constants
+ *        expressed in platform-neutral @ref vso_hal identifiers (zero STM32 headers).
  *
- * All peripheral assignments preserve SWD (PA13/PA14), USB-C OTG FS (PA11/PA12),
- * onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2), and HSE/LSE crystals.
- * See `docs/wiring_diagram.svg` for the full visual schematic.
- *
- * @defgroup vso_client_firmware STM32F411CE FreeRTOS Client Firmware
- * @brief Decoupled embedded application built around a single global object tree
- *        (`vso_system_t g_vso_system`), opaque HAL/OS interfaces, standalone C11 drivers,
- *        and dedicated per-task translation units (`task_*.c`).
- * @{
+ * Private to `src/client/boards/stm32f411ce_blackpill/`. Preserves SWD (PA13/PA14),
+ * USB-C OTG FS (PA11/PA12), onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2),
+ * and HSE/LSE crystals. See `docs/wiring_diagram.svg` for the full visual schematic.
  */
 #pragma once
 
@@ -23,11 +18,21 @@
 
 #include <stdint.h>
 
-/* ==== Display Geometry (GMT020-02, ST7789VW, Horizontal Landscape) ======= */
-#define VSO_LCD_WIDTH               (320u)
-#define VSO_LCD_HEIGHT              (240u)
-#define VSO_LCD_STRIP_HEIGHT        (24u)
-#define VSO_LCD_STRIP_COUNT         (VSO_LCD_HEIGHT / VSO_LCD_STRIP_HEIGHT)
+/* ==== Board Identification =============================================== */
+#define VSO_BOARD_NAME              "STM32F411CE"
+#define VSO_BOARD_BOOT_BANNER       "STM32F411CE boot (96 MHz, RTOS)"
+#define VSO_BOARD_DEBUG_UART_LABEL  "USART1 115200"
+
+/* ==== System Clock Tree (25 MHz HSE -> 96 MHz SYSCLK, 48 MHz APB1 & USB) = */
+#define VSO_CLK_PLL_M               (25u)
+#define VSO_CLK_PLL_N               (192u)
+#define VSO_CLK_PLL_P               (2u)
+#define VSO_CLK_PLL_Q               (4u)
+#define VSO_CLK_AHB_DIV             (1u)
+#define VSO_CLK_APB1_DIV            (2u)
+#define VSO_CLK_APB2_DIV            (1u)
+#define VSO_CLK_FLASH_WAIT_STATES   (3u)
+#define VSO_CLK_VOLTAGE_SCALE       (1u)
 
 /* ==== Dedicated HAL Tick Timebase (TIM11 @ 1 kHz) ======================== */
 #define VSO_TIMEBASE_TIMER          (11u)
@@ -52,6 +57,9 @@
 
 #define VSO_LCD_BL_TIMER            (2u)
 #define VSO_LCD_BL_CHANNEL          VSO_PWM_CH_2
+#define VSO_LCD_BL_PRESCALER        (47u)   /* 96 MHz / (47+1) = 2 MHz -> 20 kHz PWM @ period 99 */
+#define VSO_LCD_BL_PERIOD           (99u)
+#define VSO_LCD_BL_MAX_COMPARE      (100u)
 #define VSO_LCD_BL_PORT             VSO_GPIO_PORT_A
 #define VSO_LCD_BL_PIN              (1u)
 #define VSO_LCD_BL_AF               (1u)
@@ -78,6 +86,11 @@
 
 /* ==== Host Serial Links: USB-C OTG FS CDC (PA11/PA12) + USART1 Debug ===== */
 #define VSO_USB_INSTANCE            VSO_USB_OTG_FS
+#define VSO_USB_VID                 (0x0483u) /* STMicroelectronics */
+#define VSO_USB_PID                 (0x5740u) /* Virtual COM Port */
+#define VSO_USB_MANUFACTURER        "VMX Serial Observer"
+#define VSO_USB_PRODUCT             "VSO Audio Controller"
+#define VSO_USB_SERIAL_PREFIX       "VSO"
 #define VSO_USB_PORT                VSO_GPIO_PORT_A
 #define VSO_USB_DM_PIN              (11u)
 #define VSO_USB_DP_PIN              (12u)
@@ -104,5 +117,3 @@
 #define VSO_IRQ_PRIO_USB            (6u)
 #define VSO_IRQ_PRIO_UART           (6u)
 #define VSO_IRQ_PRIO_SPI_DMA        (7u)
-
-/** @} */ /* end of vso_client_firmware */

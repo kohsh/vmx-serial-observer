@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include "board.h"
+
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
@@ -134,10 +136,11 @@ typedef struct vso_system_core
 /** @brief Root global object tree for the entire embedded client firmware. */
 typedef struct vso_system
 {
-    vso_hal_timebase_obj_t timebase;  /**< System-wide 1 kHz hardware HAL tick timer. */
-    vso_system_os_t        os;        /**< System-wide OS backend, shared IPC, and tasks. */
-    vso_system_devices_t   devices;   /**< Connected devices (each owning its HAL + driver). */
-    vso_system_core_t      core;      /**< Portable client core state & render buffers. */
+    const vso_board_config_t *board;     /**< Immutable hardware descriptor for active `VSO_BOARD`. */
+    vso_hal_timebase_obj_t    timebase;  /**< System-wide 1 kHz hardware HAL tick timer. */
+    vso_system_os_t           os;        /**< System-wide OS backend, shared IPC, and tasks. */
+    vso_system_devices_t      devices;   /**< Connected devices (each owning its HAL + driver). */
+    vso_system_core_t         core;      /**< Portable client core state & render buffers. */
 } vso_system_t;
 
 /** @brief The single global system object tree (instantiated once in `main.c`). */

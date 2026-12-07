@@ -40,7 +40,7 @@
 
 /* ==== Immutable USB 2.0 Full-Speed CDC-ACM Descriptors =================== */
 
-static const uint8_t kDeviceDesc[18] = {
+static const uint8_t kDeviceDescTemplate[18] = {
     18u,                   /* bLength */
     USB_DESC_TYPE_DEVICE,  /* bDescriptorType */
     0x00u, 0x02u,          /* bcdUSB = 2.00 */
@@ -48,8 +48,8 @@ static const uint8_t kDeviceDesc[18] = {
     0x02u,                 /* bDeviceSubClass = ACM */
     0x00u,                 /* bDeviceProtocol = None */
     USB_EP0_MAX_PKT,       /* bMaxPacketSize0 = 64 */
-    0x83u, 0x04u,          /* idVendor = 0x0483 (STMicroelectronics) */
-    0x40u, 0x57u,          /* idProduct = 0x5740 (STM32 Virtual COM Port) */
+    0x00u, 0x00u,          /* idVendor  (patched from cfg->vid) */
+    0x00u, 0x00u,          /* idProduct (patched from cfg->pid) */
     0x00u, 0x02u,          /* bcdDevice = 2.00 */
     1u,                    /* iManufacturer */
     2u,                    /* iProduct */
@@ -349,7 +349,7 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
 
                 if (descType == USB_DESC_TYPE_DEVICE)
                 {
-                    ep0_start_data_in(dev, kDeviceDesc, (uint16_t)sizeof(kDeviceDesc), wLength);
+                    ep0_start_data_in(dev, dev->device_desc, (uint16_t)sizeof(dev->device_desc), wLength);
                     return;
                 }
                 if (descType == USB_DESC_TYPE_CONFIG)
@@ -625,9 +625,14 @@ bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_
     dev->tx_done_sem    = cfg->tx_done_sem;
     dev->tx_mutex       = cfg->tx_mutex;
     dev->rx_notify_task = cfg->rx_notify_task;
-    dev->manufacturer   = (cfg->manufacturer != NULL) ? cfg->manufacturer : "VMX Serial Observer";
-    dev->product        = (cfg->product != NULL) ? cfg->product : "VSO Audio Controller";
-    dev->serial_prefix  = (cfg->serial_prefix != NULL) ? cfg->serial_prefix : "VSO";
+    memcpy(dev->device_desc, kDeviceDescTemplate, sizeof(dev->device_desc));
+    dev->device_desc[8]  = (uint8_t)(cfg->vid & 0xFFu);
+    dev->device_desc[9]  = (uint8_t)((cfg->vid >> 8) & 0xFFu);
+    dev->device_desc[10] = (uint8_t)(cfg->pid & 0xFFu);
+    dev->device_desc[11] = (uint8_t)((cfg->pid >> 8) & 0xFFu);
+    dev->manufacturer    = (cfg->manufacturer != NULL) ? cfg->manufacturer : "VMX Serial Observer";
+    dev->product         = (cfg->product != NULL) ? cfg->product : "VSO Audio Controller";
+    dev->serial_prefix   = (cfg->serial_prefix != NULL) ? cfg->serial_prefix : "VSO";
     memcpy(dev->line_coding, kDefaultLineCoding, sizeof(kDefaultLineCoding));
 
     if (dev->pcd.ops->is_hw_present == NULL || !dev->pcd.ops->is_hw_present(dev->pcd.ctx))

@@ -1,7 +1,8 @@
 /**
  * @file board_irqs.c
  * @ingroup vso_client_firmware
- * @brief Thin ARM Cortex-M vector bridge forwarding IRQs to device-owned HAL objects in `g_vso_system`.
+ * @brief WeAct STM32F411CEU6 Black Pill ARM Cortex-M vector bridges forwarding IRQs
+ *        to device-owned HAL objects in `g_vso_system`.
  *
  * Contains zero STM32 headers and zero FreeRTOS headers; bridges fixed void(void) hardware
  * interrupt vectors and the board timebase hook directly into `vso::hal`.

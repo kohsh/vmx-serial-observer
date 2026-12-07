@@ -54,12 +54,13 @@ typedef struct vso_client_diag
     uint32_t                nacks;
     uint32_t                reconnects;
 
-    /* Populated by STM32 FreeRTOS runtime (0 when running in host tests). */
+    /* Populated by embedded RTOS runtime (0 / NULL when running in host tests). */
     uint32_t                rtos_free_heap_bytes;
     uint32_t                rtos_min_heap_bytes;
     uint16_t                rtos_proto_stack_hwm;
     uint16_t                rtos_input_stack_hwm;
     uint16_t                rtos_display_stack_hwm;
+    const char             *board_name;
 } vso_client_diag_t;
 
 /** @brief Tuning constants for handshake, heartbeat, and volume rate limiting. */

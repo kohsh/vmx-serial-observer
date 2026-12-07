@@ -21,14 +21,14 @@ INPUT                  = README.md \
                          src/server \
                          src/server_test_client \
                          src/client/main.c \
+                         src/client/board.h \
                          src/client/system_context.h \
                          src/client/system_context.c \
-                         src/client/board_irqs.c \
-                         src/client/include/board_pinout.h \
+                         src/client/boards \
                          src/client/tasks
 FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */_deps/* */config/*
+EXCLUDE_PATTERNS       = */_deps/* */config/* */syscalls.c */sysmem.c
 USE_MDFILE_AS_MAINPAGE = README.md
 IMAGE_PATH             = . docs
 STRIP_FROM_PATH        = .
