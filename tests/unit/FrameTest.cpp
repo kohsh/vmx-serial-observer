@@ -190,7 +190,9 @@ TEST(
 {
     const auto pkt = makeDummyPacket(30U, 4U);
 
-    std::vector<uint8_t> stream(VSO_MAX_ENCODED_FRAME_SIZE + 100U, 0x55U);
+    std::vector<uint8_t> stream;
+    stream.reserve(VSO_MAX_ENCODED_FRAME_SIZE + 256U);
+    stream.assign(VSO_MAX_ENCODED_FRAME_SIZE + 100U, 0x55U);
     stream.push_back(VSO_FRAME_DELIMITER);
     appendEncodedFrame(stream, pkt);
 
