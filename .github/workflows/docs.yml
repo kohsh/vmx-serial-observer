@@ -36,19 +36,25 @@ jobs:
         run: |
           mkdir -p build/docs
           python3 -c '
-          with open("docs/testing_strategy.md", encoding="utf-8") as f:
-              lines = f.readlines()
-          body = "".join(lines[1:] if lines and lines[0].startswith("# ") else lines).lstrip()
-          with open("build/docs/testing_strategy.dox", "w", encoding="utf-8") as out:
-              out.write("/**\n@defgroup testing_strategy Testing Strategy\n@brief Five-tier verification strategy from portable C11 unit tests up to full-ELF STM32F411CE FreeRTOS emulation in Renode.\n\n")
-              out.write(body)
-              out.write("\n*/\n")
+          topics = [
+              ("docs/build_architecture.md", "build/docs/build_architecture.dox", "build_architecture", "Build Architecture", "Unified CMake dual-toolchain architecture, target dependencies, and include visibility walls across host C++20 and STM32F411CE C11 firmware."),
+              ("docs/testing_strategy.md", "build/docs/testing_strategy.dox", "testing_strategy", "Testing Strategy", "Five-tier verification strategy from portable C11 unit tests up to full-ELF STM32F411CE FreeRTOS emulation in Renode."),
+          ]
+          for src, dst, group, title, brief in topics:
+              with open(src, encoding="utf-8") as f:
+                  lines = f.readlines()
+              body = "".join(lines[1:] if lines and lines[0].startswith("# ") else lines).lstrip()
+              with open(dst, "w", encoding="utf-8") as out:
+                  out.write(f"/**\n@defgroup {group} {title}\n@brief {brief}\n\n")
+                  out.write(body)
+                  out.write("\n*/\n")
           '
           doxygen Doxyfile
 
       - name: Verify generated site layout
         run: |
           test -f build/docs/html/index.html
+          test -f build/docs/html/group__build__architecture.html
           test -f build/docs/html/group__testing__strategy.html
           test -f build/docs/html/group__vso__wire__protocol.html
           test -f build/docs/html/group__vso__client__core.html

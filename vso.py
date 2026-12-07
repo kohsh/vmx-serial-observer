@@ -1945,16 +1945,33 @@ def recipe_doxygen(open_browser: bool = False) -> int:
         shutil.rmtree(docs_dir)
     docs_dir.mkdir(parents=True, exist_ok=True)
 
-    md_lines = (REPO_ROOT / "docs/testing_strategy.md").read_text(encoding="utf-8").splitlines(keepends=True)
-    body = "".join(md_lines[1:] if md_lines and md_lines[0].startswith("# ") else md_lines).lstrip()
-    (docs_dir / "testing_strategy.dox").write_text(
-        "/**\n"
-        "@defgroup testing_strategy Testing Strategy\n"
-        "@brief Five-tier verification strategy from portable C11 unit tests up to full-ELF STM32F411CE FreeRTOS emulation in Renode.\n\n"
-        + body
-        + "\n*/\n",
-        encoding="utf-8",
-    )
+    doc_topics = [
+        (
+            "docs/build_architecture.md",
+            "build_architecture.dox",
+            "build_architecture",
+            "Build Architecture",
+            "Unified CMake dual-toolchain architecture, target dependencies, and include visibility walls across host C++20 and STM32F411CE C11 firmware.",
+        ),
+        (
+            "docs/testing_strategy.md",
+            "testing_strategy.dox",
+            "testing_strategy",
+            "Testing Strategy",
+            "Five-tier verification strategy from portable C11 unit tests up to full-ELF STM32F411CE FreeRTOS emulation in Renode.",
+        ),
+    ]
+    for src_rel, dst_name, group_id, title, brief in doc_topics:
+        md_lines = (REPO_ROOT / src_rel).read_text(encoding="utf-8").splitlines(keepends=True)
+        body = "".join(md_lines[1:] if md_lines and md_lines[0].startswith("# ") else md_lines).lstrip()
+        (docs_dir / dst_name).write_text(
+            "/**\n"
+            f"@defgroup {group_id} {title}\n"
+            f"@brief {brief}\n\n"
+            + body
+            + "\n*/\n",
+            encoding="utf-8",
+        )
 
     rc = run_cmd_live([dox, "Doxyfile"], env=env)
     if rc == 0:

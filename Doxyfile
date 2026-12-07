@@ -7,9 +7,10 @@ CREATE_SUBDIRS         = NO
 ALLOW_UNICODE_NAMES    = YES
 
 # Input sources
-# Note: build/docs/testing_strategy.dox is generated from docs/testing_strategy.md
-# so that Testing Strategy appears under Topics alongside the module groups.
+# Note: build/docs/*.dox files are generated from docs/*.md so that
+# top-level architecture and strategy guides appear under Topics alongside modules.
 INPUT                  = README.md \
+                         build/docs/build_architecture.dox \
                          build/docs/testing_strategy.dox \
                          src/wire_protocol \
                          src/client_hal \
