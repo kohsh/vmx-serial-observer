@@ -11,15 +11,45 @@
 #define UART_MUTEX_TMO_MS  (250u)
 #define UART_TX_TMO_MS     (500u)
 
+static void uart_rx_byte_cb(void *ctx, uint8_t byte)
+{
+    vso_serial_uart_on_rx_byte_isr((vso_serial_uart_dev_t *)ctx, byte);
+}
+
+static void uart_tx_empty_cb(void *ctx)
+{
+    vso_serial_uart_on_tx_empty_isr((vso_serial_uart_dev_t *)ctx);
+}
+
 bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_config_t *cfg)
 {
-    if (dev == NULL || cfg == NULL || cfg->uart.ops == NULL)
+    if (dev == NULL || cfg == NULL)
     {
         return false;
     }
 
     memset(dev, 0, sizeof(*dev));
-    dev->uart           = cfg->uart;
+
+    if (cfg->uart.ops != NULL)
+    {
+        dev->uart.iface = cfg->uart;
+    }
+    else if (cfg->uart_cfg != NULL)
+    {
+        vso_hal_uart_config_t hw_cfg = *cfg->uart_cfg;
+        hw_cfg.rx_byte_cb            = uart_rx_byte_cb;
+        hw_cfg.tx_empty_cb           = uart_tx_empty_cb;
+        hw_cfg.cb_ctx                = dev;
+        if (!vso_hal_uart_create(&dev->uart, &hw_cfg))
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
     dev->os             = cfg->os;
     dev->tx_done_sem    = cfg->tx_done_sem;
     dev->tx_mutex       = cfg->tx_mutex;
@@ -47,9 +77,9 @@ bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_conf
         }
     }
 
-    if (dev->uart.ops->enable_rx_irq != NULL)
+    if (dev->uart.iface.ops->enable_rx_irq != NULL)
     {
-        if (!dev->uart.ops->enable_rx_irq(dev->uart.ctx))
+        if (!dev->uart.iface.ops->enable_rx_irq(dev->uart.iface.ctx))
         {
             return false;
         }
@@ -101,13 +131,13 @@ bool vso_serial_uart_write(vso_serial_uart_dev_t *dev, const uint8_t *data, size
 
     if (!vso_os_is_scheduler_running(&dev->os) ||
         dev->tx_done_sem == NULL ||
-        dev->uart.ops->set_tx_irq == NULL)
+        dev->uart.iface.ops->set_tx_irq == NULL)
     {
-        if (dev->uart.ops->transmit_blocking == NULL)
+        if (dev->uart.iface.ops->transmit_blocking == NULL)
         {
             return false;
         }
-        return dev->uart.ops->transmit_blocking(dev->uart.ctx, data, (uint16_t)len, UART_POLL_TMO_MS);
+        return dev->uart.iface.ops->transmit_blocking(dev->uart.iface.ctx, data, (uint16_t)len, UART_POLL_TMO_MS);
     }
 
     if (!vso_os_mutex_lock(&dev->os, dev->tx_mutex, UART_MUTEX_TMO_MS))
@@ -121,12 +151,12 @@ bool vso_serial_uart_write(vso_serial_uart_dev_t *dev, const uint8_t *data, size
 
     /* Ensure semaphore is clear before arming TXE interrupt. */
     (void)vso_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
-    dev->uart.ops->set_tx_irq(dev->uart.ctx, true);
+    dev->uart.iface.ops->set_tx_irq(dev->uart.iface.ctx, true);
 
     bool ok = vso_os_sem_take(&dev->os, dev->tx_done_sem, UART_TX_TMO_MS);
     if (!ok)
     {
-        dev->uart.ops->set_tx_irq(dev->uart.ctx, false);
+        dev->uart.iface.ops->set_tx_irq(dev->uart.iface.ctx, false);
         dev->tx_len = 0u;
     }
 
@@ -158,7 +188,7 @@ void vso_serial_uart_write_str(vso_serial_uart_dev_t *dev, const char *str)
 void vso_serial_uart_write_polling_str(vso_serial_uart_dev_t *dev, const char *str)
 {
     if (dev == NULL || !dev->initialized || str == NULL ||
-        dev->uart.ops == NULL || dev->uart.ops->transmit_blocking == NULL)
+        dev->uart.iface.ops == NULL || dev->uart.iface.ops->transmit_blocking == NULL)
     {
         return;
     }
@@ -166,8 +196,8 @@ void vso_serial_uart_write_polling_str(vso_serial_uart_dev_t *dev, const char *s
     size_t len = strlen(str);
     if (len > 0u)
     {
-        (void)dev->uart.ops->transmit_blocking(
-            dev->uart.ctx, (const uint8_t *)str, (uint16_t)len, 100u);
+        (void)dev->uart.iface.ops->transmit_blocking(
+            dev->uart.iface.ctx, (const uint8_t *)str, (uint16_t)len, 100u);
     }
 }
 
@@ -195,21 +225,29 @@ void vso_serial_uart_on_rx_byte_isr(vso_serial_uart_dev_t *dev, uint8_t byte)
 
 void vso_serial_uart_on_tx_empty_isr(vso_serial_uart_dev_t *dev)
 {
-    if (dev == NULL || !dev->initialized || dev->uart.ops == NULL)
+    if (dev == NULL || !dev->initialized || dev->uart.iface.ops == NULL)
     {
         return;
     }
 
-    if (dev->tx_pos < dev->tx_len && dev->uart.ops->write_byte_isr != NULL)
+    if (dev->tx_pos < dev->tx_len && dev->uart.iface.ops->write_byte_isr != NULL)
     {
-        dev->uart.ops->write_byte_isr(dev->uart.ctx, dev->tx_buf[dev->tx_pos++]);
+        dev->uart.iface.ops->write_byte_isr(dev->uart.iface.ctx, dev->tx_buf[dev->tx_pos++]);
     }
     if (dev->tx_pos >= dev->tx_len)
     {
-        if (dev->uart.ops->set_tx_irq != NULL)
+        if (dev->uart.iface.ops->set_tx_irq != NULL)
         {
-            dev->uart.ops->set_tx_irq(dev->uart.ctx, false);
+            dev->uart.iface.ops->set_tx_irq(dev->uart.iface.ctx, false);
         }
         vso_os_sem_give_from_isr(&dev->os, dev->tx_done_sem);
+    }
+}
+
+void vso_serial_uart_irq_handler(vso_serial_uart_dev_t *dev)
+{
+    if (dev != NULL)
+    {
+        vso_hal_uart_irq_handler(&dev->uart);
     }
 }

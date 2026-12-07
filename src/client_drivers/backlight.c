@@ -15,21 +15,37 @@ static uint32_t pct_to_compare(const vso_backlight_dev_t *dev, uint8_t pct)
 
 bool vso_backlight_init(vso_backlight_dev_t *dev, const vso_backlight_config_t *cfg)
 {
-    if (dev == NULL || cfg == NULL || cfg->pwm.ops == NULL || cfg->max_compare == 0u)
+    if (dev == NULL || cfg == NULL || cfg->max_compare == 0u)
     {
         return false;
     }
 
     memset(dev, 0, sizeof(*dev));
-    dev->pwm         = cfg->pwm;
+
+    if (cfg->pwm.ops != NULL)
+    {
+        dev->pwm.iface = cfg->pwm;
+    }
+    else if (cfg->pwm_cfg != NULL)
+    {
+        if (!vso_hal_pwm_create(&dev->pwm, cfg->pwm_cfg))
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
     dev->max_compare = cfg->max_compare;
     dev->active_low  = cfg->active_low;
 
     uint8_t clamped = (cfg->initial_pct > 100u) ? 100u : cfg->initial_pct;
     dev->current_pct = clamped;
-    vso_hal_pwm_set_compare(&dev->pwm, pct_to_compare(dev, clamped));
+    vso_hal_pwm_set_compare(&dev->pwm.iface, pct_to_compare(dev, clamped));
 
-    if (!vso_hal_pwm_start(&dev->pwm))
+    if (!vso_hal_pwm_start(&dev->pwm.iface))
     {
         return false;
     }
@@ -47,7 +63,7 @@ void vso_backlight_set(vso_backlight_dev_t *dev, uint8_t percent)
 
     uint8_t clamped = (percent > 100u) ? 100u : percent;
     dev->current_pct = clamped;
-    vso_hal_pwm_set_compare(&dev->pwm, pct_to_compare(dev, clamped));
+    vso_hal_pwm_set_compare(&dev->pwm.iface, pct_to_compare(dev, clamped));
 }
 
 uint8_t vso_backlight_get(const vso_backlight_dev_t *dev)

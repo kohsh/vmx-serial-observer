@@ -7,8 +7,21 @@ target_include_directories(vso_hal_if
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# Concrete HAL backend (`vso::hal` + `vso::hal_startup`) selected by VSO_HAL_BACKEND on firmware builds.
-if(VSO_TARGET STREQUAL "firmware")
+# Concrete HAL backend (`vso::hal` + `vso::hal_startup`) selected by VSO_HAL_BACKEND on firmware builds,
+# or minimal host stub library on host builds so driver libraries link cleanly everywhere.
+if(VSO_TARGET STREQUAL "host")
+  add_library(vso_hal STATIC
+    host/host_hal_stub.c
+  )
+  add_library(vso::hal ALIAS vso_hal)
+  target_link_libraries(vso_hal PUBLIC vso::hal_if)
+  target_compile_features(vso_hal PUBLIC c_std_11)
+  if(MSVC)
+    target_compile_options(vso_hal PRIVATE /W4 /WX)
+  else()
+    target_compile_options(vso_hal PRIVATE -Wall -Wextra -Wpedantic -Werror -Wshadow -Wmissing-prototypes -Wstrict-prototypes)
+  endif()
+elseif(VSO_TARGET STREQUAL "firmware")
   set(VSO_HAL_BACKEND "stm32f4" CACHE STRING "Firmware HAL backend implementation (e.g. stm32f4)")
 
   if(VSO_HAL_BACKEND STREQUAL "stm32f4")

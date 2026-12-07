@@ -31,29 +31,33 @@ extern "C" {
 /** @brief Configuration passed to `vso_st7789_init()`. */
 typedef struct vso_st7789_config
 {
-    vso_hal_spi_t  spi;          /**< Bound SPI master TX handle (polling + optional DMA). */
-    vso_hal_gpio_t cs;           /**< Active-low chip-select GPIO. */
-    vso_hal_gpio_t dc;           /**< Data (HIGH) / Command (LOW) GPIO. */
-    vso_hal_gpio_t rst;          /**< Active-low hardware reset GPIO. */
-    vso_os_t       os;           /**< OS delay and semaphore operations. */
-    vso_os_sem_t  *dma_done_sem; /**< Pre-created opaque binary semaphore, or NULL. */
-    uint8_t        madctl;       /**< MADCTL register value (0 -> VSO_ST7789_MADCTL_LANDSCAPE). */
-    uint8_t        colmod;       /**< COLMOD register value (0 -> VSO_ST7789_COLMOD_RGB565). */
+    const vso_hal_spi_config_t  *spi_cfg;      /**< Hardware SPI + DMA config (used when `spi.ops == NULL`). */
+    const vso_hal_gpio_config_t *cs_cfg;       /**< Hardware CS GPIO config (used when `cs.ops == NULL`). */
+    const vso_hal_gpio_config_t *dc_cfg;       /**< Hardware DC GPIO config (used when `dc.ops == NULL`). */
+    const vso_hal_gpio_config_t *rst_cfg;      /**< Hardware RST GPIO config (used when `rst.ops == NULL`). */
+    vso_hal_spi_t                spi;          /**< Optional pre-bound SPI interface (for host mocks). */
+    vso_hal_gpio_t               cs;           /**< Optional pre-bound CS GPIO interface (for host mocks). */
+    vso_hal_gpio_t               dc;           /**< Optional pre-bound DC GPIO interface (for host mocks). */
+    vso_hal_gpio_t               rst;          /**< Optional pre-bound RST GPIO interface (for host mocks). */
+    vso_os_t                     os;           /**< OS delay and semaphore operations. */
+    vso_os_sem_t                *dma_done_sem; /**< Optional pre-created binary semaphore (NULL -> created via OS). */
+    uint8_t                      madctl;       /**< MADCTL register value (0 -> VSO_ST7789_MADCTL_LANDSCAPE). */
+    uint8_t                      colmod;       /**< COLMOD register value (0 -> VSO_ST7789_COLMOD_RGB565). */
 } vso_st7789_config_t;
 
-/** @brief Per-instance ST7789VW display device object. */
+/** @brief Per-instance ST7789VW display device owning its SPI + GPIO HAL objects. */
 typedef struct vso_st7789_dev
 {
-    vso_hal_spi_t  spi;
-    vso_hal_gpio_t cs;
-    vso_hal_gpio_t dc;
-    vso_hal_gpio_t rst;
-    vso_os_t       os;
-    vso_os_sem_t  *dma_done_sem;
-    uint8_t        madctl;
-    uint8_t        colmod;
-    volatile bool  dma_busy;
-    bool           initialized;
+    vso_hal_spi_obj_t  spi;          /**< Owned SPI + TX DMA HAL object. */
+    vso_hal_gpio_obj_t cs;           /**< Owned chip-select GPIO HAL object. */
+    vso_hal_gpio_obj_t dc;           /**< Owned data/command GPIO HAL object. */
+    vso_hal_gpio_obj_t rst;          /**< Owned reset GPIO HAL object. */
+    vso_os_t           os;
+    vso_os_sem_t      *dma_done_sem;
+    uint8_t            madctl;
+    uint8_t            colmod;
+    volatile bool      dma_busy;
+    bool               initialized;
 } vso_st7789_dev_t;
 
 /**
@@ -85,6 +89,12 @@ void vso_st7789_wait_idle(vso_st7789_dev_t *dev);
 
 /** @brief Callback invoked from SPI DMA TX-complete ISR for the given display instance. */
 void vso_st7789_on_tx_cplt_isr(vso_st7789_dev_t *dev);
+
+/** @brief Dispatches the owned SPI peripheral interrupt for @p dev. */
+void vso_st7789_spi_irq_handler(vso_st7789_dev_t *dev);
+
+/** @brief Dispatches the owned SPI TX DMA interrupt for @p dev. */
+void vso_st7789_dma_tx_irq_handler(vso_st7789_dev_t *dev);
 
 #ifdef __cplusplus
 }

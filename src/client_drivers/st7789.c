@@ -28,31 +28,36 @@ static inline uint32_t rev16_pair(uint32_t v)
     return ((v & 0x00FF00FFu) << 8) | ((v & 0xFF00FF00u) >> 8);
 }
 
+static void spi_tx_cplt_cb(void *ctx)
+{
+    vso_st7789_on_tx_cplt_isr((vso_st7789_dev_t *)ctx);
+}
+
 static inline void cs_low(const vso_st7789_dev_t *dev)
 {
-    vso_hal_gpio_write(&dev->cs, false);
+    vso_hal_gpio_write(&dev->cs.iface, false);
 }
 
 static inline void cs_high(const vso_st7789_dev_t *dev)
 {
-    vso_hal_gpio_write(&dev->cs, true);
+    vso_hal_gpio_write(&dev->cs.iface, true);
 }
 
 static inline void dc_cmd(const vso_st7789_dev_t *dev)
 {
-    vso_hal_gpio_write(&dev->dc, false);
+    vso_hal_gpio_write(&dev->dc.iface, false);
 }
 
 static inline void dc_data(const vso_st7789_dev_t *dev)
 {
-    vso_hal_gpio_write(&dev->dc, true);
+    vso_hal_gpio_write(&dev->dc.iface, true);
 }
 
 static void write_cmd_only(const vso_st7789_dev_t *dev, uint8_t cmd)
 {
     cs_low(dev);
     dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
     cs_high(dev);
 }
 
@@ -60,11 +65,11 @@ static void write_cmd_data(const vso_st7789_dev_t *dev, uint8_t cmd, const uint8
 {
     cs_low(dev);
     dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
     if (data != NULL && len > 0u)
     {
         dc_data(dev);
-        (void)vso_hal_spi_transmit(&dev->spi, data, len, ST7789_TX_TIMEOUT_MS);
+        (void)vso_hal_spi_transmit(&dev->spi.iface, data, len, ST7789_TX_TIMEOUT_MS);
     }
     cs_high(dev);
 }
@@ -90,37 +95,74 @@ static void set_address_window_cs_held(
 
     cmd = ST7789_CMD_CASET;
     dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
     dc_data(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, caset, 4u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, caset, 4u, ST7789_TX_TIMEOUT_MS);
 
     cmd = ST7789_CMD_RASET;
     dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
     dc_data(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, raset, 4u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, raset, 4u, ST7789_TX_TIMEOUT_MS);
 
     cmd = ST7789_CMD_RAMWR;
     dc_cmd(dev);
-    (void)vso_hal_spi_transmit(&dev->spi, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
+    (void)vso_hal_spi_transmit(&dev->spi.iface, &cmd, 1u, ST7789_TX_TIMEOUT_MS);
 
     dc_data(dev);
+}
+
+static bool bind_gpio(vso_hal_gpio_obj_t *dst, vso_hal_gpio_t iface, const vso_hal_gpio_config_t *hw_cfg)
+{
+    if (iface.ops != NULL)
+    {
+        dst->iface = iface;
+        return true;
+    }
+    if (hw_cfg != NULL)
+    {
+        return vso_hal_gpio_create(dst, hw_cfg);
+    }
+    return true; /* Optional control pin */
 }
 
 /* ==== Public Functions =================================================== */
 
 bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
 {
-    if (dev == NULL || cfg == NULL || cfg->spi.ops == NULL)
+    if (dev == NULL || cfg == NULL)
     {
         return false;
     }
 
     memset(dev, 0, sizeof(*dev));
-    dev->spi          = cfg->spi;
-    dev->cs           = cfg->cs;
-    dev->dc           = cfg->dc;
-    dev->rst          = cfg->rst;
+
+    if (!bind_gpio(&dev->cs, cfg->cs, cfg->cs_cfg) ||
+        !bind_gpio(&dev->dc, cfg->dc, cfg->dc_cfg) ||
+        !bind_gpio(&dev->rst, cfg->rst, cfg->rst_cfg))
+    {
+        return false;
+    }
+
+    if (cfg->spi.ops != NULL)
+    {
+        dev->spi.iface = cfg->spi;
+    }
+    else if (cfg->spi_cfg != NULL)
+    {
+        vso_hal_spi_config_t spi_hw = *cfg->spi_cfg;
+        spi_hw.tx_cplt_cb           = spi_tx_cplt_cb;
+        spi_hw.tx_cplt_ctx          = dev;
+        if (!vso_hal_spi_create(&dev->spi, &spi_hw))
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
     dev->os           = cfg->os;
     dev->dma_done_sem = cfg->dma_done_sem;
     if (dev->dma_done_sem == NULL &&
@@ -133,9 +175,9 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
             return false;
         }
     }
-    dev->madctl       = (cfg->madctl != 0u) ? cfg->madctl : VSO_ST7789_MADCTL_LANDSCAPE;
-    dev->colmod       = (cfg->colmod != 0u) ? cfg->colmod : VSO_ST7789_COLMOD_RGB565;
-    dev->dma_busy     = false;
+    dev->madctl   = (cfg->madctl != 0u) ? cfg->madctl : VSO_ST7789_MADCTL_LANDSCAPE;
+    dev->colmod   = (cfg->colmod != 0u) ? cfg->colmod : VSO_ST7789_COLMOD_RGB565;
+    dev->dma_busy = false;
 
     if (dev->dma_done_sem != NULL)
     {
@@ -146,9 +188,9 @@ bool vso_st7789_init(vso_st7789_dev_t *dev, const vso_st7789_config_t *cfg)
     dc_data(dev);
 
     /* Hardware reset pulse. */
-    vso_hal_gpio_write(&dev->rst, false);
+    vso_hal_gpio_write(&dev->rst.iface, false);
     vso_os_delay_ms(&dev->os, 20u);
-    vso_hal_gpio_write(&dev->rst, true);
+    vso_hal_gpio_write(&dev->rst.iface, true);
     vso_os_delay_ms(&dev->os, 120u);
 
     /* ST7789VW initialization sequence. */
@@ -227,17 +269,17 @@ void vso_st7789_flush_rect(
         byte_count <= 0xFFFFu)
     {
         dev->dma_busy = true;
-        if (!vso_hal_spi_transmit_dma(&dev->spi, (const uint8_t *)pixels, (uint16_t)byte_count))
+        if (!vso_hal_spi_transmit_dma(&dev->spi.iface, (const uint8_t *)pixels, (uint16_t)byte_count))
         {
             dev->dma_busy = false;
-            (void)vso_hal_spi_transmit(&dev->spi, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
+            (void)vso_hal_spi_transmit(&dev->spi.iface, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
             cs_high(dev);
             vso_os_sem_give(&dev->os, dev->dma_done_sem);
         }
     }
     else
     {
-        (void)vso_hal_spi_transmit(&dev->spi, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
+        (void)vso_hal_spi_transmit(&dev->spi.iface, (const uint8_t *)pixels, (uint16_t)byte_count, ST7789_DMA_TIMEOUT_MS);
         cs_high(dev);
         if (dev->dma_done_sem != NULL)
         {
@@ -258,5 +300,21 @@ void vso_st7789_on_tx_cplt_isr(vso_st7789_dev_t *dev)
     if (dev->dma_done_sem != NULL)
     {
         vso_os_sem_give_from_isr(&dev->os, dev->dma_done_sem);
+    }
+}
+
+void vso_st7789_spi_irq_handler(vso_st7789_dev_t *dev)
+{
+    if (dev != NULL)
+    {
+        vso_hal_spi_irq_handler(&dev->spi);
+    }
+}
+
+void vso_st7789_dma_tx_irq_handler(vso_st7789_dev_t *dev)
+{
+    if (dev != NULL)
+    {
+        vso_hal_spi_dma_tx_irq_handler(&dev->spi);
     }
 }

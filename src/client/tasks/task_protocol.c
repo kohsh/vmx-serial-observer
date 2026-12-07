@@ -24,12 +24,12 @@ static const char *link_state_name(vso_client_link_state_t st)
 
 static size_t link_rx_read(vso_system_t *sys, uint8_t *dst, size_t max_len)
 {
-    if (vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
+    if (vso_serial_usb_is_present(&sys->devices.serial_usb))
     {
         /* USB-equipped hardware: debug UART is log-only; never consume protocol bytes from it. */
-        return vso_serial_usb_read(&sys->devices.serial_usb.dev, dst, max_len);
+        return vso_serial_usb_read(&sys->devices.serial_usb, dst, max_len);
     }
-    return vso_serial_uart_read(&sys->devices.serial_uart.dev, dst, max_len);
+    return vso_serial_uart_read(&sys->devices.serial_uart, dst, max_len);
 }
 
 void vso_task_protocol(void *pvParameters)
@@ -43,11 +43,11 @@ void vso_task_protocol(void *pvParameters)
 
     /* Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely notify tasks. */
     bool usb_ok = vso_system_start_usb(sys, self_task);
-    if (vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
+    if (vso_serial_usb_is_present(&sys->devices.serial_usb))
     {
         /* Dedicated separation on real hardware: USB-C CDC = production protocol,
          * board debug UART = debug console exclusively. */
-        vso_serial_uart_set_rx_task(&sys->devices.serial_uart.dev, NULL);
+        vso_serial_uart_set_rx_task(&sys->devices.serial_uart, NULL);
         vso_system_debug_log(
             sys,
             "%s | prod=USB-C CDC (%s) | debug=%s",
@@ -57,7 +57,7 @@ void vso_task_protocol(void *pvParameters)
     }
     else
     {
-        vso_serial_uart_set_rx_task(&sys->devices.serial_uart.dev, self_task);
+        vso_serial_uart_set_rx_task(&sys->devices.serial_uart, self_task);
     }
 
     for (;;)
@@ -71,9 +71,9 @@ void vso_task_protocol(void *pvParameters)
         bool link_changed = false;
 
         /* Handle hardware USB CDC lifecycle events immediately (sub-10 ms disconnect/reconnect). */
-        if (vso_serial_usb_is_present(&sys->devices.serial_usb.dev))
+        if (vso_serial_usb_is_present(&sys->devices.serial_usb))
         {
-            uint32_t usb_ev = vso_serial_usb_take_events(&sys->devices.serial_usb.dev);
+            uint32_t usb_ev = vso_serial_usb_take_events(&sys->devices.serial_usb);
             if ((usb_ev & VSO_USB_EVENT_CONFIGURED) != 0u)
             {
                 vso_system_debug_log(sys, "USB-C CDC configured by host");

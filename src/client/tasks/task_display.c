@@ -33,7 +33,7 @@ void vso_task_display(void *pvParameters)
         .strip_buf_a = sys->core.strip_buf_a,
         .strip_buf_b = sys->core.strip_buf_b,
         .flush_fn    = lcd_flush_adapter,
-        .user_data   = &sys->devices.display.dev
+        .user_data   = &sys->devices.display
     };
 
     uint32_t lastTickMs   = vso_os_now_ms(&sys->os.api);
@@ -65,7 +65,7 @@ void vso_task_display(void *pvParameters)
             }
             if (act.backlight_changed)
             {
-                vso_backlight_set(&sys->devices.backlight.dev, act.effective_backlight_pct);
+                vso_backlight_set(&sys->devices.backlight, act.effective_backlight_pct);
             }
             if (act.full_redraw || act.ui_dirty)
             {
@@ -122,7 +122,7 @@ void vso_task_display(void *pvParameters)
 
             (void)vso_ui_render(
                 &uiTarget, &sys->core.app, &sys->core.render_state, &sys->core.render_diag, dirty);
-            vso_st7789_wait_idle(&sys->devices.display.dev);
+            vso_st7789_wait_idle(&sys->devices.display);
             lastRenderMs = now;
         }
     }

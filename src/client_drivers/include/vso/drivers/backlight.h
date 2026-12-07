@@ -22,20 +22,21 @@ extern "C" {
 /** @brief Static configuration passed to `vso_backlight_init()`. */
 typedef struct vso_backlight_config
 {
-    vso_hal_pwm_t pwm;           /**< Bound PWM output channel handle. */
-    uint32_t      max_compare;   /**< Timer compare value corresponding to 100% brightness. */
-    uint8_t       initial_pct;   /**< Initial brightness percentage [0..100]. */
-    bool          active_low;    /**< True if 0 compare = full brightness (inverted PWM). */
+    const vso_hal_pwm_config_t *pwm_cfg;     /**< Hardware PWM config (used when `pwm.ops == NULL`). */
+    vso_hal_pwm_t               pwm;         /**< Optional pre-bound PWM interface (for host mocks). */
+    uint32_t                    max_compare; /**< Timer compare value corresponding to 100% brightness. */
+    uint8_t                     initial_pct; /**< Initial brightness percentage [0..100]. */
+    bool                        active_low;  /**< True if 0 compare = full brightness (inverted PWM). */
 } vso_backlight_config_t;
 
-/** @brief Per-instance backlight device object (lives in the global system object tree). */
+/** @brief Per-instance backlight device owning its PWM HAL object. */
 typedef struct vso_backlight_dev
 {
-    vso_hal_pwm_t pwm;           /**< Bound PWM output channel handle. */
-    uint32_t      max_compare;   /**< Compare value at 100% duty. */
-    uint8_t       current_pct;   /**< Last applied brightness percentage [0..100]. */
-    bool          active_low;    /**< Polarity inversion flag. */
-    bool          initialized;   /**< True once `vso_backlight_init()` succeeds. */
+    vso_hal_pwm_obj_t pwm;           /**< Owned PWM HAL object. */
+    uint32_t          max_compare;   /**< Compare value at 100% duty. */
+    uint8_t           current_pct;   /**< Last applied brightness percentage [0..100]. */
+    bool              active_low;    /**< Polarity inversion flag. */
+    bool              initialized;   /**< True once `vso_backlight_init()` succeeds. */
 } vso_backlight_dev_t;
 
 /**

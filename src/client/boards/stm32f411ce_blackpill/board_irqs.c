@@ -79,20 +79,20 @@ void TIM1_TRG_COM_TIM11_IRQHandler(void)
 
 void USART1_IRQHandler(void)
 {
-    vso_hal_uart_irq_handler(&g_vso_system.devices.serial_uart.hal);
+    vso_serial_uart_irq_handler(&g_vso_system.devices.serial_uart);
 }
 
 void DMA2_Stream3_IRQHandler(void)
 {
-    vso_hal_spi_dma_tx_irq_handler(&g_vso_system.devices.display.spi);
+    vso_st7789_dma_tx_irq_handler(&g_vso_system.devices.display);
 }
 
 void SPI1_IRQHandler(void)
 {
-    vso_hal_spi_irq_handler(&g_vso_system.devices.display.spi);
+    vso_st7789_spi_irq_handler(&g_vso_system.devices.display);
 }
 
 void OTG_FS_IRQHandler(void)
 {
-    vso_hal_usb_pcd_irq_handler(&g_vso_system.devices.serial_usb.pcd);
+    vso_serial_usb_irq_handler(&g_vso_system.devices.serial_usb);
 }

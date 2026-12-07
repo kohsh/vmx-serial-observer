@@ -17,17 +17,11 @@
 #include <vso/client_core/client_ui.h>
 #include <vso/drivers/backlight.h>
 #include <vso/drivers/encoder.h>
+#include <vso/drivers/led.h>
 #include <vso/drivers/serial_uart.h>
 #include <vso/drivers/serial_usb.h>
 #include <vso/drivers/st7789.h>
-#include <vso/hal/gpio.h>
-#include <vso/hal/pwm.h>
-#include <vso/hal/quad_timer.h>
-#include <vso/hal/spi.h>
-#include <vso/hal/system.h>
 #include <vso/hal/timebase.h>
-#include <vso/hal/uart.h>
-#include <vso/hal/usb_pcd.h>
 #include <vso/os/os.h>
 
 #include <stdbool.h>
@@ -58,62 +52,16 @@ typedef struct vso_system_os
     vso_os_task_t  *display_task;
 } vso_system_os_t;
 
-/** @brief Status LED device owning its GPIO HAL resource. */
-typedef struct vso_board_led
-{
-    vso_hal_gpio_obj_t gpio;
-    bool               active_low;
-} vso_board_led_t;
-
-/** @brief Backlight device owning its PWM HAL resource and portable driver state. */
-typedef struct vso_board_backlight
-{
-    vso_hal_pwm_obj_t   pwm;
-    vso_backlight_dev_t dev;
-} vso_board_backlight_t;
-
-/** @brief Display device owning its SPI+DMA/GPIO HAL resources and ST7789 driver state. */
-typedef struct vso_board_display
-{
-    vso_hal_spi_obj_t  spi;
-    vso_hal_gpio_obj_t cs;
-    vso_hal_gpio_obj_t dc;
-    vso_hal_gpio_obj_t rst;
-    vso_st7789_dev_t   dev;
-} vso_board_display_t;
-
-/** @brief Rotary encoder device owning its quadrature timer/button HAL resources and driver. */
-typedef struct vso_board_encoder
-{
-    vso_hal_quad_timer_obj_t timer;
-    vso_hal_gpio_obj_t       button;
-    vso_encoder_dev_t        dev;
-} vso_board_encoder_t;
-
-/** @brief UART serial device owning its UART HAL resource and portable driver state. */
-typedef struct vso_board_uart
-{
-    vso_hal_uart_obj_t    hal;
-    vso_serial_uart_dev_t dev;
-} vso_board_uart_t;
-
-/** @brief USB-C CDC serial device owning its USB PCD HAL resource and portable driver state. */
-typedef struct vso_board_usb
-{
-    vso_hal_usb_pcd_obj_t pcd;
-    vso_serial_usb_dev_t  dev;
-} vso_board_usb_t;
-
-/** @brief All connected board devices, each owning its own HAL resources and driver state. */
+/** @brief All connected driver devices (each device owns its own HAL resources internally). */
 typedef struct vso_system_devices
 {
-    vso_board_led_t       status_led;
-    vso_board_backlight_t backlight;
-    vso_board_display_t   display;
-    vso_board_encoder_t   enc_nav;
-    vso_board_encoder_t   enc_vol;
-    vso_board_uart_t      serial_uart;
-    vso_board_usb_t       serial_usb;
+    vso_led_dev_t         status_led;
+    vso_backlight_dev_t   backlight;
+    vso_st7789_dev_t      display;
+    vso_encoder_dev_t     enc_nav;
+    vso_encoder_dev_t     enc_vol;
+    vso_serial_uart_dev_t serial_uart;
+    vso_serial_usb_dev_t  serial_usb;
 } vso_system_devices_t;
 
 /** @brief Shared portable client core state, render snapshots, and ping-pong strip buffers. */
@@ -158,7 +106,7 @@ bool vso_system_start_usb(vso_system_t *sys, vso_os_task_t *rx_task);
 bool vso_system_init_display(vso_system_t *sys);
 
 /** @brief Drives the board status LED on or off (respecting active-low polarity). */
-void vso_system_set_status_led(const vso_system_t *sys, bool on);
+void vso_system_set_status_led(vso_system_t *sys, bool on);
 
 /** @brief Atomically sets dirty UI strip bits and wakes `DisplayTask`. */
 void vso_system_mark_dirty_strips(vso_system_t *sys, uint16_t mask);

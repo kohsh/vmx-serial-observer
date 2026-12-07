@@ -2,6 +2,7 @@
 
 #include <vso/drivers/backlight.h>
 #include <vso/drivers/encoder.h>
+#include <vso/drivers/led.h>
 #include <vso/drivers/serial_uart.h>
 #include <vso/drivers/serial_usb.h>
 #include <vso/drivers/st7789.h>
@@ -432,6 +433,36 @@ struct FakeUsbPcd
 
 } // namespace
 
+/* ==== LED Driver Tests ================================================== */
+
+TEST(ClientDriversTest, LedActiveHighAndActiveLowPolarity)
+{
+    FakeGpio pinLow;
+    FakeGpio pinHigh;
+
+    vso_led_dev_t ledLow{};
+    vso_led_dev_t ledHigh{};
+
+    const vso_led_config_t cfgLow  = { nullptr, pinLow.asHal(),  true,  false };
+    const vso_led_config_t cfgHigh = { nullptr, pinHigh.asHal(), false, true };
+
+    ASSERT_TRUE(vso_led_init(&ledLow, &cfgLow));
+    ASSERT_TRUE(vso_led_init(&ledHigh, &cfgHigh));
+
+    EXPECT_FALSE(vso_led_get(&ledLow));
+    EXPECT_TRUE(pinLow.level); /* active-low OFF -> HIGH */
+    EXPECT_TRUE(vso_led_get(&ledHigh));
+    EXPECT_TRUE(pinHigh.level); /* active-high ON -> HIGH */
+
+    vso_led_set(&ledLow, true);
+    EXPECT_TRUE(vso_led_get(&ledLow));
+    EXPECT_FALSE(pinLow.level); /* active-low ON -> LOW */
+
+    vso_led_set(&ledHigh, false);
+    EXPECT_FALSE(vso_led_get(&ledHigh));
+    EXPECT_FALSE(pinHigh.level); /* active-high OFF -> LOW */
+}
+
 /* ==== Backlight Driver Tests ============================================ */
 
 TEST(ClientDriversTest, BacklightScalingClampingAndMultipleInstances)
@@ -442,8 +473,8 @@ TEST(ClientDriversTest, BacklightScalingClampingAndMultipleInstances)
     vso_backlight_dev_t devA{};
     vso_backlight_dev_t devB{};
 
-    const vso_backlight_config_t cfgA = { pwmA.asHal(), 1000u, 150u, false };
-    const vso_backlight_config_t cfgB = { pwmB.asHal(), 100u, 25u, true };
+    const vso_backlight_config_t cfgA = { nullptr, pwmA.asHal(), 1000u, 150u, false };
+    const vso_backlight_config_t cfgB = { nullptr, pwmB.asHal(), 100u, 25u, true };
 
     ASSERT_TRUE(vso_backlight_init(&devA, &cfgA));
     ASSERT_TRUE(vso_backlight_init(&devB, &cfgB));
@@ -472,6 +503,8 @@ TEST(ClientDriversTest, EncoderDetentsWraparoundDebounceAndLongPress)
 
     vso_encoder_dev_t encNav{};
     const vso_encoder_config_t cfg = {
+        nullptr,
+        nullptr,
         timNav.asHal(),
         swNav.asHal(),
         4,
@@ -543,6 +576,10 @@ TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
 
     vso_st7789_dev_t lcd{};
     const vso_st7789_config_t cfg = {
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
         spi.asHal(),
         cs.asHal(),
         dc.asHal(),
@@ -601,6 +638,7 @@ TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
 
     vso_serial_uart_dev_t dev{};
     const vso_serial_uart_config_t cfg = {
+        nullptr,
         hw.asHal(),
         os.asOs(),
         fakeSem,
@@ -655,7 +693,7 @@ TEST(ClientDriversTest, SerialUsbAbsentHardwareReturnsFalseCleanly)
 
     vso_serial_usb_dev_t dev{};
     const vso_serial_usb_config_t cfg = {
-        pcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
+        nullptr, pcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
     };
     EXPECT_FALSE(vso_serial_usb_init(&dev, &cfg));
     EXPECT_FALSE(vso_serial_usb_is_present(&dev));
@@ -677,6 +715,7 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
 
     vso_serial_usb_dev_t dev{};
     const vso_serial_usb_config_t cfg = {
+        nullptr,
         pcd.asHal(),
         os.asOs(),
         fakeSem,
@@ -783,6 +822,7 @@ TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
 
     vso_st7789_dev_t lcd{};
     const vso_st7789_config_t lcdCfg = {
+        nullptr, nullptr, nullptr, nullptr,
         spi.asHal(), cs.asHal(), dc.asHal(), rst.asHal(), os.asOs(), nullptr, 0u, 0u
     };
     ASSERT_TRUE(vso_st7789_init(&lcd, &lcdCfg));
@@ -791,7 +831,7 @@ TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
 
     vso_serial_uart_dev_t uart{};
     const vso_serial_uart_config_t uartCfg = {
-        uartHw.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x00u
+        nullptr, uartHw.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x00u
     };
     ASSERT_TRUE(vso_serial_uart_init(&uart, &uartCfg));
     EXPECT_NE(uart.tx_done_sem, nullptr);
@@ -801,7 +841,7 @@ TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
 
     vso_serial_usb_dev_t usb{};
     const vso_serial_usb_config_t usbCfg = {
-        usbPcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
+        nullptr, usbPcd.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x1234u, 0x5678u, nullptr, nullptr, nullptr
     };
     ASSERT_TRUE(vso_serial_usb_init(&usb, &usbCfg));
     EXPECT_NE(usb.tx_done_sem, nullptr);

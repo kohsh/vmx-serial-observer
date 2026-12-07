@@ -11,16 +11,25 @@ function(vso_configure_driver_target target_name)
   endif()
 endfunction()
 
-# 1. Backlight PWM Driver (standalone static library)
+# 1. Status LED Driver (standalone static library)
+add_library(vso_driver_led STATIC
+  led.c
+  include/vso/drivers/led.h
+)
+add_library(vso::driver_led ALIAS vso_driver_led)
+target_link_libraries(vso_driver_led PUBLIC vso::hal)
+vso_configure_driver_target(vso_driver_led)
+
+# 2. Backlight PWM Driver (standalone static library)
 add_library(vso_driver_backlight STATIC
   backlight.c
   include/vso/drivers/backlight.h
 )
 add_library(vso::driver_backlight ALIAS vso_driver_backlight)
-target_link_libraries(vso_driver_backlight PUBLIC vso::hal_if)
+target_link_libraries(vso_driver_backlight PUBLIC vso::hal)
 vso_configure_driver_target(vso_driver_backlight)
 
-# 2. Quadrature Encoder + Pushbutton Driver (standalone static library)
+# 3. Quadrature Encoder + Pushbutton Driver (standalone static library)
 add_library(vso_driver_encoder STATIC
   encoder.c
   include/vso/drivers/encoder.h
@@ -28,11 +37,11 @@ add_library(vso_driver_encoder STATIC
 add_library(vso::driver_encoder ALIAS vso_driver_encoder)
 target_link_libraries(vso_driver_encoder
   PUBLIC
-    vso::hal_if
+    vso::hal
 )
 vso_configure_driver_target(vso_driver_encoder)
 
-# 3. ST7789VW SPI+DMA Display Driver (standalone static library)
+# 4. ST7789VW SPI+DMA Display Driver (standalone static library)
 add_library(vso_driver_st7789 STATIC
   st7789.c
   include/vso/drivers/st7789.h
@@ -40,12 +49,12 @@ add_library(vso_driver_st7789 STATIC
 add_library(vso::driver_st7789 ALIAS vso_driver_st7789)
 target_link_libraries(vso_driver_st7789
   PUBLIC
-    vso::hal_if
+    vso::hal
     vso::os_if
 )
 vso_configure_driver_target(vso_driver_st7789)
 
-# 4. UART Ring-Buffer Serial Driver (standalone static library)
+# 5. UART Ring-Buffer Serial Driver (standalone static library)
 add_library(vso_driver_serial_uart STATIC
   serial_uart.c
   include/vso/drivers/serial_uart.h
@@ -53,12 +62,12 @@ add_library(vso_driver_serial_uart STATIC
 add_library(vso::driver_serial_uart ALIAS vso_driver_serial_uart)
 target_link_libraries(vso_driver_serial_uart
   PUBLIC
-    vso::hal_if
+    vso::hal
     vso::os_if
 )
 vso_configure_driver_target(vso_driver_serial_uart)
 
-# 5. USB CDC-ACM Virtual COM Port Driver (standalone static library)
+# 6. USB CDC-ACM Virtual COM Port Driver (standalone static library)
 add_library(vso_driver_serial_usb STATIC
   serial_usb.c
   include/vso/drivers/serial_usb.h
@@ -66,7 +75,7 @@ add_library(vso_driver_serial_usb STATIC
 add_library(vso::driver_serial_usb ALIAS vso_driver_serial_usb)
 target_link_libraries(vso_driver_serial_usb
   PUBLIC
-    vso::hal_if
+    vso::hal
     vso::os_if
 )
 vso_configure_driver_target(vso_driver_serial_usb)
@@ -76,6 +85,7 @@ add_library(vso_client_drivers INTERFACE)
 add_library(vso::client_drivers ALIAS vso_client_drivers)
 target_link_libraries(vso_client_drivers
   INTERFACE
+    vso::driver_led
     vso::driver_backlight
     vso::driver_encoder
     vso::driver_st7789

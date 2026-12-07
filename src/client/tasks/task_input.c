@@ -61,7 +61,7 @@ void vso_task_input(void *pvParameters)
     {
         vso_os_delay_until_ms(&sys->os.api, &lastWake, VSO_INPUT_POLL_PERIOD_MS);
 
-        size_t n1 = vso_encoder_poll(&sys->devices.enc_nav.dev, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
+        size_t n1 = vso_encoder_poll(&sys->devices.enc_nav, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
         dispatch_encoder_events(
             sys,
             events,
@@ -70,7 +70,7 @@ void vso_task_input(void *pvParameters)
             VSO_INPUT_MODE_PRESS,
             VSO_INPUT_MODE_LONG_PRESS);
 
-        size_t n2 = vso_encoder_poll(&sys->devices.enc_vol.dev, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
+        size_t n2 = vso_encoder_poll(&sys->devices.enc_vol, VSO_INPUT_POLL_PERIOD_MS, events, 4u);
         dispatch_encoder_events(
             sys,
             events,

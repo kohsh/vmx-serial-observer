@@ -55,23 +55,24 @@ typedef enum vso_usb_ep0_state
 /** @brief Configuration passed to `vso_serial_usb_init()`. */
 typedef struct vso_serial_usb_config
 {
-    vso_hal_usb_pcd_t pcd;            /**< Bound USB Peripheral Controller HAL handle. */
-    vso_os_t          os;             /**< OS sync/critical-section/notification handle. */
-    vso_os_sem_t     *tx_done_sem;    /**< Optional pre-created binary semaphore (NULL -> created via OS). */
-    vso_os_mutex_t   *tx_mutex;       /**< Optional pre-created mutex (NULL -> created via OS). */
-    vso_os_task_t    *rx_notify_task; /**< Optional opaque task handle notified on RX and link events. */
-    uint16_t          vid;            /**< USB Vendor ID (`idVendor` in device descriptor). */
-    uint16_t          pid;            /**< USB Product ID (`idProduct` in device descriptor). */
-    const char       *manufacturer;   /**< USB iManufacturer string (NULL -> "VMX Serial Observer"). */
-    const char       *product;        /**< USB iProduct string (NULL -> "VSO Audio Controller"). */
-    const char       *serial_prefix;  /**< 3-char UID serial prefix (NULL -> "VSO"). */
+    const vso_hal_usb_pcd_config_t *pcd_cfg;        /**< Hardware USB PCD config (used when `pcd.ops == NULL`). */
+    vso_hal_usb_pcd_t               pcd;            /**< Optional pre-bound USB PCD interface (for host mocks). */
+    vso_os_t                        os;             /**< OS sync/critical-section/notification handle. */
+    vso_os_sem_t                   *tx_done_sem;    /**< Optional pre-created binary semaphore (NULL -> created via OS). */
+    vso_os_mutex_t                 *tx_mutex;       /**< Optional pre-created mutex (NULL -> created via OS). */
+    vso_os_task_t                  *rx_notify_task; /**< Optional opaque task handle notified on RX and link events. */
+    uint16_t                        vid;            /**< USB Vendor ID (`idVendor` in device descriptor). */
+    uint16_t                        pid;            /**< USB Product ID (`idProduct` in device descriptor). */
+    const char                     *manufacturer;   /**< USB iManufacturer string (NULL -> "VMX Serial Observer"). */
+    const char                     *product;        /**< USB iProduct string (NULL -> "VSO Audio Controller"). */
+    const char                     *serial_prefix;  /**< 3-char UID serial prefix (NULL -> "VSO"). */
 } vso_serial_usb_config_t;
 
-/** @brief Per-instance USB CDC-ACM device object (zero global state). */
+/** @brief Per-instance USB CDC-ACM device owning its USB PCD HAL object. */
 typedef struct vso_serial_usb_dev
 {
-    vso_hal_usb_pcd_t   pcd;
-    vso_os_t            os;
+    vso_hal_usb_pcd_obj_t pcd; /**< Owned USB PCD HAL object. */
+    vso_os_t              os;
     vso_os_sem_t       *tx_done_sem;
     vso_os_mutex_t     *tx_mutex;
     vso_os_task_t      *rx_notify_task;
@@ -142,6 +143,9 @@ void vso_serial_usb_on_suspend_isr(vso_serial_usb_dev_t *dev);
 void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[8]);
 void vso_serial_usb_on_data_in_isr(vso_serial_usb_dev_t *dev, uint8_t epnum);
 void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum);
+
+/** @brief Dispatches the owned USB hardware interrupt for @p dev. */
+void vso_serial_usb_irq_handler(vso_serial_usb_dev_t *dev);
 /** @} */
 
 #ifdef __cplusplus

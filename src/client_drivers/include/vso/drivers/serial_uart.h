@@ -30,19 +30,20 @@ extern "C" {
 /** @brief Configuration passed to `vso_serial_uart_init()`. */
 typedef struct vso_serial_uart_config
 {
-    vso_hal_uart_t  uart;           /**< Bound UART HAL handle. */
-    vso_os_t        os;             /**< OS sync/critical-section handle. */
-    vso_os_sem_t   *tx_done_sem;    /**< Optional pre-created binary semaphore (NULL -> created via OS). */
-    vso_os_mutex_t *tx_mutex;       /**< Optional pre-created mutex (NULL -> created via OS). */
-    vso_os_task_t  *rx_notify_task; /**< Optional opaque task handle notified on RX wake bytes. */
-    uint8_t         rx_wake_byte;   /**< Delimiter byte triggering immediate RX task notification. */
+    const vso_hal_uart_config_t *uart_cfg;       /**< Hardware UART config (used when `uart.ops == NULL`). */
+    vso_hal_uart_t               uart;           /**< Optional pre-bound UART interface (for host mocks). */
+    vso_os_t                     os;             /**< OS sync/critical-section handle. */
+    vso_os_sem_t                *tx_done_sem;    /**< Optional pre-created binary semaphore (NULL -> created via OS). */
+    vso_os_mutex_t              *tx_mutex;       /**< Optional pre-created mutex (NULL -> created via OS). */
+    vso_os_task_t               *rx_notify_task; /**< Optional opaque task handle notified on RX wake bytes. */
+    uint8_t                      rx_wake_byte;   /**< Delimiter byte triggering immediate RX task notification. */
 } vso_serial_uart_config_t;
 
-/** @brief Per-instance UART serial device object. */
+/** @brief Per-instance UART serial device owning its UART HAL object. */
 typedef struct vso_serial_uart_dev
 {
-    vso_hal_uart_t    uart;
-    vso_os_t          os;
+    vso_hal_uart_obj_t uart; /**< Owned UART HAL object. */
+    vso_os_t           os;
     vso_os_sem_t     *tx_done_sem;
     vso_os_mutex_t   *tx_mutex;
     vso_os_task_t    *rx_notify_task;
@@ -96,6 +97,9 @@ void vso_serial_uart_on_rx_byte_isr(vso_serial_uart_dev_t *dev, uint8_t byte);
 
 /** @brief ISR hook invoked by the UART HAL when the TX data register is empty (TXE). */
 void vso_serial_uart_on_tx_empty_isr(vso_serial_uart_dev_t *dev);
+
+/** @brief Dispatches the owned UART hardware interrupt for @p dev. */
+void vso_serial_uart_irq_handler(vso_serial_uart_dev_t *dev);
 
 #ifdef __cplusplus
 }

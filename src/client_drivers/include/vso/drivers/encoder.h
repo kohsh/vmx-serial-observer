@@ -48,35 +48,37 @@ typedef struct vso_encoder_event
 /** @brief Configuration for a single rotary encoder + pushbutton instance. */
 typedef struct vso_encoder_config
 {
-    vso_hal_quad_timer_t timer;             /**< Bound 16-bit quadrature timer handle. */
-    vso_hal_gpio_t       button;            /**< Bound pushbutton GPIO handle (optional). */
-    int32_t              counts_per_detent; /**< Quadrature counts per detent (0 -> default 4). */
-    uint32_t             debounce_ms;       /**< Debounce interval in ms (0 -> default 20). */
-    uint32_t             long_press_ms;     /**< Long-press hold threshold in ms (0 -> default 700). */
-    bool                 button_active_low; /**< True for pull-up active-low switches. */
-    bool                 enable_long_press; /**< True to emit `VSO_ENCODER_EVENT_LONG_PRESS`. */
+    const vso_hal_quad_timer_config_t *timer_cfg;         /**< Hardware timer config (used when `timer.ops == NULL`). */
+    const vso_hal_gpio_config_t       *button_cfg;        /**< Optional hardware button GPIO config. */
+    vso_hal_quad_timer_t               timer;             /**< Optional pre-bound timer interface (for host mocks). */
+    vso_hal_gpio_t                     button;            /**< Optional pre-bound button interface (for host mocks). */
+    int32_t                            counts_per_detent; /**< Quadrature counts per detent (0 -> default 4). */
+    uint32_t                           debounce_ms;       /**< Debounce interval in ms (0 -> default 20). */
+    uint32_t                           long_press_ms;     /**< Long-press hold threshold in ms (0 -> default 700). */
+    bool                               button_active_low; /**< True for pull-up active-low switches. */
+    bool                               enable_long_press; /**< True to emit `VSO_ENCODER_EVENT_LONG_PRESS`. */
 } vso_encoder_config_t;
 
-/** @brief Per-instance rotary encoder + debounced button device object. */
+/** @brief Per-instance rotary encoder + debounced button device owning its HAL objects. */
 typedef struct vso_encoder_dev
 {
-    vso_hal_quad_timer_t timer;
-    vso_hal_gpio_t       button;
-    int32_t              counts_per_detent;
-    uint32_t             debounce_ms;
-    uint32_t             long_press_ms;
-    bool                 button_active_low;
-    bool                 enable_long_press;
+    vso_hal_quad_timer_obj_t timer;             /**< Owned 16-bit quadrature timer HAL object. */
+    vso_hal_gpio_obj_t       button;            /**< Owned pushbutton GPIO HAL object. */
+    int32_t                  counts_per_detent;
+    uint32_t                 debounce_ms;
+    uint32_t                 long_press_ms;
+    bool                     button_active_low;
+    bool                     enable_long_press;
 
-    uint16_t             last_cnt;
-    int32_t              accum;
+    uint16_t                 last_cnt;
+    int32_t                  accum;
 
-    bool                 raw_prev;
-    bool                 stable_pressed;
-    bool                 long_fired;
-    uint32_t             debounce_elapsed_ms;
-    uint32_t             hold_ms;
-    bool                 initialized;
+    bool                     raw_prev;
+    bool                     stable_pressed;
+    bool                     long_fired;
+    uint32_t                 debounce_elapsed_ms;
+    uint32_t                 hold_ms;
+    bool                     initialized;
 } vso_encoder_dev_t;
 
 /**

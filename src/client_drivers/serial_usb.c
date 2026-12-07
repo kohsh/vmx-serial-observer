@@ -156,9 +156,9 @@ static void format_uid_serial(const vso_serial_usb_dev_t *dev, char *out, size_t
 {
     static const char kHex[] = "0123456789ABCDEF";
     uint32_t uid[3] = { 0u, 0u, 0u };
-    if (dev->pcd.ops != NULL && dev->pcd.ops->get_device_uid != NULL)
+    if (dev->pcd.iface.ops != NULL && dev->pcd.iface.ops->get_device_uid != NULL)
     {
-        dev->pcd.ops->get_device_uid(dev->pcd.ctx, uid);
+        dev->pcd.iface.ops->get_device_uid(dev->pcd.iface.ctx, uid);
     }
 
     uint32_t hi = uid[0] ^ (uid[2] << 16) ^ (uid[2] >> 16);
@@ -201,7 +201,7 @@ static void ep0_send_next_chunk(vso_serial_usb_dev_t *dev)
     dev->ep0_offset    = (uint16_t)(dev->ep0_offset + chunk);
     dev->ep0_remain    = (uint16_t)(dev->ep0_remain - chunk);
 
-    (void)dev->pcd.ops->ep_transmit(dev->pcd.ctx, 0x00u, ptr, chunk);
+    (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, 0x00u, ptr, chunk);
 }
 
 static void ep0_start_data_in(
@@ -232,14 +232,14 @@ static void ep0_start_data_in(
 static void ep0_send_status_in(vso_serial_usb_dev_t *dev)
 {
     dev->ep0_state = VSO_USB_EP0_STATUS_IN;
-    (void)dev->pcd.ops->ep_transmit(dev->pcd.ctx, 0x00u, NULL, 0u);
+    (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, 0x00u, NULL, 0u);
 }
 
 static void ep0_stall(vso_serial_usb_dev_t *dev)
 {
     dev->ep0_state = VSO_USB_EP0_IDLE;
-    dev->pcd.ops->ep_set_stall(dev->pcd.ctx, 0x80u);
-    dev->pcd.ops->ep_set_stall(dev->pcd.ctx, 0x00u);
+    dev->pcd.iface.ops->ep_set_stall(dev->pcd.iface.ctx, 0x80u);
+    dev->pcd.iface.ops->ep_set_stall(dev->pcd.iface.ctx, 0x00u);
 }
 
 static void release_tx_waiter_from_isr(vso_serial_usb_dev_t *dev)
@@ -266,7 +266,7 @@ static void post_usb_event_from_isr(vso_serial_usb_dev_t *dev, uint32_t event_bi
 
 void vso_serial_usb_on_reset_isr(vso_serial_usb_dev_t *dev)
 {
-    if (dev == NULL || dev->pcd.ops == NULL)
+    if (dev == NULL || dev->pcd.iface.ops == NULL)
     {
         return;
     }
@@ -275,34 +275,34 @@ void vso_serial_usb_on_reset_isr(vso_serial_usb_dev_t *dev)
     dev->usb_configured = false;
     dev->usb_dtr        = false;
     dev->ep0_state      = VSO_USB_EP0_IDLE;
-    dev->pcd.ops->ep_flush(dev->pcd.ctx, USB_EP_CDC_IN);
+    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
     release_tx_waiter_from_isr(dev);
     if (was_active)
     {
         post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
     }
 
-    dev->pcd.ops->ep_open(dev->pcd.ctx, 0x00u, USB_EP0_MAX_PKT, VSO_USB_EP_TYPE_CTRL);
-    dev->pcd.ops->ep_open(dev->pcd.ctx, 0x80u, USB_EP0_MAX_PKT, VSO_USB_EP_TYPE_CTRL);
+    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, 0x00u, USB_EP0_MAX_PKT, VSO_USB_EP_TYPE_CTRL);
+    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, 0x80u, USB_EP0_MAX_PKT, VSO_USB_EP_TYPE_CTRL);
 }
 
 void vso_serial_usb_on_disconnect_isr(vso_serial_usb_dev_t *dev)
 {
-    if (dev == NULL || dev->pcd.ops == NULL)
+    if (dev == NULL || dev->pcd.iface.ops == NULL)
     {
         return;
     }
 
     dev->usb_configured = false;
     dev->usb_dtr        = false;
-    dev->pcd.ops->ep_flush(dev->pcd.ctx, USB_EP_CDC_IN);
+    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
     release_tx_waiter_from_isr(dev);
     post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
 }
 
 void vso_serial_usb_on_suspend_isr(vso_serial_usb_dev_t *dev)
 {
-    if (dev == NULL || dev->pcd.ops == NULL)
+    if (dev == NULL || dev->pcd.iface.ops == NULL)
     {
         return;
     }
@@ -310,7 +310,7 @@ void vso_serial_usb_on_suspend_isr(vso_serial_usb_dev_t *dev)
     bool was_active     = dev->usb_configured || dev->usb_dtr;
     dev->usb_configured = false;
     dev->usb_dtr        = false;
-    dev->pcd.ops->ep_flush(dev->pcd.ctx, USB_EP_CDC_IN);
+    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
     release_tx_waiter_from_isr(dev);
     if (was_active)
     {
@@ -320,7 +320,7 @@ void vso_serial_usb_on_suspend_isr(vso_serial_usb_dev_t *dev)
 
 void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[8])
 {
-    if (dev == NULL || dev->pcd.ops == NULL || setup == NULL)
+    if (dev == NULL || dev->pcd.iface.ops == NULL || setup == NULL)
     {
         return;
     }
@@ -338,7 +338,7 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
         switch (bRequest)
         {
             case USB_REQ_SET_ADDRESS:
-                dev->pcd.ops->set_address(dev->pcd.ctx, (uint8_t)(wValue & 0x7Fu));
+                dev->pcd.iface.ops->set_address(dev->pcd.iface.ctx, (uint8_t)(wValue & 0x7Fu));
                 ep0_send_status_in(dev);
                 return;
 
@@ -392,10 +392,10 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
             case USB_REQ_SET_CONFIGURATION:
                 if ((wValue & 0xFFu) == 1u)
                 {
-                    dev->pcd.ops->ep_open(dev->pcd.ctx, USB_EP_CDC_IN,  VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
-                    dev->pcd.ops->ep_open(dev->pcd.ctx, USB_EP_CDC_OUT, VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
-                    dev->pcd.ops->ep_open(dev->pcd.ctx, USB_EP_CDC_CMD, USB_CDC_CMD_MAX_PKT,      VSO_USB_EP_TYPE_INTR);
-                    (void)dev->pcd.ops->ep_receive(dev->pcd.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
+                    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, USB_EP_CDC_IN,  VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
+                    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, USB_EP_CDC_OUT, VSO_USB_CDC_DATA_MAX_PKT, VSO_USB_EP_TYPE_BULK);
+                    dev->pcd.iface.ops->ep_open(dev->pcd.iface.ctx, USB_EP_CDC_CMD, USB_CDC_CMD_MAX_PKT,      VSO_USB_EP_TYPE_INTR);
+                    (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
                     dev->usb_configured = true;
                     dev->tx_busy        = false;
                     dev->tx_needs_zlp   = false;
@@ -406,11 +406,11 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
                 {
                     dev->usb_configured = false;
                     dev->usb_dtr        = false;
-                    dev->pcd.ops->ep_flush(dev->pcd.ctx, USB_EP_CDC_IN);
+                    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
                     release_tx_waiter_from_isr(dev);
-                    dev->pcd.ops->ep_close(dev->pcd.ctx, USB_EP_CDC_IN);
-                    dev->pcd.ops->ep_close(dev->pcd.ctx, USB_EP_CDC_OUT);
-                    dev->pcd.ops->ep_close(dev->pcd.ctx, USB_EP_CDC_CMD);
+                    dev->pcd.iface.ops->ep_close(dev->pcd.iface.ctx, USB_EP_CDC_IN);
+                    dev->pcd.iface.ops->ep_close(dev->pcd.iface.ctx, USB_EP_CDC_OUT);
+                    dev->pcd.iface.ops->ep_close(dev->pcd.iface.ctx, USB_EP_CDC_CMD);
                     ep0_send_status_in(dev);
                     post_usb_event_from_isr(dev, VSO_USB_EVENT_DISCONNECTED);
                 }
@@ -437,7 +437,7 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
             case USB_REQ_CLEAR_FEATURE:
                 if ((bmReqType & 0x1Fu) == 0x02u && wValue == 0u)
                 {
-                    dev->pcd.ops->ep_clr_stall(dev->pcd.ctx, (uint8_t)wIndex);
+                    dev->pcd.iface.ops->ep_clr_stall(dev->pcd.iface.ctx, (uint8_t)wIndex);
                 }
                 ep0_send_status_in(dev);
                 return;
@@ -472,7 +472,7 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
                 if (wLength == 7u)
                 {
                     dev->ep0_state = VSO_USB_EP0_DATA_OUT_LINE_CODING;
-                    (void)dev->pcd.ops->ep_receive(dev->pcd.ctx, 0x00u, dev->line_coding_rx, 7u);
+                    (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, 0x00u, dev->line_coding_rx, 7u);
                 }
                 else
                 {
@@ -496,7 +496,7 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
                 }
                 else if (!new_dtr && prev_dtr)
                 {
-                    dev->pcd.ops->ep_flush(dev->pcd.ctx, USB_EP_CDC_IN);
+                    dev->pcd.iface.ops->ep_flush(dev->pcd.iface.ctx, USB_EP_CDC_IN);
                     release_tx_waiter_from_isr(dev);
                     post_usb_event_from_isr(dev, VSO_USB_EVENT_DTR_DROPPED);
                 }
@@ -518,7 +518,7 @@ void vso_serial_usb_on_setup_isr(vso_serial_usb_dev_t *dev, const uint8_t setup[
 
 void vso_serial_usb_on_data_in_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
 {
-    if (dev == NULL || dev->pcd.ops == NULL)
+    if (dev == NULL || dev->pcd.iface.ops == NULL)
     {
         return;
     }
@@ -534,12 +534,12 @@ void vso_serial_usb_on_data_in_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
             else if (dev->ep0_needs_zlp)
             {
                 dev->ep0_needs_zlp = false;
-                (void)dev->pcd.ops->ep_transmit(dev->pcd.ctx, 0x00u, NULL, 0u);
+                (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, 0x00u, NULL, 0u);
             }
             else
             {
                 dev->ep0_state = VSO_USB_EP0_STATUS_OUT;
-                (void)dev->pcd.ops->ep_receive(dev->pcd.ctx, 0x00u, NULL, 0u);
+                (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, 0x00u, NULL, 0u);
             }
         }
         else if (dev->ep0_state == VSO_USB_EP0_STATUS_IN)
@@ -554,7 +554,7 @@ void vso_serial_usb_on_data_in_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
         if (dev->tx_needs_zlp)
         {
             dev->tx_needs_zlp = false;
-            (void)dev->pcd.ops->ep_transmit(dev->pcd.ctx, USB_EP_CDC_IN, NULL, 0u);
+            (void)dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, USB_EP_CDC_IN, NULL, 0u);
             return;
         }
         release_tx_waiter_from_isr(dev);
@@ -563,7 +563,7 @@ void vso_serial_usb_on_data_in_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
 
 void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
 {
-    if (dev == NULL || dev->pcd.ops == NULL)
+    if (dev == NULL || dev->pcd.iface.ops == NULL)
     {
         return;
     }
@@ -584,7 +584,7 @@ void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
 
     if (epnum == (USB_EP_CDC_OUT & 0x0Fu))
     {
-        uint32_t rxCount  = dev->pcd.ops->ep_get_rx_count(dev->pcd.ctx, USB_EP_CDC_OUT);
+        uint32_t rxCount  = dev->pcd.iface.ops->ep_get_rx_count(dev->pcd.iface.ctx, USB_EP_CDC_OUT);
         if (rxCount > VSO_USB_CDC_DATA_MAX_PKT)
         {
             rxCount = VSO_USB_CDC_DATA_MAX_PKT;
@@ -601,7 +601,7 @@ void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
         }
 
         /* Re-arm Bulk OUT immediately to keep USB throughput high. */
-        (void)dev->pcd.ops->ep_receive(dev->pcd.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
+        (void)dev->pcd.iface.ops->ep_receive(dev->pcd.iface.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
 
         if (dev->rx_notify_task != NULL && rxCount > 0u)
         {
@@ -610,17 +610,83 @@ void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
     }
 }
 
+static void usb_reset_cb(void *ctx)
+{
+    vso_serial_usb_on_reset_isr((vso_serial_usb_dev_t *)ctx);
+}
+
+static void usb_disconnect_cb(void *ctx)
+{
+    vso_serial_usb_on_disconnect_isr((vso_serial_usb_dev_t *)ctx);
+}
+
+static void usb_suspend_cb(void *ctx)
+{
+    vso_serial_usb_on_suspend_isr((vso_serial_usb_dev_t *)ctx);
+}
+
+static void usb_setup_cb(void *ctx, const uint8_t setup[8])
+{
+    vso_serial_usb_on_setup_isr((vso_serial_usb_dev_t *)ctx, setup);
+}
+
+static void usb_data_in_cb(void *ctx, uint8_t epnum)
+{
+    vso_serial_usb_on_data_in_isr((vso_serial_usb_dev_t *)ctx, epnum);
+}
+
+static void usb_data_out_cb(void *ctx, uint8_t epnum)
+{
+    vso_serial_usb_on_data_out_isr((vso_serial_usb_dev_t *)ctx, epnum);
+}
+
+static const vso_hal_usb_pcd_callbacks_t kUsbPcdCallbacks = {
+    .on_reset      = usb_reset_cb,
+    .on_disconnect = usb_disconnect_cb,
+    .on_suspend    = usb_suspend_cb,
+    .on_setup      = usb_setup_cb,
+    .on_data_in    = usb_data_in_cb,
+    .on_data_out   = usb_data_out_cb
+};
+
+void vso_serial_usb_irq_handler(vso_serial_usb_dev_t *dev)
+{
+    if (dev != NULL)
+    {
+        vso_hal_usb_pcd_irq_handler(&dev->pcd);
+    }
+}
+
 /* ==== Public API ========================================================= */
 
 bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_t *cfg)
 {
-    if (dev == NULL || cfg == NULL || cfg->pcd.ops == NULL)
+    if (dev == NULL || cfg == NULL)
     {
         return false;
     }
 
     memset(dev, 0, sizeof(*dev));
-    dev->pcd            = cfg->pcd;
+
+    if (cfg->pcd.ops != NULL)
+    {
+        dev->pcd.iface = cfg->pcd;
+    }
+    else if (cfg->pcd_cfg != NULL)
+    {
+        vso_hal_usb_pcd_config_t hw_cfg = *cfg->pcd_cfg;
+        hw_cfg.callbacks                = &kUsbPcdCallbacks;
+        hw_cfg.cb_ctx                   = dev;
+        if (!vso_hal_usb_pcd_create(&dev->pcd, &hw_cfg))
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
     dev->os             = cfg->os;
     dev->tx_done_sem    = cfg->tx_done_sem;
     dev->tx_mutex       = cfg->tx_mutex;
@@ -635,7 +701,7 @@ bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_
     dev->serial_prefix   = (cfg->serial_prefix != NULL) ? cfg->serial_prefix : "VSO";
     memcpy(dev->line_coding, kDefaultLineCoding, sizeof(kDefaultLineCoding));
 
-    if (dev->pcd.ops->is_hw_present == NULL || !dev->pcd.ops->is_hw_present(dev->pcd.ctx))
+    if (dev->pcd.iface.ops->is_hw_present == NULL || !dev->pcd.iface.ops->is_hw_present(dev->pcd.iface.ctx))
     {
         dev->usb_present = false;
         return false;
@@ -663,7 +729,7 @@ bool vso_serial_usb_init(vso_serial_usb_dev_t *dev, const vso_serial_usb_config_
         }
     }
 
-    if (dev->pcd.ops->start == NULL || !dev->pcd.ops->start(dev->pcd.ctx))
+    if (dev->pcd.iface.ops->start == NULL || !dev->pcd.iface.ops->start(dev->pcd.iface.ctx))
     {
         return false;
     }
@@ -771,7 +837,7 @@ bool vso_serial_usb_write(vso_serial_usb_dev_t *dev, const uint8_t *data, size_t
     dev->tx_busy      = true;
 
     (void)vso_os_sem_take(&dev->os, dev->tx_done_sem, 0u);
-    if (!dev->pcd.ops->ep_transmit(dev->pcd.ctx, USB_EP_CDC_IN, dev->tx_buf, (uint32_t)len))
+    if (!dev->pcd.iface.ops->ep_transmit(dev->pcd.iface.ctx, USB_EP_CDC_IN, dev->tx_buf, (uint32_t)len))
     {
         dev->tx_busy      = false;
         dev->tx_needs_zlp = false;
