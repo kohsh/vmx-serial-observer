@@ -1,16 +1,9 @@
-if(VSO_TARGET STREQUAL "firmware")
-  include(stm32/f4)
-endif()
-
 function(vso_configure_driver_target target_name)
   target_include_directories(${target_name}
     PUBLIC
       ${CMAKE_CURRENT_SOURCE_DIR}/include
   )
   target_compile_features(${target_name} PUBLIC c_std_11)
-  if(VSO_TARGET STREQUAL "firmware")
-    target_link_libraries(${target_name} PRIVATE STM32::F4)
-  endif()
   if(MSVC)
     target_compile_options(${target_name} PRIVATE /W4 /WX)
   else()

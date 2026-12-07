@@ -21,20 +21,8 @@ if(VSO_TARGET STREQUAL "firmware")
     return()
   endif()
 
-  include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoArmToolchain.cmake")
-  vso_resolve_arm_toolchain()
-
-  include(FetchContent)
-  FetchContent_Declare(
-    stm32-cmake
-    GIT_REPOSITORY https://github.com/ObKo/stm32-cmake/
-    GIT_TAG        8cafff4e6fc97bbdee786129fcd79180d757014e
-    GIT_PROGRESS   TRUE
-  )
-  FetchContent_MakeAvailable(stm32-cmake)
-
-  set(CMAKE_TOOLCHAIN_FILE ${stm32-cmake_SOURCE_DIR}/cmake/stm32_gcc.cmake)
-  set(_vso_languages C ASM)
+  include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoFirmwareTarget.cmake")
+  vso_configure_firmware_toolchain()
 else()
   set(_vso_languages C CXX)
 endif()
@@ -44,6 +32,10 @@ project(
   VERSION 0.0.1
   LANGUAGES ${_vso_languages}
 )
+
+if(VSO_TARGET STREQUAL "firmware")
+  vso_configure_firmware_target_abi()
+endif()
 
 if(VSO_TARGET STREQUAL "host")
   if(APPLE)

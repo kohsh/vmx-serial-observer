@@ -21,11 +21,6 @@ target_compile_features(vso_wire_protocol
   PUBLIC c_std_11
 )
 
-if(VSO_TARGET STREQUAL "firmware")
-  include(stm32/f4)
-  target_link_libraries(vso_wire_protocol PRIVATE STM32::F4)
-endif()
-
 if (MSVC)
   target_compile_options(vso_wire_protocol
     PRIVATE /W4 /WX

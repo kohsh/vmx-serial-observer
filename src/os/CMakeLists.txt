@@ -22,12 +22,11 @@ if(VSO_TARGET STREQUAL "firmware")
       INTERFACE
         ${VSO_FREERTOS_CONFIG_DIR}
     )
-    if(VSO_HAL_BACKEND STREQUAL "stm32f4")
-      include(stm32/f4)
-      target_link_libraries(freertos_config INTERFACE STM32::F4)
-    endif()
 
-    set(FREERTOS_PORT "GCC_ARM_CM4F" CACHE STRING "FreeRTOS port for Cortex-M4F" FORCE)
+    if(NOT DEFINED VSO_FREERTOS_PORT OR VSO_FREERTOS_PORT STREQUAL "")
+      message(FATAL_ERROR "VSO_FREERTOS_PORT must be set by the active firmware target configuration")
+    endif()
+    set(FREERTOS_PORT "${VSO_FREERTOS_PORT}" CACHE STRING "FreeRTOS port for active firmware target" FORCE)
     set(FREERTOS_HEAP "4" CACHE STRING "FreeRTOS heap allocator implementation" FORCE)
 
     FetchContent_Declare(
