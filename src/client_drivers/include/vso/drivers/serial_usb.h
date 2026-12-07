@@ -15,7 +15,6 @@
 
 #include <vso/hal/usb_pcd.h>
 #include <vso/os/os.h>
-#include <vso/wire_protocol/vmx_serial_if.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -29,7 +28,7 @@ extern "C" {
 #define VSO_USB_RX_RING_SIZE       (2048u)
 
 /** @brief USB CDC TX staging buffer capacity in bytes. */
-#define VSO_USB_TX_BUF_SIZE        (VSO_MAX_ENCODED_FRAME_SIZE)
+#define VSO_USB_TX_BUF_SIZE        (320u)
 
 /** @brief USB 2.0 Full-Speed Bulk CDC data packet size. */
 #define VSO_USB_CDC_DATA_MAX_PKT   (64u)

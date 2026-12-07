@@ -478,27 +478,25 @@ TEST(ClientDriversTest, EncoderDetentsWraparoundDebounceAndLongPress)
         20u,
         700u,
         true,
-        VSO_INPUT_NAV_DELTA,
-        VSO_INPUT_MODE_PRESS,
-        VSO_INPUT_MODE_LONG_PRESS,
+        true,
     };
     ASSERT_TRUE(vso_encoder_init(&encNav, &cfg));
     EXPECT_TRUE(timNav.started);
 
-    vso_input_event_t ev[4]{};
+    vso_encoder_event_t ev[4]{};
 
     /* Partial counts (+2) do not fire a detent yet; next +2 emits +1 detent. */
     timNav.count = 2u;
     EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
     timNav.count = 4u;
     ASSERT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 1u);
-    EXPECT_EQ(ev[0].kind, VSO_INPUT_NAV_DELTA);
+    EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_ROTATE);
     EXPECT_EQ(ev[0].delta, 1);
 
     /* Counter wraparound backward across 0 -> 0xFFFC (-8 counts = -2 detents). */
     timNav.count = 0xFFFCu;
     ASSERT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 1u);
-    EXPECT_EQ(ev[0].kind, VSO_INPUT_NAV_DELTA);
+    EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_ROTATE);
     EXPECT_EQ(ev[0].delta, -2);
 
     /* Short glitch (< 20 ms) is ignored by debouncer. */
@@ -516,14 +514,14 @@ TEST(ClientDriversTest, EncoderDetentsWraparoundDebounceAndLongPress)
     EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
     EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
     ASSERT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 1u);
-    EXPECT_EQ(ev[0].kind, VSO_INPUT_MODE_PRESS);
+    EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_SHORT_PRESS);
 
     /* Long press (>= 700 ms) emits LONG_PRESS and suppresses short press on release. */
     swNav.level = false;
     EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u); /* edge */
     EXPECT_EQ(vso_encoder_poll(&encNav, 20u, ev, 4u), 0u); /* becomes stable */
     ASSERT_EQ(vso_encoder_poll(&encNav, 700u, ev, 4u), 1u);
-    EXPECT_EQ(ev[0].kind, VSO_INPUT_MODE_LONG_PRESS);
+    EXPECT_EQ(ev[0].kind, VSO_ENCODER_EVENT_LONG_PRESS);
 
     swNav.level = true;
     EXPECT_EQ(vso_encoder_poll(&encNav, 10u, ev, 4u), 0u);
@@ -608,12 +606,13 @@ TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
         fakeSem,
         fakeMutex,
         fakeTask,
+        0x00u,
     };
     ASSERT_TRUE(vso_serial_uart_init(&dev, &cfg));
     EXPECT_TRUE(hw.rx_irq_enabled);
 
-    /* Feed RX bytes ending with COBS delimiter (0x00) -> task notification fires. */
-    const uint8_t rxMsg[] = { 0x11u, 0x22u, 0x33u, VSO_FRAME_DELIMITER };
+    /* Feed RX bytes ending with configured wake byte (0x00) -> task notification fires. */
+    const uint8_t rxMsg[] = { 0x11u, 0x22u, 0x33u, 0x00u };
     for (uint8_t b : rxMsg)
     {
         vso_serial_uart_on_rx_byte_isr(&dev, b);
@@ -732,14 +731,14 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
     ASSERT_NE(pcd.armed_rx_buf, nullptr);
     pcd.armed_rx_buf[0] = 0x5Au;
     pcd.armed_rx_buf[1] = 0xA5u;
-    pcd.armed_rx_buf[2] = VSO_FRAME_DELIMITER;
+    pcd.armed_rx_buf[2] = 0x00u;
     pcd.last_rx_count   = 3u;
     vso_serial_usb_on_data_out_isr(&dev, 1u);
     uint8_t rxRead[8]{};
     EXPECT_EQ(vso_serial_usb_read(&dev, rxRead, sizeof(rxRead)), 3u);
     EXPECT_EQ(rxRead[0], 0x5Au);
     EXPECT_EQ(rxRead[1], 0xA5u);
-    EXPECT_EQ(rxRead[2], VSO_FRAME_DELIMITER);
+    EXPECT_EQ(rxRead[2], 0x00u);
 
     /* 6. Bulk IN write of exact 64-byte payload automatically triggers a ZLP before completing. */
     pcd.tx_log.clear();
@@ -777,7 +776,7 @@ TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
 
     vso_serial_uart_dev_t uart{};
     const vso_serial_uart_config_t uartCfg = {
-        uartHw.asHal(), os.asOs(), nullptr, nullptr, nullptr
+        uartHw.asHal(), os.asOs(), nullptr, nullptr, nullptr, 0x00u
     };
     ASSERT_TRUE(vso_serial_uart_init(&uart, &uartCfg));
     EXPECT_NE(uart.tx_done_sem, nullptr);

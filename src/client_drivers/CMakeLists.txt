@@ -36,7 +36,6 @@ add_library(vso::driver_encoder ALIAS vso_driver_encoder)
 target_link_libraries(vso_driver_encoder
   PUBLIC
     vso::hal_if
-    vso::client_core
 )
 vso_configure_driver_target(vso_driver_encoder)
 
@@ -63,7 +62,6 @@ target_link_libraries(vso_driver_serial_uart
   PUBLIC
     vso::hal_if
     vso::os_if
-    vso::wire_protocol
 )
 vso_configure_driver_target(vso_driver_serial_uart)
 
@@ -77,7 +75,6 @@ target_link_libraries(vso_driver_serial_usb
   PUBLIC
     vso::hal_if
     vso::os_if
-    vso::wire_protocol
 )
 vso_configure_driver_target(vso_driver_serial_usb)
 

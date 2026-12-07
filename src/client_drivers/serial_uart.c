@@ -24,6 +24,7 @@ bool vso_serial_uart_init(vso_serial_uart_dev_t *dev, const vso_serial_uart_conf
     dev->tx_done_sem    = cfg->tx_done_sem;
     dev->tx_mutex       = cfg->tx_mutex;
     dev->rx_notify_task = cfg->rx_notify_task;
+    dev->rx_wake_byte   = cfg->rx_wake_byte;
 
     if (dev->tx_done_sem == NULL &&
         dev->os.ops != NULL &&
@@ -184,9 +185,9 @@ void vso_serial_uart_on_rx_byte_isr(vso_serial_uart_dev_t *dev, uint8_t byte)
         dev->rx_head = head + 1u;
     }
 
-    /* Notify RX task on COBS frame delimiter or every 64 bytes to batch wakeups. */
+    /* Notify RX task on configured wake delimiter byte or every 64 bytes to batch wakeups. */
     if (dev->rx_notify_task != NULL &&
-        (byte == VSO_FRAME_DELIMITER || ((dev->rx_head - dev->rx_tail) & 63u) == 0u))
+        (byte == dev->rx_wake_byte || ((dev->rx_head - dev->rx_tail) & 63u) == 0u))
     {
         vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
     }

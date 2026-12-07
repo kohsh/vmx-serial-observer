@@ -13,6 +13,11 @@
 #include <stdio.h>
 #include <string.h>
 
+_Static_assert(VSO_UART_TX_BUF_SIZE >= VSO_MAX_ENCODED_FRAME_SIZE,
+               "UART driver TX staging buffer must fit a full encoded VSO frame");
+_Static_assert(VSO_USB_TX_BUF_SIZE >= VSO_MAX_ENCODED_FRAME_SIZE,
+               "USB driver TX staging buffer must fit a full encoded VSO frame");
+
 /* ==== Trampolines Connecting HAL ISR Hooks to Portable Drivers =========== */
 
 static void uart_rx_trampoline(void *ctx, uint8_t byte)
@@ -164,7 +169,8 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .os             = sys->os.api,
         .tx_done_sem    = NULL, /* Created and owned by serial_uart driver. */
         .tx_mutex       = NULL, /* Created and owned by serial_uart driver. */
-        .rx_notify_task = NULL
+        .rx_notify_task = NULL,
+        .rx_wake_byte   = VSO_FRAME_DELIMITER
     };
     if (!vso_serial_uart_init(&sys->devices.serial_uart.dev, &uart_drv_cfg))
     {
@@ -199,9 +205,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .debounce_ms       = VSO_BTN_DEFAULT_DEBOUNCE_MS,
         .long_press_ms     = VSO_BTN_DEFAULT_LONG_PRESS_MS,
         .button_active_low = true,
-        .rotate_kind       = VSO_INPUT_NAV_DELTA,
-        .short_press_kind  = VSO_INPUT_MODE_PRESS,
-        .long_press_kind   = VSO_INPUT_MODE_LONG_PRESS
+        .enable_long_press = true
     };
     if (!vso_encoder_init(&sys->devices.enc_nav.dev, &enc_nav_drv_cfg))
     {
@@ -236,9 +240,7 @@ bool vso_system_init_pre_scheduler(vso_system_t *sys)
         .debounce_ms       = VSO_BTN_DEFAULT_DEBOUNCE_MS,
         .long_press_ms     = VSO_BTN_DEFAULT_LONG_PRESS_MS,
         .button_active_low = true,
-        .rotate_kind       = VSO_INPUT_VOL_DELTA,
-        .short_press_kind  = VSO_INPUT_MUTE_PRESS,
-        .long_press_kind   = VSO_INPUT_NONE
+        .enable_long_press = false
     };
     if (!vso_encoder_init(&sys->devices.enc_vol.dev, &enc_vol_drv_cfg))
     {

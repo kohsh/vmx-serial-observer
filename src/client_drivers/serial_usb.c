@@ -589,8 +589,6 @@ void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
         {
             rxCount = VSO_USB_CDC_DATA_MAX_PKT;
         }
-        bool sawDelim = false;
-
         for (uint32_t i = 0u; i < rxCount; ++i)
         {
             uint8_t  b    = dev->ep1_out_buf[i];
@@ -600,16 +598,12 @@ void vso_serial_usb_on_data_out_isr(vso_serial_usb_dev_t *dev, uint8_t epnum)
                 dev->rx_ring[head & USB_RX_RING_MASK] = b;
                 dev->rx_head = head + 1u;
             }
-            if (b == VSO_FRAME_DELIMITER)
-            {
-                sawDelim = true;
-            }
         }
 
         /* Re-arm Bulk OUT immediately to keep USB throughput high. */
         (void)dev->pcd.ops->ep_receive(dev->pcd.ctx, USB_EP_CDC_OUT, dev->ep1_out_buf, VSO_USB_CDC_DATA_MAX_PKT);
 
-        if (dev->rx_notify_task != NULL && (sawDelim || rxCount > 0u))
+        if (dev->rx_notify_task != NULL && rxCount > 0u)
         {
             vso_os_task_notify_give_from_isr(&dev->os, dev->rx_notify_task);
         }
