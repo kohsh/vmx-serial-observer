@@ -87,52 +87,102 @@ typedef struct vsoGfx
 /* ==== Public Function Declarations ======================================== */
 
 /** @brief Initializes a strip-clipped graphics context. */
-void vsoGfxBeginStrip(vsoGfx_t *pGfx, uint16_t *pBuf, uint16_t width,
-                      uint16_t stripY, uint16_t stripH);
+void vsoGfxBeginStrip(
+    vsoGfx_t *pGfx,
+    uint16_t *pBuf,
+    uint16_t  width,
+    uint16_t  stripY,
+    uint16_t  stripH
+);
 
 /** @brief Fills the entire active strip with a solid RGB565 color. */
 void vsoGfxClear(vsoGfx_t *pGfx, uint16_t color);
 
 /** @brief Draws a filled rectangle clipped to the active strip. */
-void vsoGfxFillRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w, int32_t h,
-                    uint16_t color);
+void vsoGfxFillRect(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    int32_t   w,
+    int32_t   h,
+    uint16_t  color
+);
 
 /**
  * @brief Draws a 1-pixel hollow rectangle border clipped to the active strip.
  */
-void vsoGfxDrawRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w, int32_t h,
-                    uint16_t color);
+void vsoGfxDrawRect(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    int32_t   w,
+    int32_t   h,
+    uint16_t  color
+);
 
 /** @brief Draws a filled rectangle with 2-pixel chamfered/rounded corners. */
-void vsoGfxFillRoundRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
-                         int32_t h, uint16_t color);
+void vsoGfxFillRoundRect(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    int32_t   w,
+    int32_t   h,
+    uint16_t  color
+);
 
 /** @brief Draws a single 5x7 ASCII glyph scaled by @p scale (1, 2, or 3). */
-void vsoGfxDrawChar(vsoGfx_t *pGfx, int32_t x, int32_t y, char ch,
-                    uint16_t color, uint8_t scale);
+void vsoGfxDrawChar(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    char      ch,
+    uint16_t  color,
+    uint8_t   scale
+);
 
 /**
  * @brief Draws a NUL-terminated ASCII string truncated cleanly to @p maxChars.
  * @return Horizontal advance in pixels.
  */
-int32_t vsoGfxDrawText(vsoGfx_t *pGfx, int32_t x, int32_t y, const char *pText,
-                       size_t maxChars, uint16_t color, uint8_t scale);
+int32_t vsoGfxDrawText(
+    vsoGfx_t   *pGfx,
+    int32_t     x,
+    int32_t     y,
+    const char *pText,
+    size_t      maxChars,
+    uint16_t    color,
+    uint8_t     scale
+);
 
 /**
  * @brief Draws a horizontal live peak meter (green -> amber -> red) with
  *        peak-hold tick.
  */
-void vsoGfxDrawVuBarH(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
-                      int32_t h, vsoUq115_t peak, vsoUq115_t peakHold,
-                      uint16_t bgColor);
+void vsoGfxDrawVuBarH(
+    vsoGfx_t  *pGfx,
+    int32_t    x,
+    int32_t    y,
+    int32_t    w,
+    int32_t    h,
+    vsoUq115_t peak,
+    vsoUq115_t peakHold,
+    uint16_t   bgColor
+);
 
 /**
  * @brief Draws a vertical live peak meter (bottom-up green -> amber -> red)
  *        with peak-hold tick.
  */
-void vsoGfxDrawVuBarV(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
-                      int32_t h, vsoUq115_t peak, vsoUq115_t peakHold,
-                      uint16_t bgColor);
+void vsoGfxDrawVuBarV(
+    vsoGfx_t  *pGfx,
+    int32_t    x,
+    int32_t    y,
+    int32_t    w,
+    int32_t    h,
+    vsoUq115_t peak,
+    vsoUq115_t peakHold,
+    uint16_t   bgColor
+);
 
 /** @brief Returns a 5-byte column bitmap for ASCII characters 0x20..0x7E. */
 const uint8_t *vsoFont5x7Glyph(char ch);

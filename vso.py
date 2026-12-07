@@ -2005,7 +2005,7 @@ def collect_project_c_cpp_files() -> list[Path]:
 
 
 def recipe_format(check_only: bool = False) -> int:
-    """Run clang-format across all tracked C/C++ sources & headers (check-only or in-place)."""
+    """Run canonical formatter (clang-format + source signature layout) across tracked C/C++ files."""
     env = build_child_env()
     cf = find_llvm_tool("clang-format", env.get("PATH"))
     if not cf:
@@ -2017,17 +2017,17 @@ def recipe_format(check_only: bool = False) -> int:
         print(c_yellow("  No C/C++ files found to format."))
         return 0
 
-    rel_files = [str(p.relative_to(REPO_ROOT)) for p in files]
+    formatter = REPO_ROOT / "tools/format/format_code.py"
+    cmd = [sys.executable, str(formatter), "--clang-format", cf]
     if check_only:
-        print(c_cyan(f"\nChecking formatting of {len(rel_files)} C/C++ files with {cf}..."))
-        cmd = [cf, "--dry-run", "--Werror", *rel_files]
+        print(c_cyan(f"\nChecking formatting of {len(files)} C/C++ files with {cf}..."))
+        cmd.append("--check")
     else:
-        print(c_cyan(f"\nFormatting {len(rel_files)} C/C++ files in-place with {cf}..."))
-        cmd = [cf, "-i", *rel_files]
+        print(c_cyan(f"\nFormatting {len(files)} C/C++ files in-place with {cf}..."))
 
     rc = subprocess.run(cmd, cwd=REPO_ROOT, env=env).returncode
     if rc == 0:
-        msg = "All C/C++ files match .clang-format." if check_only else f"Formatted {len(rel_files)} C/C++ files."
+        msg = "All C/C++ files match style rules." if check_only else f"Formatted {len(files)} C/C++ files."
         print(c_green(f"  {msg}"))
     elif check_only:
         print(c_yellow("  Formatting differences detected. Run `python3 vso.py --run format` to auto-fix."))

@@ -33,7 +33,11 @@ std::string formatPercent(vsoUq115_t value);
 
 /* ==== Public Function Implementations ===================================== */
 
-const char *clientStateToString(ClientState state)
+const char *
+clientStateToString
+(
+    ClientState state
+)
 {
     switch (state)
     {
@@ -45,7 +49,11 @@ const char *clientStateToString(ClientState state)
     }
 }
 
-const char *deviceStateToString(uint8_t state)
+const char *
+deviceStateToString
+(
+    uint8_t state
+)
 {
     switch (static_cast<vsoDeviceState_t>(state))
     {
@@ -58,7 +66,11 @@ const char *deviceStateToString(uint8_t state)
     }
 }
 
-const char *sessionStateToString(uint8_t state)
+const char *
+sessionStateToString
+(
+    uint8_t state
+)
 {
     switch (static_cast<vsoSessionState_t>(state))
     {
@@ -70,7 +82,11 @@ const char *sessionStateToString(uint8_t state)
     }
 }
 
-const char *controlCapabilityToString(uint8_t capability)
+const char *
+controlCapabilityToString
+(
+    uint8_t capability
+)
 {
     switch (static_cast<vsoControlCapability_t>(capability))
     {
@@ -81,7 +97,11 @@ const char *controlCapabilityToString(uint8_t capability)
     }
 }
 
-const char *statusToString(uint8_t status)
+const char *
+statusToString
+(
+    uint8_t status
+)
 {
     switch (static_cast<vsoStatus_t>(status))
     {
@@ -97,7 +117,11 @@ const char *statusToString(uint8_t status)
     }
 }
 
-const char *msgTypeToString(uint8_t msgType)
+const char *
+msgTypeToString
+(
+    uint8_t msgType
+)
 {
     switch (static_cast<vsoMsgType_t>(msgType))
     {
@@ -127,11 +151,13 @@ const char *msgTypeToString(uint8_t msgType)
     }
 }
 
-ClientModel::ClientModel(
+ClientModel::ClientModel
+(
     std::shared_ptr<vso::server_transport::ITransport> pTransport,
-    ClientModelConfig                                  config)
-    : m_pTransport(std::move(pTransport)), m_config(config),
-      m_startTime(std::chrono::steady_clock::now())
+    ClientModelConfig                                  config
+)
+: m_pTransport(std::move(pTransport)), m_config(config),
+  m_startTime(std::chrono::steady_clock::now())
 {
     vsoFrameDecoderInit(&m_decoder);
 }
@@ -148,13 +174,18 @@ ClientModel::~ClientModel()
     }
 }
 
-void ClientModel::setCallbacks(ClientCallbacks callbacks)
+void
+ClientModel::setCallbacks
+(
+    ClientCallbacks callbacks
+)
 {
     const std::scoped_lock lock(m_cbMutex);
     m_callbacks = std::move(callbacks);
 }
 
-bool ClientModel::start()
+bool
+ClientModel::start()
 {
     if (!m_pTransport)
     {
@@ -174,13 +205,15 @@ bool ClientModel::start()
         vsoFrameDecoderInit(&m_decoder);
     }
 
-    m_pTransport->setCallbacks(vso::server_transport::TransportCallbacks{
-        .onConnected    = [this] { onTransportConnected(); },
-        .onDisconnected = [this](const std::string &reason)
-        { onTransportDisconnected(reason); },
-        .onBytesReceived = [this](std::span<const uint8_t> data)
-        { onTransportBytes(data); },
-    });
+    m_pTransport->setCallbacks(
+        vso::server_transport::TransportCallbacks{
+            .onConnected    = [this] { onTransportConnected(); },
+            .onDisconnected = [this](const std::string &reason)
+            { onTransportDisconnected(reason); },
+            .onBytesReceived = [this](std::span<const uint8_t> data)
+            { onTransportBytes(data); },
+        }
+    );
 
     if (!m_pTransport->start())
     {
@@ -189,12 +222,14 @@ bool ClientModel::start()
     }
 
     m_housekeepingThread = std::thread([this] { housekeepingLoop(); });
-    recordEvent("SYS", "START",
-                "Connecting to " + m_pTransport->endpointDescription());
+    recordEvent(
+        "SYS", "START", "Connecting to " + m_pTransport->endpointDescription()
+    );
     return true;
 }
 
-void ClientModel::stop()
+void
+ClientModel::stop()
 {
     if (!m_bRunning.exchange(false, std::memory_order_acq_rel))
     {
@@ -217,12 +252,14 @@ void ClientModel::stop()
     setState(ClientState::Disconnected);
 }
 
-ClientState ClientModel::state() const
+ClientState
+ClientModel::state() const
 {
     return m_state.load(std::memory_order_acquire);
 }
 
-ClientSnapshot ClientModel::snapshot() const
+ClientSnapshot
+ClientModel::snapshot() const
 {
     ClientSnapshot snap;
     snap.state    = state();
@@ -254,47 +291,79 @@ ClientSnapshot ClientModel::snapshot() const
     return snap;
 }
 
-bool ClientModel::setDeviceVolume(uint16_t handle, float volume)
+bool
+ClientModel::setDeviceVolume
+(
+    uint16_t handle,
+    float    volume
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType        = VSO_MSG_SET_DEVICE_VOLUME;
     msg.body.setVolume.handle = handle;
     msg.body.setVolume.volume = vsoUq115FromFloat(volume);
-    return sendMessage(msg, "dev#" + std::to_string(handle) + " vol=" +
-                                formatPercent(msg.body.setVolume.volume));
+    return sendMessage(
+        msg, "dev#" + std::to_string(handle) +
+                 " vol=" + formatPercent(msg.body.setVolume.volume)
+    );
 }
 
-bool ClientModel::setDeviceMute(uint16_t handle, bool bMuted)
+bool
+ClientModel::setDeviceMute
+(
+    uint16_t handle,
+    bool     bMuted
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType        = VSO_MSG_SET_DEVICE_MUTE;
     msg.body.setMute.handle   = handle;
     msg.body.setMute.bIsMuted = bMuted ? 1U : 0U;
-    return sendMessage(msg, "dev#" + std::to_string(handle) +
-                                " muted=" + (bMuted ? "true" : "false"));
+    return sendMessage(
+        msg, "dev#" + std::to_string(handle) +
+                 " muted=" + (bMuted ? "true" : "false")
+    );
 }
 
-bool ClientModel::setSessionVolume(uint16_t handle, float volume)
+bool
+ClientModel::setSessionVolume
+(
+    uint16_t handle,
+    float    volume
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType        = VSO_MSG_SET_SESSION_VOLUME;
     msg.body.setVolume.handle = handle;
     msg.body.setVolume.volume = vsoUq115FromFloat(volume);
-    return sendMessage(msg, "sess#" + std::to_string(handle) + " vol=" +
-                                formatPercent(msg.body.setVolume.volume));
+    return sendMessage(
+        msg, "sess#" + std::to_string(handle) +
+                 " vol=" + formatPercent(msg.body.setVolume.volume)
+    );
 }
 
-bool ClientModel::setSessionMute(uint16_t handle, bool bMuted)
+bool
+ClientModel::setSessionMute
+(
+    uint16_t handle,
+    bool     bMuted
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType        = VSO_MSG_SET_SESSION_MUTE;
     msg.body.setMute.handle   = handle;
     msg.body.setMute.bIsMuted = bMuted ? 1U : 0U;
-    return sendMessage(msg, "sess#" + std::to_string(handle) +
-                                " muted=" + (bMuted ? "true" : "false"));
+    return sendMessage(
+        msg, "sess#" + std::to_string(handle) +
+                 " muted=" + (bMuted ? "true" : "false")
+    );
 }
 
-bool ClientModel::setPeakPeriod(uint16_t periodMs)
+bool
+ClientModel::setPeakPeriod
+(
+    uint16_t periodMs
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType              = VSO_MSG_SET_PEAK_PERIOD;
@@ -302,14 +371,16 @@ bool ClientModel::setPeakPeriod(uint16_t periodMs)
     return sendMessage(msg, "period=" + std::to_string(periodMs) + "ms");
 }
 
-bool ClientModel::requestSnapshot()
+bool
+ClientModel::requestSnapshot()
 {
     vsoMessage_t msg{};
     msg.header.msgType = VSO_MSG_REQUEST_SNAPSHOT;
     return sendMessage(msg, "manual resync");
 }
 
-bool ClientModel::rehandshake()
+bool
+ClientModel::rehandshake()
 {
     {
         const std::scoped_lock lock(m_mutex);
@@ -325,10 +396,12 @@ bool ClientModel::rehandshake()
     msg.body.clientHello.capabilities          = 0U;
     return sendMessage(
         msg,
-        "peakPeriod=" + std::to_string(m_config.requestedPeakPeriodMs) + "ms");
+        "peakPeriod=" + std::to_string(m_config.requestedPeakPeriodMs) + "ms"
+    );
 }
 
-bool ClientModel::sendPing()
+bool
+ClientModel::sendPing()
 {
     const uint32_t ts = nowMillis32();
     vsoMessage_t   msg{};
@@ -345,7 +418,8 @@ bool ClientModel::sendPing()
 
 /* ==== Private Function Implementations ==================================== */
 
-void ClientModel::onTransportConnected()
+void
+ClientModel::onTransportConnected()
 {
     {
         const std::scoped_lock lock(m_rxMutex);
@@ -363,7 +437,11 @@ void ClientModel::onTransportConnected()
     rehandshake();
 }
 
-void ClientModel::onTransportDisconnected(const std::string &reason)
+void
+ClientModel::onTransportDisconnected
+(
+    const std::string &reason
+)
 {
     {
         const std::scoped_lock lock(m_rxMutex);
@@ -381,7 +459,11 @@ void ClientModel::onTransportDisconnected(const std::string &reason)
     notifyModelUpdated();
 }
 
-void ClientModel::onTransportBytes(std::span<const uint8_t> data)
+void
+ClientModel::onTransportBytes
+(
+    std::span<const uint8_t> data
+)
 {
     if (m_bStopping.load(std::memory_order_acquire) || data.empty())
     {
@@ -403,7 +485,8 @@ void ClientModel::onTransportBytes(std::span<const uint8_t> data)
                     pList->push_back(msg);
                 }
             },
-            &decodedMessages);
+            &decodedMessages
+        );
     }
 
     for (const auto &msg : decodedMessages)
@@ -416,7 +499,11 @@ void ClientModel::onTransportBytes(std::span<const uint8_t> data)
     }
 }
 
-void ClientModel::handleMessage(const vsoMessage_t &msg)
+void
+ClientModel::handleMessage
+(
+    const vsoMessage_t &msg
+)
 {
     const auto now = std::chrono::steady_clock::now();
     {
@@ -440,7 +527,8 @@ void ClientModel::handleMessage(const vsoMessage_t &msg)
                 "epoch=" + std::to_string(msg.body.serverHello.sessionEpoch) +
                     " peakPeriod=" +
                     std::to_string(msg.body.serverHello.activePeakPeriodMs) +
-                    "ms");
+                    "ms"
+            );
             notifyModelUpdated();
             break;
         }
@@ -460,7 +548,8 @@ void ClientModel::handleMessage(const vsoMessage_t &msg)
                     " devs=" +
                     std::to_string(msg.body.snapshotBegin.deviceCount) +
                     " sess=" +
-                    std::to_string(msg.body.snapshotBegin.sessionCount));
+                    std::to_string(msg.body.snapshotBegin.sessionCount)
+            );
             break;
         }
 
@@ -545,8 +634,12 @@ void ClientModel::handleMessage(const vsoMessage_t &msg)
     }
 }
 
-void ClientModel::handleSnapshotEnd(const vsoSnapshotEnd_t &snapshotEnd,
-                                    std::chrono::steady_clock::time_point now)
+void
+ClientModel::handleSnapshotEnd
+(
+    const vsoSnapshotEnd_t               &snapshotEnd,
+    std::chrono::steady_clock::time_point now
+)
 {
     uint32_t epoch    = 0U;
     size_t   devCount = 0U;
@@ -560,10 +653,12 @@ void ClientModel::handleSnapshotEnd(const vsoSnapshotEnd_t &snapshotEnd,
         m_lastPingSent = now;
     }
     setState(ClientState::Connected);
-    recordEvent("RX", "SNAPSHOT_END",
-                "id=" + std::to_string(snapshotEnd.snapshotId) + " (" +
-                    std::to_string(devCount) + " devs, " +
-                    std::to_string(sesCount) + " sess)");
+    recordEvent(
+        "RX", "SNAPSHOT_END",
+        "id=" + std::to_string(snapshotEnd.snapshotId) + " (" +
+            std::to_string(devCount) + " devs, " + std::to_string(sesCount) +
+            " sess)"
+    );
 
     const auto cb = copyCallbacks();
     if (cb.onSnapshotComplete)
@@ -573,7 +668,11 @@ void ClientModel::handleSnapshotEnd(const vsoSnapshotEnd_t &snapshotEnd,
     notifyModelUpdated();
 }
 
-void ClientModel::handleAckNack(const vsoMessage_t &msg)
+void
+ClientModel::handleAckNack
+(
+    const vsoMessage_t &msg
+)
 {
     const bool bIsAck = (msg.header.msgType == VSO_MSG_ACK);
     {
@@ -587,14 +686,20 @@ void ClientModel::handleAckNack(const vsoMessage_t &msg)
             m_stats.nacksReceived++;
         }
     }
-    recordEvent("RX", bIsAck ? "ACK" : "NACK",
-                "ref_seq=" + std::to_string(msg.body.ack.refSeq) +
-                    " msg=" + msgTypeToString(msg.body.ack.refMsgType) +
-                    " status=" + statusToString(msg.body.ack.status));
+    recordEvent(
+        "RX", bIsAck ? "ACK" : "NACK",
+        "ref_seq=" + std::to_string(msg.body.ack.refSeq) +
+            " msg=" + msgTypeToString(msg.body.ack.refMsgType) +
+            " status=" + statusToString(msg.body.ack.status)
+    );
     notifyModelUpdated();
 }
 
-void ClientModel::handleDeviceAdded(const vsoDeviceAdded_t &added)
+void
+ClientModel::handleDeviceAdded
+(
+    const vsoDeviceAdded_t &added
+)
 {
     DeviceInfo dev;
     dev.handle     = added.deviceHandle;
@@ -608,14 +713,19 @@ void ClientModel::handleDeviceAdded(const vsoDeviceAdded_t &added)
         const std::scoped_lock lock(m_mutex);
         m_devices[dev.handle] = dev;
     }
-    recordEvent("RX", "DEVICE_ADDED",
-                "#" + std::to_string(dev.handle) + " \"" + dev.name +
-                    "\" vol=" + formatPercent(dev.volume) +
-                    (dev.bIsDefault ? " [DEFAULT]" : ""));
+    recordEvent(
+        "RX", "DEVICE_ADDED",
+        "#" + std::to_string(dev.handle) + " \"" + dev.name + "\" vol=" +
+            formatPercent(dev.volume) + (dev.bIsDefault ? " [DEFAULT]" : "")
+    );
     notifyModelUpdated();
 }
 
-void ClientModel::handleDeviceUpdated(const vsoDeviceUpdated_t &updated)
+void
+ClientModel::handleDeviceUpdated
+(
+    const vsoDeviceUpdated_t &updated
+)
 {
     std::string summary = "#" + std::to_string(updated.deviceHandle);
     {
@@ -657,7 +767,11 @@ void ClientModel::handleDeviceUpdated(const vsoDeviceUpdated_t &updated)
     notifyModelUpdated();
 }
 
-void ClientModel::handleSessionAdded(const vsoSessionAdded_t &added)
+void
+ClientModel::handleSessionAdded
+(
+    const vsoSessionAdded_t &added
+)
 {
     SessionInfo sess;
     sess.handle            = added.sessionHandle;
@@ -674,14 +788,20 @@ void ClientModel::handleSessionAdded(const vsoSessionAdded_t &added)
         const std::scoped_lock lock(m_mutex);
         m_sessions[sess.handle] = sess;
     }
-    recordEvent("RX", "SESSION_ADDED",
-                "#" + std::to_string(sess.handle) + " (dev#" +
-                    std::to_string(sess.deviceHandle) + ") \"" + sess.name +
-                    "\" vol=" + formatPercent(sess.volume));
+    recordEvent(
+        "RX", "SESSION_ADDED",
+        "#" + std::to_string(sess.handle) + " (dev#" +
+            std::to_string(sess.deviceHandle) + ") \"" + sess.name +
+            "\" vol=" + formatPercent(sess.volume)
+    );
     notifyModelUpdated();
 }
 
-void ClientModel::handleSessionUpdated(const vsoSessionUpdated_t &updated)
+void
+ClientModel::handleSessionUpdated
+(
+    const vsoSessionUpdated_t &updated
+)
 {
     std::string summary = "#" + std::to_string(updated.sessionHandle);
     {
@@ -723,7 +843,11 @@ void ClientModel::handleSessionUpdated(const vsoSessionUpdated_t &updated)
     notifyModelUpdated();
 }
 
-void ClientModel::handlePeakBatch(const vsoPeakBatch_t &batch)
+void
+ClientModel::handlePeakBatch
+(
+    const vsoPeakBatch_t &batch
+)
 {
     {
         const std::scoped_lock lock(m_mutex);
@@ -751,13 +875,19 @@ void ClientModel::handlePeakBatch(const vsoPeakBatch_t &batch)
     }
     if (m_config.bLogPeakBatches)
     {
-        recordEvent("RX", "PEAK_BATCH",
-                    "entries=" + std::to_string(batch.count));
+        recordEvent(
+            "RX", "PEAK_BATCH", "entries=" + std::to_string(batch.count)
+        );
     }
     notifyModelUpdated();
 }
 
-bool ClientModel::sendMessage(vsoMessage_t msg, const std::string &detail)
+bool
+ClientModel::sendMessage
+(
+    vsoMessage_t       msg,
+    const std::string &detail
+)
 {
     if (!m_pTransport || !m_pTransport->isConnected())
     {
@@ -781,7 +911,8 @@ bool ClientModel::sendMessage(vsoMessage_t msg, const std::string &detail)
         }
 
         if (!m_pTransport->send(
-                std::span<const uint8_t>(frame.data(), frameLen)))
+                std::span<const uint8_t>(frame.data(), frameLen)
+            ))
         {
             return false;
         }
@@ -794,15 +925,21 @@ bool ClientModel::sendMessage(vsoMessage_t msg, const std::string &detail)
 
     if (msg.header.msgType != VSO_MSG_PING)
     {
-        recordEvent("TX", msgTypeToString(msg.header.msgType),
-                    "seq=" + std::to_string(seqUsed) +
-                        (detail.empty() ? "" : (" " + detail)));
+        recordEvent(
+            "TX", msgTypeToString(msg.header.msgType),
+            "seq=" + std::to_string(seqUsed) +
+                (detail.empty() ? "" : (" " + detail))
+        );
     }
 
     return true;
 }
 
-void ClientModel::setState(ClientState newState)
+void
+ClientModel::setState
+(
+    ClientState newState
+)
 {
     const auto prev = m_state.exchange(newState, std::memory_order_acq_rel);
     if (prev != newState)
@@ -815,8 +952,13 @@ void ClientModel::setState(ClientState newState)
     }
 }
 
-void ClientModel::recordEvent(const std::string &dir, const std::string &type,
-                              const std::string &detail)
+void
+ClientModel::recordEvent
+(
+    const std::string &dir,
+    const std::string &type,
+    const std::string &detail
+)
 {
     const ProtocolEvent evt{
         .timestamp = formatTimestamp(),
@@ -841,7 +983,8 @@ void ClientModel::recordEvent(const std::string &dir, const std::string &type,
     }
 }
 
-void ClientModel::notifyModelUpdated()
+void
+ClientModel::notifyModelUpdated()
 {
     const auto cb = copyCallbacks();
     if (cb.onModelUpdated)
@@ -850,13 +993,16 @@ void ClientModel::notifyModelUpdated()
     }
 }
 
-void ClientModel::housekeepingLoop()
+void
+ClientModel::housekeepingLoop()
 {
     std::unique_lock<std::mutex> lock(m_mutex);
     while (!m_bStopping.load(std::memory_order_acquire))
     {
-        m_cv.wait_for(lock, m_config.housekeepingTick, [this]
-                      { return m_bStopping.load(std::memory_order_acquire); });
+        m_cv.wait_for(
+            lock, m_config.housekeepingTick,
+            [this] { return m_bStopping.load(std::memory_order_acquire); }
+        );
 
         if (m_bStopping.load(std::memory_order_acquire))
         {
@@ -890,8 +1036,10 @@ void ClientModel::housekeepingLoop()
                 ((now - m_lastServerActivity) > m_config.heartbeatTimeout))
             {
                 lock.unlock();
-                recordEvent("SYS", "TIMEOUT",
-                            "Server heartbeat timed out; retrying handshake");
+                recordEvent(
+                    "SYS", "TIMEOUT",
+                    "Server heartbeat timed out; retrying handshake"
+                );
                 rehandshake();
                 lock.lock();
                 continue;
@@ -908,14 +1056,17 @@ void ClientModel::housekeepingLoop()
     }
 }
 
-uint32_t ClientModel::nowMillis32() const
+uint32_t
+ClientModel::nowMillis32() const
 {
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - m_startTime);
+        std::chrono::steady_clock::now() - m_startTime
+    );
     return static_cast<uint32_t>(elapsed.count());
 }
 
-ClientCallbacks ClientModel::copyCallbacks() const
+ClientCallbacks
+ClientModel::copyCallbacks() const
 {
     const std::scoped_lock lock(m_cbMutex);
     return m_callbacks;
@@ -926,7 +1077,8 @@ ClientCallbacks ClientModel::copyCallbacks() const
 namespace
 {
 
-std::string formatTimestamp()
+std::string
+formatTimestamp()
 {
     using namespace std::chrono;
     const auto now = system_clock::now();
@@ -939,17 +1091,24 @@ std::string formatTimestamp()
     localtime_r(&tt, &tmBuf);
 #endif
     char buf[32]{};
-    (void)std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d.%03d", tmBuf.tm_hour,
-                        tmBuf.tm_min, tmBuf.tm_sec,
-                        static_cast<int>(ms.count()));
+    (void)std::snprintf(
+        buf, sizeof(buf), "%02d:%02d:%02d.%03d", tmBuf.tm_hour, tmBuf.tm_min,
+        tmBuf.tm_sec, static_cast<int>(ms.count())
+    );
     return buf;
 }
 
-std::string formatPercent(vsoUq115_t value)
+std::string
+formatPercent
+(
+    vsoUq115_t value
+)
 {
     char buf[32]{};
-    (void)std::snprintf(buf, sizeof(buf), "%.1f%%",
-                        static_cast<double>(vsoUq115ToFloat(value) * 100.0F));
+    (void)std::snprintf(
+        buf, sizeof(buf), "%.1f%%",
+        static_cast<double>(vsoUq115ToFloat(value) * 100.0F)
+    );
     return buf;
 }
 

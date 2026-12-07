@@ -87,15 +87,28 @@ typedef struct vsoOsOps
 
     /* Queues */
     vsoOsQueue_t *(*queueCreate)(void *pCtx, size_t capacity, size_t itemSize);
-    bool (*queueSend)(void *pCtx, vsoOsQueue_t *pQueue, const void *pItem,
-                      uint32_t timeoutMs);
-    bool (*queueReceive)(void *pCtx, vsoOsQueue_t *pQueue, void *pItemOut,
-                         uint32_t timeoutMs);
+    bool (*queueSend)(
+        void         *pCtx,
+        vsoOsQueue_t *pQueue,
+        const void   *pItem,
+        uint32_t      timeoutMs
+    );
+    bool (*queueReceive)(
+        void         *pCtx,
+        vsoOsQueue_t *pQueue,
+        void         *pItemOut,
+        uint32_t      timeoutMs
+    );
 
     /* Tasks & Direct Notifications */
-    vsoOsTask_t *(*taskCreate)(void *pCtx, vsoOsTaskFn_t entry,
-                               const char *pName, uint32_t stackWords,
-                               void *pArg, uint32_t priority);
+    vsoOsTask_t *(*taskCreate)(
+        void         *pCtx,
+        vsoOsTaskFn_t entry,
+        const char   *pName,
+        uint32_t      stackWords,
+        void         *pArg,
+        uint32_t      priority
+    );
     vsoOsTask_t *(*taskCurrent)(void *pCtx);
     uint32_t (*taskNotifyTake)(void *pCtx, uint32_t timeoutMs);
     void (*taskNotifyGive)(void *pCtx, vsoOsTask_t *pTask);
@@ -133,7 +146,10 @@ vsoOs_t vsoOsCreate(void);
  */
 void vsoBoardOnOsFatal(const char *pReason);
 
-static inline bool vsoOsIsSchedulerRunning(const vsoOs_t *pOs)
+static inline bool
+vsoOsIsSchedulerRunning(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL &&
         pOs->pOps->isSchedulerRunning != NULL)
@@ -143,7 +159,10 @@ static inline bool vsoOsIsSchedulerRunning(const vsoOs_t *pOs)
     return false;
 }
 
-static inline void vsoOsStartScheduler(const vsoOs_t *pOs)
+static inline void
+vsoOsStartScheduler(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->startScheduler != NULL)
     {
@@ -151,7 +170,10 @@ static inline void vsoOsStartScheduler(const vsoOs_t *pOs)
     }
 }
 
-static inline uint32_t vsoOsNowMs(const vsoOs_t *pOs)
+static inline uint32_t
+vsoOsNowMs(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->nowMs != NULL)
     {
@@ -160,7 +182,11 @@ static inline uint32_t vsoOsNowMs(const vsoOs_t *pOs)
     return 0U;
 }
 
-static inline void vsoOsDelayMs(const vsoOs_t *pOs, uint32_t ms)
+static inline void
+vsoOsDelayMs(
+    const vsoOs_t *pOs,
+    uint32_t       ms
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->delayMs != NULL)
     {
@@ -168,8 +194,12 @@ static inline void vsoOsDelayMs(const vsoOs_t *pOs, uint32_t ms)
     }
 }
 
-static inline void vsoOsDelayUntilMs(const vsoOs_t *pOs, uint32_t *pLastWakeMs,
-                                     uint32_t periodMs)
+static inline void
+vsoOsDelayUntilMs(
+    const vsoOs_t *pOs,
+    uint32_t      *pLastWakeMs,
+    uint32_t       periodMs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->delayUntilMs != NULL &&
         pLastWakeMs != NULL)
@@ -178,7 +208,10 @@ static inline void vsoOsDelayUntilMs(const vsoOs_t *pOs, uint32_t *pLastWakeMs,
     }
 }
 
-static inline void vsoOsEnterCritical(const vsoOs_t *pOs)
+static inline void
+vsoOsEnterCritical(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->enterCritical != NULL)
     {
@@ -186,7 +219,10 @@ static inline void vsoOsEnterCritical(const vsoOs_t *pOs)
     }
 }
 
-static inline void vsoOsExitCritical(const vsoOs_t *pOs)
+static inline void
+vsoOsExitCritical(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->exitCritical != NULL)
     {
@@ -194,7 +230,10 @@ static inline void vsoOsExitCritical(const vsoOs_t *pOs)
     }
 }
 
-static inline vsoOsSem_t *vsoOsSemCreateBinary(const vsoOs_t *pOs)
+static inline vsoOsSem_t *
+vsoOsSemCreateBinary(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semCreateBinary != NULL)
     {
@@ -203,8 +242,12 @@ static inline vsoOsSem_t *vsoOsSemCreateBinary(const vsoOs_t *pOs)
     return NULL;
 }
 
-static inline bool vsoOsSemTake(const vsoOs_t *pOs, vsoOsSem_t *pSem,
-                                uint32_t timeoutMs)
+static inline bool
+vsoOsSemTake(
+    const vsoOs_t *pOs,
+    vsoOsSem_t    *pSem,
+    uint32_t       timeoutMs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semTake != NULL &&
         pSem != NULL)
@@ -214,7 +257,11 @@ static inline bool vsoOsSemTake(const vsoOs_t *pOs, vsoOsSem_t *pSem,
     return false;
 }
 
-static inline void vsoOsSemGive(const vsoOs_t *pOs, vsoOsSem_t *pSem)
+static inline void
+vsoOsSemGive(
+    const vsoOs_t *pOs,
+    vsoOsSem_t    *pSem
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semGive != NULL &&
         pSem != NULL)
@@ -223,7 +270,11 @@ static inline void vsoOsSemGive(const vsoOs_t *pOs, vsoOsSem_t *pSem)
     }
 }
 
-static inline void vsoOsSemGiveFromIsr(const vsoOs_t *pOs, vsoOsSem_t *pSem)
+static inline void
+vsoOsSemGiveFromIsr(
+    const vsoOs_t *pOs,
+    vsoOsSem_t    *pSem
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semGiveFromIsr != NULL &&
         pSem != NULL)
@@ -232,7 +283,10 @@ static inline void vsoOsSemGiveFromIsr(const vsoOs_t *pOs, vsoOsSem_t *pSem)
     }
 }
 
-static inline vsoOsMutex_t *vsoOsMutexCreate(const vsoOs_t *pOs)
+static inline vsoOsMutex_t *
+vsoOsMutexCreate(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->mutexCreate != NULL)
     {
@@ -241,8 +295,12 @@ static inline vsoOsMutex_t *vsoOsMutexCreate(const vsoOs_t *pOs)
     return NULL;
 }
 
-static inline bool vsoOsMutexLock(const vsoOs_t *pOs, vsoOsMutex_t *pMutex,
-                                  uint32_t timeoutMs)
+static inline bool
+vsoOsMutexLock(
+    const vsoOs_t *pOs,
+    vsoOsMutex_t  *pMutex,
+    uint32_t       timeoutMs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->mutexLock != NULL &&
         pMutex != NULL)
@@ -252,7 +310,11 @@ static inline bool vsoOsMutexLock(const vsoOs_t *pOs, vsoOsMutex_t *pMutex,
     return true;
 }
 
-static inline void vsoOsMutexUnlock(const vsoOs_t *pOs, vsoOsMutex_t *pMutex)
+static inline void
+vsoOsMutexUnlock(
+    const vsoOs_t *pOs,
+    vsoOsMutex_t  *pMutex
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->mutexUnlock != NULL &&
         pMutex != NULL)
@@ -261,8 +323,12 @@ static inline void vsoOsMutexUnlock(const vsoOs_t *pOs, vsoOsMutex_t *pMutex)
     }
 }
 
-static inline vsoOsQueue_t *vsoOsQueueCreate(const vsoOs_t *pOs,
-                                             size_t capacity, size_t itemSize)
+static inline vsoOsQueue_t *
+vsoOsQueueCreate(
+    const vsoOs_t *pOs,
+    size_t         capacity,
+    size_t         itemSize
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->queueCreate != NULL)
     {
@@ -271,8 +337,13 @@ static inline vsoOsQueue_t *vsoOsQueueCreate(const vsoOs_t *pOs,
     return NULL;
 }
 
-static inline bool vsoOsQueueSend(const vsoOs_t *pOs, vsoOsQueue_t *pQueue,
-                                  const void *pItem, uint32_t timeoutMs)
+static inline bool
+vsoOsQueueSend(
+    const vsoOs_t *pOs,
+    vsoOsQueue_t  *pQueue,
+    const void    *pItem,
+    uint32_t       timeoutMs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->queueSend != NULL &&
         pQueue != NULL)
@@ -282,8 +353,13 @@ static inline bool vsoOsQueueSend(const vsoOs_t *pOs, vsoOsQueue_t *pQueue,
     return false;
 }
 
-static inline bool vsoOsQueueReceive(const vsoOs_t *pOs, vsoOsQueue_t *pQueue,
-                                     void *pItemOut, uint32_t timeoutMs)
+static inline bool
+vsoOsQueueReceive(
+    const vsoOs_t *pOs,
+    vsoOsQueue_t  *pQueue,
+    void          *pItemOut,
+    uint32_t       timeoutMs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->queueReceive != NULL &&
         pQueue != NULL)
@@ -294,18 +370,28 @@ static inline bool vsoOsQueueReceive(const vsoOs_t *pOs, vsoOsQueue_t *pQueue,
 }
 
 static inline vsoOsTask_t *
-vsoOsTaskCreate(const vsoOs_t *pOs, vsoOsTaskFn_t entry, const char *pName,
-                uint32_t stackWords, void *pArg, uint32_t priority)
+vsoOsTaskCreate(
+    const vsoOs_t *pOs,
+    vsoOsTaskFn_t  entry,
+    const char    *pName,
+    uint32_t       stackWords,
+    void          *pArg,
+    uint32_t       priority
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskCreate != NULL)
     {
-        return pOs->pOps->taskCreate(pOs->pCtx, entry, pName, stackWords, pArg,
-                                     priority);
+        return pOs->pOps->taskCreate(
+            pOs->pCtx, entry, pName, stackWords, pArg, priority
+        );
     }
     return NULL;
 }
 
-static inline vsoOsTask_t *vsoOsTaskCurrent(const vsoOs_t *pOs)
+static inline vsoOsTask_t *
+vsoOsTaskCurrent(
+    const vsoOs_t *pOs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskCurrent != NULL)
     {
@@ -314,8 +400,11 @@ static inline vsoOsTask_t *vsoOsTaskCurrent(const vsoOs_t *pOs)
     return NULL;
 }
 
-static inline uint32_t vsoOsTaskNotifyTake(const vsoOs_t *pOs,
-                                           uint32_t       timeoutMs)
+static inline uint32_t
+vsoOsTaskNotifyTake(
+    const vsoOs_t *pOs,
+    uint32_t       timeoutMs
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskNotifyTake != NULL)
     {
@@ -324,7 +413,11 @@ static inline uint32_t vsoOsTaskNotifyTake(const vsoOs_t *pOs,
     return 0U;
 }
 
-static inline void vsoOsTaskNotifyGive(const vsoOs_t *pOs, vsoOsTask_t *pTask)
+static inline void
+vsoOsTaskNotifyGive(
+    const vsoOs_t *pOs,
+    vsoOsTask_t   *pTask
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskNotifyGive != NULL &&
         pTask != NULL)
@@ -333,8 +426,11 @@ static inline void vsoOsTaskNotifyGive(const vsoOs_t *pOs, vsoOsTask_t *pTask)
     }
 }
 
-static inline void vsoOsTaskNotifyGiveFromIsr(const vsoOs_t *pOs,
-                                              vsoOsTask_t   *pTask)
+static inline void
+vsoOsTaskNotifyGiveFromIsr(
+    const vsoOs_t *pOs,
+    vsoOsTask_t   *pTask
+)
 {
     if (pOs != NULL && pOs->pOps != NULL &&
         pOs->pOps->taskNotifyGiveFromIsr != NULL && pTask != NULL)
@@ -343,8 +439,11 @@ static inline void vsoOsTaskNotifyGiveFromIsr(const vsoOs_t *pOs,
     }
 }
 
-static inline void vsoOsGetHeapStats(const vsoOs_t    *pOs,
-                                     vsoOsHeapStats_t *pOutStats)
+static inline void
+vsoOsGetHeapStats(
+    const vsoOs_t    *pOs,
+    vsoOsHeapStats_t *pOutStats
+)
 {
     if (pOutStats != NULL)
     {
@@ -358,8 +457,11 @@ static inline void vsoOsGetHeapStats(const vsoOs_t    *pOs,
     }
 }
 
-static inline uint16_t vsoOsGetTaskStackHwm(const vsoOs_t *pOs,
-                                            vsoOsTask_t   *pTask)
+static inline uint16_t
+vsoOsGetTaskStackHwm(
+    const vsoOs_t *pOs,
+    vsoOsTask_t   *pTask
+)
 {
     if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->getTaskStackHwm != NULL)
     {

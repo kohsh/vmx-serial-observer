@@ -19,72 +19,120 @@
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalGpioCreate(vsoHalGpioObj_t *pObj, const vsoHalGpioConfig_t *pCfg)
+bool
+vsoHalGpioCreate
+(
+    vsoHalGpioObj_t          *pObj,
+    const vsoHalGpioConfig_t *pCfg
+)
 {
     (void)pObj;
     (void)pCfg;
     return false;
 }
 
-bool vsoHalGpioConfigureAf(const vsoGpioAfPin_t *pAf)
+bool
+vsoHalGpioConfigureAf
+(
+    const vsoGpioAfPin_t *pAf
+)
 {
     (void)pAf;
     return false;
 }
 
-bool vsoHalPwmCreate(vsoHalPwmObj_t *pObj, const vsoHalPwmConfig_t *pCfg)
+bool
+vsoHalPwmCreate
+(
+    vsoHalPwmObj_t          *pObj,
+    const vsoHalPwmConfig_t *pCfg
+)
 {
     (void)pObj;
     (void)pCfg;
     return false;
 }
 
-bool vsoHalQuadTimerCreate(vsoHalQuadTimerObj_t          *pObj,
-                           const vsoHalQuadTimerConfig_t *pCfg)
+bool
+vsoHalQuadTimerCreate
+(
+    vsoHalQuadTimerObj_t          *pObj,
+    const vsoHalQuadTimerConfig_t *pCfg
+)
 {
     (void)pObj;
     (void)pCfg;
     return false;
 }
 
-bool vsoHalSpiCreate(vsoHalSpiObj_t *pObj, const vsoHalSpiConfig_t *pCfg)
+bool
+vsoHalSpiCreate
+(
+    vsoHalSpiObj_t          *pObj,
+    const vsoHalSpiConfig_t *pCfg
+)
 {
     (void)pObj;
     (void)pCfg;
     return false;
 }
 
-void vsoHalSpiDmaTxIrqHandler(vsoHalSpiObj_t *pObj)
+void
+vsoHalSpiDmaTxIrqHandler
+(
+    vsoHalSpiObj_t *pObj
+)
 {
     (void)pObj;
 }
 
-void vsoHalSpiIrqHandler(vsoHalSpiObj_t *pObj)
+void
+vsoHalSpiIrqHandler
+(
+    vsoHalSpiObj_t *pObj
+)
 {
     (void)pObj;
 }
 
-bool vsoHalUartCreate(vsoHalUartObj_t *pObj, const vsoHalUartConfig_t *pCfg)
+bool
+vsoHalUartCreate
+(
+    vsoHalUartObj_t          *pObj,
+    const vsoHalUartConfig_t *pCfg
+)
 {
     (void)pObj;
     (void)pCfg;
     return false;
 }
 
-void vsoHalUartIrqHandler(vsoHalUartObj_t *pObj)
+void
+vsoHalUartIrqHandler
+(
+    vsoHalUartObj_t *pObj
+)
 {
     (void)pObj;
 }
 
-bool vsoHalUsbPcdCreate(vsoHalUsbPcdObj_t          *pObj,
-                        const vsoHalUsbPcdConfig_t *pCfg)
+bool
+vsoHalUsbPcdCreate
+(
+    vsoHalUsbPcdObj_t          *pObj,
+    const vsoHalUsbPcdConfig_t *pCfg
+)
 {
     (void)pObj;
     (void)pCfg;
     return false;
 }
 
-void vsoHalUsbPcdIrqHandler(vsoHalUsbPcdObj_t *pObj)
+void
+vsoHalUsbPcdIrqHandler
+(
+    vsoHalUsbPcdObj_t *pObj
+)
 {
     (void)pObj;
 }

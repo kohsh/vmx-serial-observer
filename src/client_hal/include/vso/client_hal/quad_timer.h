@@ -86,11 +86,16 @@ typedef struct vsoHalQuadTimerConfig
  * @brief Factory initializing @p pObj in-place via the active
  *        `VSO_HAL_BACKEND`.
  */
-bool vsoHalQuadTimerCreate(vsoHalQuadTimerObj_t          *pObj,
-                           const vsoHalQuadTimerConfig_t *pCfg);
+bool vsoHalQuadTimerCreate(
+    vsoHalQuadTimerObj_t          *pObj,
+    const vsoHalQuadTimerConfig_t *pCfg
+);
 
 /** @brief Starts quadrature counting on a bound timer. */
-static inline bool vsoHalQuadTimerStart(const vsoHalQuadTimer_t *pTimer)
+static inline bool
+vsoHalQuadTimerStart(
+    const vsoHalQuadTimer_t *pTimer
+)
 {
     if (pTimer != NULL && pTimer->pOps != NULL && pTimer->pOps->start != NULL)
     {
@@ -100,7 +105,10 @@ static inline bool vsoHalQuadTimerStart(const vsoHalQuadTimer_t *pTimer)
 }
 
 /** @brief Reads the current 16-bit counter from a bound quadrature timer. */
-static inline uint16_t vsoHalQuadTimerGetCount(const vsoHalQuadTimer_t *pTimer)
+static inline uint16_t
+vsoHalQuadTimerGetCount(
+    const vsoHalQuadTimer_t *pTimer
+)
 {
     if (pTimer != NULL && pTimer->pOps != NULL &&
         pTimer->pOps->getCount != NULL)
@@ -111,8 +119,11 @@ static inline uint16_t vsoHalQuadTimerGetCount(const vsoHalQuadTimer_t *pTimer)
 }
 
 /** @brief Sets the 16-bit counter on a bound quadrature timer. */
-static inline void vsoHalQuadTimerSetCount(const vsoHalQuadTimer_t *pTimer,
-                                           uint16_t                 count)
+static inline void
+vsoHalQuadTimerSetCount(
+    const vsoHalQuadTimer_t *pTimer,
+    uint16_t                 count
+)
 {
     if (pTimer != NULL && pTimer->pOps != NULL &&
         pTimer->pOps->setCount != NULL)

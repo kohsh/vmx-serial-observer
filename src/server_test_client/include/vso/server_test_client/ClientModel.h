@@ -208,7 +208,8 @@ class ClientModel
      */
     explicit ClientModel(
         std::shared_ptr<vso::server_transport::ITransport> pTransport,
-        ClientModelConfig                                  config = {});
+        ClientModelConfig                                  config = {}
+    );
     ~ClientModel();
 
     ClientModel(const ClientModel &)            = delete;
@@ -266,8 +267,10 @@ class ClientModel
     void onTransportDisconnected(const std::string &reason);
     void onTransportBytes(std::span<const uint8_t> data);
     void handleMessage(const vsoMessage_t &msg);
-    void handleSnapshotEnd(const vsoSnapshotEnd_t               &snapshotEnd,
-                           std::chrono::steady_clock::time_point now);
+    void handleSnapshotEnd(
+        const vsoSnapshotEnd_t               &snapshotEnd,
+        std::chrono::steady_clock::time_point now
+    );
     void handleAckNack(const vsoMessage_t &msg);
     void handleDeviceAdded(const vsoDeviceAdded_t &added);
     void handleDeviceUpdated(const vsoDeviceUpdated_t &updated);
@@ -277,10 +280,13 @@ class ClientModel
 
     bool sendMessage(vsoMessage_t msg, const std::string &detail);
     void setState(ClientState newState);
-    void recordEvent(const std::string &dir, const std::string &type,
-                     const std::string &detail);
-    void notifyModelUpdated();
-    void housekeepingLoop();
+    void recordEvent(
+        const std::string &dir,
+        const std::string &type,
+        const std::string &detail
+    );
+    void                          notifyModelUpdated();
+    void                          housekeepingLoop();
     [[nodiscard]] uint32_t        nowMillis32() const;
     [[nodiscard]] ClientCallbacks copyCallbacks() const;
 

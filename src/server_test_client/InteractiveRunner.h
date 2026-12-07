@@ -41,6 +41,7 @@ namespace vso::server_test_client
 int runInteractive(
     ClientModel &model,
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
-        &pTcpTransport);
+        &pTcpTransport
+);
 
 } // namespace vso::server_test_client

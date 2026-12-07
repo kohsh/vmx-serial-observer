@@ -24,8 +24,12 @@ static void s_uartTxEmptyCb(void *pCtx);
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoSerialUartInit(vsoSerialUartDev_t          *pDev,
-                       const vsoSerialUartConfig_t *pCfg)
+bool
+vsoSerialUartInit
+(
+    vsoSerialUartDev_t          *pDev,
+    const vsoSerialUartConfig_t *pCfg
+)
 {
     if (pDev == NULL || pCfg == NULL)
     {
@@ -91,8 +95,12 @@ bool vsoSerialUartInit(vsoSerialUartDev_t          *pDev,
     return true;
 }
 
-void vsoSerialUartSetRxTask(vsoSerialUartDev_t *pDev,
-                            vsoOsTask_t        *pRxNotifyTask)
+void
+vsoSerialUartSetRxTask
+(
+    vsoSerialUartDev_t *pDev,
+    vsoOsTask_t        *pRxNotifyTask
+)
 {
     if (pDev == NULL)
     {
@@ -104,7 +112,13 @@ void vsoSerialUartSetRxTask(vsoSerialUartDev_t *pDev,
     vsoOsExitCritical(&pDev->os);
 }
 
-size_t vsoSerialUartRead(vsoSerialUartDev_t *pDev, uint8_t *pDst, size_t maxLen)
+size_t
+vsoSerialUartRead
+(
+    vsoSerialUartDev_t *pDev,
+    uint8_t            *pDst,
+    size_t              maxLen
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pDst == NULL || maxLen == 0U)
     {
@@ -125,8 +139,13 @@ size_t vsoSerialUartRead(vsoSerialUartDev_t *pDev, uint8_t *pDst, size_t maxLen)
     return count;
 }
 
-bool vsoSerialUartWrite(vsoSerialUartDev_t *pDev, const uint8_t *pData,
-                        size_t len)
+bool
+vsoSerialUartWrite
+(
+    vsoSerialUartDev_t *pDev,
+    const uint8_t      *pData,
+    size_t              len
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pData == NULL || len == 0U ||
         len > VSO_UART_TX_BUF_SIZE)
@@ -142,7 +161,8 @@ bool vsoSerialUartWrite(vsoSerialUartDev_t *pDev, const uint8_t *pData,
             return false;
         }
         return pDev->uart.iface.pOps->transmitBlocking(
-            pDev->uart.iface.pCtx, pData, (uint16_t)len, UART_POLL_TMO_MS);
+            pDev->uart.iface.pCtx, pData, (uint16_t)len, UART_POLL_TMO_MS
+        );
     }
 
     if (!vsoOsMutexLock(&pDev->os, pDev->pTxMutex, UART_MUTEX_TMO_MS))
@@ -169,7 +189,12 @@ bool vsoSerialUartWrite(vsoSerialUartDev_t *pDev, const uint8_t *pData,
     return bOk;
 }
 
-void vsoSerialUartWriteStr(vsoSerialUartDev_t *pDev, const char *pStr)
+void
+vsoSerialUartWriteStr
+(
+    vsoSerialUartDev_t *pDev,
+    const char         *pStr
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pStr == NULL)
     {
@@ -190,7 +215,12 @@ void vsoSerialUartWriteStr(vsoSerialUartDev_t *pDev, const char *pStr)
     }
 }
 
-void vsoSerialUartWritePollingStr(vsoSerialUartDev_t *pDev, const char *pStr)
+void
+vsoSerialUartWritePollingStr
+(
+    vsoSerialUartDev_t *pDev,
+    const char         *pStr
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pStr == NULL ||
         pDev->uart.iface.pOps == NULL ||
@@ -203,11 +233,17 @@ void vsoSerialUartWritePollingStr(vsoSerialUartDev_t *pDev, const char *pStr)
     if (len > 0U)
     {
         (void)pDev->uart.iface.pOps->transmitBlocking(
-            pDev->uart.iface.pCtx, (const uint8_t *)pStr, (uint16_t)len, 100U);
+            pDev->uart.iface.pCtx, (const uint8_t *)pStr, (uint16_t)len, 100U
+        );
     }
 }
 
-void vsoSerialUartOnRxByteIsr(vsoSerialUartDev_t *pDev, uint8_t byte)
+void
+vsoSerialUartOnRxByteIsr
+(
+    vsoSerialUartDev_t *pDev,
+    uint8_t             byte
+)
 {
     if (pDev == NULL || !pDev->bInitialized)
     {
@@ -233,7 +269,11 @@ void vsoSerialUartOnRxByteIsr(vsoSerialUartDev_t *pDev, uint8_t byte)
     }
 }
 
-void vsoSerialUartOnTxEmptyIsr(vsoSerialUartDev_t *pDev)
+void
+vsoSerialUartOnTxEmptyIsr
+(
+    vsoSerialUartDev_t *pDev
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pDev->uart.iface.pOps == NULL)
     {
@@ -243,8 +283,9 @@ void vsoSerialUartOnTxEmptyIsr(vsoSerialUartDev_t *pDev)
     if (pDev->txPos < pDev->txLen &&
         pDev->uart.iface.pOps->writeByteIsr != NULL)
     {
-        pDev->uart.iface.pOps->writeByteIsr(pDev->uart.iface.pCtx,
-                                            pDev->txBuf[pDev->txPos++]);
+        pDev->uart.iface.pOps->writeByteIsr(
+            pDev->uart.iface.pCtx, pDev->txBuf[pDev->txPos++]
+        );
     }
     if (pDev->txPos >= pDev->txLen)
     {
@@ -256,7 +297,11 @@ void vsoSerialUartOnTxEmptyIsr(vsoSerialUartDev_t *pDev)
     }
 }
 
-void vsoSerialUartIrqHandler(vsoSerialUartDev_t *pDev)
+void
+vsoSerialUartIrqHandler
+(
+    vsoSerialUartDev_t *pDev
+)
 {
     if (pDev != NULL)
     {
@@ -266,12 +311,21 @@ void vsoSerialUartIrqHandler(vsoSerialUartDev_t *pDev)
 
 /* ==== Static Function Implementations ===================================== */
 
-static void s_uartRxByteCb(void *pCtx, uint8_t byte)
+static void
+s_uartRxByteCb
+(
+    void   *pCtx,
+    uint8_t byte
+)
 {
     vsoSerialUartOnRxByteIsr((vsoSerialUartDev_t *)pCtx, byte);
 }
 
-static void s_uartTxEmptyCb(void *pCtx)
+static void
+s_uartTxEmptyCb
+(
+    void *pCtx
+)
 {
     vsoSerialUartOnTxEmptyIsr((vsoSerialUartDev_t *)pCtx);
 }

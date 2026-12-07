@@ -68,14 +68,22 @@ typedef struct vsoHalUsbPcdOps
     bool (*isHwPresent)(void *pCtx);
     bool (*start)(void *pCtx);
     void (*setAddress)(void *pCtx, uint8_t address);
-    void (*epOpen)(void *pCtx, uint8_t epAddr, uint16_t maxPkt,
-                   vsoUsbEpType_t epType);
+    void (*epOpen)(
+        void          *pCtx,
+        uint8_t        epAddr,
+        uint16_t       maxPkt,
+        vsoUsbEpType_t epType
+    );
     void (*epClose)(void *pCtx, uint8_t epAddr);
     void (*epFlush)(void *pCtx, uint8_t epAddr);
     void (*epSetStall)(void *pCtx, uint8_t epAddr);
     void (*epClrStall)(void *pCtx, uint8_t epAddr);
-    bool (*epTransmit)(void *pCtx, uint8_t epAddr, const uint8_t *pBuf,
-                       uint32_t len);
+    bool (*epTransmit)(
+        void          *pCtx,
+        uint8_t        epAddr,
+        const uint8_t *pBuf,
+        uint32_t       len
+    );
     bool (*epReceive)(void *pCtx, uint8_t epAddr, uint8_t *pBuf, uint32_t len);
     uint32_t (*epGetRxCount)(void *pCtx, uint8_t epAddr);
     void (*getDeviceUid)(void *pCtx, uint32_t uidOut[3]);
@@ -127,8 +135,8 @@ typedef struct vsoHalUsbPcdConfig
  * @brief Factory binding USB controller config inside @p pObj via
  *        `VSO_HAL_BACKEND`.
  */
-bool vsoHalUsbPcdCreate(vsoHalUsbPcdObj_t          *pObj,
-                        const vsoHalUsbPcdConfig_t *pCfg);
+bool
+vsoHalUsbPcdCreate(vsoHalUsbPcdObj_t *pObj, const vsoHalUsbPcdConfig_t *pCfg);
 
 /** @brief Dispatches the USB controller interrupt for @p pObj. */
 void vsoHalUsbPcdIrqHandler(vsoHalUsbPcdObj_t *pObj);

@@ -92,8 +92,9 @@ class ITransport
      * before closing). Never blocks longer than @p timeout. Default
      * implementation is a no-op.
      */
-    virtual void
-    flush(std::chrono::milliseconds timeout = std::chrono::milliseconds(150))
+    virtual void flush(
+        std::chrono::milliseconds timeout = std::chrono::milliseconds(150)
+    )
     {
         (void)timeout;
     }

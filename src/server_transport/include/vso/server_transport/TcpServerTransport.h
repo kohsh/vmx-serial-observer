@@ -42,13 +42,14 @@ class TcpServerTransport final : public ITransport
     TcpServerTransport(const TcpServerTransport &)            = delete;
     TcpServerTransport &operator=(const TcpServerTransport &) = delete;
 
-    void               setCallbacks(TransportCallbacks callbacks) override;
-    bool               start() override;
-    void               stop() override;
-    bool               send(std::span<const uint8_t> data) override;
-    void               flush(std::chrono::milliseconds timeout =
-                                 std::chrono::milliseconds(150)) override;
-    [[nodiscard]] bool isConnected() const override;
+    void setCallbacks(TransportCallbacks callbacks) override;
+    bool start() override;
+    void stop() override;
+    bool send(std::span<const uint8_t> data) override;
+    void flush(
+        std::chrono::milliseconds timeout = std::chrono::milliseconds(150)
+    ) override;
+    [[nodiscard]] bool        isConnected() const override;
     [[nodiscard]] std::string endpointDescription() const override;
 
     /**

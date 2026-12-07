@@ -21,18 +21,24 @@ namespace vso::server
 class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
 {
   public:
-    explicit MixerObserver(VmxBridge *pOwner) : m_pOwner(pOwner)
+    explicit MixerObserver(
+        VmxBridge *pOwner
+    )
+    : m_pOwner(pOwner)
     {
     }
 
-    void
-    onAudioDeviceAdded(const std::string              &audioDeviceId,
-                       std::weak_ptr<vmx::AudioDevice> pAudioDevice) override
+    void onAudioDeviceAdded(
+        const std::string              &audioDeviceId,
+        std::weak_ptr<vmx::AudioDevice> pAudioDevice
+    ) override
     {
         m_pOwner->onDeviceAdded(audioDeviceId, std::move(pAudioDevice));
     }
 
-    void onAudioDeviceRemoved(const std::string &audioDeviceId) override
+    void onAudioDeviceRemoved(
+        const std::string &audioDeviceId
+    ) override
     {
         m_pOwner->onDeviceRemoved(audioDeviceId);
     }
@@ -44,56 +50,77 @@ class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
 class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
 {
   public:
-    DeviceObserver(VmxBridge *pOwner, uint16_t deviceHandle,
-                   std::string deviceId)
-        : m_pOwner(pOwner), m_deviceHandle(deviceHandle),
-          m_deviceId(std::move(deviceId))
+    DeviceObserver(
+        VmxBridge  *pOwner,
+        uint16_t    deviceHandle,
+        std::string deviceId
+    )
+    : m_pOwner(pOwner), m_deviceHandle(deviceHandle),
+      m_deviceId(std::move(deviceId))
     {
     }
 
-    void onNameChange(std::string name) override
+    void onNameChange(
+        std::string name
+    ) override
     {
         m_pOwner->onDeviceNameChanged(m_deviceHandle, name);
     }
 
-    void onIconPathChange(std::string /*iconPath*/) override
+    void onIconPathChange(
+        std::string /*iconPath*/
+    ) override
     {
     }
 
-    void onStateChange(vmx::AudioDevice::State state) override
+    void onStateChange(
+        vmx::AudioDevice::State state
+    ) override
     {
         m_pOwner->onDeviceStateChanged(m_deviceHandle, state);
     }
 
-    void onDefaultChange(bool bIsDefaultDevice) override
+    void onDefaultChange(
+        bool bIsDefaultDevice
+    ) override
     {
         m_pOwner->onDeviceDefaultChanged(m_deviceHandle, bIsDefaultDevice);
     }
 
-    void onVolumeChange(float volume) override
+    void onVolumeChange(
+        float volume
+    ) override
     {
         m_pOwner->onDeviceVolumeChanged(m_deviceHandle, volume);
     }
 
-    void onMuteChange(bool bMuted) override
+    void onMuteChange(
+        bool bMuted
+    ) override
     {
         m_pOwner->onDeviceMuteChanged(m_deviceHandle, bMuted);
     }
 
-    void onPeakSample(float peak) override
+    void onPeakSample(
+        float peak
+    ) override
     {
         m_pOwner->onDevicePeakSample(m_deviceHandle, peak);
     }
 
-    void
-    onAudioSessionAdded(const std::string               &audioSessionId,
-                        std::weak_ptr<vmx::AudioSession> pAudioSession) override
+    void onAudioSessionAdded(
+        const std::string               &audioSessionId,
+        std::weak_ptr<vmx::AudioSession> pAudioSession
+    ) override
     {
-        m_pOwner->onSessionAdded(m_deviceHandle, m_deviceId, audioSessionId,
-                                 std::move(pAudioSession));
+        m_pOwner->onSessionAdded(
+            m_deviceHandle, m_deviceId, audioSessionId, std::move(pAudioSession)
+        );
     }
 
-    void onAudioSessionRemoved(const std::string &audioSessionId) override
+    void onAudioSessionRemoved(
+        const std::string &audioSessionId
+    ) override
     {
         m_pOwner->onSessionRemoved(m_deviceHandle, audioSessionId);
     }
@@ -107,45 +134,62 @@ class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
 class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
 {
   public:
-    SessionObserver(VmxBridge *pOwner, uint16_t sessionHandle)
-        : m_pOwner(pOwner), m_sessionHandle(sessionHandle)
+    SessionObserver(
+        VmxBridge *pOwner,
+        uint16_t   sessionHandle
+    )
+    : m_pOwner(pOwner), m_sessionHandle(sessionHandle)
     {
     }
 
-    void onNameChange(std::string name) override
+    void onNameChange(
+        std::string name
+    ) override
     {
         m_pOwner->onSessionNameChanged(m_sessionHandle, name);
     }
 
-    void onIconPathChange(std::string /*iconPath*/) override
+    void onIconPathChange(
+        std::string /*iconPath*/
+    ) override
     {
     }
 
-    void onStateChange(vmx::AudioSession::State state) override
+    void onStateChange(
+        vmx::AudioSession::State state
+    ) override
     {
         m_pOwner->onSessionStateChanged(m_sessionHandle, state);
     }
 
-    void onVolumeChange(float volume) override
+    void onVolumeChange(
+        float volume
+    ) override
     {
         m_pOwner->onSessionVolumeChanged(m_sessionHandle, volume);
     }
 
-    void onMuteChange(bool bMuted) override
+    void onMuteChange(
+        bool bMuted
+    ) override
     {
         m_pOwner->onSessionMuteChanged(m_sessionHandle, bMuted);
     }
 
-    void onPeakSample(float peak) override
+    void onPeakSample(
+        float peak
+    ) override
     {
         m_pOwner->onSessionPeakSample(m_sessionHandle, peak);
     }
 
     void onControlCapabilityChange(
-        vmx::AudioSession::ControlCapability capability) override
+        vmx::AudioSession::ControlCapability capability
+    ) override
     {
-        m_pOwner->onSessionControlCapabilityChanged(m_sessionHandle,
-                                                    capability);
+        m_pOwner->onSessionControlCapabilityChanged(
+            m_sessionHandle, capability
+        );
     }
 
   private:
@@ -155,8 +199,11 @@ class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
 
 /* ==== Public Function Implementations ===================================== */
 
-VmxBridge::VmxBridge(std::shared_ptr<vmx::VolumeMixer> pMixer)
-    : m_pMixer(std::move(pMixer))
+VmxBridge::VmxBridge
+(
+    std::shared_ptr<vmx::VolumeMixer> pMixer
+)
+: m_pMixer(std::move(pMixer))
 {
 }
 
@@ -172,13 +219,18 @@ VmxBridge::~VmxBridge()
     }
 }
 
-void VmxBridge::setEventCallback(EventCallback callback)
+void
+VmxBridge::setEventCallback
+(
+    EventCallback callback
+)
 {
     const std::scoped_lock lock(m_cbMutex);
     m_eventCallback = std::move(callback);
 }
 
-void VmxBridge::start()
+void
+VmxBridge::start()
 {
     if (!m_pMixer)
     {
@@ -209,14 +261,15 @@ void VmxBridge::start()
     }
 }
 
-void VmxBridge::stop()
+void
+VmxBridge::stop()
 {
     std::shared_ptr<MixerObserver> pMixerObs;
-    std::vector<std::pair<std::weak_ptr<vmx::AudioDevice>,
-                          std::shared_ptr<DeviceObserver>>>
+    std::vector<std::pair<
+        std::weak_ptr<vmx::AudioDevice>, std::shared_ptr<DeviceObserver>>>
         devObservers;
-    std::vector<std::pair<std::weak_ptr<vmx::AudioSession>,
-                          std::shared_ptr<SessionObserver>>>
+    std::vector<std::pair<
+        std::weak_ptr<vmx::AudioSession>, std::shared_ptr<SessionObserver>>>
         sessObservers;
 
     {
@@ -230,13 +283,15 @@ void VmxBridge::stop()
 
         for (auto &[handle, rec] : m_devicesByHandle)
         {
-            devObservers.emplace_back(rec.pWeakDevice,
-                                      std::move(rec.pObserver));
+            devObservers.emplace_back(
+                rec.pWeakDevice, std::move(rec.pObserver)
+            );
         }
         for (auto &[handle, rec] : m_sessionsByHandle)
         {
-            sessObservers.emplace_back(rec.pWeakSession,
-                                       std::move(rec.pObserver));
+            sessObservers.emplace_back(
+                rec.pWeakSession, std::move(rec.pObserver)
+            );
         }
 
         m_devicesByHandle.clear();
@@ -272,7 +327,11 @@ void VmxBridge::stop()
     }
 }
 
-void VmxBridge::setActivePeakSamplingPeriod(std::chrono::milliseconds period)
+void
+VmxBridge::setActivePeakSamplingPeriod
+(
+    std::chrono::milliseconds period
+)
 {
     if (m_pMixer)
     {
@@ -280,7 +339,11 @@ void VmxBridge::setActivePeakSamplingPeriod(std::chrono::milliseconds period)
     }
 }
 
-std::vector<vsoMessage_t> VmxBridge::buildSnapshot(uint32_t snapshotId) const
+std::vector<vsoMessage_t>
+VmxBridge::buildSnapshot
+(
+    uint32_t snapshotId
+) const
 {
     const std::scoped_lock lock(m_mutex);
 
@@ -314,7 +377,8 @@ std::vector<vsoMessage_t> VmxBridge::buildSnapshot(uint32_t snapshotId) const
     return msgs;
 }
 
-std::vector<vsoMessage_t> VmxBridge::drainPeakBatches()
+std::vector<vsoMessage_t>
+VmxBridge::drainPeakBatches()
 {
     std::map<std::pair<uint8_t, uint16_t>, vsoUq115_t> pending;
     {
@@ -353,7 +417,11 @@ std::vector<vsoMessage_t> VmxBridge::drainPeakBatches()
     return batches;
 }
 
-vsoStatus_t VmxBridge::executeCommand(const vsoMessage_t &cmd)
+vsoStatus_t
+VmxBridge::executeCommand
+(
+    const vsoMessage_t &cmd
+)
 {
     switch (cmd.header.msgType)
     {
@@ -374,7 +442,8 @@ vsoStatus_t VmxBridge::executeCommand(const vsoMessage_t &cmd)
                 return VSO_STATUS_ERR_NOT_FOUND;
             }
             return pDev->changeVolume(
-                       vsoUq115ToFloat(cmd.body.setVolume.volume))
+                       vsoUq115ToFloat(cmd.body.setVolume.volume)
+                   )
                        ? VSO_STATUS_OK
                        : VSO_STATUS_ERR_BACKEND_FAILED;
         }
@@ -420,7 +489,8 @@ vsoStatus_t VmxBridge::executeCommand(const vsoMessage_t &cmd)
                 return VSO_STATUS_ERR_UNSUPPORTED;
             }
             return pSess->changeVolume(
-                       vsoUq115ToFloat(cmd.body.setVolume.volume))
+                       vsoUq115ToFloat(cmd.body.setVolume.volume)
+                   )
                        ? VSO_STATUS_OK
                        : VSO_STATUS_ERR_BACKEND_FAILED;
         }
@@ -457,7 +527,8 @@ vsoStatus_t VmxBridge::executeCommand(const vsoMessage_t &cmd)
                 return VSO_STATUS_ERR_BACKEND_FAILED;
             }
             m_pMixer->setPeakSamplingPeriod(
-                std::chrono::milliseconds(cmd.body.setPeakPeriod.periodMs));
+                std::chrono::milliseconds(cmd.body.setPeakPeriod.periodMs)
+            );
             return VSO_STATUS_OK;
         }
 
@@ -467,7 +538,8 @@ vsoStatus_t VmxBridge::executeCommand(const vsoMessage_t &cmd)
 
 /* ==== Private Function Implementations ==================================== */
 
-uint16_t VmxBridge::allocateHandleLocked()
+uint16_t
+VmxBridge::allocateHandleLocked()
 {
     for (uint32_t attempts = 0U; attempts < 65535U; ++attempts)
     {
@@ -486,7 +558,11 @@ uint16_t VmxBridge::allocateHandleLocked()
     return VSO_INVALID_HANDLE;
 }
 
-void VmxBridge::emitEvent(const vsoMessage_t &msg)
+void
+VmxBridge::emitEvent
+(
+    const vsoMessage_t &msg
+)
 {
     EventCallback cb;
     {
@@ -499,8 +575,12 @@ void VmxBridge::emitEvent(const vsoMessage_t &msg)
     }
 }
 
-void VmxBridge::onDeviceAdded(const std::string              &deviceId,
-                              std::weak_ptr<vmx::AudioDevice> pWeakDevice)
+void
+VmxBridge::onDeviceAdded
+(
+    const std::string              &deviceId,
+    std::weak_ptr<vmx::AudioDevice> pWeakDevice
+)
 {
     const auto pDev = pWeakDevice.lock();
     if (!pDev)
@@ -562,14 +642,18 @@ void VmxBridge::onDeviceAdded(const std::string              &deviceId,
     }
 }
 
-void VmxBridge::onDeviceRemoved(const std::string &deviceId)
+void
+VmxBridge::onDeviceRemoved
+(
+    const std::string &deviceId
+)
 {
     uint16_t                        deviceHandle = VSO_INVALID_HANDLE;
     std::weak_ptr<vmx::AudioDevice> pWeakDev;
     std::shared_ptr<DeviceObserver> pDevObs;
     std::vector<uint16_t>           removedSessionHandles;
-    std::vector<std::pair<std::weak_ptr<vmx::AudioSession>,
-                          std::shared_ptr<SessionObserver>>>
+    std::vector<std::pair<
+        std::weak_ptr<vmx::AudioSession>, std::shared_ptr<SessionObserver>>>
         sessObservers;
 
     {
@@ -592,7 +676,8 @@ void VmxBridge::onDeviceRemoved(const std::string &deviceId)
         }
 
         m_dirtyPeaks.erase(
-            {static_cast<uint8_t>(VSO_PEAK_TARGET_DEVICE), deviceHandle});
+            {static_cast<uint8_t>(VSO_PEAK_TARGET_DEVICE), deviceHandle}
+        );
 
         // Cascade removal of all child sessions belonging to this device.
         for (auto it = m_sessionsByHandle.begin();
@@ -603,12 +688,14 @@ void VmxBridge::onDeviceRemoved(const std::string &deviceId)
                 const uint16_t sessHandle = it->first;
                 removedSessionHandles.push_back(sessHandle);
                 m_sessionKeyToHandle.erase(
-                    {deviceHandle, it->second.sessionId});
+                    {deviceHandle, it->second.sessionId}
+                );
                 m_dirtyPeaks.erase(
-                    {static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION),
-                     sessHandle});
-                sessObservers.emplace_back(it->second.pWeakSession,
-                                           std::move(it->second.pObserver));
+                    {static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION), sessHandle}
+                );
+                sessObservers.emplace_back(
+                    it->second.pWeakSession, std::move(it->second.pObserver)
+                );
                 it = m_sessionsByHandle.erase(it);
             }
             else
@@ -644,8 +731,12 @@ void VmxBridge::onDeviceRemoved(const std::string &deviceId)
     emitEvent(devMsg);
 }
 
-void VmxBridge::onDeviceNameChanged(uint16_t           deviceHandle,
-                                    const std::string &name)
+void
+VmxBridge::onDeviceNameChanged
+(
+    uint16_t           deviceHandle,
+    const std::string &name
+)
 {
     vsoMessage_t msg{};
     {
@@ -659,14 +750,20 @@ void VmxBridge::onDeviceNameChanged(uint16_t           deviceHandle,
         msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
         msg.body.deviceUpdated.deviceHandle = deviceHandle;
         msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_NAME;
-        vsoCopyName(msg.body.deviceUpdated.name,
-                    &msg.body.deviceUpdated.nameLen, name.data(), name.size());
+        vsoCopyName(
+            msg.body.deviceUpdated.name, &msg.body.deviceUpdated.nameLen,
+            name.data(), name.size()
+        );
     }
     emitEvent(msg);
 }
 
-void VmxBridge::onDeviceStateChanged(uint16_t                deviceHandle,
-                                     vmx::AudioDevice::State state)
+void
+VmxBridge::onDeviceStateChanged
+(
+    uint16_t                deviceHandle,
+    vmx::AudioDevice::State state
+)
 {
     const uint8_t wireState = toWireDeviceState(state);
     vsoMessage_t  msg{};
@@ -686,7 +783,12 @@ void VmxBridge::onDeviceStateChanged(uint16_t                deviceHandle,
     emitEvent(msg);
 }
 
-void VmxBridge::onDeviceDefaultChanged(uint16_t deviceHandle, bool bIsDefault)
+void
+VmxBridge::onDeviceDefaultChanged
+(
+    uint16_t deviceHandle,
+    bool     bIsDefault
+)
 {
     const uint8_t wireDefault = bIsDefault ? 1U : 0U;
     vsoMessage_t  msg{};
@@ -707,7 +809,12 @@ void VmxBridge::onDeviceDefaultChanged(uint16_t deviceHandle, bool bIsDefault)
     emitEvent(msg);
 }
 
-void VmxBridge::onDeviceVolumeChanged(uint16_t deviceHandle, float volume)
+void
+VmxBridge::onDeviceVolumeChanged
+(
+    uint16_t deviceHandle,
+    float    volume
+)
 {
     const vsoUq115_t wireVol = vsoUq115FromFloat(volume);
     vsoMessage_t     msg{};
@@ -727,7 +834,12 @@ void VmxBridge::onDeviceVolumeChanged(uint16_t deviceHandle, float volume)
     emitEvent(msg);
 }
 
-void VmxBridge::onDeviceMuteChanged(uint16_t deviceHandle, bool bIsMuted)
+void
+VmxBridge::onDeviceMuteChanged
+(
+    uint16_t deviceHandle,
+    bool     bIsMuted
+)
 {
     const uint8_t wireMuted = bIsMuted ? 1U : 0U;
     vsoMessage_t  msg{};
@@ -748,7 +860,12 @@ void VmxBridge::onDeviceMuteChanged(uint16_t deviceHandle, bool bIsMuted)
     emitEvent(msg);
 }
 
-void VmxBridge::onDevicePeakSample(uint16_t deviceHandle, float peak)
+void
+VmxBridge::onDevicePeakSample
+(
+    uint16_t deviceHandle,
+    float    peak
+)
 {
     const vsoUq115_t       wirePeak = vsoUq115FromFloat(peak);
     const std::scoped_lock lock(m_mutex);
@@ -765,10 +882,14 @@ void VmxBridge::onDevicePeakSample(uint16_t deviceHandle, float peak)
     }
 }
 
-void VmxBridge::onSessionAdded(uint16_t                         deviceHandle,
-                               const std::string               &deviceId,
-                               const std::string               &sessionId,
-                               std::weak_ptr<vmx::AudioSession> pWeakSession)
+void
+VmxBridge::onSessionAdded
+(
+    uint16_t                         deviceHandle,
+    const std::string               &deviceId,
+    const std::string               &sessionId,
+    std::weak_ptr<vmx::AudioSession> pWeakSession
+)
 {
     const auto pSess = pWeakSession.lock();
     if (!pSess)
@@ -830,8 +951,12 @@ void VmxBridge::onSessionAdded(uint16_t                         deviceHandle,
     pSess->addObserver(pSessObs, false);
 }
 
-void VmxBridge::onSessionRemoved(uint16_t           deviceHandle,
-                                 const std::string &sessionId)
+void
+VmxBridge::onSessionRemoved
+(
+    uint16_t           deviceHandle,
+    const std::string &sessionId
+)
 {
     uint16_t                         sessionHandle = VSO_INVALID_HANDLE;
     std::weak_ptr<vmx::AudioSession> pWeakSess;
@@ -857,7 +982,8 @@ void VmxBridge::onSessionRemoved(uint16_t           deviceHandle,
         }
 
         m_dirtyPeaks.erase(
-            {static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION), sessionHandle});
+            {static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION), sessionHandle}
+        );
     }
 
     if (const auto pSess = pWeakSess.lock(); pSess && pSessObs)
@@ -871,8 +997,12 @@ void VmxBridge::onSessionRemoved(uint16_t           deviceHandle,
     emitEvent(msg);
 }
 
-void VmxBridge::onSessionNameChanged(uint16_t           sessionHandle,
-                                     const std::string &name)
+void
+VmxBridge::onSessionNameChanged
+(
+    uint16_t           sessionHandle,
+    const std::string &name
+)
 {
     vsoMessage_t msg{};
     {
@@ -886,14 +1016,20 @@ void VmxBridge::onSessionNameChanged(uint16_t           sessionHandle,
         msg.header.msgType                    = VSO_MSG_SESSION_UPDATED;
         msg.body.sessionUpdated.sessionHandle = sessionHandle;
         msg.body.sessionUpdated.fieldMask     = VSO_SESS_FIELD_NAME;
-        vsoCopyName(msg.body.sessionUpdated.name,
-                    &msg.body.sessionUpdated.nameLen, name.data(), name.size());
+        vsoCopyName(
+            msg.body.sessionUpdated.name, &msg.body.sessionUpdated.nameLen,
+            name.data(), name.size()
+        );
     }
     emitEvent(msg);
 }
 
-void VmxBridge::onSessionStateChanged(uint16_t                 sessionHandle,
-                                      vmx::AudioSession::State state)
+void
+VmxBridge::onSessionStateChanged
+(
+    uint16_t                 sessionHandle,
+    vmx::AudioSession::State state
+)
 {
     const uint8_t wireState = toWireSessionState(state);
     vsoMessage_t  msg{};
@@ -913,8 +1049,12 @@ void VmxBridge::onSessionStateChanged(uint16_t                 sessionHandle,
     emitEvent(msg);
 }
 
-void VmxBridge::onSessionControlCapabilityChanged(
-    uint16_t sessionHandle, vmx::AudioSession::ControlCapability capability)
+void
+VmxBridge::onSessionControlCapabilityChanged
+(
+    uint16_t                             sessionHandle,
+    vmx::AudioSession::ControlCapability capability
+)
 {
     const uint8_t wireCap = toWireControlCapability(capability);
     vsoMessage_t  msg{};
@@ -935,7 +1075,12 @@ void VmxBridge::onSessionControlCapabilityChanged(
     emitEvent(msg);
 }
 
-void VmxBridge::onSessionVolumeChanged(uint16_t sessionHandle, float volume)
+void
+VmxBridge::onSessionVolumeChanged
+(
+    uint16_t sessionHandle,
+    float    volume
+)
 {
     const vsoUq115_t wireVol = vsoUq115FromFloat(volume);
     vsoMessage_t     msg{};
@@ -955,7 +1100,12 @@ void VmxBridge::onSessionVolumeChanged(uint16_t sessionHandle, float volume)
     emitEvent(msg);
 }
 
-void VmxBridge::onSessionMuteChanged(uint16_t sessionHandle, bool bIsMuted)
+void
+VmxBridge::onSessionMuteChanged
+(
+    uint16_t sessionHandle,
+    bool     bIsMuted
+)
 {
     const uint8_t wireMuted = bIsMuted ? 1U : 0U;
     vsoMessage_t  msg{};
@@ -976,7 +1126,12 @@ void VmxBridge::onSessionMuteChanged(uint16_t sessionHandle, bool bIsMuted)
     emitEvent(msg);
 }
 
-void VmxBridge::onSessionPeakSample(uint16_t sessionHandle, float peak)
+void
+VmxBridge::onSessionPeakSample
+(
+    uint16_t sessionHandle,
+    float    peak
+)
 {
     const vsoUq115_t       wirePeak = vsoUq115FromFloat(peak);
     const std::scoped_lock lock(m_mutex);
@@ -993,7 +1148,11 @@ void VmxBridge::onSessionPeakSample(uint16_t sessionHandle, float peak)
     }
 }
 
-uint8_t VmxBridge::toWireDeviceState(vmx::AudioDevice::State state)
+uint8_t
+VmxBridge::toWireDeviceState
+(
+    vmx::AudioDevice::State state
+)
 {
     switch (state)
     {
@@ -1010,7 +1169,11 @@ uint8_t VmxBridge::toWireDeviceState(vmx::AudioDevice::State state)
     }
 }
 
-uint8_t VmxBridge::toWireSessionState(vmx::AudioSession::State state)
+uint8_t
+VmxBridge::toWireSessionState
+(
+    vmx::AudioSession::State state
+)
 {
     switch (state)
     {
@@ -1025,8 +1188,11 @@ uint8_t VmxBridge::toWireSessionState(vmx::AudioSession::State state)
     }
 }
 
-uint8_t VmxBridge::toWireControlCapability(
-    vmx::AudioSession::ControlCapability capability)
+uint8_t
+VmxBridge::toWireControlCapability
+(
+    vmx::AudioSession::ControlCapability capability
+)
 {
     switch (capability)
     {
@@ -1039,7 +1205,11 @@ uint8_t VmxBridge::toWireControlCapability(
     }
 }
 
-vsoMessage_t VmxBridge::makeDeviceAddedMsg(const DeviceRecord &rec)
+vsoMessage_t
+VmxBridge::makeDeviceAddedMsg
+(
+    const DeviceRecord &rec
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType                = VSO_MSG_DEVICE_ADDED;
@@ -1048,12 +1218,18 @@ vsoMessage_t VmxBridge::makeDeviceAddedMsg(const DeviceRecord &rec)
     msg.body.deviceAdded.bIsDefault   = rec.bIsDefault;
     msg.body.deviceAdded.volume       = rec.volume;
     msg.body.deviceAdded.bIsMuted     = rec.bIsMuted;
-    vsoCopyName(msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen,
-                rec.name.data(), rec.name.size());
+    vsoCopyName(
+        msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen,
+        rec.name.data(), rec.name.size()
+    );
     return msg;
 }
 
-vsoMessage_t VmxBridge::makeSessionAddedMsg(const SessionRecord &rec)
+vsoMessage_t
+VmxBridge::makeSessionAddedMsg
+(
+    const SessionRecord &rec
+)
 {
     vsoMessage_t msg{};
     msg.header.msgType                      = VSO_MSG_SESSION_ADDED;
@@ -1065,8 +1241,10 @@ vsoMessage_t VmxBridge::makeSessionAddedMsg(const SessionRecord &rec)
     msg.body.sessionAdded.bIsSystemSounds   = rec.bIsSystemSounds;
     msg.body.sessionAdded.volume            = rec.volume;
     msg.body.sessionAdded.bIsMuted          = rec.bIsMuted;
-    vsoCopyName(msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
-                rec.name.data(), rec.name.size());
+    vsoCopyName(
+        msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
+        rec.name.data(), rec.name.size()
+    );
     return msg;
 }
 

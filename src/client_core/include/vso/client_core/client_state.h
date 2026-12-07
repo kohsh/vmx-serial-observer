@@ -140,8 +140,8 @@ void vsoClientStateClear(vsoClientState_t *pState);
  * @brief Applies a decoded server notification message to @p pState.
  * @return true if the visible state changed (UI should be marked dirty).
  */
-bool vsoClientStateApplyMessage(vsoClientState_t   *pState,
-                                const vsoMessage_t *pMsg);
+bool
+vsoClientStateApplyMessage(vsoClientState_t *pState, const vsoMessage_t *pMsg);
 
 /**
  * @brief Advances peak-hold dwell timers and smooth ballistic decay.
@@ -162,14 +162,16 @@ bool vsoClientStateMoveSelection(vsoClientState_t *pState, int32_t delta);
  * @brief Retrieves the currently selected item reference, if any.
  * @return true if a valid selection exists and was written to @p pOutRef.
  */
-bool vsoClientStateGetSelected(const vsoClientState_t *pState,
-                               vsoClientItemRef_t     *pOutRef);
+bool vsoClientStateGetSelected(
+    const vsoClientState_t *pState,
+    vsoClientItemRef_t     *pOutRef
+);
 
 /**
  * @brief Looks up a device slot by protocol handle (returns NULL if not found).
  */
-vsoClientDevice_t *vsoClientStateFindDevice(vsoClientState_t *pState,
-                                            uint16_t          handle);
+vsoClientDevice_t *
+vsoClientStateFindDevice(vsoClientState_t *pState, uint16_t handle);
 
 /**
  * @brief Const lookup of a device slot by protocol handle (returns NULL if not
@@ -182,8 +184,8 @@ vsoClientStateFindDeviceConst(const vsoClientState_t *pState, uint16_t handle);
  * @brief Looks up a session slot by protocol handle (returns NULL if not
  *        found).
  */
-vsoClientSession_t *vsoClientStateFindSession(vsoClientState_t *pState,
-                                              uint16_t          handle);
+vsoClientSession_t *
+vsoClientStateFindSession(vsoClientState_t *pState, uint16_t handle);
 
 /**
  * @brief Const lookup of a session slot by protocol handle (returns NULL if not

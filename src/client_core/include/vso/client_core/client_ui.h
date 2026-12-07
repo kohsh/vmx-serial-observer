@@ -41,9 +41,14 @@ extern "C"
  * CASET/RASET and LVGL's `lv_area_t`. `pPixels` points to
  * `(x1 - x0 + 1) * (y1 - y0 + 1)` native RGB565 pixels.
  */
-typedef void (*vsoUiFlushFn_t)(uint16_t x0, uint16_t y0, uint16_t x1,
-                               uint16_t y1, const uint16_t *pPixels,
-                               void *pUserData);
+typedef void (*vsoUiFlushFn_t)(
+    uint16_t        x0,
+    uint16_t        y0,
+    uint16_t        x1,
+    uint16_t        y1,
+    const uint16_t *pPixels,
+    void           *pUserData
+);
 
 /** @brief Rendering configuration passed into `vsoUiRender()`. */
 typedef struct vsoUiTarget
@@ -77,9 +82,13 @@ typedef struct vsoUiTarget
  *                        render.
  * @return Number of strips rendered and flushed.
  */
-uint8_t vsoUiRender(const vsoUiTarget_t *pTarget, const vsoClientApp_t *pApp,
-                    const vsoClientState_t *pState,
-                    const vsoClientDiag_t *pDiag, uint16_t dirtyStripsMask);
+uint8_t vsoUiRender(
+    const vsoUiTarget_t    *pTarget,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag,
+    uint16_t                dirtyStripsMask
+);
 
 /**
  * @brief Returns the strip bitmask affected by peak-meter updates in @p mode.

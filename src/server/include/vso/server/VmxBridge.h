@@ -174,27 +174,35 @@ class VmxBridge
     uint16_t allocateHandleLocked();
     void     emitEvent(const vsoMessage_t &msg);
 
-    void onDeviceAdded(const std::string              &deviceId,
-                       std::weak_ptr<vmx::AudioDevice> pWeakDevice);
+    void onDeviceAdded(
+        const std::string              &deviceId,
+        std::weak_ptr<vmx::AudioDevice> pWeakDevice
+    );
     void onDeviceRemoved(const std::string &deviceId);
     void onDeviceNameChanged(uint16_t deviceHandle, const std::string &name);
-    void onDeviceStateChanged(uint16_t                deviceHandle,
-                              vmx::AudioDevice::State state);
+    void
+    onDeviceStateChanged(uint16_t deviceHandle, vmx::AudioDevice::State state);
     void onDeviceDefaultChanged(uint16_t deviceHandle, bool bIsDefault);
     void onDeviceVolumeChanged(uint16_t deviceHandle, float volume);
     void onDeviceMuteChanged(uint16_t deviceHandle, bool bIsMuted);
     void onDevicePeakSample(uint16_t deviceHandle, float peak);
 
-    void onSessionAdded(uint16_t deviceHandle, const std::string &deviceId,
-                        const std::string               &sessionId,
-                        std::weak_ptr<vmx::AudioSession> pWeakSession);
+    void onSessionAdded(
+        uint16_t                         deviceHandle,
+        const std::string               &deviceId,
+        const std::string               &sessionId,
+        std::weak_ptr<vmx::AudioSession> pWeakSession
+    );
     void onSessionRemoved(uint16_t deviceHandle, const std::string &sessionId);
     void onSessionNameChanged(uint16_t sessionHandle, const std::string &name);
-    void onSessionStateChanged(uint16_t                 sessionHandle,
-                               vmx::AudioSession::State state);
+    void onSessionStateChanged(
+        uint16_t                 sessionHandle,
+        vmx::AudioSession::State state
+    );
     void onSessionControlCapabilityChanged(
         uint16_t                             sessionHandle,
-        vmx::AudioSession::ControlCapability capability);
+        vmx::AudioSession::ControlCapability capability
+    );
     void onSessionVolumeChanged(uint16_t sessionHandle, float volume);
     void onSessionMuteChanged(uint16_t sessionHandle, bool bIsMuted);
     void onSessionPeakSample(uint16_t sessionHandle, float peak);

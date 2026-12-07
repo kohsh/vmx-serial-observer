@@ -32,8 +32,11 @@ extern "C"
  * @param packetLen Length of @p pPacket in bytes (excluding CRC trailer).
  * @param pUserData Opaque context pointer passed to vsoFrameDecoderFeed().
  */
-typedef void (*vsoFrameCallback_t)(const uint8_t *pPacket, size_t packetLen,
-                                   void *pUserData);
+typedef void (*vsoFrameCallback_t)(
+    const uint8_t *pPacket,
+    size_t         packetLen,
+    void          *pUserData
+);
 
 /**
  * @brief Streaming COBS + CRC-16 frame receiver with fixed static storage
@@ -76,8 +79,13 @@ typedef struct vsoFrameDecoder
  * @return true on success, false on invalid arguments, invalid packet length,
  *         or insufficient capacity.
  */
-bool vsoFrameEncode(const uint8_t *pPacket, size_t packetLen, uint8_t *pOutBuf,
-                    size_t outCap, size_t *pOutLen);
+bool vsoFrameEncode(
+    const uint8_t *pPacket,
+    size_t         packetLen,
+    uint8_t       *pOutBuf,
+    size_t         outCap,
+    size_t        *pOutLen
+);
 
 /**
  * @brief Initializes a frame decoder and zeros all buffer state and error/frame
@@ -111,9 +119,13 @@ void vsoFrameDecoderReset(vsoFrameDecoder_t *pDecoder);
  *                  count only).
  * @param pUserData Opaque pointer forwarded to @p pCallback.
  */
-void vsoFrameDecoderFeed(vsoFrameDecoder_t *pDecoder, const uint8_t *pData,
-                         size_t dataLen, vsoFrameCallback_t pCallback,
-                         void *pUserData);
+void vsoFrameDecoderFeed(
+    vsoFrameDecoder_t *pDecoder,
+    const uint8_t     *pData,
+    size_t             dataLen,
+    vsoFrameCallback_t pCallback,
+    void              *pUserData
+);
 
 #ifdef __cplusplus
 }

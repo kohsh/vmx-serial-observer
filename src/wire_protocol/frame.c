@@ -19,13 +19,23 @@
 
 /* ==== Forward Declarations ================================================ */
 
-static void s_processBuffer(vsoFrameDecoder_t *pDecoder,
-                            vsoFrameCallback_t pCallback, void *pUserData);
+static void s_processBuffer(
+    vsoFrameDecoder_t *pDecoder,
+    vsoFrameCallback_t pCallback,
+    void              *pUserData
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoFrameEncode(const uint8_t *pPacket, size_t packetLen, uint8_t *pOutBuf,
-                    size_t outCap, size_t *pOutLen)
+bool
+vsoFrameEncode
+(
+    const uint8_t *pPacket,
+    size_t         packetLen,
+    uint8_t       *pOutBuf,
+    size_t         outCap,
+    size_t        *pOutLen
+)
 {
     if ((pPacket == NULL) || (pOutBuf == NULL) || (pOutLen == NULL))
     {
@@ -51,8 +61,9 @@ bool vsoFrameEncode(const uint8_t *pPacket, size_t packetLen, uint8_t *pOutBuf,
     }
 
     size_t encodedLen = 0U;
-    if (!vsoCobsEncode(raw, packetLen + VSO_CRC_SIZE, pOutBuf, outCap - 1U,
-                       &encodedLen))
+    if (!vsoCobsEncode(
+            raw, packetLen + VSO_CRC_SIZE, pOutBuf, outCap - 1U, &encodedLen
+        ))
     {
         return false;
     }
@@ -62,7 +73,11 @@ bool vsoFrameEncode(const uint8_t *pPacket, size_t packetLen, uint8_t *pOutBuf,
     return true;
 }
 
-void vsoFrameDecoderInit(vsoFrameDecoder_t *pDecoder)
+void
+vsoFrameDecoderInit
+(
+    vsoFrameDecoder_t *pDecoder
+)
 {
     if (pDecoder == NULL)
     {
@@ -72,7 +87,11 @@ void vsoFrameDecoderInit(vsoFrameDecoder_t *pDecoder)
     memset(pDecoder, 0, sizeof(*pDecoder));
 }
 
-void vsoFrameDecoderReset(vsoFrameDecoder_t *pDecoder)
+void
+vsoFrameDecoderReset
+(
+    vsoFrameDecoder_t *pDecoder
+)
 {
     if (pDecoder == NULL)
     {
@@ -83,9 +102,15 @@ void vsoFrameDecoderReset(vsoFrameDecoder_t *pDecoder)
     pDecoder->bOverflow = false;
 }
 
-void vsoFrameDecoderFeed(vsoFrameDecoder_t *pDecoder, const uint8_t *pData,
-                         size_t dataLen, vsoFrameCallback_t pCallback,
-                         void *pUserData)
+void
+vsoFrameDecoderFeed
+(
+    vsoFrameDecoder_t *pDecoder,
+    const uint8_t     *pData,
+    size_t             dataLen,
+    vsoFrameCallback_t pCallback,
+    void              *pUserData
+)
 {
     if ((pDecoder == NULL) || (pData == NULL) || (dataLen == 0U))
     {
@@ -133,14 +158,20 @@ void vsoFrameDecoderFeed(vsoFrameDecoder_t *pDecoder, const uint8_t *pData,
  * @brief COBS-decodes and CRC-verifies the buffered frame, dispatching
  *        @p pCallback on success.
  */
-static void s_processBuffer(vsoFrameDecoder_t *pDecoder,
-                            vsoFrameCallback_t pCallback, void *pUserData)
+static void
+s_processBuffer
+(
+    vsoFrameDecoder_t *pDecoder,
+    vsoFrameCallback_t pCallback,
+    void              *pUserData
+)
 {
     uint8_t decoded[VSO_MAX_RAW_PACKET_SIZE];
     size_t  decodedLen = 0U;
 
-    if (!vsoCobsDecode(pDecoder->buf, pDecoder->len, decoded, sizeof(decoded),
-                       &decodedLen))
+    if (!vsoCobsDecode(
+            pDecoder->buf, pDecoder->len, decoded, sizeof(decoded), &decodedLen
+        ))
     {
         pDecoder->cobsErrors++;
         return;

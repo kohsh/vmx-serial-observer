@@ -26,14 +26,22 @@ typedef struct stm32Spi
     void               *pTxCpltCtx;
 } stm32Spi_t;
 
-_Static_assert(offsetof(stm32Spi_t, hspi) == 0U,
-               "stm32Spi_t.hspi must be the first struct member");
-_Static_assert(sizeof(stm32Spi_t) <= VSO_HAL_SPI_STORAGE_SIZE,
-               "VSO_HAL_SPI_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32Spi_t) <= 8U,
-               "stm32Spi_t alignment exceeds storage alignment");
-_Static_assert((offsetof(vsoHalSpiObj_t, storage) % 8U) == 0U,
-               "vsoHalSpiObj_t.storage must be 8-byte aligned");
+_Static_assert(
+    offsetof(stm32Spi_t, hspi) == 0U,
+    "stm32Spi_t.hspi must be the first struct member"
+);
+_Static_assert(
+    sizeof(stm32Spi_t) <= VSO_HAL_SPI_STORAGE_SIZE,
+    "VSO_HAL_SPI_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32Spi_t) <= 8U,
+    "stm32Spi_t alignment exceeds storage alignment"
+);
+_Static_assert(
+    (offsetof(vsoHalSpiObj_t, storage) % 8U) == 0U,
+    "vsoHalSpiObj_t.storage must be 8-byte aligned"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -44,8 +52,12 @@ static DMA_Stream_TypeDef *s_mapDmaStream(uint8_t controller, uint8_t stream);
 static IRQn_Type           s_mapDmaIrqn(uint8_t controller, uint8_t stream);
 static uint32_t            s_mapDmaChannel(uint8_t ch);
 static void                s_enableDmaClk(uint8_t controller);
-static bool s_spiTransmit(void *pCtx, const uint8_t *pData, uint16_t len,
-                          uint32_t timeoutMs);
+static bool                s_spiTransmit(
+    void          *pCtx,
+    const uint8_t *pData,
+    uint16_t       len,
+    uint32_t       timeoutMs
+);
 static bool s_spiTransmitDma(void *pCtx, const uint8_t *pData, uint16_t len);
 
 /* ==== Static Constants ==================================================== */
@@ -57,7 +69,12 @@ static const vsoHalSpiOps_t stm32SpiOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalSpiCreate(vsoHalSpiObj_t *pObj, const vsoHalSpiConfig_t *pCfg)
+bool
+vsoHalSpiCreate
+(
+    vsoHalSpiObj_t          *pObj,
+    const vsoHalSpiConfig_t *pCfg
+)
 {
     if (pObj == NULL || pCfg == NULL)
     {
@@ -139,7 +156,11 @@ bool vsoHalSpiCreate(vsoHalSpiObj_t *pObj, const vsoHalSpiConfig_t *pCfg)
     return true;
 }
 
-void vsoHalSpiDmaTxIrqHandler(vsoHalSpiObj_t *pObj)
+void
+vsoHalSpiDmaTxIrqHandler
+(
+    vsoHalSpiObj_t *pObj
+)
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
     {
@@ -152,7 +173,11 @@ void vsoHalSpiDmaTxIrqHandler(vsoHalSpiObj_t *pObj)
     }
 }
 
-void vsoHalSpiIrqHandler(vsoHalSpiObj_t *pObj)
+void
+vsoHalSpiIrqHandler
+(
+    vsoHalSpiObj_t *pObj
+)
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
     {
@@ -165,8 +190,12 @@ void vsoHalSpiIrqHandler(vsoHalSpiObj_t *pObj)
     }
 }
 
-void HAL_SPI_TxCpltCallback( // NOLINT(readability-identifier-naming)
-    SPI_HandleTypeDef *pHspi)
+// NOLINTBEGIN(readability-identifier-naming)
+void
+HAL_SPI_TxCpltCallback
+(
+    SPI_HandleTypeDef *pHspi
+)
 {
     if (pHspi == NULL)
     {
@@ -178,10 +207,15 @@ void HAL_SPI_TxCpltCallback( // NOLINT(readability-identifier-naming)
         pHw->txCpltCb(pHw->pTxCpltCtx);
     }
 }
+// NOLINTEND(readability-identifier-naming)
 
 /* ==== Static Function Implementations ===================================== */
 
-static SPI_TypeDef *s_mapSpi(vsoSpiId_t id)
+static SPI_TypeDef *
+s_mapSpi
+(
+    vsoSpiId_t id
+)
 {
     switch (id)
     {
@@ -192,7 +226,11 @@ static SPI_TypeDef *s_mapSpi(vsoSpiId_t id)
     }
 }
 
-static void s_enableSpiClk(vsoSpiId_t id)
+static void
+s_enableSpiClk
+(
+    vsoSpiId_t id
+)
 {
     switch (id)
     {
@@ -203,7 +241,11 @@ static void s_enableSpiClk(vsoSpiId_t id)
     }
 }
 
-static uint32_t s_mapSpiPrescaler(vsoSpiPrescaler_t prescaler)
+static uint32_t
+s_mapSpiPrescaler
+(
+    vsoSpiPrescaler_t prescaler
+)
 {
     switch (prescaler)
     {
@@ -219,7 +261,12 @@ static uint32_t s_mapSpiPrescaler(vsoSpiPrescaler_t prescaler)
     }
 }
 
-static DMA_Stream_TypeDef *s_mapDmaStream(uint8_t controller, uint8_t stream)
+static DMA_Stream_TypeDef *
+s_mapDmaStream
+(
+    uint8_t controller,
+    uint8_t stream
+)
 {
     static DMA_Stream_TypeDef *const pDma1Streams[8] = {
         DMA1_Stream0, DMA1_Stream1, DMA1_Stream2, DMA1_Stream3,
@@ -244,7 +291,12 @@ static DMA_Stream_TypeDef *s_mapDmaStream(uint8_t controller, uint8_t stream)
     return NULL;
 }
 
-static IRQn_Type s_mapDmaIrqn(uint8_t controller, uint8_t stream)
+static IRQn_Type
+s_mapDmaIrqn
+(
+    uint8_t controller,
+    uint8_t stream
+)
 {
     static const IRQn_Type dma1Irq[8] = {
         DMA1_Stream0_IRQn, DMA1_Stream1_IRQn, DMA1_Stream2_IRQn,
@@ -263,7 +315,11 @@ static IRQn_Type s_mapDmaIrqn(uint8_t controller, uint8_t stream)
     return (controller == 1U) ? dma1Irq[stream] : dma2Irq[stream];
 }
 
-static uint32_t s_mapDmaChannel(uint8_t ch)
+static uint32_t
+s_mapDmaChannel
+(
+    uint8_t ch
+)
 {
     static const uint32_t channels[8] = {
         DMA_CHANNEL_0, DMA_CHANNEL_1, DMA_CHANNEL_2, DMA_CHANNEL_3,
@@ -272,7 +328,11 @@ static uint32_t s_mapDmaChannel(uint8_t ch)
     return (ch < 8U) ? channels[ch] : DMA_CHANNEL_0;
 }
 
-static void s_enableDmaClk(uint8_t controller)
+static void
+s_enableDmaClk
+(
+    uint8_t controller
+)
 {
     if (controller == 1U)
     {
@@ -284,19 +344,32 @@ static void s_enableDmaClk(uint8_t controller)
     }
 }
 
-static bool s_spiTransmit(void *pCtx, const uint8_t *pData, uint16_t len,
-                          uint32_t timeoutMs)
+static bool
+s_spiTransmit
+(
+    void          *pCtx,
+    const uint8_t *pData,
+    uint16_t       len,
+    uint32_t       timeoutMs
+)
 {
     stm32Spi_t *pHw = (stm32Spi_t *)pCtx;
     if (pHw == NULL || pHw->hspi.Instance == NULL || pData == NULL || len == 0U)
     {
         return false;
     }
-    return HAL_SPI_Transmit(&pHw->hspi, (uint8_t *)(uintptr_t)pData, len,
-                            timeoutMs) == HAL_OK;
+    return HAL_SPI_Transmit(
+               &pHw->hspi, (uint8_t *)(uintptr_t)pData, len, timeoutMs
+           ) == HAL_OK;
 }
 
-static bool s_spiTransmitDma(void *pCtx, const uint8_t *pData, uint16_t len)
+static bool
+s_spiTransmitDma
+(
+    void          *pCtx,
+    const uint8_t *pData,
+    uint16_t       len
+)
 {
     stm32Spi_t *pHw = (stm32Spi_t *)pCtx;
     if (pHw == NULL || !pHw->bHasDma || pHw->hspi.Instance == NULL ||

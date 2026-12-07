@@ -22,12 +22,18 @@ typedef struct stm32Pwm
     uint32_t          channel;
 } stm32Pwm_t;
 
-_Static_assert(sizeof(stm32Pwm_t) <= VSO_HAL_PWM_STORAGE_SIZE,
-               "VSO_HAL_PWM_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32Pwm_t) <= 8U,
-               "stm32Pwm_t alignment exceeds storage alignment");
-_Static_assert((offsetof(vsoHalPwmObj_t, storage) % 8U) == 0U,
-               "vsoHalPwmObj_t.storage must be 8-byte aligned");
+_Static_assert(
+    sizeof(stm32Pwm_t) <= VSO_HAL_PWM_STORAGE_SIZE,
+    "VSO_HAL_PWM_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32Pwm_t) <= 8U,
+    "stm32Pwm_t alignment exceeds storage alignment"
+);
+_Static_assert(
+    (offsetof(vsoHalPwmObj_t, storage) % 8U) == 0U,
+    "vsoHalPwmObj_t.storage must be 8-byte aligned"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -46,7 +52,12 @@ static const vsoHalPwmOps_t stm32PwmOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalPwmCreate(vsoHalPwmObj_t *pObj, const vsoHalPwmConfig_t *pCfg)
+bool
+vsoHalPwmCreate
+(
+    vsoHalPwmObj_t          *pObj,
+    const vsoHalPwmConfig_t *pCfg
+)
 {
     if (pObj == NULL || pCfg == NULL)
     {
@@ -103,7 +114,11 @@ bool vsoHalPwmCreate(vsoHalPwmObj_t *pObj, const vsoHalPwmConfig_t *pCfg)
 
 /* ==== Static Function Implementations ===================================== */
 
-static TIM_TypeDef *s_mapPwmTimer(uint8_t timerId)
+static TIM_TypeDef *
+s_mapPwmTimer
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -119,7 +134,11 @@ static TIM_TypeDef *s_mapPwmTimer(uint8_t timerId)
     }
 }
 
-static void s_enablePwmTimerClk(uint8_t timerId)
+static void
+s_enablePwmTimerClk
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -135,7 +154,11 @@ static void s_enablePwmTimerClk(uint8_t timerId)
     }
 }
 
-static uint32_t s_mapPwmChannel(vsoPwmChannel_t ch)
+static uint32_t
+s_mapPwmChannel
+(
+    vsoPwmChannel_t ch
+)
 {
     switch (ch)
     {
@@ -147,7 +170,11 @@ static uint32_t s_mapPwmChannel(vsoPwmChannel_t ch)
     }
 }
 
-static bool s_pwmStart(void *pCtx)
+static bool
+s_pwmStart
+(
+    void *pCtx
+)
 {
     stm32Pwm_t *pHw = (stm32Pwm_t *)pCtx;
     if (pHw == NULL || pHw->htim.Instance == NULL)
@@ -157,7 +184,12 @@ static bool s_pwmStart(void *pCtx)
     return HAL_TIM_PWM_Start(&pHw->htim, pHw->channel) == HAL_OK;
 }
 
-static void s_pwmSetCompare(void *pCtx, uint32_t cmp)
+static void
+s_pwmSetCompare
+(
+    void    *pCtx,
+    uint32_t cmp
+)
 {
     stm32Pwm_t *pHw = (stm32Pwm_t *)pCtx;
     if (pHw == NULL || pHw->htim.Instance == NULL)

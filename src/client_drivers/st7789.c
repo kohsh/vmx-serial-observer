@@ -35,16 +35,33 @@ static inline void     s_csHigh(const vsoSt7789Dev_t *pDev);
 static inline void     s_dcCmd(const vsoSt7789Dev_t *pDev);
 static inline void     s_dcData(const vsoSt7789Dev_t *pDev);
 static void            s_writeCmdOnly(const vsoSt7789Dev_t *pDev, uint8_t cmd);
-static void            s_writeCmdData(const vsoSt7789Dev_t *pDev, uint8_t cmd,
-                                      const uint8_t *pData, uint16_t len);
-static void s_setAddressWindowCsHeld(const vsoSt7789Dev_t *pDev, uint16_t x0,
-                                     uint16_t y0, uint16_t x1, uint16_t y1);
-static bool s_bindGpio(vsoHalGpioObj_t *pDst, vsoHalGpio_t iface,
-                       const vsoHalGpioConfig_t *pHwCfg);
+static void            s_writeCmdData(
+    const vsoSt7789Dev_t *pDev,
+    uint8_t               cmd,
+    const uint8_t        *pData,
+    uint16_t              len
+);
+static void s_setAddressWindowCsHeld(
+    const vsoSt7789Dev_t *pDev,
+    uint16_t              x0,
+    uint16_t              y0,
+    uint16_t              x1,
+    uint16_t              y1
+);
+static bool s_bindGpio(
+    vsoHalGpioObj_t          *pDst,
+    vsoHalGpio_t              iface,
+    const vsoHalGpioConfig_t *pHwCfg
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoSt7789Init(vsoSt7789Dev_t *pDev, const vsoSt7789Config_t *pCfg)
+bool
+vsoSt7789Init
+(
+    vsoSt7789Dev_t          *pDev,
+    const vsoSt7789Config_t *pCfg
+)
 {
     if (pDev == NULL || pCfg == NULL)
     {
@@ -129,7 +146,11 @@ bool vsoSt7789Init(vsoSt7789Dev_t *pDev, const vsoSt7789Config_t *pCfg)
     return true;
 }
 
-void vsoSt7789WaitIdle(vsoSt7789Dev_t *pDev)
+void
+vsoSt7789WaitIdle
+(
+    vsoSt7789Dev_t *pDev
+)
 {
     if (pDev == NULL || !pDev->bInitialized)
     {
@@ -145,8 +166,16 @@ void vsoSt7789WaitIdle(vsoSt7789Dev_t *pDev)
     }
 }
 
-void vsoSt7789FlushRect(vsoSt7789Dev_t *pDev, uint16_t x0, uint16_t y0,
-                        uint16_t x1, uint16_t y1, uint16_t *pPixels)
+void
+vsoSt7789FlushRect
+(
+    vsoSt7789Dev_t *pDev,
+    uint16_t        x0,
+    uint16_t        y0,
+    uint16_t        x1,
+    uint16_t        y1,
+    uint16_t       *pPixels
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pPixels == NULL || x1 < x0 ||
         y1 < y0)
@@ -186,20 +215,25 @@ void vsoSt7789FlushRect(vsoSt7789Dev_t *pDev, uint16_t x0, uint16_t y0,
         byteCount <= 0xFFFFU)
     {
         pDev->bDmaBusy = true;
-        if (!vsoHalSpiTransmitDma(&pDev->spi.iface, (const uint8_t *)pPixels,
-                                  (uint16_t)byteCount))
+        if (!vsoHalSpiTransmitDma(
+                &pDev->spi.iface, (const uint8_t *)pPixels, (uint16_t)byteCount
+            ))
         {
             pDev->bDmaBusy = false;
-            (void)vsoHalSpiTransmit(&pDev->spi.iface, (const uint8_t *)pPixels,
-                                    (uint16_t)byteCount, ST7789_DMA_TIMEOUT_MS);
+            (void)vsoHalSpiTransmit(
+                &pDev->spi.iface, (const uint8_t *)pPixels, (uint16_t)byteCount,
+                ST7789_DMA_TIMEOUT_MS
+            );
             s_csHigh(pDev);
             vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
         }
     }
     else
     {
-        (void)vsoHalSpiTransmit(&pDev->spi.iface, (const uint8_t *)pPixels,
-                                (uint16_t)byteCount, ST7789_DMA_TIMEOUT_MS);
+        (void)vsoHalSpiTransmit(
+            &pDev->spi.iface, (const uint8_t *)pPixels, (uint16_t)byteCount,
+            ST7789_DMA_TIMEOUT_MS
+        );
         s_csHigh(pDev);
         if (pDev->pDmaDoneSem != NULL)
         {
@@ -208,7 +242,11 @@ void vsoSt7789FlushRect(vsoSt7789Dev_t *pDev, uint16_t x0, uint16_t y0,
     }
 }
 
-void vsoSt7789OnTxCpltIsr(vsoSt7789Dev_t *pDev)
+void
+vsoSt7789OnTxCpltIsr
+(
+    vsoSt7789Dev_t *pDev
+)
 {
     if (pDev == NULL)
     {
@@ -223,7 +261,11 @@ void vsoSt7789OnTxCpltIsr(vsoSt7789Dev_t *pDev)
     }
 }
 
-void vsoSt7789SpiIrqHandler(vsoSt7789Dev_t *pDev)
+void
+vsoSt7789SpiIrqHandler
+(
+    vsoSt7789Dev_t *pDev
+)
 {
     if (pDev != NULL)
     {
@@ -231,7 +273,11 @@ void vsoSt7789SpiIrqHandler(vsoSt7789Dev_t *pDev)
     }
 }
 
-void vsoSt7789DmaTxIrqHandler(vsoSt7789Dev_t *pDev)
+void
+vsoSt7789DmaTxIrqHandler
+(
+    vsoSt7789Dev_t *pDev
+)
 {
     if (pDev != NULL)
     {
@@ -241,37 +287,66 @@ void vsoSt7789DmaTxIrqHandler(vsoSt7789Dev_t *pDev)
 
 /* ==== Static Function Implementations ===================================== */
 
-static inline uint32_t s_rev16Pair(uint32_t val)
+static inline uint32_t
+s_rev16Pair
+(
+    uint32_t val
+)
 {
     return ((val & 0x00FF00FFU) << 8U) | ((val & 0xFF00FF00U) >> 8U);
 }
 
-static void s_spiTxCpltCb(void *pCtx)
+static void
+s_spiTxCpltCb
+(
+    void *pCtx
+)
 {
     vsoSt7789OnTxCpltIsr((vsoSt7789Dev_t *)pCtx);
 }
 
-static inline void s_csLow(const vsoSt7789Dev_t *pDev)
+static inline void
+s_csLow
+(
+    const vsoSt7789Dev_t *pDev
+)
 {
     vsoHalGpioWrite(&pDev->cs.iface, false);
 }
 
-static inline void s_csHigh(const vsoSt7789Dev_t *pDev)
+static inline void
+s_csHigh
+(
+    const vsoSt7789Dev_t *pDev
+)
 {
     vsoHalGpioWrite(&pDev->cs.iface, true);
 }
 
-static inline void s_dcCmd(const vsoSt7789Dev_t *pDev)
+static inline void
+s_dcCmd
+(
+    const vsoSt7789Dev_t *pDev
+)
 {
     vsoHalGpioWrite(&pDev->dc.iface, false);
 }
 
-static inline void s_dcData(const vsoSt7789Dev_t *pDev)
+static inline void
+s_dcData
+(
+    const vsoSt7789Dev_t *pDev
+)
 {
     vsoHalGpioWrite(&pDev->dc.iface, true);
 }
 
-static void s_writeCmdOnly(const vsoSt7789Dev_t *pDev, uint8_t cmd)
+static void
+s_writeCmdOnly
+(
+    const vsoSt7789Dev_t *pDev,
+    uint8_t               cmd
+)
 {
     s_csLow(pDev);
     s_dcCmd(pDev);
@@ -279,8 +354,14 @@ static void s_writeCmdOnly(const vsoSt7789Dev_t *pDev, uint8_t cmd)
     s_csHigh(pDev);
 }
 
-static void s_writeCmdData(const vsoSt7789Dev_t *pDev, uint8_t cmd,
-                           const uint8_t *pData, uint16_t len)
+static void
+s_writeCmdData
+(
+    const vsoSt7789Dev_t *pDev,
+    uint8_t               cmd,
+    const uint8_t        *pData,
+    uint16_t              len
+)
 {
     s_csLow(pDev);
     s_dcCmd(pDev);
@@ -288,14 +369,22 @@ static void s_writeCmdData(const vsoSt7789Dev_t *pDev, uint8_t cmd,
     if (pData != NULL && len > 0U)
     {
         s_dcData(pDev);
-        (void)vsoHalSpiTransmit(&pDev->spi.iface, pData, len,
-                                ST7789_TX_TIMEOUT_MS);
+        (void)vsoHalSpiTransmit(
+            &pDev->spi.iface, pData, len, ST7789_TX_TIMEOUT_MS
+        );
     }
     s_csHigh(pDev);
 }
 
-static void s_setAddressWindowCsHeld(const vsoSt7789Dev_t *pDev, uint16_t x0,
-                                     uint16_t y0, uint16_t x1, uint16_t y1)
+static void
+s_setAddressWindowCsHeld
+(
+    const vsoSt7789Dev_t *pDev,
+    uint16_t              x0,
+    uint16_t              y0,
+    uint16_t              x1,
+    uint16_t              y1
+)
 {
     uint8_t caset[4] = {
         (uint8_t)(x0 >> 8U),
@@ -332,8 +421,13 @@ static void s_setAddressWindowCsHeld(const vsoSt7789Dev_t *pDev, uint16_t x0,
     s_dcData(pDev);
 }
 
-static bool s_bindGpio(vsoHalGpioObj_t *pDst, vsoHalGpio_t iface,
-                       const vsoHalGpioConfig_t *pHwCfg)
+static bool
+s_bindGpio
+(
+    vsoHalGpioObj_t          *pDst,
+    vsoHalGpio_t              iface,
+    const vsoHalGpioConfig_t *pHwCfg
+)
 {
     if (iface.pOps != NULL)
     {

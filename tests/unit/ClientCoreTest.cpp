@@ -30,7 +30,11 @@ struct CaptureTx
         vsoFrameDecoderInit(&rxDec);
     }
 
-    static void onPacket(const uint8_t *pPacket, size_t len, void *pUd)
+    static void onPacket(
+        const uint8_t *pPacket,
+        size_t         len,
+        void          *pUd
+    )
     {
         auto        *pSelf = static_cast<CaptureTx *>(pUd);
         vsoMessage_t msg{};
@@ -38,30 +42,47 @@ struct CaptureTx
         pSelf->sent.push_back(msg);
     }
 
-    static bool txFn(const uint8_t *pFrame, size_t len, void *pUd)
+    static bool txFn(
+        const uint8_t *pFrame,
+        size_t         len,
+        void          *pUd
+    )
     {
         auto *pSelf = static_cast<CaptureTx *>(pUd);
-        vsoFrameDecoderFeed(&pSelf->rxDec, pFrame, len, &CaptureTx::onPacket,
-                            pSelf);
+        vsoFrameDecoderFeed(
+            &pSelf->rxDec, pFrame, len, &CaptureTx::onPacket, pSelf
+        );
         return true;
     }
 };
 
 /* ==== Static Function Implementations ===================================== */
 
-void feedMessage(vsoClientProto_t &proto, const vsoMessage_t &msg,
-                 uint32_t nowMs)
+void
+feedMessage
+(
+    vsoClientProto_t   &proto,
+    const vsoMessage_t &msg,
+    uint32_t            nowMs
+)
 {
     uint8_t frame[VSO_MAX_ENCODED_FRAME_SIZE];
     size_t  frameLen = 0U;
-    ASSERT_EQ(vsoEncodeMessage(&msg, frame, sizeof(frame), &frameLen),
-              VSO_STATUS_OK);
+    ASSERT_EQ(
+        vsoEncodeMessage(&msg, frame, sizeof(frame), &frameLen), VSO_STATUS_OK
+    );
     vsoClientProtoFeedBytes(&proto, frame, frameLen, nowMs);
 }
 
-vsoMessage_t makeDeviceAdded(uint16_t handle, const char *pName,
-                             bool bIsDefault, uint8_t volPct,
-                             bool bMuted = false)
+vsoMessage_t
+makeDeviceAdded
+(
+    uint16_t    handle,
+    const char *pName,
+    bool        bIsDefault,
+    uint8_t     volPct,
+    bool        bMuted = false
+)
 {
     vsoMessage_t msg{};
     msg.header.version                = VSO_PROTOCOL_VERSION;
@@ -71,14 +92,22 @@ vsoMessage_t makeDeviceAdded(uint16_t handle, const char *pName,
     msg.body.deviceAdded.bIsDefault   = bIsDefault ? 1U : 0U;
     msg.body.deviceAdded.volume       = vsoUq115FromPercent(volPct);
     msg.body.deviceAdded.bIsMuted     = bMuted ? 1U : 0U;
-    vsoCopyName(msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen, pName,
-                std::strlen(pName));
+    vsoCopyName(
+        msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen, pName,
+        std::strlen(pName)
+    );
     return msg;
 }
 
-vsoMessage_t makeSessionAdded(uint16_t handle, uint16_t devHandle,
-                              const char *pName, uint8_t volPct,
-                              vsoControlCapability_t cap = VSO_CONTROL_FULL)
+vsoMessage_t
+makeSessionAdded
+(
+    uint16_t               handle,
+    uint16_t               devHandle,
+    const char            *pName,
+    uint8_t                volPct,
+    vsoControlCapability_t cap = VSO_CONTROL_FULL
+)
 {
     vsoMessage_t msg{};
     msg.header.version                      = VSO_PROTOCOL_VERSION;
@@ -88,13 +117,20 @@ vsoMessage_t makeSessionAdded(uint16_t handle, uint16_t devHandle,
     msg.body.sessionAdded.state             = VSO_SESSION_STATE_ACTIVE;
     msg.body.sessionAdded.controlCapability = static_cast<uint8_t>(cap);
     msg.body.sessionAdded.volume            = vsoUq115FromPercent(volPct);
-    vsoCopyName(msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
-                pName, std::strlen(pName));
+    vsoCopyName(
+        msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen, pName,
+        std::strlen(pName)
+    );
     return msg;
 }
 
-void performHandshakeAndSnapshot(vsoClientProto_t &proto, CaptureTx &tx,
-                                 uint32_t nowMs)
+void
+performHandshakeAndSnapshot
+(
+    vsoClientProto_t &proto,
+    CaptureTx        &tx,
+    uint32_t          nowMs
+)
 {
     vsoClientProtoTick(&proto, nowMs);
     ASSERT_FALSE(tx.sent.empty());
@@ -120,14 +156,19 @@ void performHandshakeAndSnapshot(vsoClientProto_t &proto, CaptureTx &tx,
     // Deliberately send non-default device first to verify deterministic
     // default-first ordering.
     feedMessage(proto, makeDeviceAdded(20U, "HDMI", false, 40U), nowMs + 12U);
-    feedMessage(proto, makeDeviceAdded(10U, "Speakers", true, 80U),
-                nowMs + 14U);
-    feedMessage(proto, makeSessionAdded(101U, 10U, "Spotify", 60U),
-                nowMs + 16U);
-    feedMessage(proto,
-                makeSessionAdded(102U, 10U, "ReadOnlyApp", 50U,
-                                 VSO_CONTROL_UNSUPPORTED),
-                nowMs + 18U);
+    feedMessage(
+        proto, makeDeviceAdded(10U, "Speakers", true, 80U), nowMs + 14U
+    );
+    feedMessage(
+        proto, makeSessionAdded(101U, 10U, "Spotify", 60U), nowMs + 16U
+    );
+    feedMessage(
+        proto,
+        makeSessionAdded(
+            102U, 10U, "ReadOnlyApp", 50U, VSO_CONTROL_UNSUPPORTED
+        ),
+        nowMs + 18U
+    );
 
     vsoMessage_t end{};
     end.header.version              = VSO_PROTOCOL_VERSION;
@@ -141,7 +182,10 @@ void performHandshakeAndSnapshot(vsoClientProto_t &proto, CaptureTx &tx,
 
 /* ==== Tests =============================================================== */
 
-TEST(ClientCoreTest, SnapshotOrderingAndSelectionPersistence)
+TEST(
+    ClientCoreTest,
+    SnapshotOrderingAndSelectionPersistence
+)
 {
     vsoClientState_t state{};
     vsoClientStateInit(&state);
@@ -185,7 +229,10 @@ TEST(ClientCoreTest, SnapshotOrderingAndSelectionPersistence)
     EXPECT_EQ(sel.handle, 101U);
 }
 
-TEST(ClientCoreTest, PeakHoldDwellAndDecay)
+TEST(
+    ClientCoreTest,
+    PeakHoldDwellAndDecay
+)
 {
     vsoClientState_t state{};
     vsoClientStateInit(&state);
@@ -219,7 +266,10 @@ TEST(ClientCoreTest, PeakHoldDwellAndDecay)
     EXPECT_GT(pDev->peakHold, 0U);
 }
 
-TEST(ClientCoreTest, VolumeCoalescingAndTimeoutReconnect)
+TEST(
+    ClientCoreTest,
+    VolumeCoalescingAndTimeoutReconnect
+)
 {
     vsoClientState_t state{};
     vsoClientStateInit(&state);
@@ -232,16 +282,20 @@ TEST(ClientCoreTest, VolumeCoalescingAndTimeoutReconnect)
     tx.sent.clear();
 
     // Rapid spins inside 40 ms window coalesce into immediate + trailing TX.
-    vsoClientProtoRequestVolume(&proto, true, 10U, vsoUq115FromPercent(82U),
-                                200U);
-    vsoClientProtoRequestVolume(&proto, true, 10U, vsoUq115FromPercent(84U),
-                                210U);
-    vsoClientProtoRequestVolume(&proto, true, 10U, vsoUq115FromPercent(86U),
-                                220U);
+    vsoClientProtoRequestVolume(
+        &proto, true, 10U, vsoUq115FromPercent(82U), 200U
+    );
+    vsoClientProtoRequestVolume(
+        &proto, true, 10U, vsoUq115FromPercent(84U), 210U
+    );
+    vsoClientProtoRequestVolume(
+        &proto, true, 10U, vsoUq115FromPercent(86U), 220U
+    );
 
     // Local optimistic mirror updates immediately to 86%.
-    EXPECT_EQ(vsoUq115ToPercent(vsoClientStateFindDevice(&state, 10U)->volume),
-              86U);
+    EXPECT_EQ(
+        vsoUq115ToPercent(vsoClientStateFindDevice(&state, 10U)->volume), 86U
+    );
     ASSERT_EQ(tx.sent.size(), 1U);
     EXPECT_EQ(vsoUq115ToPercent(tx.sent[0].body.setVolume.volume), 82U);
 
@@ -263,7 +317,10 @@ TEST(ClientCoreTest, VolumeCoalescingAndTimeoutReconnect)
     EXPECT_EQ(diag.reconnects, 1U);
 }
 
-TEST(ClientCoreTest, AppModesSettingsReadOnlyGuardAndSleep)
+TEST(
+    ClientCoreTest,
+    AppModesSettingsReadOnlyGuardAndSleep
+)
 {
     vsoClientState_t state{};
     vsoClientStateInit(&state);
@@ -297,8 +354,9 @@ TEST(ClientCoreTest, AppModesSettingsReadOnlyGuardAndSleep)
     for (int i = 0; i < 3; ++i)
     {
         ev  = {.kind = VSO_INPUT_MODE_PRESS, .delta = 0};
-        act = vsoClientAppHandleInput(&app, &proto, &ev,
-                                      330U + static_cast<uint32_t>(i));
+        act = vsoClientAppHandleInput(
+            &app, &proto, &ev, 330U + static_cast<uint32_t>(i)
+        );
         EXPECT_TRUE(act.bFullRedraw);
     }
     EXPECT_EQ(app.mode, VSO_APP_MODE_SETTINGS);
@@ -335,7 +393,10 @@ TEST(ClientCoreTest, AppModesSettingsReadOnlyGuardAndSleep)
     EXPECT_EQ(act.effectiveBacklightPct, 80U);
 }
 
-TEST(ClientCoreTest, InstantDisconnectOnServerGoodbyeAndDtrDrop)
+TEST(
+    ClientCoreTest,
+    InstantDisconnectOnServerGoodbyeAndDtrDrop
+)
 {
     vsoClientState_t state{};
     vsoClientStateInit(&state);

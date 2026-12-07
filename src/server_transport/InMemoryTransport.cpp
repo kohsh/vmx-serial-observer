@@ -25,15 +25,20 @@ struct InMemoryTransport::SharedLink
 
 /* ==== Public Function Implementations ===================================== */
 
-std::pair<std::shared_ptr<InMemoryTransport>,
-          std::shared_ptr<InMemoryTransport>>
-InMemoryTransport::createPair(std::string firstName, std::string secondName)
+std::
+    pair<std::shared_ptr<InMemoryTransport>, std::shared_ptr<InMemoryTransport>>
+    InMemoryTransport::createPair(
+        std::string firstName,
+        std::string secondName
+    )
 {
     const auto pLink  = std::make_shared<SharedLink>();
     auto       pFirst = std::shared_ptr<InMemoryTransport>(
-        new InMemoryTransport(pLink, true, std::move(firstName)));
+        new InMemoryTransport(pLink, true, std::move(firstName))
+    );
     auto pSecond = std::shared_ptr<InMemoryTransport>(
-        new InMemoryTransport(pLink, false, std::move(secondName)));
+        new InMemoryTransport(pLink, false, std::move(secondName))
+    );
 
     pLink->pEndpoints[0] = pFirst;
     pLink->pEndpoints[1] = pSecond;
@@ -53,13 +58,18 @@ InMemoryTransport::~InMemoryTransport()
     }
 }
 
-void InMemoryTransport::setCallbacks(TransportCallbacks callbacks)
+void
+InMemoryTransport::setCallbacks
+(
+    TransportCallbacks callbacks
+)
 {
     const std::scoped_lock lock(m_cbMutex);
     m_callbacks = std::move(callbacks);
 }
 
-bool InMemoryTransport::start()
+bool
+InMemoryTransport::start()
 {
     const size_t                       idx            = m_bIsFirst ? 0U : 1U;
     bool                               bShouldConnect = false;
@@ -89,7 +99,8 @@ bool InMemoryTransport::start()
     return true;
 }
 
-void InMemoryTransport::stop()
+void
+InMemoryTransport::stop()
 {
     const size_t                       idx           = m_bIsFirst ? 0U : 1U;
     bool                               bWasConnected = false;
@@ -112,7 +123,11 @@ void InMemoryTransport::stop()
     }
 }
 
-bool InMemoryTransport::send(std::span<const uint8_t> data)
+bool
+InMemoryTransport::send
+(
+    std::span<const uint8_t> data
+)
 {
     const size_t                       peerIdx = m_bIsFirst ? 1U : 0U;
     std::shared_ptr<InMemoryTransport> pPeer;
@@ -142,18 +157,21 @@ bool InMemoryTransport::send(std::span<const uint8_t> data)
     return true;
 }
 
-bool InMemoryTransport::isConnected() const
+bool
+InMemoryTransport::isConnected() const
 {
     const std::scoped_lock lock(m_pLink->mutex);
     return m_pLink->bConnected;
 }
 
-std::string InMemoryTransport::endpointDescription() const
+std::string
+InMemoryTransport::endpointDescription() const
 {
     return m_name;
 }
 
-void InMemoryTransport::connect()
+void
+InMemoryTransport::connect()
 {
     std::shared_ptr<InMemoryTransport> pFirst;
     std::shared_ptr<InMemoryTransport> pSecond;
@@ -184,7 +202,11 @@ void InMemoryTransport::connect()
     }
 }
 
-void InMemoryTransport::disconnect(const std::string &reason)
+void
+InMemoryTransport::disconnect
+(
+    const std::string &reason
+)
 {
     std::shared_ptr<InMemoryTransport> pFirst;
     std::shared_ptr<InMemoryTransport> pSecond;
@@ -214,13 +236,21 @@ void InMemoryTransport::disconnect(const std::string &reason)
     }
 }
 
-void InMemoryTransport::setMaxReceiveChunkSize(size_t maxChunkBytes)
+void
+InMemoryTransport::setMaxReceiveChunkSize
+(
+    size_t maxChunkBytes
+)
 {
     const std::scoped_lock lock(m_cbMutex);
     m_maxChunkBytes = maxChunkBytes;
 }
 
-void InMemoryTransport::injectIncomingBytes(std::span<const uint8_t> data)
+void
+InMemoryTransport::injectIncomingBytes
+(
+    std::span<const uint8_t> data
+)
 {
     if (!data.empty())
     {
@@ -230,13 +260,21 @@ void InMemoryTransport::injectIncomingBytes(std::span<const uint8_t> data)
 
 /* ==== Private Function Implementations ==================================== */
 
-InMemoryTransport::InMemoryTransport(std::shared_ptr<SharedLink> pLink,
-                                     bool bIsFirst, std::string name)
-    : m_pLink(std::move(pLink)), m_bIsFirst(bIsFirst), m_name(std::move(name))
+InMemoryTransport::InMemoryTransport
+(
+    std::shared_ptr<SharedLink> pLink,
+    bool                        bIsFirst,
+    std::string                 name
+)
+: m_pLink(std::move(pLink)), m_bIsFirst(bIsFirst), m_name(std::move(name))
 {
 }
 
-void InMemoryTransport::deliverBytes(std::span<const uint8_t> data)
+void
+InMemoryTransport::deliverBytes
+(
+    std::span<const uint8_t> data
+)
 {
     TransportCallbacks cb;
     size_t             maxChunk = 0U;
@@ -267,7 +305,8 @@ void InMemoryTransport::deliverBytes(std::span<const uint8_t> data)
     }
 }
 
-void InMemoryTransport::notifyConnected()
+void
+InMemoryTransport::notifyConnected()
 {
     const auto cb = copyCallbacks();
     if (cb.onConnected)
@@ -276,7 +315,11 @@ void InMemoryTransport::notifyConnected()
     }
 }
 
-void InMemoryTransport::notifyDisconnected(const std::string &reason)
+void
+InMemoryTransport::notifyDisconnected
+(
+    const std::string &reason
+)
 {
     const auto cb = copyCallbacks();
     if (cb.onDisconnected)
@@ -285,7 +328,8 @@ void InMemoryTransport::notifyDisconnected(const std::string &reason)
     }
 }
 
-TransportCallbacks InMemoryTransport::copyCallbacks() const
+TransportCallbacks
+InMemoryTransport::copyCallbacks() const
 {
     const std::scoped_lock lock(m_cbMutex);
     return m_callbacks;

@@ -9,8 +9,15 @@
 
 /* ==== Public Function Implementations ===================================== */
 
-void vsoGfxBeginStrip(vsoGfx_t *pGfx, uint16_t *pBuf, uint16_t width,
-                      uint16_t stripY, uint16_t stripH)
+void
+vsoGfxBeginStrip
+(
+    vsoGfx_t *pGfx,
+    uint16_t *pBuf,
+    uint16_t  width,
+    uint16_t  stripY,
+    uint16_t  stripH
+)
 {
     pGfx->pBuf   = pBuf;
     pGfx->width  = width;
@@ -18,7 +25,12 @@ void vsoGfxBeginStrip(vsoGfx_t *pGfx, uint16_t *pBuf, uint16_t width,
     pGfx->stripH = stripH;
 }
 
-void vsoGfxClear(vsoGfx_t *pGfx, uint16_t color)
+void
+vsoGfxClear
+(
+    vsoGfx_t *pGfx,
+    uint16_t  color
+)
 {
     if ((pGfx == NULL) || (pGfx->pBuf == NULL))
     {
@@ -31,8 +43,16 @@ void vsoGfxClear(vsoGfx_t *pGfx, uint16_t color)
     }
 }
 
-void vsoGfxFillRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w, int32_t h,
-                    uint16_t color)
+void
+vsoGfxFillRect
+(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    int32_t   w,
+    int32_t   h,
+    uint16_t  color
+)
 {
     if ((pGfx == NULL) || (pGfx->pBuf == NULL) || (w <= 0) || (h <= 0))
     {
@@ -80,8 +100,16 @@ void vsoGfxFillRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w, int32_t h,
     }
 }
 
-void vsoGfxDrawRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w, int32_t h,
-                    uint16_t color)
+void
+vsoGfxDrawRect
+(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    int32_t   w,
+    int32_t   h,
+    uint16_t  color
+)
 {
     if ((w <= 0) || (h <= 0))
     {
@@ -96,8 +124,16 @@ void vsoGfxDrawRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w, int32_t h,
     }
 }
 
-void vsoGfxFillRoundRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
-                         int32_t h, uint16_t color)
+void
+vsoGfxFillRoundRect
+(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    int32_t   w,
+    int32_t   h,
+    uint16_t  color
+)
 {
     if ((w <= 4) || (h <= 4))
     {
@@ -111,8 +147,16 @@ void vsoGfxFillRoundRect(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
     vsoGfxFillRect(pGfx, x + 2, y + h - 1, w - 4, 1, color);
 }
 
-void vsoGfxDrawChar(vsoGfx_t *pGfx, int32_t x, int32_t y, char ch,
-                    uint16_t color, uint8_t scale)
+void
+vsoGfxDrawChar
+(
+    vsoGfx_t *pGfx,
+    int32_t   x,
+    int32_t   y,
+    char      ch,
+    uint16_t  color,
+    uint8_t   scale
+)
 {
     if ((pGfx == NULL) || (pGfx->pBuf == NULL) || (scale == 0U))
     {
@@ -140,15 +184,26 @@ void vsoGfxDrawChar(vsoGfx_t *pGfx, int32_t x, int32_t y, char ch,
         {
             if ((bits & (1U << (uint32_t)r)) != 0U)
             {
-                vsoGfxFillRect(pGfx, px, y + (r * (int32_t)scale),
-                               (int32_t)scale, (int32_t)scale, color);
+                vsoGfxFillRect(
+                    pGfx, px, y + (r * (int32_t)scale), (int32_t)scale,
+                    (int32_t)scale, color
+                );
             }
         }
     }
 }
 
-int32_t vsoGfxDrawText(vsoGfx_t *pGfx, int32_t x, int32_t y, const char *pText,
-                       size_t maxChars, uint16_t color, uint8_t scale)
+int32_t
+vsoGfxDrawText
+(
+    vsoGfx_t   *pGfx,
+    int32_t     x,
+    int32_t     y,
+    const char *pText,
+    size_t      maxChars,
+    uint16_t    color,
+    uint8_t     scale
+)
 {
     if ((pGfx == NULL) || (pText == NULL) || (scale == 0U))
     {
@@ -167,9 +222,18 @@ int32_t vsoGfxDrawText(vsoGfx_t *pGfx, int32_t x, int32_t y, const char *pText,
     return cx - x;
 }
 
-void vsoGfxDrawVuBarH(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
-                      int32_t h, vsoUq115_t peak, vsoUq115_t peakHold,
-                      uint16_t bgColor)
+void
+vsoGfxDrawVuBarH
+(
+    vsoGfx_t  *pGfx,
+    int32_t    x,
+    int32_t    y,
+    int32_t    w,
+    int32_t    h,
+    vsoUq115_t peak,
+    vsoUq115_t peakHold,
+    uint16_t   bgColor
+)
 {
     if ((pGfx == NULL) || (w <= 0) || (h <= 0))
     {
@@ -191,13 +255,15 @@ void vsoGfxDrawVuBarH(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
         if (fillW > greenEnd)
         {
             int32_t amberClamped = (fillW < amberEnd) ? fillW : amberEnd;
-            vsoGfxFillRect(pGfx, x + greenEnd, y, amberClamped - greenEnd, h,
-                           VSO_COL_AMBER);
+            vsoGfxFillRect(
+                pGfx, x + greenEnd, y, amberClamped - greenEnd, h, VSO_COL_AMBER
+            );
         }
         if (fillW > amberEnd)
         {
-            vsoGfxFillRect(pGfx, x + amberEnd, y, fillW - amberEnd, h,
-                           VSO_COL_RED);
+            vsoGfxFillRect(
+                pGfx, x + amberEnd, y, fillW - amberEnd, h, VSO_COL_RED
+            );
         }
     }
 
@@ -215,9 +281,18 @@ void vsoGfxDrawVuBarH(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
     }
 }
 
-void vsoGfxDrawVuBarV(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
-                      int32_t h, vsoUq115_t peak, vsoUq115_t peakHold,
-                      uint16_t bgColor)
+void
+vsoGfxDrawVuBarV
+(
+    vsoGfx_t  *pGfx,
+    int32_t    x,
+    int32_t    y,
+    int32_t    w,
+    int32_t    h,
+    vsoUq115_t peak,
+    vsoUq115_t peakHold,
+    uint16_t   bgColor
+)
 {
     if ((pGfx == NULL) || (w <= 0) || (h <= 0))
     {
@@ -240,13 +315,16 @@ void vsoGfxDrawVuBarV(vsoGfx_t *pGfx, int32_t x, int32_t y, int32_t w,
         if (fillH > greenEnd)
         {
             int32_t amberClamped = (fillH < amberEnd) ? fillH : amberEnd;
-            vsoGfxFillRect(pGfx, x, bottom - amberClamped, w,
-                           amberClamped - greenEnd, VSO_COL_AMBER);
+            vsoGfxFillRect(
+                pGfx, x, bottom - amberClamped, w, amberClamped - greenEnd,
+                VSO_COL_AMBER
+            );
         }
         if (fillH > amberEnd)
         {
-            vsoGfxFillRect(pGfx, x, bottom - fillH, w, fillH - amberEnd,
-                           VSO_COL_RED);
+            vsoGfxFillRect(
+                pGfx, x, bottom - fillH, w, fillH - amberEnd, VSO_COL_RED
+            );
         }
     }
 

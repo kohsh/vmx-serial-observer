@@ -10,8 +10,15 @@
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoCobsEncode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
-                   size_t outCap, size_t *pOutLen)
+bool
+vsoCobsEncode
+(
+    const uint8_t *pIn,
+    size_t         inLen,
+    uint8_t       *pOut,
+    size_t         outCap,
+    size_t        *pOutLen
+)
 {
     if ((pOut == NULL) || (pOutLen == NULL) || ((pIn == NULL) && (inLen > 0U)))
     {
@@ -71,8 +78,15 @@ bool vsoCobsEncode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
     return true;
 }
 
-bool vsoCobsDecode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
-                   size_t outCap, size_t *pOutLen)
+bool
+vsoCobsDecode
+(
+    const uint8_t *pIn,
+    size_t         inLen,
+    uint8_t       *pOut,
+    size_t         outCap,
+    size_t        *pOutLen
+)
 {
     if ((pIn == NULL) || (inLen == 0U) || (pOutLen == NULL) ||
         ((pOut == NULL) && (outCap > 0U)))

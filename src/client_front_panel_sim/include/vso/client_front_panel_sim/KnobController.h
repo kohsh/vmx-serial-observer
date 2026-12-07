@@ -191,8 +191,13 @@ class FrontPanelInputController
      * @param nowMs        Current monotonic timestamp in milliseconds.
      * @return Emitted button command(s).
      */
-    std::vector<PanelCommand> onMouseDown(int mx, int my, bool bLeftButton,
-                                          bool bRightButton, uint32_t nowMs);
+    std::vector<PanelCommand> onMouseDown(
+        int      mx,
+        int      my,
+        bool     bLeftButton,
+        bool     bRightButton,
+        uint32_t nowMs
+    );
 
     /**
      * @brief Handle mouse motion while dragging a knob vertically.
@@ -217,8 +222,12 @@ class FrontPanelInputController
 
   private:
     KnobWidget *findKnob(uint8_t id);
-    static void handleDrag(KnobWidget &knob, int my, int sign,
-                           std::vector<PanelCommand> &out);
+    static void handleDrag(
+        KnobWidget                &knob,
+        int                        my,
+        int                        sign,
+        std::vector<PanelCommand> &out
+    );
 
     KnobWidget m_knob1;
     KnobWidget m_knob2;

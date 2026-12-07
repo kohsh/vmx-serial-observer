@@ -32,8 +32,13 @@ extern "C"
  * @param pOutLen Receives the number of encoded bytes written.
  * @return true on success, false on invalid arguments or insufficient capacity.
  */
-bool vsoCobsEncode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
-                   size_t outCap, size_t *pOutLen);
+bool vsoCobsEncode(
+    const uint8_t *pIn,
+    size_t         inLen,
+    uint8_t       *pOut,
+    size_t         outCap,
+    size_t        *pOutLen
+);
 
 /**
  * @brief Decodes a COBS-encoded buffer (excluding any trailing `0x00`
@@ -48,8 +53,13 @@ bool vsoCobsEncode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
  * @return true on success, false if input is empty, contains a `0x00` byte, is
  *         malformed/truncated, or exceeds @p outCap.
  */
-bool vsoCobsDecode(const uint8_t *pIn, size_t inLen, uint8_t *pOut,
-                   size_t outCap, size_t *pOutLen);
+bool vsoCobsDecode(
+    const uint8_t *pIn,
+    size_t         inLen,
+    uint8_t       *pOut,
+    size_t         outCap,
+    size_t        *pOutLen
+);
 
 #ifdef __cplusplus
 }

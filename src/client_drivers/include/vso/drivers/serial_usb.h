@@ -143,8 +143,8 @@ typedef struct vsoSerialUsbDev
  * @param pCfg PCD HAL, OS, RTOS handles, and string descriptor configuration.
  * @return true if USB silicon is present and started cleanly.
  */
-bool vsoSerialUsbInit(vsoSerialUsbDev_t          *pDev,
-                      const vsoSerialUsbConfig_t *pCfg);
+bool
+vsoSerialUsbInit(vsoSerialUsbDev_t *pDev, const vsoSerialUsbConfig_t *pCfg);
 
 /**
  * @brief Updates the opaque task handle notified upon incoming USB CDC RX bytes
@@ -185,8 +185,8 @@ size_t vsoSerialUsbRead(vsoSerialUsbDev_t *pDev, uint8_t *pDst, size_t maxLen);
  * @brief Thread-safe blocking USB Bulk IN write of one encoded frame (with
  *        automatic ZLP).
  */
-bool vsoSerialUsbWrite(vsoSerialUsbDev_t *pDev, const uint8_t *pData,
-                       size_t len);
+bool
+vsoSerialUsbWrite(vsoSerialUsbDev_t *pDev, const uint8_t *pData, size_t len);
 
 /** @name USB PCD ISR Event Hooks
  * Invoked by the platform USB PCD HAL with the corresponding

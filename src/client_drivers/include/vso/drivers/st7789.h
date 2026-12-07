@@ -115,8 +115,14 @@ bool vsoSt7789Init(vsoSt7789Dev_t *pDev, const vsoSt7789Config_t *pCfg);
  *
  * @note Byte-swaps @p pPixels in-place into big-endian SPI wire order.
  */
-void vsoSt7789FlushRect(vsoSt7789Dev_t *pDev, uint16_t x0, uint16_t y0,
-                        uint16_t x1, uint16_t y1, uint16_t *pPixels);
+void vsoSt7789FlushRect(
+    vsoSt7789Dev_t *pDev,
+    uint16_t        x0,
+    uint16_t        y0,
+    uint16_t        x1,
+    uint16_t        y1,
+    uint16_t       *pPixels
+);
 
 /**
  * @brief Blocks until any in-flight SPI DMA transfer has completed and CS is

@@ -91,26 +91,38 @@ struct EndpointRecorder
         };
     }
 
-    bool waitConnects(int target, std::chrono::milliseconds timeout = 3000ms)
+    bool waitConnects(
+        int                       target,
+        std::chrono::milliseconds timeout = 3000ms
+    )
     {
         std::unique_lock<std::mutex> lock(mutex);
-        return cv.wait_for(lock, timeout,
-                           [this, target] { return connectCount >= target; });
+        return cv.wait_for(
+            lock, timeout, [this, target] { return connectCount >= target; }
+        );
     }
 
-    bool waitDisconnects(int target, std::chrono::milliseconds timeout = 3000ms)
+    bool waitDisconnects(
+        int                       target,
+        std::chrono::milliseconds timeout = 3000ms
+    )
     {
         std::unique_lock<std::mutex> lock(mutex);
-        return cv.wait_for(lock, timeout, [this, target]
-                           { return disconnectCount >= target; });
+        return cv.wait_for(
+            lock, timeout, [this, target] { return disconnectCount >= target; }
+        );
     }
 
-    bool waitBytes(size_t                    targetSize,
-                   std::chrono::milliseconds timeout = 3000ms)
+    bool waitBytes(
+        size_t                    targetSize,
+        std::chrono::milliseconds timeout = 3000ms
+    )
     {
         std::unique_lock<std::mutex> lock(mutex);
-        return cv.wait_for(lock, timeout, [this, targetSize]
-                           { return received.size() >= targetSize; });
+        return cv.wait_for(
+            lock, timeout,
+            [this, targetSize] { return received.size() >= targetSize; }
+        );
     }
 
     std::vector<uint8_t> copyReceived()
@@ -131,13 +143,19 @@ struct EndpointRecorder
 
 /* ==== Forward Declarations ================================================ */
 
-bool                 openRawPty(int &masterFd, int &slaveFd, char *pSlaveName);
-std::vector<uint8_t> readFdUntilSize(int fd, size_t targetSize,
-                                     std::chrono::milliseconds timeout);
+bool openRawPty(int &masterFd, int &slaveFd, char *pSlaveName);
+std::vector<uint8_t>
+readFdUntilSize(int fd, size_t targetSize, std::chrono::milliseconds timeout);
 
 /* ==== Static Function Implementations ===================================== */
 
-bool openRawPty(int &masterFd, int &slaveFd, char *pSlaveName)
+bool
+openRawPty
+(
+    int  &masterFd,
+    int  &slaveFd,
+    char *pSlaveName
+)
 {
     if (::openpty(&masterFd, &slaveFd, pSlaveName, nullptr, nullptr) != 0)
     {
@@ -153,15 +171,20 @@ bool openRawPty(int &masterFd, int &slaveFd, char *pSlaveName)
     return ::tcsetattr(masterFd, TCSANOW, &tio) == 0;
 }
 
-std::vector<uint8_t> readFdUntilSize(int fd, size_t targetSize,
-                                     std::chrono::milliseconds timeout)
+std::vector<uint8_t>
+readFdUntilSize
+(
+    int                       fd,
+    size_t                    targetSize,
+    std::chrono::milliseconds timeout
+)
 {
     std::vector<uint8_t> result;
     const auto           deadline = std::chrono::steady_clock::now() + timeout;
     const int            flags    = ::fcntl(fd, F_GETFL, 0);
-    const int            nonBlock =
-        static_cast<int>(static_cast<unsigned int>(flags) |
-                         static_cast<unsigned int>(O_NONBLOCK));
+    const int            nonBlock = static_cast<int>(
+        static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK)
+    );
     ::fcntl(fd, F_SETFL, nonBlock);
 
     while (result.size() < targetSize &&
@@ -187,7 +210,10 @@ std::vector<uint8_t> readFdUntilSize(int fd, size_t targetSize,
 
 /* ==== Tests =============================================================== */
 
-TEST(TransportTest, InMemoryBidirectionalAndChunking)
+TEST(
+    TransportTest,
+    InMemoryBidirectionalAndChunking
+)
 {
     EndpointRecorder serverRec;
     EndpointRecorder clientRec;
@@ -241,7 +267,10 @@ TEST(TransportTest, InMemoryBidirectionalAndChunking)
     pServer->stop();
 }
 
-TEST(TransportTest, TcpClientComeAndGoLifecycle)
+TEST(
+    TransportTest,
+    TcpClientComeAndGoLifecycle
+)
 {
     TcpServerTransport server("127.0.0.1", 0U);
     EndpointRecorder   serverRec;
@@ -305,7 +334,10 @@ TEST(TransportTest, TcpClientComeAndGoLifecycle)
     server.stop();
 }
 
-TEST(TransportTest, TcpClientAutoReconnectsWhenServerAppears)
+TEST(
+    TransportTest,
+    TcpClientAutoReconnectsWhenServerAppears
+)
 {
     // Pick an ephemeral port, stop server, start client with bAutoReconnect,
     // then restart server.
@@ -346,7 +378,10 @@ TEST(TransportTest, TcpClientAutoReconnectsWhenServerAppears)
 }
 
 #ifdef __APPLE__
-TEST(TransportTest, SerialTransportOverMacOSPty)
+TEST(
+    TransportTest,
+    SerialTransportOverMacOSPty
+)
 {
     int  masterFd = -1;
     int  slaveFd  = -1;
@@ -372,8 +407,10 @@ TEST(TransportTest, SerialTransportOverMacOSPty)
     const std::vector<uint8_t> m2s = {
         0x00U, 0x03U, 0x0AU, 0x0DU, 0x11U, 0x13U, 0xFEU, 0xFFU, 0x00U,
     };
-    ASSERT_EQ(::write(masterFd, m2s.data(), m2s.size()),
-              static_cast<ssize_t>(m2s.size()));
+    ASSERT_EQ(
+        ::write(masterFd, m2s.data(), m2s.size()),
+        static_cast<ssize_t>(m2s.size())
+    );
     ASSERT_TRUE(rec.waitBytes(m2s.size()));
     EXPECT_EQ(rec.copyReceived(), m2s);
 
@@ -392,7 +429,10 @@ TEST(TransportTest, SerialTransportOverMacOSPty)
 }
 #endif
 
-TEST(TransportTest, SerialDiscoveryScoringAndSelection)
+TEST(
+    TransportTest,
+    SerialDiscoveryScoringAndSelection
+)
 {
     using namespace vso::server_transport;
 
@@ -443,7 +483,8 @@ TEST(TransportTest, SerialDiscoveryScoringAndSelection)
     // Exact VSO USB-C firmware beats generic VCP, debugger ports, and
     // unrelated ports.
     const auto best1 = findBestVsoSerialPort(
-        {bt, stlink, cmsisDap, genericVcp, vsoBySerial, vsoExact});
+        {bt, stlink, cmsisDap, genericVcp, vsoBySerial, vsoExact}
+    );
     ASSERT_TRUE(best1.has_value());
     EXPECT_EQ(best1->port, "COM5");
 
@@ -463,7 +504,10 @@ TEST(TransportTest, SerialDiscoveryScoringAndSelection)
 }
 
 #ifdef __APPLE__
-TEST(TransportTest, SerialTransportDynamicPortResolverHotplug)
+TEST(
+    TransportTest,
+    SerialTransportDynamicPortResolverHotplug
+)
 {
     int  masterFd = -1;
     int  slaveFd  = -1;

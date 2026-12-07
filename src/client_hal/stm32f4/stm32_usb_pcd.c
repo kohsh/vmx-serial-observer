@@ -23,29 +23,35 @@ typedef struct stm32UsbPcd
     bool                 bStarted;
 } stm32UsbPcd_t;
 
-_Static_assert(sizeof(stm32UsbPcd_t) <= VSO_HAL_USB_PCD_STORAGE_SIZE,
-               "VSO_HAL_USB_PCD_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32UsbPcd_t) <= 8U,
-               "stm32UsbPcd_t alignment exceeds storage alignment");
-_Static_assert((offsetof(vsoHalUsbPcdObj_t, storage) % 8U) == 0U,
-               "vsoHalUsbPcdObj_t.storage must be 8-byte aligned");
+_Static_assert(
+    sizeof(stm32UsbPcd_t) <= VSO_HAL_USB_PCD_STORAGE_SIZE,
+    "VSO_HAL_USB_PCD_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32UsbPcd_t) <= 8U,
+    "stm32UsbPcd_t alignment exceeds storage alignment"
+);
+_Static_assert(
+    (offsetof(vsoHalUsbPcdObj_t, storage) % 8U) == 0U,
+    "vsoHalUsbPcdObj_t.storage must be 8-byte aligned"
+);
 
 /* ==== Forward Declarations ================================================ */
 
-static uint8_t  s_toStm32EpType(vsoUsbEpType_t epType);
-static bool     s_usbIsHwPresent(void *pCtx);
-static bool     s_usbStart(void *pCtx);
-static void     s_usbSetAddress(void *pCtx, uint8_t address);
-static void     s_usbEpOpen(void *pCtx, uint8_t epAddr, uint16_t maxPkt,
-                            vsoUsbEpType_t epType);
-static void     s_usbEpClose(void *pCtx, uint8_t epAddr);
-static void     s_usbEpFlush(void *pCtx, uint8_t epAddr);
-static void     s_usbEpSetStall(void *pCtx, uint8_t epAddr);
-static void     s_usbEpClrStall(void *pCtx, uint8_t epAddr);
-static bool     s_usbEpTransmit(void *pCtx, uint8_t epAddr, const uint8_t *pBuf,
-                                uint32_t len);
-static bool     s_usbEpReceive(void *pCtx, uint8_t epAddr, uint8_t *pBuf,
-                               uint32_t len);
+static uint8_t s_toStm32EpType(vsoUsbEpType_t epType);
+static bool    s_usbIsHwPresent(void *pCtx);
+static bool    s_usbStart(void *pCtx);
+static void    s_usbSetAddress(void *pCtx, uint8_t address);
+static void
+s_usbEpOpen(void *pCtx, uint8_t epAddr, uint16_t maxPkt, vsoUsbEpType_t epType);
+static void s_usbEpClose(void *pCtx, uint8_t epAddr);
+static void s_usbEpFlush(void *pCtx, uint8_t epAddr);
+static void s_usbEpSetStall(void *pCtx, uint8_t epAddr);
+static void s_usbEpClrStall(void *pCtx, uint8_t epAddr);
+static bool
+s_usbEpTransmit(void *pCtx, uint8_t epAddr, const uint8_t *pBuf, uint32_t len);
+static bool
+s_usbEpReceive(void *pCtx, uint8_t epAddr, uint8_t *pBuf, uint32_t len);
 static uint32_t s_usbEpGetRxCount(void *pCtx, uint8_t epAddr);
 static void     s_usbGetDeviceUid(void *pCtx, uint32_t uidOut[3]);
 
@@ -68,8 +74,12 @@ static const vsoHalUsbPcdOps_t stm32UsbPcdOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalUsbPcdCreate(vsoHalUsbPcdObj_t          *pObj,
-                        const vsoHalUsbPcdConfig_t *pCfg)
+bool
+vsoHalUsbPcdCreate
+(
+    vsoHalUsbPcdObj_t          *pObj,
+    const vsoHalUsbPcdConfig_t *pCfg
+)
 {
     if (pObj == NULL || pCfg == NULL || pCfg->usb != VSO_USB_OTG_FS)
     {
@@ -85,7 +95,11 @@ bool vsoHalUsbPcdCreate(vsoHalUsbPcdObj_t          *pObj,
     return true;
 }
 
-void vsoHalUsbPcdIrqHandler(vsoHalUsbPcdObj_t *pObj)
+void
+vsoHalUsbPcdIrqHandler
+(
+    vsoHalUsbPcdObj_t *pObj
+)
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
     {
@@ -98,8 +112,13 @@ void vsoHalUsbPcdIrqHandler(vsoHalUsbPcdObj_t *pObj)
     }
 }
 
-void HAL_PCD_ResetCallback( // NOLINT(readability-identifier-naming)
-    PCD_HandleTypeDef *pHpcd)
+// NOLINTBEGIN(readability-identifier-naming)
+
+void
+HAL_PCD_ResetCallback
+(
+    PCD_HandleTypeDef *pHpcd
+)
 {
     stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
     if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
@@ -109,8 +128,11 @@ void HAL_PCD_ResetCallback( // NOLINT(readability-identifier-naming)
     }
 }
 
-void HAL_PCD_DisconnectCallback( // NOLINT(readability-identifier-naming)
-    PCD_HandleTypeDef *pHpcd)
+void
+HAL_PCD_DisconnectCallback
+(
+    PCD_HandleTypeDef *pHpcd
+)
 {
     stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
     if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
@@ -120,8 +142,11 @@ void HAL_PCD_DisconnectCallback( // NOLINT(readability-identifier-naming)
     }
 }
 
-void HAL_PCD_SuspendCallback( // NOLINT(readability-identifier-naming)
-    PCD_HandleTypeDef *pHpcd)
+void
+HAL_PCD_SuspendCallback
+(
+    PCD_HandleTypeDef *pHpcd
+)
 {
     stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
     if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
@@ -131,20 +156,28 @@ void HAL_PCD_SuspendCallback( // NOLINT(readability-identifier-naming)
     }
 }
 
-void HAL_PCD_SetupStageCallback( // NOLINT(readability-identifier-naming)
-    PCD_HandleTypeDef *pHpcd)
+void
+HAL_PCD_SetupStageCallback
+(
+    PCD_HandleTypeDef *pHpcd
+)
 {
     stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
     if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
         pHw->cfg.pCallbacks->onSetup != NULL)
     {
-        pHw->cfg.pCallbacks->onSetup(pHw->cfg.pCbCtx,
-                                     (const uint8_t *)pHpcd->Setup);
+        pHw->cfg.pCallbacks->onSetup(
+            pHw->cfg.pCbCtx, (const uint8_t *)pHpcd->Setup
+        );
     }
 }
 
-void HAL_PCD_DataInStageCallback( // NOLINT(readability-identifier-naming)
-    PCD_HandleTypeDef *pHpcd, uint8_t epNum)
+void
+HAL_PCD_DataInStageCallback
+(
+    PCD_HandleTypeDef *pHpcd,
+    uint8_t            epNum
+)
 {
     stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
     if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
@@ -154,8 +187,12 @@ void HAL_PCD_DataInStageCallback( // NOLINT(readability-identifier-naming)
     }
 }
 
-void HAL_PCD_DataOutStageCallback( // NOLINT(readability-identifier-naming)
-    PCD_HandleTypeDef *pHpcd, uint8_t epNum)
+void
+HAL_PCD_DataOutStageCallback
+(
+    PCD_HandleTypeDef *pHpcd,
+    uint8_t            epNum
+)
 {
     stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
     if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
@@ -165,9 +202,15 @@ void HAL_PCD_DataOutStageCallback( // NOLINT(readability-identifier-naming)
     }
 }
 
+// NOLINTEND(readability-identifier-naming)
+
 /* ==== Static Function Implementations ===================================== */
 
-static uint8_t s_toStm32EpType(vsoUsbEpType_t epType)
+static uint8_t
+s_toStm32EpType
+(
+    vsoUsbEpType_t epType
+)
 {
     switch (epType)
     {
@@ -179,7 +222,11 @@ static uint8_t s_toStm32EpType(vsoUsbEpType_t epType)
     }
 }
 
-static bool s_usbIsHwPresent(void *pCtx)
+static bool
+s_usbIsHwPresent
+(
+    void *pCtx
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw == NULL || pHw->cfg.usb != VSO_USB_OTG_FS)
@@ -201,7 +248,11 @@ static bool s_usbIsHwPresent(void *pCtx)
     return true;
 }
 
-static bool s_usbStart(void *pCtx)
+static bool
+s_usbStart
+(
+    void *pCtx
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw == NULL || pHw->cfg.usb != VSO_USB_OTG_FS)
@@ -255,7 +306,12 @@ static bool s_usbStart(void *pCtx)
     return true;
 }
 
-static void s_usbSetAddress(void *pCtx, uint8_t address)
+static void
+s_usbSetAddress
+(
+    void   *pCtx,
+    uint8_t address
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw != NULL)
@@ -264,18 +320,30 @@ static void s_usbSetAddress(void *pCtx, uint8_t address)
     }
 }
 
-static void s_usbEpOpen(void *pCtx, uint8_t epAddr, uint16_t maxPkt,
-                        vsoUsbEpType_t epType)
+static void
+s_usbEpOpen
+(
+    void          *pCtx,
+    uint8_t        epAddr,
+    uint16_t       maxPkt,
+    vsoUsbEpType_t epType
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw != NULL)
     {
-        (void)HAL_PCD_EP_Open(&pHw->hpcd, epAddr, maxPkt,
-                              s_toStm32EpType(epType));
+        (void)HAL_PCD_EP_Open(
+            &pHw->hpcd, epAddr, maxPkt, s_toStm32EpType(epType)
+        );
     }
 }
 
-static void s_usbEpClose(void *pCtx, uint8_t epAddr)
+static void
+s_usbEpClose
+(
+    void   *pCtx,
+    uint8_t epAddr
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw != NULL)
@@ -284,7 +352,12 @@ static void s_usbEpClose(void *pCtx, uint8_t epAddr)
     }
 }
 
-static void s_usbEpFlush(void *pCtx, uint8_t epAddr)
+static void
+s_usbEpFlush
+(
+    void   *pCtx,
+    uint8_t epAddr
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw != NULL)
@@ -293,7 +366,12 @@ static void s_usbEpFlush(void *pCtx, uint8_t epAddr)
     }
 }
 
-static void s_usbEpSetStall(void *pCtx, uint8_t epAddr)
+static void
+s_usbEpSetStall
+(
+    void   *pCtx,
+    uint8_t epAddr
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw != NULL)
@@ -302,7 +380,12 @@ static void s_usbEpSetStall(void *pCtx, uint8_t epAddr)
     }
 }
 
-static void s_usbEpClrStall(void *pCtx, uint8_t epAddr)
+static void
+s_usbEpClrStall
+(
+    void   *pCtx,
+    uint8_t epAddr
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw != NULL)
@@ -311,20 +394,33 @@ static void s_usbEpClrStall(void *pCtx, uint8_t epAddr)
     }
 }
 
-static bool s_usbEpTransmit(void *pCtx, uint8_t epAddr, const uint8_t *pBuf,
-                            uint32_t len)
+static bool
+s_usbEpTransmit
+(
+    void          *pCtx,
+    uint8_t        epAddr,
+    const uint8_t *pBuf,
+    uint32_t       len
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw == NULL)
     {
         return false;
     }
-    return HAL_PCD_EP_Transmit(&pHw->hpcd, epAddr, (uint8_t *)(uintptr_t)pBuf,
-                               len) == HAL_OK;
+    return HAL_PCD_EP_Transmit(
+               &pHw->hpcd, epAddr, (uint8_t *)(uintptr_t)pBuf, len
+           ) == HAL_OK;
 }
 
-static bool s_usbEpReceive(void *pCtx, uint8_t epAddr, uint8_t *pBuf,
-                           uint32_t len)
+static bool
+s_usbEpReceive
+(
+    void    *pCtx,
+    uint8_t  epAddr,
+    uint8_t *pBuf,
+    uint32_t len
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw == NULL)
@@ -334,7 +430,12 @@ static bool s_usbEpReceive(void *pCtx, uint8_t epAddr, uint8_t *pBuf,
     return HAL_PCD_EP_Receive(&pHw->hpcd, epAddr, pBuf, len) == HAL_OK;
 }
 
-static uint32_t s_usbEpGetRxCount(void *pCtx, uint8_t epAddr)
+static uint32_t
+s_usbEpGetRxCount
+(
+    void   *pCtx,
+    uint8_t epAddr
+)
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
     if (pHw == NULL)
@@ -344,7 +445,12 @@ static uint32_t s_usbEpGetRxCount(void *pCtx, uint8_t epAddr)
     return HAL_PCD_EP_GetRxCount(&pHw->hpcd, epAddr);
 }
 
-static void s_usbGetDeviceUid(void *pCtx, uint32_t uidOut[3])
+static void
+s_usbGetDeviceUid
+(
+    void    *pCtx,
+    uint32_t uidOut[3]
+)
 {
     (void)pCtx;
     if (uidOut != NULL)

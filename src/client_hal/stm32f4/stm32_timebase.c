@@ -21,10 +21,14 @@ typedef struct stm32Timebase
     IRQn_Type         irqn;
 } stm32Timebase_t;
 
-_Static_assert(sizeof(stm32Timebase_t) <= VSO_HAL_TIMEBASE_STORAGE_SIZE,
-               "VSO_HAL_TIMEBASE_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32Timebase_t) <= 8U,
-               "stm32Timebase_t alignment exceeds storage alignment");
+_Static_assert(
+    sizeof(stm32Timebase_t) <= VSO_HAL_TIMEBASE_STORAGE_SIZE,
+    "VSO_HAL_TIMEBASE_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32Timebase_t) <= 8U,
+    "stm32Timebase_t alignment exceeds storage alignment"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -35,8 +39,12 @@ static stm32Timebase_t *s_fromObj(vsoHalTimebaseObj_t *pObj);
 
 /* ==== Public Function Implementations ===================================== */
 
-HAL_StatusTypeDef HAL_InitTick( // NOLINT(readability-identifier-naming)
-    uint32_t tickPriority)
+// NOLINTBEGIN(readability-identifier-naming)
+HAL_StatusTypeDef
+HAL_InitTick
+(
+    uint32_t tickPriority
+)
 {
     vsoHalTimebaseObj_t   *pObj = NULL;
     vsoHalTimebaseConfig_t cfg  = {0};
@@ -98,7 +106,11 @@ HAL_StatusTypeDef HAL_InitTick( // NOLINT(readability-identifier-naming)
     return HAL_ERROR;
 }
 
-void HAL_SuspendTick(void) // NOLINT(readability-identifier-naming)
+void
+HAL_SuspendTick
+(
+    void
+)
 {
     vsoHalTimebaseObj_t   *pObj = NULL;
     vsoHalTimebaseConfig_t cfg  = {0};
@@ -112,7 +124,11 @@ void HAL_SuspendTick(void) // NOLINT(readability-identifier-naming)
     }
 }
 
-void HAL_ResumeTick(void) // NOLINT(readability-identifier-naming)
+void
+HAL_ResumeTick
+(
+    void
+)
 {
     vsoHalTimebaseObj_t   *pObj = NULL;
     vsoHalTimebaseConfig_t cfg  = {0};
@@ -126,8 +142,11 @@ void HAL_ResumeTick(void) // NOLINT(readability-identifier-naming)
     }
 }
 
-void HAL_TIM_PeriodElapsedCallback( // NOLINT(readability-identifier-naming)
-    TIM_HandleTypeDef *pHtim)
+void
+HAL_TIM_PeriodElapsedCallback
+(
+    TIM_HandleTypeDef *pHtim
+)
 {
     vsoHalTimebaseObj_t   *pObj = NULL;
     vsoHalTimebaseConfig_t cfg  = {0};
@@ -140,8 +159,13 @@ void HAL_TIM_PeriodElapsedCallback( // NOLINT(readability-identifier-naming)
         }
     }
 }
+// NOLINTEND(readability-identifier-naming)
 
-void vsoHalTimebaseIrqHandler(vsoHalTimebaseObj_t *pObj)
+void
+vsoHalTimebaseIrqHandler
+(
+    vsoHalTimebaseObj_t *pObj
+)
 {
     if (pObj == NULL)
     {
@@ -156,7 +180,11 @@ void vsoHalTimebaseIrqHandler(vsoHalTimebaseObj_t *pObj)
 
 /* ==== Static Function Implementations ===================================== */
 
-static TIM_TypeDef *s_mapTimebaseTimer(uint8_t timerId)
+static TIM_TypeDef *
+s_mapTimebaseTimer
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -171,7 +199,11 @@ static TIM_TypeDef *s_mapTimebaseTimer(uint8_t timerId)
     }
 }
 
-static void s_enableTimebaseTimerClk(uint8_t timerId)
+static void
+s_enableTimebaseTimerClk
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -186,7 +218,11 @@ static void s_enableTimebaseTimerClk(uint8_t timerId)
     }
 }
 
-static IRQn_Type s_mapTimebaseTimerIrqn(uint8_t timerId)
+static IRQn_Type
+s_mapTimebaseTimerIrqn
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -199,7 +235,11 @@ static IRQn_Type s_mapTimebaseTimerIrqn(uint8_t timerId)
     }
 }
 
-static stm32Timebase_t *s_fromObj(vsoHalTimebaseObj_t *pObj)
+static stm32Timebase_t *
+s_fromObj
+(
+    vsoHalTimebaseObj_t *pObj
+)
 {
     return (stm32Timebase_t *)(void *)pObj->storage;
 }

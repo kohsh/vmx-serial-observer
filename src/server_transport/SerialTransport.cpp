@@ -109,8 +109,11 @@ bool        isIgnorableSerialOptionError(const asio::error_code &ec);
 
 /* ==== Public Function Implementations ===================================== */
 
-SerialTransport::SerialTransport(SerialConfig config)
-    : m_pImpl(std::make_unique<Impl>(std::move(config)))
+SerialTransport::SerialTransport
+(
+    SerialConfig config
+)
+: m_pImpl(std::make_unique<Impl>(std::move(config)))
 {
 }
 
@@ -126,13 +129,18 @@ SerialTransport::~SerialTransport()
     }
 }
 
-void SerialTransport::setCallbacks(TransportCallbacks callbacks)
+void
+SerialTransport::setCallbacks
+(
+    TransportCallbacks callbacks
+)
 {
     const std::scoped_lock lock(m_pImpl->cbMutex);
     m_pImpl->callbacks = std::move(callbacks);
 }
 
-bool SerialTransport::start()
+bool
+SerialTransport::start()
 {
     if (m_pImpl->bRunning.load(std::memory_order_acquire))
     {
@@ -154,7 +162,8 @@ bool SerialTransport::start()
     return true;
 }
 
-void SerialTransport::stop()
+void
+SerialTransport::stop()
 {
     if (!m_pImpl->bRunning.load(std::memory_order_acquire))
     {
@@ -186,7 +195,11 @@ void SerialTransport::stop()
     m_pImpl->bRunning.store(false, std::memory_order_release);
 }
 
-bool SerialTransport::send(std::span<const uint8_t> data)
+bool
+SerialTransport::send
+(
+    std::span<const uint8_t> data
+)
 {
     if (!m_pImpl->bRunning.load(std::memory_order_acquire) ||
         m_pImpl->bStopping.load(std::memory_order_acquire) ||
@@ -206,28 +219,34 @@ bool SerialTransport::send(std::span<const uint8_t> data)
     }
 
     std::vector<uint8_t> payload(data.begin(), data.end());
-    asio::post(m_pImpl->io,
-               [this, bytes = std::move(payload)]() mutable
-               {
-                   if (m_pImpl->bStopping.load(std::memory_order_acquire) ||
-                       !m_pImpl->bConnected.load(std::memory_order_acquire))
-                   {
-                       m_pImpl->decrementPendingWrite();
-                       return;
-                   }
-                   if (m_pImpl->writeQueue.size() >= kMaxQueuedWrites)
-                   {
-                       m_pImpl->decrementPendingWrite();
-                       return;
-                   }
-                   m_pImpl->writeQueue.push_back(std::move(bytes));
-                   m_pImpl->doWrite();
-               });
+    asio::post(
+        m_pImpl->io,
+        [this, bytes = std::move(payload)]() mutable
+        {
+            if (m_pImpl->bStopping.load(std::memory_order_acquire) ||
+                !m_pImpl->bConnected.load(std::memory_order_acquire))
+            {
+                m_pImpl->decrementPendingWrite();
+                return;
+            }
+            if (m_pImpl->writeQueue.size() >= kMaxQueuedWrites)
+            {
+                m_pImpl->decrementPendingWrite();
+                return;
+            }
+            m_pImpl->writeQueue.push_back(std::move(bytes));
+            m_pImpl->doWrite();
+        }
+    );
 
     return true;
 }
 
-void SerialTransport::flush(std::chrono::milliseconds timeout)
+void
+SerialTransport::flush
+(
+    std::chrono::milliseconds timeout
+)
 {
     if (!m_pImpl->bRunning.load(std::memory_order_acquire) ||
         !m_pImpl->bConnected.load(std::memory_order_acquire))
@@ -248,15 +267,18 @@ void SerialTransport::flush(std::chrono::milliseconds timeout)
             return (m_pImpl->pendingWrites == 0U) ||
                    m_pImpl->bStopping.load(std::memory_order_acquire) ||
                    !m_pImpl->bConnected.load(std::memory_order_acquire);
-        });
+        }
+    );
 }
 
-bool SerialTransport::isConnected() const
+bool
+SerialTransport::isConnected() const
 {
     return m_pImpl->bConnected.load(std::memory_order_acquire);
 }
 
-std::string SerialTransport::endpointDescription() const
+std::string
+SerialTransport::endpointDescription() const
 {
     return "serial://" + m_pImpl->getActivePort() + "@" +
            std::to_string(m_pImpl->config.baudRate);
@@ -264,38 +286,48 @@ std::string SerialTransport::endpointDescription() const
 
 /* ==== Private Function Implementations ==================================== */
 
-SerialTransport::Impl::Impl(SerialConfig cfg)
-    : config(std::move(cfg)),
-      normalizedPort(normalizeSerialPortPath(config.port)),
-      activePort(config.port.empty() ? "auto" : config.port)
+SerialTransport::Impl::Impl
+(
+    SerialConfig cfg
+)
+: config(std::move(cfg)), normalizedPort(normalizeSerialPortPath(config.port)),
+  activePort(config.port.empty() ? "auto" : config.port)
 {
 }
 
-bool SerialTransport::Impl::usesDynamicResolver() const
+bool
+SerialTransport::Impl::usesDynamicResolver() const
 {
     return static_cast<bool>(config.portResolver) &&
            (config.port.empty() || config.port == "auto");
 }
 
-void SerialTransport::Impl::setActivePort(std::string port)
+void
+SerialTransport::Impl::setActivePort
+(
+    std::string port
+)
 {
     const std::scoped_lock lock(portMutex);
     activePort = std::move(port);
 }
 
-std::string SerialTransport::Impl::getActivePort() const
+std::string
+SerialTransport::Impl::getActivePort() const
 {
     const std::scoped_lock lock(portMutex);
     return activePort;
 }
 
-TransportCallbacks SerialTransport::Impl::copyCallbacks() const
+TransportCallbacks
+SerialTransport::Impl::copyCallbacks() const
 {
     const std::scoped_lock lock(cbMutex);
     return callbacks;
 }
 
-void SerialTransport::Impl::clearPendingWritesAndNotify()
+void
+SerialTransport::Impl::clearPendingWritesAndNotify()
 {
     {
         const std::scoped_lock lock(flushMutex);
@@ -304,7 +336,8 @@ void SerialTransport::Impl::clearPendingWritesAndNotify()
     flushCv.notify_all();
 }
 
-void SerialTransport::Impl::decrementPendingWrite()
+void
+SerialTransport::Impl::decrementPendingWrite()
 {
     bool bEmpty = false;
     {
@@ -321,7 +354,8 @@ void SerialTransport::Impl::decrementPendingWrite()
     }
 }
 
-void SerialTransport::Impl::deassertModemLines()
+void
+SerialTransport::Impl::deassertModemLines()
 {
     if (!serial.is_open())
     {
@@ -338,7 +372,8 @@ void SerialTransport::Impl::deassertModemLines()
 #endif
 }
 
-void SerialTransport::Impl::closeAllOnIoThread()
+void
+SerialTransport::Impl::closeAllOnIoThread()
 {
     asio::error_code ec;
     reconnectTimer.cancel();
@@ -355,7 +390,8 @@ void SerialTransport::Impl::closeAllOnIoThread()
     workGuard.reset();
 }
 
-void SerialTransport::Impl::scheduleReconnect()
+void
+SerialTransport::Impl::scheduleReconnect()
 {
     if (bStopping.load(std::memory_order_acquire) || !config.bAutoReconnect)
     {
@@ -371,10 +407,15 @@ void SerialTransport::Impl::scheduleReconnect()
                 return;
             }
             tryOpen();
-        });
+        }
+    );
 }
 
-void SerialTransport::Impl::handleDisconnect(const std::string &reason)
+void
+SerialTransport::Impl::handleDisconnect
+(
+    const std::string &reason
+)
 {
     const bool bWasConnected =
         bConnected.exchange(false, std::memory_order_acq_rel);
@@ -402,7 +443,8 @@ void SerialTransport::Impl::handleDisconnect(const std::string &reason)
     scheduleReconnect();
 }
 
-bool SerialTransport::Impl::configurePort()
+bool
+SerialTransport::Impl::configurePort()
 {
     asio::error_code ec;
 
@@ -413,24 +455,30 @@ bool SerialTransport::Impl::configurePort()
     }
 
     serial.set_option(
-        asio::serial_port_base::parity(asio::serial_port_base::parity::none),
-        ec);
+        asio::serial_port_base::parity(asio::serial_port_base::parity::none), ec
+    );
     if (!isIgnorableSerialOptionError(ec))
     {
         return false;
     }
 
-    serial.set_option(asio::serial_port_base::stop_bits(
-                          asio::serial_port_base::stop_bits::one),
-                      ec);
+    serial.set_option(
+        asio::serial_port_base::stop_bits(
+            asio::serial_port_base::stop_bits::one
+        ),
+        ec
+    );
     if (!isIgnorableSerialOptionError(ec))
     {
         return false;
     }
 
-    serial.set_option(asio::serial_port_base::flow_control(
-                          asio::serial_port_base::flow_control::none),
-                      ec);
+    serial.set_option(
+        asio::serial_port_base::flow_control(
+            asio::serial_port_base::flow_control::none
+        ),
+        ec
+    );
     if (!isIgnorableSerialOptionError(ec))
     {
         return false;
@@ -469,7 +517,8 @@ bool SerialTransport::Impl::configurePort()
     return true;
 }
 
-void SerialTransport::Impl::tryOpen()
+void
+SerialTransport::Impl::tryOpen()
 {
     if (bStopping.load(std::memory_order_acquire) ||
         bConnected.load(std::memory_order_acquire))
@@ -546,7 +595,8 @@ void SerialTransport::Impl::tryOpen()
     }
 }
 
-void SerialTransport::Impl::doRead()
+void
+SerialTransport::Impl::doRead()
 {
     if (bStopping.load(std::memory_order_acquire) ||
         !bConnected.load(std::memory_order_acquire))
@@ -565,8 +615,9 @@ void SerialTransport::Impl::doRead()
 
             if (ec)
             {
-                handleDisconnect(ec == asio::error::eof ? "serial peer closed"
-                                                        : ec.message());
+                handleDisconnect(
+                    ec == asio::error::eof ? "serial peer closed" : ec.message()
+                );
                 return;
             }
 
@@ -575,16 +626,21 @@ void SerialTransport::Impl::doRead()
                 const auto cb = copyCallbacks();
                 if (cb.onBytesReceived)
                 {
-                    cb.onBytesReceived(std::span<const uint8_t>(
-                        readBuf.data(), bytesTransferred));
+                    cb.onBytesReceived(
+                        std::span<const uint8_t>(
+                            readBuf.data(), bytesTransferred
+                        )
+                    );
                 }
             }
 
             doRead();
-        });
+        }
+    );
 }
 
-void SerialTransport::Impl::doWrite()
+void
+SerialTransport::Impl::doWrite()
 {
     if (bStopping.load(std::memory_order_acquire) ||
         !bConnected.load(std::memory_order_acquire) || bWriteInFlight ||
@@ -598,32 +654,38 @@ void SerialTransport::Impl::doWrite()
         std::make_shared<std::vector<uint8_t>>(std::move(writeQueue.front()));
     writeQueue.pop_front();
 
-    asio::async_write(serial, asio::buffer(*pActiveBuf),
-                      [this, pActiveBuf](const asio::error_code &ec,
-                                         size_t /*bytesTransferred*/)
-                      {
-                          bWriteInFlight = false;
-                          decrementPendingWrite();
+    asio::async_write(
+        serial, asio::buffer(*pActiveBuf),
+        [this,
+         pActiveBuf](const asio::error_code &ec, size_t /*bytesTransferred*/)
+        {
+            bWriteInFlight = false;
+            decrementPendingWrite();
 
-                          if (bStopping.load(std::memory_order_acquire))
-                          {
-                              return;
-                          }
+            if (bStopping.load(std::memory_order_acquire))
+            {
+                return;
+            }
 
-                          if (ec)
-                          {
-                              handleDisconnect(ec.message());
-                              return;
-                          }
+            if (ec)
+            {
+                handleDisconnect(ec.message());
+                return;
+            }
 
-                          if (pKickWrite != nullptr)
-                          {
-                              pKickWrite(this);
-                          }
-                      });
+            if (pKickWrite != nullptr)
+            {
+                pKickWrite(this);
+            }
+        }
+    );
 }
 
-void SerialTransport::Impl::kickWrite(Impl *pSelf)
+void
+SerialTransport::Impl::kickWrite
+(
+    Impl *pSelf
+)
 {
     pSelf->doWrite();
 }
@@ -637,7 +699,11 @@ namespace
  * @brief Prefixes Windows COM port names (including COM10+) with `\\.\` for
  * Win32 CreateFile.
  */
-std::string normalizeSerialPortPath(const std::string &port)
+std::string
+normalizeSerialPortPath
+(
+    const std::string &port
+)
 {
 #ifdef _WIN32
     if (port.size() >= 4U &&
@@ -656,7 +722,11 @@ std::string normalizeSerialPortPath(const std::string &port)
  * @brief Returns true when a serial option error is expected on virtual PTYs
  * (ENOTTY/EINVAL/ENOTSUP).
  */
-bool isIgnorableSerialOptionError(const asio::error_code &ec)
+bool
+isIgnorableSerialOptionError
+(
+    const asio::error_code &ec
+)
 {
     if (!ec)
     {

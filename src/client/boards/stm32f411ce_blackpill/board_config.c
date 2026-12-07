@@ -247,7 +247,11 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
 /* ==== Public Function Implementations ===================================== */
 
-const vsoBoardConfig_t *vsoBoardGetConfig(void)
+const vsoBoardConfig_t *
+vsoBoardGetConfig
+(
+    void
+)
 {
     return &kStm32F411BlackPillConfig;
 }

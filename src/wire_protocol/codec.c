@@ -41,8 +41,8 @@ static bool s_writeBoolU8(vsoWriter_t *pWriter, uint8_t value);
 static bool s_writeU16(vsoWriter_t *pWriter, uint16_t value);
 static bool s_writeU32(vsoWriter_t *pWriter, uint32_t value);
 static bool s_writeBytes(vsoWriter_t *pWriter, const void *pSrc, size_t count);
-static bool s_writeName(vsoWriter_t *pWriter, const char *pSrc,
-                        uint8_t nameLen);
+static bool
+s_writeName(vsoWriter_t *pWriter, const char *pSrc, uint8_t nameLen);
 
 static bool s_readU8(vsoReader_t *pReader, uint8_t *pOut);
 static bool s_readU16(vsoReader_t *pReader, uint16_t *pOut);
@@ -55,29 +55,36 @@ static bool s_isValidDeviceState(uint8_t state);
 static bool s_isValidSessionState(uint8_t state);
 static bool s_isValidControlCapability(uint8_t capability);
 
-static bool s_encodeDeviceAdded(vsoWriter_t            *pWriter,
-                                const vsoDeviceAdded_t *pDev);
-static bool s_encodeDeviceUpdated(vsoWriter_t              *pWriter,
-                                  const vsoDeviceUpdated_t *pDev);
-static bool s_encodeSessionAdded(vsoWriter_t             *pWriter,
-                                 const vsoSessionAdded_t *pSess);
-static bool s_encodeSessionUpdated(vsoWriter_t               *pWriter,
-                                   const vsoSessionUpdated_t *pSess);
-static bool s_encodePeakBatch(vsoWriter_t          *pWriter,
-                              const vsoPeakBatch_t *pBatch);
+static bool
+s_encodeDeviceAdded(vsoWriter_t *pWriter, const vsoDeviceAdded_t *pDev);
+static bool
+s_encodeDeviceUpdated(vsoWriter_t *pWriter, const vsoDeviceUpdated_t *pDev);
+static bool
+s_encodeSessionAdded(vsoWriter_t *pWriter, const vsoSessionAdded_t *pSess);
+static bool
+s_encodeSessionUpdated(vsoWriter_t *pWriter, const vsoSessionUpdated_t *pSess);
+static bool
+s_encodePeakBatch(vsoWriter_t *pWriter, const vsoPeakBatch_t *pBatch);
 
 static bool s_decodeDeviceAdded(vsoReader_t *pReader, vsoDeviceAdded_t *pDev);
-static bool s_decodeDeviceUpdated(vsoReader_t        *pReader,
-                                  vsoDeviceUpdated_t *pDev);
-static bool s_decodeSessionAdded(vsoReader_t       *pReader,
-                                 vsoSessionAdded_t *pSess);
-static bool s_decodeSessionUpdated(vsoReader_t         *pReader,
-                                   vsoSessionUpdated_t *pSess);
+static bool
+s_decodeDeviceUpdated(vsoReader_t *pReader, vsoDeviceUpdated_t *pDev);
+static bool
+s_decodeSessionAdded(vsoReader_t *pReader, vsoSessionAdded_t *pSess);
+static bool
+s_decodeSessionUpdated(vsoReader_t *pReader, vsoSessionUpdated_t *pSess);
 static bool s_decodePeakBatch(vsoReader_t *pReader, vsoPeakBatch_t *pBatch);
 
 /* ==== Public Function Implementations ===================================== */
 
-void vsoCopyName(char *pDst, uint8_t *pOutLen, const char *pSrc, size_t srcLen)
+void
+vsoCopyName
+(
+    char       *pDst,
+    uint8_t    *pOutLen,
+    const char *pSrc,
+    size_t      srcLen
+)
 {
     if ((pDst == NULL) || (pOutLen == NULL))
     {
@@ -107,8 +114,14 @@ void vsoCopyName(char *pDst, uint8_t *pOutLen, const char *pSrc, size_t srcLen)
     *pOutLen      = (uint8_t)copyLen;
 }
 
-vsoStatus_t vsoEncodePacket(const vsoMessage_t *pMsg, uint8_t *pOutBuf,
-                            size_t outCap, size_t *pOutLen)
+vsoStatus_t
+vsoEncodePacket
+(
+    const vsoMessage_t *pMsg,
+    uint8_t            *pOutBuf,
+    size_t              outCap,
+    size_t             *pOutLen
+)
 {
     if ((pMsg == NULL) || (pOutBuf == NULL) || (pOutLen == NULL))
     {
@@ -133,15 +146,17 @@ vsoStatus_t vsoEncodePacket(const vsoMessage_t *pMsg, uint8_t *pOutBuf,
     {
         case VSO_MSG_CLIENT_HELLO:
             bOk = s_writeU16(&writer, pMsg->body.clientHello.maxFrameSize) &&
-                  s_writeU16(&writer,
-                             pMsg->body.clientHello.requestedPeakPeriodMs) &&
+                  s_writeU16(
+                      &writer, pMsg->body.clientHello.requestedPeakPeriodMs
+                  ) &&
                   s_writeU32(&writer, pMsg->body.clientHello.capabilities);
             break;
 
         case VSO_MSG_SERVER_HELLO:
             bOk = s_writeU16(&writer, pMsg->body.serverHello.maxFrameSize) &&
-                  s_writeU16(&writer,
-                             pMsg->body.serverHello.activePeakPeriodMs) &&
+                  s_writeU16(
+                      &writer, pMsg->body.serverHello.activePeakPeriodMs
+                  ) &&
                   s_writeU32(&writer, pMsg->body.serverHello.sessionEpoch) &&
                   s_writeU32(&writer, pMsg->body.serverHello.capabilities);
             break;
@@ -242,8 +257,13 @@ vsoStatus_t vsoEncodePacket(const vsoMessage_t *pMsg, uint8_t *pOutBuf,
     return VSO_STATUS_OK;
 }
 
-vsoStatus_t vsoDecodePacket(const uint8_t *pPacket, size_t packetLen,
-                            vsoMessage_t *pOutMsg)
+vsoStatus_t
+vsoDecodePacket
+(
+    const uint8_t *pPacket,
+    size_t         packetLen,
+    vsoMessage_t  *pOutMsg
+)
 {
     if ((pPacket == NULL) || (pOutMsg == NULL) || (packetLen < VSO_HEADER_SIZE))
     {
@@ -284,15 +304,17 @@ vsoStatus_t vsoDecodePacket(const uint8_t *pPacket, size_t packetLen,
     {
         case VSO_MSG_CLIENT_HELLO:
             bOk = s_readU16(&reader, &pOutMsg->body.clientHello.maxFrameSize) &&
-                  s_readU16(&reader,
-                            &pOutMsg->body.clientHello.requestedPeakPeriodMs) &&
+                  s_readU16(
+                      &reader, &pOutMsg->body.clientHello.requestedPeakPeriodMs
+                  ) &&
                   s_readU32(&reader, &pOutMsg->body.clientHello.capabilities);
             break;
 
         case VSO_MSG_SERVER_HELLO:
             bOk = s_readU16(&reader, &pOutMsg->body.serverHello.maxFrameSize) &&
-                  s_readU16(&reader,
-                            &pOutMsg->body.serverHello.activePeakPeriodMs) &&
+                  s_readU16(
+                      &reader, &pOutMsg->body.serverHello.activePeakPeriodMs
+                  ) &&
                   s_readU32(&reader, &pOutMsg->body.serverHello.sessionEpoch) &&
                   s_readU32(&reader, &pOutMsg->body.serverHello.capabilities);
             break;
@@ -380,8 +402,14 @@ vsoStatus_t vsoDecodePacket(const uint8_t *pPacket, size_t packetLen,
     return VSO_STATUS_OK;
 }
 
-vsoStatus_t vsoEncodeMessage(const vsoMessage_t *pMsg, uint8_t *pOutFrame,
-                             size_t outCap, size_t *pOutLen)
+vsoStatus_t
+vsoEncodeMessage
+(
+    const vsoMessage_t *pMsg,
+    uint8_t            *pOutFrame,
+    size_t              outCap,
+    size_t             *pOutLen
+)
 {
     uint8_t packet[VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE];
     size_t  packetLen = 0U;
@@ -403,7 +431,12 @@ vsoStatus_t vsoEncodeMessage(const vsoMessage_t *pMsg, uint8_t *pOutFrame,
 
 /* ==== Static Function Implementations ===================================== */
 
-static bool s_writeU8(vsoWriter_t *pWriter, uint8_t value)
+static bool
+s_writeU8
+(
+    vsoWriter_t *pWriter,
+    uint8_t      value
+)
 {
     if ((pWriter->pos + 1U) > pWriter->cap)
     {
@@ -413,12 +446,22 @@ static bool s_writeU8(vsoWriter_t *pWriter, uint8_t value)
     return true;
 }
 
-static bool s_writeBoolU8(vsoWriter_t *pWriter, uint8_t value)
+static bool
+s_writeBoolU8
+(
+    vsoWriter_t *pWriter,
+    uint8_t      value
+)
 {
     return s_writeU8(pWriter, (value != 0U) ? (uint8_t)1U : (uint8_t)0U);
 }
 
-static bool s_writeU16(vsoWriter_t *pWriter, uint16_t value)
+static bool
+s_writeU16
+(
+    vsoWriter_t *pWriter,
+    uint16_t     value
+)
 {
     if ((pWriter->pos + 2U) > pWriter->cap)
     {
@@ -429,7 +472,12 @@ static bool s_writeU16(vsoWriter_t *pWriter, uint16_t value)
     return true;
 }
 
-static bool s_writeU32(vsoWriter_t *pWriter, uint32_t value)
+static bool
+s_writeU32
+(
+    vsoWriter_t *pWriter,
+    uint32_t     value
+)
 {
     if ((pWriter->pos + 4U) > pWriter->cap)
     {
@@ -442,7 +490,13 @@ static bool s_writeU32(vsoWriter_t *pWriter, uint32_t value)
     return true;
 }
 
-static bool s_writeBytes(vsoWriter_t *pWriter, const void *pSrc, size_t count)
+static bool
+s_writeBytes
+(
+    vsoWriter_t *pWriter,
+    const void  *pSrc,
+    size_t       count
+)
 {
     if (count == 0U)
     {
@@ -457,7 +511,13 @@ static bool s_writeBytes(vsoWriter_t *pWriter, const void *pSrc, size_t count)
     return true;
 }
 
-static bool s_writeName(vsoWriter_t *pWriter, const char *pSrc, uint8_t nameLen)
+static bool
+s_writeName
+(
+    vsoWriter_t *pWriter,
+    const char  *pSrc,
+    uint8_t      nameLen
+)
 {
     if ((size_t)nameLen > VSO_MAX_NAME_LEN)
     {
@@ -466,7 +526,12 @@ static bool s_writeName(vsoWriter_t *pWriter, const char *pSrc, uint8_t nameLen)
     return s_writeU8(pWriter, nameLen) && s_writeBytes(pWriter, pSrc, nameLen);
 }
 
-static bool s_readU8(vsoReader_t *pReader, uint8_t *pOut)
+static bool
+s_readU8
+(
+    vsoReader_t *pReader,
+    uint8_t     *pOut
+)
 {
     if ((pReader->pos + 1U) > pReader->len)
     {
@@ -476,7 +541,12 @@ static bool s_readU8(vsoReader_t *pReader, uint8_t *pOut)
     return true;
 }
 
-static bool s_readU16(vsoReader_t *pReader, uint16_t *pOut)
+static bool
+s_readU16
+(
+    vsoReader_t *pReader,
+    uint16_t    *pOut
+)
 {
     if ((pReader->pos + 2U) > pReader->len)
     {
@@ -490,7 +560,12 @@ static bool s_readU16(vsoReader_t *pReader, uint16_t *pOut)
     return true;
 }
 
-static bool s_readU32(vsoReader_t *pReader, uint32_t *pOut)
+static bool
+s_readU32
+(
+    vsoReader_t *pReader,
+    uint32_t    *pOut
+)
 {
     if ((pReader->pos + 4U) > pReader->len)
     {
@@ -505,7 +580,12 @@ static bool s_readU32(vsoReader_t *pReader, uint32_t *pOut)
     return true;
 }
 
-static bool s_readBoolU8(vsoReader_t *pReader, uint8_t *pOut)
+static bool
+s_readBoolU8
+(
+    vsoReader_t *pReader,
+    uint8_t     *pOut
+)
 {
     uint8_t value = 0U;
     if (!s_readU8(pReader, &value) || (value > 1U))
@@ -516,7 +596,12 @@ static bool s_readBoolU8(vsoReader_t *pReader, uint8_t *pOut)
     return true;
 }
 
-static bool s_readUq115(vsoReader_t *pReader, vsoUq115_t *pOut)
+static bool
+s_readUq115
+(
+    vsoReader_t *pReader,
+    vsoUq115_t  *pOut
+)
 {
     uint16_t value = 0U;
     if (!s_readU16(pReader, &value) || (value > VSO_UQ1_15_ONE))
@@ -527,7 +612,13 @@ static bool s_readUq115(vsoReader_t *pReader, vsoUq115_t *pOut)
     return true;
 }
 
-static bool s_readName(vsoReader_t *pReader, char *pDst, uint8_t *pOutLen)
+static bool
+s_readName
+(
+    vsoReader_t *pReader,
+    char        *pDst,
+    uint8_t     *pOutLen
+)
 {
     uint8_t len = 0U;
     if (!s_readU8(pReader, &len) || ((size_t)len > VSO_MAX_NAME_LEN))
@@ -548,23 +639,39 @@ static bool s_readName(vsoReader_t *pReader, char *pDst, uint8_t *pOutLen)
     return true;
 }
 
-static bool s_isValidDeviceState(uint8_t state)
+static bool
+s_isValidDeviceState
+(
+    uint8_t state
+)
 {
     return state <= (uint8_t)VSO_DEVICE_STATE_UNPLUGGED;
 }
 
-static bool s_isValidSessionState(uint8_t state)
+static bool
+s_isValidSessionState
+(
+    uint8_t state
+)
 {
     return state <= (uint8_t)VSO_SESSION_STATE_EXPIRED;
 }
 
-static bool s_isValidControlCapability(uint8_t capability)
+static bool
+s_isValidControlCapability
+(
+    uint8_t capability
+)
 {
     return capability <= (uint8_t)VSO_CONTROL_FULL;
 }
 
-static bool s_encodeDeviceAdded(vsoWriter_t            *pWriter,
-                                const vsoDeviceAdded_t *pDev)
+static bool
+s_encodeDeviceAdded
+(
+    vsoWriter_t            *pWriter,
+    const vsoDeviceAdded_t *pDev
+)
 {
     if (!s_isValidDeviceState(pDev->state) || (pDev->volume > VSO_UQ1_15_ONE))
     {
@@ -578,8 +685,12 @@ static bool s_encodeDeviceAdded(vsoWriter_t            *pWriter,
            s_writeName(pWriter, pDev->name, pDev->nameLen);
 }
 
-static bool s_encodeDeviceUpdated(vsoWriter_t              *pWriter,
-                                  const vsoDeviceUpdated_t *pDev)
+static bool
+s_encodeDeviceUpdated
+(
+    vsoWriter_t              *pWriter,
+    const vsoDeviceUpdated_t *pDev
+)
 {
     if ((pDev->fieldMask == 0U) ||
         ((pDev->fieldMask & (uint8_t)(~VSO_DEV_FIELD_ALL_VALID)) != 0U))
@@ -614,8 +725,12 @@ static bool s_encodeDeviceUpdated(vsoWriter_t              *pWriter,
     return bOk;
 }
 
-static bool s_encodeSessionAdded(vsoWriter_t             *pWriter,
-                                 const vsoSessionAdded_t *pSess)
+static bool
+s_encodeSessionAdded
+(
+    vsoWriter_t             *pWriter,
+    const vsoSessionAdded_t *pSess
+)
 {
     if (!s_isValidSessionState(pSess->state) ||
         !s_isValidControlCapability(pSess->controlCapability) ||
@@ -634,8 +749,12 @@ static bool s_encodeSessionAdded(vsoWriter_t             *pWriter,
            s_writeName(pWriter, pSess->name, pSess->nameLen);
 }
 
-static bool s_encodeSessionUpdated(vsoWriter_t               *pWriter,
-                                   const vsoSessionUpdated_t *pSess)
+static bool
+s_encodeSessionUpdated
+(
+    vsoWriter_t               *pWriter,
+    const vsoSessionUpdated_t *pSess
+)
 {
     if ((pSess->fieldMask == 0U) ||
         ((pSess->fieldMask & (uint8_t)(~VSO_SESS_FIELD_ALL_VALID)) != 0U))
@@ -671,8 +790,12 @@ static bool s_encodeSessionUpdated(vsoWriter_t               *pWriter,
     return bOk;
 }
 
-static bool s_encodePeakBatch(vsoWriter_t          *pWriter,
-                              const vsoPeakBatch_t *pBatch)
+static bool
+s_encodePeakBatch
+(
+    vsoWriter_t          *pWriter,
+    const vsoPeakBatch_t *pBatch
+)
 {
     if ((size_t)pBatch->count > VSO_MAX_PEAK_BATCH_ENTRIES)
     {
@@ -695,7 +818,12 @@ static bool s_encodePeakBatch(vsoWriter_t          *pWriter,
     return bOk;
 }
 
-static bool s_decodeDeviceAdded(vsoReader_t *pReader, vsoDeviceAdded_t *pDev)
+static bool
+s_decodeDeviceAdded
+(
+    vsoReader_t      *pReader,
+    vsoDeviceAdded_t *pDev
+)
 {
     return s_readU16(pReader, &pDev->deviceHandle) &&
            s_readU8(pReader, &pDev->state) &&
@@ -706,8 +834,12 @@ static bool s_decodeDeviceAdded(vsoReader_t *pReader, vsoDeviceAdded_t *pDev)
            s_readName(pReader, pDev->name, &pDev->nameLen);
 }
 
-static bool s_decodeDeviceUpdated(vsoReader_t        *pReader,
-                                  vsoDeviceUpdated_t *pDev)
+static bool
+s_decodeDeviceUpdated
+(
+    vsoReader_t        *pReader,
+    vsoDeviceUpdated_t *pDev
+)
 {
     bool bOk = s_readU16(pReader, &pDev->deviceHandle) &&
                s_readU8(pReader, &pDev->fieldMask);
@@ -740,7 +872,12 @@ static bool s_decodeDeviceUpdated(vsoReader_t        *pReader,
     return bOk;
 }
 
-static bool s_decodeSessionAdded(vsoReader_t *pReader, vsoSessionAdded_t *pSess)
+static bool
+s_decodeSessionAdded
+(
+    vsoReader_t       *pReader,
+    vsoSessionAdded_t *pSess
+)
 {
     return s_readU16(pReader, &pSess->sessionHandle) &&
            s_readU16(pReader, &pSess->deviceHandle) &&
@@ -755,8 +892,12 @@ static bool s_decodeSessionAdded(vsoReader_t *pReader, vsoSessionAdded_t *pSess)
            s_readName(pReader, pSess->name, &pSess->nameLen);
 }
 
-static bool s_decodeSessionUpdated(vsoReader_t         *pReader,
-                                   vsoSessionUpdated_t *pSess)
+static bool
+s_decodeSessionUpdated
+(
+    vsoReader_t         *pReader,
+    vsoSessionUpdated_t *pSess
+)
 {
     bool bOk = s_readU16(pReader, &pSess->sessionHandle) &&
                s_readU8(pReader, &pSess->fieldMask);
@@ -790,7 +931,12 @@ static bool s_decodeSessionUpdated(vsoReader_t         *pReader,
     return bOk;
 }
 
-static bool s_decodePeakBatch(vsoReader_t *pReader, vsoPeakBatch_t *pBatch)
+static bool
+s_decodePeakBatch
+(
+    vsoReader_t    *pReader,
+    vsoPeakBatch_t *pBatch
+)
 {
     bool bOk = s_readU8(pReader, &pBatch->count) &&
                ((size_t)pBatch->count <= VSO_MAX_PEAK_BATCH_ENTRIES);

@@ -25,6 +25,16 @@ FixNamespaceComments: true
 PointerAlignment: Right
 ReferenceAlignment: Pointer
 
+# Function definitions (return type on own line, 1 aligned param per line, col-0 init list)
+BreakAfterReturnType: TopLevelDefinitions
+BreakFunctionDefinitionParameters: true
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+PackParameters:
+  BinPack: OnePerLine
+AllowAllParametersOfDeclarationOnNextLine: false
+ConstructorInitializerIndentWidth: 0
+
 # Column alignment
 AlignConsecutiveAssignments:
   Enabled: true

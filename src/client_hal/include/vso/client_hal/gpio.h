@@ -138,7 +138,10 @@ bool vsoHalGpioConfigureAf(const vsoGpioAfPin_t *pAf);
 /**
  * @brief Reads the current logic level of a bound GPIO pin (false if unbound).
  */
-static inline bool vsoHalGpioRead(const vsoHalGpio_t *pGpio)
+static inline bool
+vsoHalGpioRead(
+    const vsoHalGpio_t *pGpio
+)
 {
     if (pGpio != NULL && pGpio->pOps != NULL && pGpio->pOps->read != NULL)
     {
@@ -148,7 +151,11 @@ static inline bool vsoHalGpioRead(const vsoHalGpio_t *pGpio)
 }
 
 /** @brief Writes a logic level to a bound GPIO pin (no-op if unbound). */
-static inline void vsoHalGpioWrite(const vsoHalGpio_t *pGpio, bool bHigh)
+static inline void
+vsoHalGpioWrite(
+    const vsoHalGpio_t *pGpio,
+    bool                bHigh
+)
 {
     if (pGpio != NULL && pGpio->pOps != NULL && pGpio->pOps->write != NULL)
     {

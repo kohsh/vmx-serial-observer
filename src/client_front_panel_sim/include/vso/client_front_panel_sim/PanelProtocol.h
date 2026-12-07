@@ -88,8 +88,8 @@ struct PanelFrame
  *                counter-clockwise).
  * @return Fixed 4-byte wire packet for `VsoFrontPanel.cs`.
  */
-std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t encId,
-                                                         int8_t  detents);
+std::array<uint8_t, kCommandPacketSize>
+encodeEncoderCmd(uint8_t encId, int8_t detents);
 
 /**
  * @brief Encode a 4-byte pushbutton state injection command (`'B'`, id,
@@ -100,8 +100,8 @@ std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t encId,
  *                 `false` to release.
  * @return Fixed 4-byte wire packet for `VsoFrontPanel.cs`.
  */
-std::array<uint8_t, kCommandPacketSize> encodeButtonCmd(uint8_t btnId,
-                                                        bool    bPressed);
+std::array<uint8_t, kCommandPacketSize>
+encodeButtonCmd(uint8_t btnId, bool bPressed);
 
 /**
  * @brief Validate and parse an 8-byte `VsoFrontPanel` frame header.
@@ -154,8 +154,11 @@ class FrameStreamParser
      *                PanelFrame.
      * @return Number of complete frames emitted during this call.
      */
-    size_t feed(const uint8_t *pData, size_t len,
-                const std::function<void(const PanelFrame &)> &onFrame);
+    size_t feed(
+        const uint8_t                                 *pData,
+        size_t                                         len,
+        const std::function<void(const PanelFrame &)> &onFrame
+    );
 
     /// Total complete frames decoded across the lifetime of this parser.
     [[nodiscard]] size_t framesDecoded() const

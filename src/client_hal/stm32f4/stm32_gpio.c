@@ -21,12 +21,18 @@ typedef struct stm32Gpio
     uint16_t      pin;
 } stm32Gpio_t;
 
-_Static_assert(sizeof(stm32Gpio_t) <= VSO_HAL_GPIO_STORAGE_SIZE,
-               "VSO_HAL_GPIO_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32Gpio_t) <= 8U,
-               "stm32Gpio_t alignment exceeds storage alignment");
-_Static_assert((offsetof(vsoHalGpioObj_t, storage) % 8U) == 0U,
-               "vsoHalGpioObj_t.storage must be 8-byte aligned");
+_Static_assert(
+    sizeof(stm32Gpio_t) <= VSO_HAL_GPIO_STORAGE_SIZE,
+    "VSO_HAL_GPIO_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32Gpio_t) <= 8U,
+    "stm32Gpio_t alignment exceeds storage alignment"
+);
+_Static_assert(
+    (offsetof(vsoHalGpioObj_t, storage) % 8U) == 0U,
+    "vsoHalGpioObj_t.storage must be 8-byte aligned"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -48,7 +54,12 @@ static const vsoHalGpioOps_t stm32GpioOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalGpioCreate(vsoHalGpioObj_t *pObj, const vsoHalGpioConfig_t *pCfg)
+bool
+vsoHalGpioCreate
+(
+    vsoHalGpioObj_t          *pObj,
+    const vsoHalGpioConfig_t *pCfg
+)
 {
     if (pObj == NULL || pCfg == NULL)
     {
@@ -71,8 +82,9 @@ bool vsoHalGpioCreate(vsoHalGpioObj_t *pObj, const vsoHalGpioConfig_t *pCfg)
     if (pCfg->mode == VSO_GPIO_MODE_OUTPUT_PP ||
         pCfg->mode == VSO_GPIO_MODE_OUTPUT_OD)
     {
-        HAL_GPIO_WritePin(pPort, pin,
-                          pCfg->bInitialHigh ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        HAL_GPIO_WritePin(
+            pPort, pin, pCfg->bInitialHigh ? GPIO_PIN_SET : GPIO_PIN_RESET
+        );
     }
 
     GPIO_InitTypeDef gpio = {0};
@@ -87,7 +99,11 @@ bool vsoHalGpioCreate(vsoHalGpioObj_t *pObj, const vsoHalGpioConfig_t *pCfg)
     return true;
 }
 
-bool vsoHalGpioConfigureAf(const vsoGpioAfPin_t *pAf)
+bool
+vsoHalGpioConfigureAf
+(
+    const vsoGpioAfPin_t *pAf
+)
 {
     if (pAf == NULL)
     {
@@ -115,7 +131,11 @@ bool vsoHalGpioConfigureAf(const vsoGpioAfPin_t *pAf)
 
 /* ==== Static Function Implementations ===================================== */
 
-static GPIO_TypeDef *s_mapGpioPort(vsoGpioPort_t port)
+static GPIO_TypeDef *
+s_mapGpioPort
+(
+    vsoGpioPort_t port
+)
 {
     switch (port)
     {
@@ -129,12 +149,20 @@ static GPIO_TypeDef *s_mapGpioPort(vsoGpioPort_t port)
     }
 }
 
-static uint16_t s_mapGpioPin(uint8_t pin)
+static uint16_t
+s_mapGpioPin
+(
+    uint8_t pin
+)
 {
     return (pin < 16U) ? (uint16_t)(1U << pin) : 0U;
 }
 
-static uint32_t s_mapGpioMode(vsoGpioMode_t mode)
+static uint32_t
+s_mapGpioMode
+(
+    vsoGpioMode_t mode
+)
 {
     switch (mode)
     {
@@ -145,7 +173,11 @@ static uint32_t s_mapGpioMode(vsoGpioMode_t mode)
     }
 }
 
-static uint32_t s_mapGpioPull(vsoGpioPull_t pull)
+static uint32_t
+s_mapGpioPull
+(
+    vsoGpioPull_t pull
+)
 {
     switch (pull)
     {
@@ -156,7 +188,11 @@ static uint32_t s_mapGpioPull(vsoGpioPull_t pull)
     }
 }
 
-static uint32_t s_mapGpioSpeed(vsoGpioSpeed_t speed)
+static uint32_t
+s_mapGpioSpeed
+(
+    vsoGpioSpeed_t speed
+)
 {
     switch (speed)
     {
@@ -168,7 +204,11 @@ static uint32_t s_mapGpioSpeed(vsoGpioSpeed_t speed)
     }
 }
 
-static void s_enableGpioClk(vsoGpioPort_t port)
+static void
+s_enableGpioClk
+(
+    vsoGpioPort_t port
+)
 {
     switch (port)
     {
@@ -182,7 +222,11 @@ static void s_enableGpioClk(vsoGpioPort_t port)
     }
 }
 
-static bool s_gpioRead(void *pCtx)
+static bool
+s_gpioRead
+(
+    void *pCtx
+)
 {
     const stm32Gpio_t *pHw = (const stm32Gpio_t *)pCtx;
     if (pHw == NULL || pHw->pPort == NULL)
@@ -192,13 +236,19 @@ static bool s_gpioRead(void *pCtx)
     return HAL_GPIO_ReadPin(pHw->pPort, pHw->pin) == GPIO_PIN_SET;
 }
 
-static void s_gpioWrite(void *pCtx, bool bHigh)
+static void
+s_gpioWrite
+(
+    void *pCtx,
+    bool  bHigh
+)
 {
     const stm32Gpio_t *pHw = (const stm32Gpio_t *)pCtx;
     if (pHw == NULL || pHw->pPort == NULL)
     {
         return;
     }
-    HAL_GPIO_WritePin(pHw->pPort, pHw->pin,
-                      bHigh ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(
+        pHw->pPort, pHw->pin, bHigh ? GPIO_PIN_SET : GPIO_PIN_RESET
+    );
 }

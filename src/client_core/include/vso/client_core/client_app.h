@@ -148,17 +148,19 @@ uint8_t vsoClientAppEffectiveBacklight(const vsoClientApp_t *pApp);
  * @brief Processes one input event, mutating app state and emitting protocol
  *        commands.
  */
-vsoClientAppActions_t vsoClientAppHandleInput(vsoClientApp_t        *pApp,
-                                              vsoClientProto_t      *pProto,
-                                              const vsoInputEvent_t *pEvent,
-                                              uint32_t               nowMs);
+vsoClientAppActions_t vsoClientAppHandleInput(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    uint32_t               nowMs
+);
 
 /**
  * @brief Keeps list and fader-bank scroll windows centered around the current
  *        selection.
  */
-void vsoClientAppSyncScroll(vsoClientApp_t         *pApp,
-                            const vsoClientState_t *pState);
+void
+vsoClientAppSyncScroll(vsoClientApp_t *pApp, const vsoClientState_t *pState);
 
 /** @brief Human-readable short title for an application mode. */
 const char *vsoAppModeName(vsoAppMode_t mode);

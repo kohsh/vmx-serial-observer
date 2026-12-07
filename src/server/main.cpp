@@ -55,7 +55,12 @@ std::atomic<bool> bStopRequested{false};
 class MockAudioSession final : public vmx::AudioSession
 {
   public:
-    MockAudioSession(std::string name, uint32_t pid, float vol, bool bMuted)
+    MockAudioSession(
+        std::string name,
+        uint32_t    pid,
+        float       vol,
+        bool        bMuted
+    )
     {
         updateName(std::move(name));
         updateProcessId(pid);
@@ -65,19 +70,25 @@ class MockAudioSession final : public vmx::AudioSession
         updateControlCapability(ControlCapability::Full);
     }
 
-    bool changeVolume(float volume) override
+    bool changeVolume(
+        float volume
+    ) override
     {
         updateVolume(std::clamp(volume, 0.0F, 1.0F));
         return true;
     }
 
-    bool changeMute(bool bMuted) override
+    bool changeMute(
+        bool bMuted
+    ) override
     {
         updateMute(bMuted);
         return true;
     }
 
-    void tickPeak(float phase)
+    void tickPeak(
+        float phase
+    )
     {
         const float level =
             isMuted() ? 0.0F : (0.5F + (0.45F * std::sin(phase))) * getVolume();
@@ -88,7 +99,12 @@ class MockAudioSession final : public vmx::AudioSession
 class MockAudioDevice final : public vmx::AudioDevice
 {
   public:
-    MockAudioDevice(std::string name, bool bIsDefault, float vol, bool bMuted)
+    MockAudioDevice(
+        std::string name,
+        bool        bIsDefault,
+        float       vol,
+        bool        bMuted
+    )
     {
         updateName(std::move(name));
         updateState(State::Active);
@@ -97,25 +113,33 @@ class MockAudioDevice final : public vmx::AudioDevice
         updateMute(bMuted);
     }
 
-    bool changeVolume(float volume) override
+    bool changeVolume(
+        float volume
+    ) override
     {
         updateVolume(std::clamp(volume, 0.0F, 1.0F));
         return true;
     }
 
-    bool changeMute(bool bMuted) override
+    bool changeMute(
+        bool bMuted
+    ) override
     {
         updateMute(bMuted);
         return true;
     }
 
-    void addMockSession(const std::string                &id,
-                        std::shared_ptr<MockAudioSession> pSess)
+    void addMockSession(
+        const std::string                &id,
+        std::shared_ptr<MockAudioSession> pSess
+    )
     {
         addSession(id, std::move(pSess));
     }
 
-    void tickPeak(float phase)
+    void tickPeak(
+        float phase
+    )
     {
         const float level =
             isMuted() ? 0.0F : (0.4F + (0.5F * std::sin(phase))) * getVolume();
@@ -128,14 +152,18 @@ class MockVolumeMixer final : public vmx::VolumeMixer
   public:
     MockVolumeMixer()
     {
-        m_pDev1  = std::make_shared<MockAudioDevice>("Mock Speakers", true,
-                                                     0.75F, false);
-        m_pDev2  = std::make_shared<MockAudioDevice>("Mock Headphones", false,
-                                                     0.50F, false);
-        m_pSess1 = std::make_shared<MockAudioSession>("Mock Music", 1001U,
-                                                      0.80F, false);
-        m_pSess2 = std::make_shared<MockAudioSession>("Mock Browser", 2002U,
-                                                      0.60F, false);
+        m_pDev1 = std::make_shared<MockAudioDevice>(
+            "Mock Speakers", true, 0.75F, false
+        );
+        m_pDev2 = std::make_shared<MockAudioDevice>(
+            "Mock Headphones", false, 0.50F, false
+        );
+        m_pSess1 = std::make_shared<MockAudioSession>(
+            "Mock Music", 1001U, 0.80F, false
+        );
+        m_pSess2 = std::make_shared<MockAudioSession>(
+            "Mock Browser", 2002U, 0.60F, false
+        );
 
         m_pDev1->addMockSession("mock-music", m_pSess1);
         m_pDev1->addMockSession("mock-browser", m_pSess2);
@@ -165,7 +193,9 @@ class MockVolumeMixer final : public vmx::VolumeMixer
         }
     }
 
-    void setPeakSamplingPeriod(std::chrono::milliseconds period) override
+    void setPeakSamplingPeriod(
+        std::chrono::milliseconds period
+    ) override
     {
         {
             const std::scoped_lock lock(m_mutex);
@@ -183,13 +213,16 @@ class MockVolumeMixer final : public vmx::VolumeMixer
         {
             if (m_period.count() <= 0)
             {
-                m_cv.wait(lock, [this]
-                          { return m_bStopping || (m_period.count() > 0); });
+                m_cv.wait(
+                    lock,
+                    [this] { return m_bStopping || (m_period.count() > 0); }
+                );
                 continue;
             }
             const auto waitPeriod = m_period;
-            (void)m_cv.wait_for(lock, waitPeriod,
-                                [this] { return m_bStopping; });
+            (void)m_cv.wait_for(
+                lock, waitPeriod, [this] { return m_bStopping; }
+            );
             if (m_bStopping || (m_period.count() <= 0))
             {
                 continue;
@@ -267,7 +300,12 @@ int throwableMain(int argc, char *const *ppArgv);
  * @return     EXIT_SUCCESS on successful process termination
  *             EXIT_FAILURE if process terminates with error
  */
-int main(int argc, char *ppArgv[])
+int
+main
+(
+    int   argc,
+    char *ppArgv[]
+)
 {
     try
     {
@@ -279,8 +317,9 @@ int main(int argc, char *ppArgv[])
     }
     catch (...)
     {
-        fmt::print(stderr, "Unknown exception type caught. {}:{}\n", __FILE__,
-                   __LINE__);
+        fmt::print(
+            stderr, "Unknown exception type caught. {}:{}\n", __FILE__, __LINE__
+        );
     }
 
     return EXIT_FAILURE;
@@ -291,13 +330,21 @@ int main(int argc, char *ppArgv[])
 namespace
 {
 
-void handleSignal(int /*sig*/)
+void
+handleSignal
+(
+    int /*sig*/
+)
 {
     bStopRequested.store(true, std::memory_order_release);
 }
 
 #ifdef _WIN32
-BOOL WINAPI handleWindowsConsoleCtrl(DWORD ctrlType)
+BOOL WINAPI
+handleWindowsConsoleCtrl
+(
+    DWORD ctrlType
+)
 {
     switch (ctrlType)
     {
@@ -313,7 +360,8 @@ BOOL WINAPI handleWindowsConsoleCtrl(DWORD ctrlType)
 }
 #endif
 
-std::string currentTimestamp()
+std::string
+currentTimestamp()
 {
     using namespace std::chrono;
     const auto now = system_clock::now();
@@ -326,13 +374,18 @@ std::string currentTimestamp()
     localtime_r(&tt, &tmBuf);
 #endif
     char buf[32]{};
-    (void)std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d.%03d", tmBuf.tm_hour,
-                        tmBuf.tm_min, tmBuf.tm_sec,
-                        static_cast<int>(ms.count()));
+    (void)std::snprintf(
+        buf, sizeof(buf), "%02d:%02d:%02d.%03d", tmBuf.tm_hour, tmBuf.tm_min,
+        tmBuf.tm_sec, static_cast<int>(ms.count())
+    );
     return buf;
 }
 
-const char *logLevelToString(vmx::LogLevel level)
+const char *
+logLevelToString
+(
+    vmx::LogLevel level
+)
 {
     switch (level)
     {
@@ -344,7 +397,8 @@ const char *logLevelToString(vmx::LogLevel level)
     }
 }
 
-void listSerialPorts()
+void
+listSerialPorts()
 {
     const auto ports = vso::server_transport::enumerateSerialPorts();
     const auto best  = vso::server_transport::findBestVsoSerialPort(ports);
@@ -357,14 +411,21 @@ void listSerialPorts()
     {
         const int  score   = vso::server_transport::scoreVsoSerialPort(port);
         const bool bIsBest = best.has_value() && (best->port == port.port);
-        fmt::print("{}  score={:<3}{}\n",
-                   vso::server_transport::formatSerialPortInfo(port), score,
-                   bIsBest ? "  <-- auto-select" : "");
+        fmt::print(
+            "{}  score={:<3}{}\n",
+            vso::server_transport::formatSerialPortInfo(port), score,
+            bIsBest ? "  <-- auto-select" : ""
+        );
     }
 }
 
 std::shared_ptr<vso::server_transport::ITransport>
-createAutoSerialTransport(uint32_t baudRate, std::mutex &logMutex, bool bQuiet)
+createAutoSerialTransport
+(
+    uint32_t    baudRate,
+    std::mutex &logMutex,
+    bool        bQuiet
+)
 {
     const auto pLastLoggedPort = std::make_shared<std::string>();
     const auto pWarnedWaiting  = std::make_shared<bool>(false);
@@ -387,7 +448,8 @@ createAutoSerialTransport(uint32_t baudRate, std::mutex &logMutex, bool bQuiet)
                 fmt::print(
                     stderr,
                     "[{}][server] Waiting for VSO USB-C / serial device...\n",
-                    currentTimestamp());
+                    currentTimestamp()
+                );
                 (void)std::fflush(stderr);
             }
             return std::nullopt;
@@ -402,17 +464,24 @@ createAutoSerialTransport(uint32_t baudRate, std::mutex &logMutex, bool bQuiet)
                 fmt::print(
                     stderr, "[{}][server] Auto-detected VSO device: {}\n",
                     currentTimestamp(),
-                    vso::server_transport::formatSerialPortInfo(*detected));
+                    vso::server_transport::formatSerialPortInfo(*detected)
+                );
                 (void)std::fflush(stderr);
             }
         }
         return detected->port;
     };
     return std::make_shared<vso::server_transport::SerialTransport>(
-        std::move(cfg));
+        std::move(cfg)
+    );
 }
 
-int throwableMain(int argc, char *const *ppArgv)
+int
+throwableMain
+(
+    int          argc,
+    char *const *ppArgv
+)
 {
     CLI::App    cli{"vmx serial observer host v1.0"};
     std::string bindAddr = "127.0.0.1";
@@ -428,29 +497,39 @@ int throwableMain(int argc, char *const *ppArgv)
 
     auto *pTcpOpt = cli.add_option(
         "--tcp", tcpPort,
-        "TCP port to listen on (0 for ephemeral port; e.g. --tcp 9000)");
+        "TCP port to listen on (0 for ephemeral port; e.g. --tcp 9000)"
+    );
     auto *pSerialOpt = cli.add_option(
         "-s,--serial", serialPort,
         "Serial device path (e.g. /dev/cu.usbmodem*, COM3) or 'auto' (default "
-        "when neither --tcp nor --serial is given)");
+        "when neither --tcp nor --serial is given)"
+    );
     pTcpOpt->excludes(pSerialOpt);
 
     cli.add_option("--bind", bindAddr, "TCP bind address (default: 127.0.0.1)");
     cli.add_option("-b,--baud", baudRate, "Serial baud rate (default: 115200)");
-    cli.add_option("-p,--peakSamplingPeriod", peakSamplingPeriodMillis,
-                   "Default peak meter sampling period in ms; 0 disables "
-                   "sampling");
-    cli.add_option("--heartbeatTimeout", heartbeatTimeoutMillis,
-                   "Client heartbeat timeout in ms; 0 disables timeout");
+    cli.add_option(
+        "-p,--peakSamplingPeriod", peakSamplingPeriodMillis,
+        "Default peak meter sampling period in ms; 0 disables "
+        "sampling"
+    );
+    cli.add_option(
+        "--heartbeatTimeout", heartbeatTimeoutMillis,
+        "Client heartbeat timeout in ms; 0 disables timeout"
+    );
     cli.add_flag(
         "--mock-mixer", bMockMixer,
-        "Use synthetic mock audio devices/sessions instead of OS mixer");
-    cli.add_flag("--list-ports", bListPorts,
-                 "List detected serial/USB-C ports and VSO auto-detect scores, "
-                 "then exit");
+        "Use synthetic mock audio devices/sessions instead of OS mixer"
+    );
+    cli.add_flag(
+        "--list-ports", bListPorts,
+        "List detected serial/USB-C ports and VSO auto-detect scores, "
+        "then exit"
+    );
     cli.add_flag("-v,--verbose", bVerbose, "Include vmx DEBUG logs");
-    cli.add_flag("-q,--quiet", bQuiet,
-                 "Suppress live server & vmx diagnostic logs");
+    cli.add_flag(
+        "-q,--quiet", bQuiet, "Suppress live server & vmx diagnostic logs"
+    );
 
     CLI11_PARSE(cli, argc, ppArgv);
 
@@ -466,19 +545,23 @@ int throwableMain(int argc, char *const *ppArgv)
     if (!bQuiet)
     {
         vmx::setLogHandler(
-            [&logMutex, bVerbose](vmx::LogLevel      level,
-                                  const std::string &component,
-                                  const std::string &message)
+            [&logMutex, bVerbose](
+                vmx::LogLevel level, const std::string &component,
+                const std::string &message
+            )
             {
                 if (!bVerbose && (level == vmx::LogLevel::Debug))
                 {
                     return;
                 }
                 const std::scoped_lock lock(logMutex);
-                fmt::print(stderr, "[{}][vmx:{}][{}] {}\n", currentTimestamp(),
-                           logLevelToString(level), component, message);
+                fmt::print(
+                    stderr, "[{}][vmx:{}][{}] {}\n", currentTimestamp(),
+                    logLevelToString(level), component, message
+                );
                 (void)std::fflush(stderr);
-            });
+            }
+        );
     }
 
     // Build concrete transport: explicit --tcp, explicit --serial <port>, or
@@ -492,7 +575,8 @@ int throwableMain(int argc, char *const *ppArgv)
     {
         pTransport =
             std::make_shared<vso::server_transport::TcpServerTransport>(
-                bindAddr, tcpPort);
+                bindAddr, tcpPort
+            );
     }
     else if (bUseAutoSerial)
     {
@@ -505,7 +589,8 @@ int throwableMain(int argc, char *const *ppArgv)
         cfg.baudRate       = baudRate;
         cfg.bAutoReconnect = true;
         pTransport = std::make_shared<vso::server_transport::SerialTransport>(
-            std::move(cfg));
+            std::move(cfg)
+        );
     }
 
     // Initialize VMX mixer (OS backend or synthetic mock mixer), bridge, and
@@ -513,7 +598,8 @@ int throwableMain(int argc, char *const *ppArgv)
     const std::shared_ptr<vmx::VolumeMixer> pMixer =
         bMockMixer
             ? std::static_pointer_cast<vmx::VolumeMixer>(
-                  std::make_shared<MockVolumeMixer>())
+                  std::make_shared<MockVolumeMixer>()
+              )
             : std::shared_ptr<vmx::VolumeMixer>(vmx::createVolumeMixer());
     const auto pBridge = std::make_shared<vso::server::VmxBridge>(pMixer);
 
@@ -532,8 +618,9 @@ int throwableMain(int argc, char *const *ppArgv)
         };
     }
 
-    vso::server::ServerSession session(pTransport, pBridge,
-                                       std::move(sessionCfg));
+    vso::server::ServerSession session(
+        pTransport, pBridge, std::move(sessionCfg)
+    );
 
     bStopRequested.store(false, std::memory_order_release);
     (void)std::signal(SIGINT, handleSignal);
@@ -547,8 +634,10 @@ int throwableMain(int argc, char *const *ppArgv)
 
     if (!session.start())
     {
-        fmt::print(stderr, "Failed to start server transport on {}\n",
-                   pTransport->endpointDescription());
+        fmt::print(
+            stderr, "Failed to start server transport on {}\n",
+            pTransport->endpointDescription()
+        );
         return EXIT_FAILURE;
     }
 

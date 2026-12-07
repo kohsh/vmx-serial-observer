@@ -15,17 +15,29 @@
 
 /* ==== Forward Declarations ================================================ */
 
-static void s_lcdFlushAdapter(uint16_t x0, uint16_t y0, uint16_t x1,
-                              uint16_t y1, const uint16_t *pPixels,
-                              void *pUserData);
-static bool s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs,
-                               uint16_t *pDirty);
-static void s_renderDirtyStrips(vsoSystem_t *pSys, const vsoUiTarget_t *pTarget,
-                                uint16_t dirty);
+static void s_lcdFlushAdapter(
+    uint16_t        x0,
+    uint16_t        y0,
+    uint16_t        x1,
+    uint16_t        y1,
+    const uint16_t *pPixels,
+    void           *pUserData
+);
+static bool
+s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs, uint16_t *pDirty);
+static void s_renderDirtyStrips(
+    vsoSystem_t         *pSys,
+    const vsoUiTarget_t *pTarget,
+    uint16_t             dirty
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-void vsoTaskDisplay(void *pArg)
+void
+vsoTaskDisplay
+(
+    void *pArg
+)
 {
     vsoSystem_t *pSys = (vsoSystem_t *)pArg;
 
@@ -74,8 +86,9 @@ void vsoTaskDisplay(void *pArg)
          * Advance peak-hold ballistics and refresh Diagnostics page
          * periodically.
          */
-        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
-                           VSO_OS_WAIT_FOREVER))
+        if (vsoOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+            ))
         {
             vsoClientAppSyncScroll(&pSys->core.app, &pSys->core.audioState);
             if (vsoClientStateTickPeaks(&pSys->core.audioState, dtMs))
@@ -92,8 +105,9 @@ void vsoTaskDisplay(void *pArg)
             if (dirty != 0U)
             {
                 pSys->core.renderState = pSys->core.audioState;
-                vsoClientProtoGetDiag(&pSys->core.proto,
-                                      &pSys->core.renderDiag);
+                vsoClientProtoGetDiag(
+                    &pSys->core.proto, &pSys->core.renderDiag
+                );
             }
             vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
@@ -108,9 +122,16 @@ void vsoTaskDisplay(void *pArg)
 
 /* ==== Static Function Implementations ===================================== */
 
-static void s_lcdFlushAdapter(uint16_t x0, uint16_t y0, uint16_t x1,
-                              uint16_t y1, const uint16_t *pPixels,
-                              void *pUserData)
+static void
+s_lcdFlushAdapter
+(
+    uint16_t        x0,
+    uint16_t        y0,
+    uint16_t        x1,
+    uint16_t        y1,
+    const uint16_t *pPixels,
+    void           *pUserData
+)
 {
     vsoSt7789Dev_t *pLcd = (vsoSt7789Dev_t *)pUserData;
     /*
@@ -120,8 +141,13 @@ static void s_lcdFlushAdapter(uint16_t x0, uint16_t y0, uint16_t x1,
     vsoSt7789FlushRect(pLcd, x0, y0, x1, y1, (uint16_t *)(uintptr_t)pPixels);
 }
 
-static bool s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs,
-                               uint16_t *pDirty)
+static bool
+s_drainInputEvents
+(
+    vsoSystem_t *pSys,
+    uint32_t     nowMs,
+    uint16_t    *pDirty
+)
 {
     bool            bUrgentInput = false;
     vsoInputEvent_t ev;
@@ -130,17 +156,20 @@ static bool s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs,
     while (vsoOsQueueReceive(&pSys->os.api, pSys->os.pInputQueue, &ev, 0U))
     {
         vsoClientAppActions_t act = {0};
-        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
-                           VSO_OS_WAIT_FOREVER))
+        if (vsoOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+            ))
         {
-            act = vsoClientAppHandleInput(&pSys->core.app, &pSys->core.proto,
-                                          &ev, nowMs);
+            act = vsoClientAppHandleInput(
+                &pSys->core.app, &pSys->core.proto, &ev, nowMs
+            );
             vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
         if (act.bBacklightChanged)
         {
-            vsoBacklightSet(&pSys->devices.backlight,
-                            act.effectiveBacklightPct);
+            vsoBacklightSet(
+                &pSys->devices.backlight, act.effectiveBacklightPct
+            );
         }
         if (act.bFullRedraw || act.bUiDirty)
         {
@@ -152,8 +181,13 @@ static bool s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs,
     return bUrgentInput;
 }
 
-static void s_renderDirtyStrips(vsoSystem_t *pSys, const vsoUiTarget_t *pTarget,
-                                uint16_t dirty)
+static void
+s_renderDirtyStrips
+(
+    vsoSystem_t         *pSys,
+    const vsoUiTarget_t *pTarget,
+    uint16_t             dirty
+)
 {
     /*
      * Populate live OS telemetry via portable OS interface before rendering.
@@ -176,7 +210,9 @@ static void s_renderDirtyStrips(vsoSystem_t *pSys, const vsoUiTarget_t *pTarget,
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
 
-    (void)vsoUiRender(pTarget, &pSys->core.app, &pSys->core.renderState,
-                      &pSys->core.renderDiag, dirty);
+    (void)vsoUiRender(
+        pTarget, &pSys->core.app, &pSys->core.renderState,
+        &pSys->core.renderDiag, dirty
+    );
     vsoSt7789WaitIdle(&pSys->devices.display);
 }

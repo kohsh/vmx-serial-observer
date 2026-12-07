@@ -32,48 +32,60 @@ namespace
 void printList(const ClientModel &model, std::mutex &outMutex);
 void printStats(const ClientModel &model, std::mutex &outMutex);
 bool processHeadlessCommand(
-    const std::string &cmd, std::istringstream &iss, ClientModel &model,
+    const std::string  &cmd,
+    std::istringstream &iss,
+    ClientModel        &model,
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
                &pTcpTransport,
-    std::mutex &outMutex);
+    std::mutex &outMutex
+);
 
 } // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
-int runHeadless(ClientModel &model,
-                const std::shared_ptr<vso::server_transport::TcpClientTransport>
-                    &pTcpTransport)
+int
+runHeadless
+(
+    ClientModel &model,
+    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+        &pTcpTransport
+)
 {
     std::mutex outMutex;
 
-    model.setCallbacks(ClientCallbacks{
-        .onStateChanged =
-            [&outMutex](ClientState st)
-        {
-            const std::scoped_lock lock(outMutex);
-            fmt::print("EVENT STATE {}\n", clientStateToString(st));
-            (void)std::fflush(stdout);
-        },
-        .onModelUpdated = nullptr,
-        .onSnapshotComplete =
-            [&outMutex](uint32_t epoch, size_t devs, size_t sess)
-        {
-            const std::scoped_lock lock(outMutex);
-            fmt::print(
-                "EVENT SNAPSHOT_COMPLETE epoch={} devices={} sessions={}\n",
-                epoch, devs, sess);
-            (void)std::fflush(stdout);
-        },
-        .onProtocolEvent =
-            [&outMutex](const ProtocolEvent &evt)
-        {
-            const std::scoped_lock lock(outMutex);
-            fmt::print("EVENT PROTOCOL {} {} {}\n", evt.direction, evt.msgType,
-                       evt.detail);
-            (void)std::fflush(stdout);
-        },
-    });
+    model.setCallbacks(
+        ClientCallbacks{
+            .onStateChanged =
+                [&outMutex](ClientState st)
+            {
+                const std::scoped_lock lock(outMutex);
+                fmt::print("EVENT STATE {}\n", clientStateToString(st));
+                (void)std::fflush(stdout);
+            },
+            .onModelUpdated = nullptr,
+            .onSnapshotComplete =
+                [&outMutex](uint32_t epoch, size_t devs, size_t sess)
+            {
+                const std::scoped_lock lock(outMutex);
+                fmt::print(
+                    "EVENT SNAPSHOT_COMPLETE epoch={} devices={} sessions={}\n",
+                    epoch, devs, sess
+                );
+                (void)std::fflush(stdout);
+            },
+            .onProtocolEvent =
+                [&outMutex](const ProtocolEvent &evt)
+            {
+                const std::scoped_lock lock(outMutex);
+                fmt::print(
+                    "EVENT PROTOCOL {} {} {}\n", evt.direction, evt.msgType,
+                    evt.detail
+                );
+                (void)std::fflush(stdout);
+            },
+        }
+    );
 
     if (!model.start())
     {
@@ -106,53 +118,75 @@ int runHeadless(ClientModel &model,
 namespace
 {
 
-void printList(const ClientModel &model, std::mutex &outMutex)
+void
+printList
+(
+    const ClientModel &model,
+    std::mutex        &outMutex
+)
 {
     const auto             snap = model.snapshot();
     const std::scoped_lock lock(outMutex);
-    fmt::print("LIST_BEGIN devices={} sessions={}\n", snap.devices.size(),
-               snap.sessions.size());
+    fmt::print(
+        "LIST_BEGIN devices={} sessions={}\n", snap.devices.size(),
+        snap.sessions.size()
+    );
     for (const auto &d : snap.devices)
     {
-        fmt::print("DEVICE handle={} name=\"{}\" state={} default={} "
-                   "vol={:.4f} muted={} peak={:.4f}\n",
-                   d.handle, d.name, deviceStateToString(d.state),
-                   d.bIsDefault ? 1 : 0, vsoUq115ToFloat(d.volume),
-                   d.bIsMuted ? 1 : 0, vsoUq115ToFloat(d.peak));
+        fmt::print(
+            "DEVICE handle={} name=\"{}\" state={} default={} "
+            "vol={:.4f} muted={} peak={:.4f}\n",
+            d.handle, d.name, deviceStateToString(d.state),
+            d.bIsDefault ? 1 : 0, vsoUq115ToFloat(d.volume), d.bIsMuted ? 1 : 0,
+            vsoUq115ToFloat(d.peak)
+        );
     }
     for (const auto &s : snap.sessions)
     {
-        fmt::print("SESSION handle={} dev={} pid={} name=\"{}\" state={} "
-                   "cap={} vol={:.4f} muted={} peak={:.4f}\n",
-                   s.handle, s.deviceHandle, s.processId, s.name,
-                   sessionStateToString(s.state),
-                   controlCapabilityToString(s.controlCapability),
-                   vsoUq115ToFloat(s.volume), s.bIsMuted ? 1 : 0,
-                   vsoUq115ToFloat(s.peak));
+        fmt::print(
+            "SESSION handle={} dev={} pid={} name=\"{}\" state={} "
+            "cap={} vol={:.4f} muted={} peak={:.4f}\n",
+            s.handle, s.deviceHandle, s.processId, s.name,
+            sessionStateToString(s.state),
+            controlCapabilityToString(s.controlCapability),
+            vsoUq115ToFloat(s.volume), s.bIsMuted ? 1 : 0,
+            vsoUq115ToFloat(s.peak)
+        );
     }
     fmt::print("LIST_END\n");
     (void)std::fflush(stdout);
 }
 
-void printStats(const ClientModel &model, std::mutex &outMutex)
+void
+printStats
+(
+    const ClientModel &model,
+    std::mutex        &outMutex
+)
 {
     const auto             snap = model.snapshot();
     const std::scoped_lock lock(outMutex);
-    fmt::print("STATS state={} epoch={} tx={} rx={} peaks={} acks={} "
-               "nacks={} crc_err={} cobs_err={} rtt_ms={}\n",
-               clientStateToString(snap.state), snap.stats.sessionEpoch,
-               snap.stats.framesTx, snap.stats.framesRx,
-               snap.stats.peakBatchesRx, snap.stats.acksReceived,
-               snap.stats.nacksReceived, snap.stats.crcErrors,
-               snap.stats.cobsErrors, snap.stats.lastRttMs);
+    fmt::print(
+        "STATS state={} epoch={} tx={} rx={} peaks={} acks={} "
+        "nacks={} crc_err={} cobs_err={} rtt_ms={}\n",
+        clientStateToString(snap.state), snap.stats.sessionEpoch,
+        snap.stats.framesTx, snap.stats.framesRx, snap.stats.peakBatchesRx,
+        snap.stats.acksReceived, snap.stats.nacksReceived, snap.stats.crcErrors,
+        snap.stats.cobsErrors, snap.stats.lastRttMs
+    );
     (void)std::fflush(stdout);
 }
 
-bool processHeadlessCommand(
-    const std::string &cmd, std::istringstream &iss, ClientModel &model,
+bool
+processHeadlessCommand
+(
+    const std::string  &cmd,
+    std::istringstream &iss,
+    ClientModel        &model,
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
                &pTcpTransport,
-    std::mutex &outMutex)
+    std::mutex &outMutex
+)
 {
     if ((cmd == "quit") || (cmd == "exit"))
     {

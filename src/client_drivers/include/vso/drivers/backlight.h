@@ -66,8 +66,8 @@ typedef struct vsoBacklightDev
  *             initial brightness.
  * @return true on success.
  */
-bool vsoBacklightInit(vsoBacklightDev_t          *pDev,
-                      const vsoBacklightConfig_t *pCfg);
+bool
+vsoBacklightInit(vsoBacklightDev_t *pDev, const vsoBacklightConfig_t *pCfg);
 
 /**
  * @brief Sets LCD backlight brightness percentage [0..100] (values > 100 clamp

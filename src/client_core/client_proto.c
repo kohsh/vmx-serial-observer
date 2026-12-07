@@ -28,13 +28,19 @@ typedef struct rxCtx
 static bool s_sendMessage(vsoClientProto_t *pProto, vsoMessage_t *pMsg);
 static bool s_sendClientHello(vsoClientProto_t *pProto, uint32_t nowMs);
 static void s_flushPendingVolume(vsoClientProto_t *pProto, uint32_t nowMs);
-static void s_onDecodedFrame(const uint8_t *pPacket, size_t packetLen,
-                             void *pUserData);
+static void
+s_onDecodedFrame(const uint8_t *pPacket, size_t packetLen, void *pUserData);
 
 /* ==== Public Function Implementations ===================================== */
 
-void vsoClientProtoInit(vsoClientProto_t *pProto, vsoClientState_t *pState,
-                        vsoClientTxFn_t pTxFn, void *pTxUserData)
+void
+vsoClientProtoInit
+(
+    vsoClientProto_t *pProto,
+    vsoClientState_t *pState,
+    vsoClientTxFn_t   pTxFn,
+    void             *pTxUserData
+)
 {
     if (pProto == NULL)
     {
@@ -54,8 +60,14 @@ void vsoClientProtoInit(vsoClientProto_t *pProto, vsoClientState_t *pState,
     pProto->lastVolTxMs   = (uint32_t)(0U - VSO_CLIENT_VOL_COALESCE_MS);
 }
 
-bool vsoClientProtoFeedBytes(vsoClientProto_t *pProto, const uint8_t *pData,
-                             size_t len, uint32_t nowMs)
+bool
+vsoClientProtoFeedBytes
+(
+    vsoClientProto_t *pProto,
+    const uint8_t    *pData,
+    size_t            len,
+    uint32_t          nowMs
+)
 {
     if ((pProto == NULL) || (pData == NULL) || (len == 0U))
     {
@@ -71,7 +83,12 @@ bool vsoClientProtoFeedBytes(vsoClientProto_t *pProto, const uint8_t *pData,
     return pProto->bStateDirty;
 }
 
-bool vsoClientProtoTick(vsoClientProto_t *pProto, uint32_t nowMs)
+bool
+vsoClientProtoTick
+(
+    vsoClientProto_t *pProto,
+    uint32_t          nowMs
+)
 {
     if (pProto == NULL)
     {
@@ -116,7 +133,12 @@ bool vsoClientProtoTick(vsoClientProto_t *pProto, uint32_t nowMs)
     return pProto->bStateDirty;
 }
 
-bool vsoClientProtoNotifyLinkDown(vsoClientProto_t *pProto, uint32_t nowMs)
+bool
+vsoClientProtoNotifyLinkDown
+(
+    vsoClientProto_t *pProto,
+    uint32_t          nowMs
+)
 {
     if (pProto == NULL)
     {
@@ -149,7 +171,12 @@ bool vsoClientProtoNotifyLinkDown(vsoClientProto_t *pProto, uint32_t nowMs)
     return bChanged;
 }
 
-bool vsoClientProtoRequestHelloNow(vsoClientProto_t *pProto, uint32_t nowMs)
+bool
+vsoClientProtoRequestHelloNow
+(
+    vsoClientProto_t *pProto,
+    uint32_t          nowMs
+)
 {
     if (pProto == NULL)
     {
@@ -165,9 +192,15 @@ bool vsoClientProtoRequestHelloNow(vsoClientProto_t *pProto, uint32_t nowMs)
     return bSent || pProto->bStateDirty;
 }
 
-void vsoClientProtoRequestVolume(vsoClientProto_t *pProto, bool bIsDevice,
-                                 uint16_t handle, vsoUq115_t volume,
-                                 uint32_t nowMs)
+void
+vsoClientProtoRequestVolume
+(
+    vsoClientProto_t *pProto,
+    bool              bIsDevice,
+    uint16_t          handle,
+    vsoUq115_t        volume,
+    uint32_t          nowMs
+)
 {
     if ((pProto == NULL) || (handle == VSO_INVALID_HANDLE))
     {
@@ -225,8 +258,14 @@ void vsoClientProtoRequestVolume(vsoClientProto_t *pProto, bool bIsDevice,
     }
 }
 
-bool vsoClientProtoSendMute(vsoClientProto_t *pProto, bool bIsDevice,
-                            uint16_t handle, bool bIsMuted)
+bool
+vsoClientProtoSendMute
+(
+    vsoClientProto_t *pProto,
+    bool              bIsDevice,
+    uint16_t          handle,
+    bool              bIsMuted
+)
 {
     if ((pProto == NULL) || (handle == VSO_INVALID_HANDLE))
     {
@@ -273,7 +312,12 @@ bool vsoClientProtoSendMute(vsoClientProto_t *pProto, bool bIsDevice,
     return s_sendMessage(pProto, &msg);
 }
 
-bool vsoClientProtoSendPeakPeriod(vsoClientProto_t *pProto, uint16_t periodMs)
+bool
+vsoClientProtoSendPeakPeriod
+(
+    vsoClientProto_t *pProto,
+    uint16_t          periodMs
+)
 {
     if (pProto == NULL)
     {
@@ -296,7 +340,11 @@ bool vsoClientProtoSendPeakPeriod(vsoClientProto_t *pProto, uint16_t periodMs)
     return s_sendMessage(pProto, &msg);
 }
 
-bool vsoClientProtoSendSnapshotRequest(vsoClientProto_t *pProto)
+bool
+vsoClientProtoSendSnapshotRequest
+(
+    vsoClientProto_t *pProto
+)
 {
     if ((pProto == NULL) || (pProto->linkState != VSO_LINK_READY))
     {
@@ -310,7 +358,12 @@ bool vsoClientProtoSendSnapshotRequest(vsoClientProto_t *pProto)
     return s_sendMessage(pProto, &msg);
 }
 
-bool vsoClientProtoSendPing(vsoClientProto_t *pProto, uint32_t nowMs)
+bool
+vsoClientProtoSendPing
+(
+    vsoClientProto_t *pProto,
+    uint32_t          nowMs
+)
 {
     if (pProto == NULL)
     {
@@ -326,8 +379,12 @@ bool vsoClientProtoSendPing(vsoClientProto_t *pProto, uint32_t nowMs)
     return s_sendMessage(pProto, &msg);
 }
 
-void vsoClientProtoGetDiag(const vsoClientProto_t *pProto,
-                           vsoClientDiag_t        *pOutDiag)
+void
+vsoClientProtoGetDiag
+(
+    const vsoClientProto_t *pProto,
+    vsoClientDiag_t        *pOutDiag
+)
 {
     if ((pProto == NULL) || (pOutDiag == NULL))
     {
@@ -344,7 +401,12 @@ void vsoClientProtoGetDiag(const vsoClientProto_t *pProto,
 
 /* ==== Static Function Implementations ===================================== */
 
-static bool s_sendMessage(vsoClientProto_t *pProto, vsoMessage_t *pMsg)
+static bool
+s_sendMessage
+(
+    vsoClientProto_t *pProto,
+    vsoMessage_t     *pMsg
+)
 {
     if ((pProto == NULL) || (pProto->pTxFn == NULL))
     {
@@ -355,8 +417,9 @@ static bool s_sendMessage(vsoClientProto_t *pProto, vsoMessage_t *pMsg)
     pMsg->header.seq     = pProto->txSeq++;
 
     size_t frameLen = 0U;
-    if (vsoEncodeMessage(pMsg, pProto->txFrameBuf, sizeof(pProto->txFrameBuf),
-                         &frameLen) != VSO_STATUS_OK)
+    if (vsoEncodeMessage(
+            pMsg, pProto->txFrameBuf, sizeof(pProto->txFrameBuf), &frameLen
+        ) != VSO_STATUS_OK)
     {
         return false;
     }
@@ -369,7 +432,12 @@ static bool s_sendMessage(vsoClientProto_t *pProto, vsoMessage_t *pMsg)
     return false;
 }
 
-static bool s_sendClientHello(vsoClientProto_t *pProto, uint32_t nowMs)
+static bool
+s_sendClientHello
+(
+    vsoClientProto_t *pProto,
+    uint32_t          nowMs
+)
 {
     vsoMessage_t msg;
     memset(&msg, 0, sizeof(msg));
@@ -389,7 +457,12 @@ static bool s_sendClientHello(vsoClientProto_t *pProto, uint32_t nowMs)
     return s_sendMessage(pProto, &msg);
 }
 
-static void s_flushPendingVolume(vsoClientProto_t *pProto, uint32_t nowMs)
+static void
+s_flushPendingVolume
+(
+    vsoClientProto_t *pProto,
+    uint32_t          nowMs
+)
 {
     if (!pProto->bVolPending)
     {
@@ -414,8 +487,13 @@ static void s_flushPendingVolume(vsoClientProto_t *pProto, uint32_t nowMs)
     }
 }
 
-static void s_onDecodedFrame(const uint8_t *pPacket, size_t packetLen,
-                             void *pUserData)
+static void
+s_onDecodedFrame
+(
+    const uint8_t *pPacket,
+    size_t         packetLen,
+    void          *pUserData
+)
 {
     rxCtx_t          *pCtx   = (rxCtx_t *)pUserData;
     vsoClientProto_t *pProto = pCtx->pProto;

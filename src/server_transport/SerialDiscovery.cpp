@@ -41,28 +41,39 @@ namespace
 {
 
 std::string toLowerCopy(const std::string &in);
-bool        containsCaseInsensitive(const std::string &haystack,
-                                    const std::string &needle);
-bool        startsWithCaseInsensitive(const std::string &str,
-                                      const std::string &prefix);
+bool
+containsCaseInsensitive(const std::string &haystack, const std::string &needle);
+bool
+startsWithCaseInsensitive(const std::string &str, const std::string &prefix);
 
 #ifdef _WIN32
 std::string wideToUtf8(const std::wstring &ws);
-bool parseHexUint16AfterTag(const std::string &text, const std::string &tag,
-                            uint16_t &outVal);
-std::string querySetupRegistryString(HDEVINFO devInfo, SP_DEVINFO_DATA &devData,
-                                     DWORD prop);
+bool        parseHexUint16AfterTag(
+    const std::string &text,
+    const std::string &tag,
+    uint16_t          &outVal
+);
+std::string querySetupRegistryString(
+    HDEVINFO         devInfo,
+    SP_DEVINFO_DATA &devData,
+    DWORD            prop
+);
 std::string queryBusReportedDesc(HDEVINFO devInfo, SP_DEVINFO_DATA &devData);
 void        enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports);
 #elif defined(__APPLE__)
 std::string cfStringToStdString(CFTypeRef pRef);
 bool        cfNumberToUint16(CFTypeRef pRef, uint16_t &outVal);
 std::string ioRegistryStringProp(io_registry_entry_t entry, CFStringRef pKey);
-bool        ioRegistryUint16Prop(io_registry_entry_t entry, CFStringRef pKey,
-                                 uint16_t &outVal);
-void        populateUsbPropsFromParentChain(io_registry_entry_t service,
-                                            SerialPortInfo     &info);
-void        enumerateSerialPortsApple(std::vector<SerialPortInfo> &ports);
+bool        ioRegistryUint16Prop(
+    io_registry_entry_t entry,
+    CFStringRef         pKey,
+    uint16_t           &outVal
+);
+void populateUsbPropsFromParentChain(
+    io_registry_entry_t service,
+    SerialPortInfo     &info
+);
+void enumerateSerialPortsApple(std::vector<SerialPortInfo> &ports);
 #elif defined(__linux__)
 std::string readTrimmedSysfsFile(const std::filesystem::path &path);
 uint16_t    parseHexUint16(const std::string &hex);
@@ -73,7 +84,8 @@ void        enumerateSerialPortsLinux(std::vector<SerialPortInfo> &ports);
 
 /* ==== Public Function Implementations ===================================== */
 
-std::vector<SerialPortInfo> enumerateSerialPorts()
+std::vector<SerialPortInfo>
+enumerateSerialPorts()
 {
     std::vector<SerialPortInfo> ports;
 
@@ -85,13 +97,18 @@ std::vector<SerialPortInfo> enumerateSerialPorts()
     enumerateSerialPortsLinux(ports);
 #endif
 
-    std::ranges::sort(ports,
-                      [](const SerialPortInfo &lhs, const SerialPortInfo &rhs)
-                      { return lhs.port < rhs.port; });
+    std::ranges::sort(
+        ports, [](const SerialPortInfo &lhs, const SerialPortInfo &rhs)
+        { return lhs.port < rhs.port; }
+    );
     return ports;
 }
 
-int scoreVsoSerialPort(const SerialPortInfo &info)
+int
+scoreVsoSerialPort
+(
+    const SerialPortInfo &info
+)
 {
     if (info.port.empty())
     {
@@ -129,7 +146,10 @@ int scoreVsoSerialPort(const SerialPortInfo &info)
 }
 
 std::optional<SerialPortInfo>
-findBestVsoSerialPort(const std::vector<SerialPortInfo> &ports)
+findBestVsoSerialPort
+(
+    const std::vector<SerialPortInfo> &ports
+)
 {
     int                           bestScore = 0;
     std::optional<SerialPortInfo> best;
@@ -152,12 +172,17 @@ findBestVsoSerialPort(const std::vector<SerialPortInfo> &ports)
     return best;
 }
 
-std::optional<SerialPortInfo> detectVsoSerialPort()
+std::optional<SerialPortInfo>
+detectVsoSerialPort()
 {
     return findBestVsoSerialPort(enumerateSerialPorts());
 }
 
-std::string formatSerialPortInfo(const SerialPortInfo &info)
+std::string
+formatSerialPortInfo
+(
+    const SerialPortInfo &info
+)
 {
     char vidPid[32]{};
     if (info.vid != 0U || info.pid != 0U)
@@ -186,7 +211,11 @@ std::string formatSerialPortInfo(const SerialPortInfo &info)
 namespace
 {
 
-std::string toLowerCopy(const std::string &in)
+std::string
+toLowerCopy
+(
+    const std::string &in
+)
 {
     std::string out;
     out.reserve(in.size());
@@ -197,8 +226,12 @@ std::string toLowerCopy(const std::string &in)
     return out;
 }
 
-bool containsCaseInsensitive(const std::string &haystack,
-                             const std::string &needle)
+bool
+containsCaseInsensitive
+(
+    const std::string &haystack,
+    const std::string &needle
+)
 {
     if (needle.empty())
     {
@@ -207,8 +240,12 @@ bool containsCaseInsensitive(const std::string &haystack,
     return toLowerCopy(haystack).find(toLowerCopy(needle)) != std::string::npos;
 }
 
-bool startsWithCaseInsensitive(const std::string &str,
-                               const std::string &prefix)
+bool
+startsWithCaseInsensitive
+(
+    const std::string &str,
+    const std::string &prefix
+)
 {
     if (str.size() < prefix.size())
     {
@@ -227,28 +264,39 @@ bool startsWithCaseInsensitive(const std::string &str,
 
 #ifdef _WIN32
 
-std::string wideToUtf8(const std::wstring &ws)
+std::string
+wideToUtf8
+(
+    const std::wstring &ws
+)
 {
     if (ws.empty())
     {
         return {};
     }
-    const int needed = ::WideCharToMultiByte(CP_UTF8, 0, ws.data(),
-                                             static_cast<int>(ws.size()),
-                                             nullptr, 0, nullptr, nullptr);
+    const int needed = ::WideCharToMultiByte(
+        CP_UTF8, 0, ws.data(), static_cast<int>(ws.size()), nullptr, 0, nullptr,
+        nullptr
+    );
     if (needed <= 0)
     {
         return {};
     }
     std::string out(static_cast<size_t>(needed), '\0');
-    (void)::WideCharToMultiByte(CP_UTF8, 0, ws.data(),
-                                static_cast<int>(ws.size()), out.data(), needed,
-                                nullptr, nullptr);
+    (void)::WideCharToMultiByte(
+        CP_UTF8, 0, ws.data(), static_cast<int>(ws.size()), out.data(), needed,
+        nullptr, nullptr
+    );
     return out;
 }
 
-bool parseHexUint16AfterTag(const std::string &text, const std::string &tag,
-                            uint16_t &outVal)
+bool
+parseHexUint16AfterTag
+(
+    const std::string &text,
+    const std::string &tag,
+    uint16_t          &outVal
+)
 {
     const std::string upper = [&]
     {
@@ -290,21 +338,28 @@ bool parseHexUint16AfterTag(const std::string &text, const std::string &tag,
     return true;
 }
 
-std::string querySetupRegistryString(HDEVINFO devInfo, SP_DEVINFO_DATA &devData,
-                                     DWORD prop)
+std::string
+querySetupRegistryString
+(
+    HDEVINFO         devInfo,
+    SP_DEVINFO_DATA &devData,
+    DWORD            prop
+)
 {
     DWORD regType = 0U;
     DWORD needed  = 0U;
-    (void)::SetupDiGetDeviceRegistryPropertyW(devInfo, &devData, prop, &regType,
-                                              nullptr, 0U, &needed);
+    (void)::SetupDiGetDeviceRegistryPropertyW(
+        devInfo, &devData, prop, &regType, nullptr, 0U, &needed
+    );
     if (needed < sizeof(wchar_t))
     {
         return {};
     }
     std::wstring buf(needed / sizeof(wchar_t), L'\0');
-    if (::SetupDiGetDeviceRegistryPropertyW(devInfo, &devData, prop, &regType,
-                                            reinterpret_cast<PBYTE>(buf.data()),
-                                            needed, nullptr) == 0)
+    if (::SetupDiGetDeviceRegistryPropertyW(
+            devInfo, &devData, prop, &regType,
+            reinterpret_cast<PBYTE>(buf.data()), needed, nullptr
+        ) == 0)
     {
         return {};
     }
@@ -315,7 +370,12 @@ std::string querySetupRegistryString(HDEVINFO devInfo, SP_DEVINFO_DATA &devData,
     return wideToUtf8(buf);
 }
 
-std::string queryBusReportedDesc(HDEVINFO devInfo, SP_DEVINFO_DATA &devData)
+std::string
+queryBusReportedDesc
+(
+    HDEVINFO         devInfo,
+    SP_DEVINFO_DATA &devData
+)
 {
     // DEVPKEY_Device_BusReportedDeviceDesc =
     // {540b947e-8b40-45bc-a8a2-6a0b894cbda2}, 4
@@ -327,8 +387,10 @@ std::string queryBusReportedDesc(HDEVINFO devInfo, SP_DEVINFO_DATA &devData)
         4U};
     DEVPROPTYPE propType = 0U;
     DWORD       needed   = 0U;
-    (void)::SetupDiGetDevicePropertyW(devInfo, &devData, &kBusReportedDescKey,
-                                      &propType, nullptr, 0U, &needed, 0U);
+    (void)::SetupDiGetDevicePropertyW(
+        devInfo, &devData, &kBusReportedDescKey, &propType, nullptr, 0U,
+        &needed, 0U
+    );
     if (needed < sizeof(wchar_t))
     {
         return {};
@@ -336,7 +398,8 @@ std::string queryBusReportedDesc(HDEVINFO devInfo, SP_DEVINFO_DATA &devData)
     std::wstring buf(needed / sizeof(wchar_t), L'\0');
     if (::SetupDiGetDevicePropertyW(
             devInfo, &devData, &kBusReportedDescKey, &propType,
-            reinterpret_cast<PBYTE>(buf.data()), needed, nullptr, 0U) == 0)
+            reinterpret_cast<PBYTE>(buf.data()), needed, nullptr, 0U
+        ) == 0)
     {
         return {};
     }
@@ -347,7 +410,11 @@ std::string queryBusReportedDesc(HDEVINFO devInfo, SP_DEVINFO_DATA &devData)
     return wideToUtf8(buf);
 }
 
-void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
+void
+enumerateSerialPortsWin32
+(
+    std::vector<SerialPortInfo> &ports
+)
 {
     // GUID_DEVINTERFACE_COMPORT = {86E0D1E0-8089-11D0-9CE4-08003E301F73}
     static const GUID kGuidDevInterfaceComPort = {
@@ -356,9 +423,10 @@ void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
         0x11D0U,
         {0x9CU, 0xE4U, 0x08U, 0x00U, 0x3EU, 0x30U, 0x1FU, 0x73U}};
 
-    HDEVINFO devInfo =
-        ::SetupDiGetClassDevsW(&kGuidDevInterfaceComPort, nullptr, nullptr,
-                               DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+    HDEVINFO devInfo = ::SetupDiGetClassDevsW(
+        &kGuidDevInterfaceComPort, nullptr, nullptr,
+        DIGCF_PRESENT | DIGCF_DEVICEINTERFACE
+    );
     if (devInfo == INVALID_HANDLE_VALUE)
     {
         return;
@@ -371,7 +439,8 @@ void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
          ++idx)
     {
         HKEY regKey = ::SetupDiOpenDevRegKey(
-            devInfo, &devData, DICS_FLAG_GLOBAL, 0U, DIREG_DEV, KEY_READ);
+            devInfo, &devData, DICS_FLAG_GLOBAL, 0U, DIREG_DEV, KEY_READ
+        );
         if (regKey == INVALID_HANDLE_VALUE)
         {
             continue;
@@ -382,7 +451,8 @@ void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
         DWORD      valType      = 0U;
         const LONG rc           = ::RegQueryValueExW(
             regKey, L"PortName", nullptr, &valType,
-            reinterpret_cast<LPBYTE>(portBuf), &portBufBytes);
+            reinterpret_cast<LPBYTE>(portBuf), &portBufBytes
+        );
         ::RegCloseKey(regKey);
 
         if (rc != ERROR_SUCCESS ||
@@ -403,7 +473,8 @@ void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
         wchar_t instBuf[512]{};
         if (::SetupDiGetDeviceInstanceIdW(
                 devInfo, &devData, instBuf,
-                static_cast<DWORD>(std::size(instBuf)), nullptr) != 0)
+                static_cast<DWORD>(std::size(instBuf)), nullptr
+            ) != 0)
         {
             const std::string inst = wideToUtf8(std::wstring(instBuf));
             (void)parseHexUint16AfterTag(inst, "VID_", info.vid);
@@ -437,8 +508,9 @@ void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
                 querySetupRegistryString(devInfo, devData, SPDRP_FRIENDLYNAME);
             if (info.product.empty())
             {
-                info.product = querySetupRegistryString(devInfo, devData,
-                                                        SPDRP_DEVICEDESC);
+                info.product = querySetupRegistryString(
+                    devInfo, devData, SPDRP_DEVICEDESC
+                );
             }
         }
 
@@ -450,7 +522,11 @@ void enumerateSerialPortsWin32(std::vector<SerialPortInfo> &ports)
 
 #elif defined(__APPLE__)
 
-std::string cfStringToStdString(CFTypeRef pRef)
+std::string
+cfStringToStdString
+(
+    CFTypeRef pRef
+)
 {
     if (pRef == nullptr || CFGetTypeID(pRef) != CFStringGetTypeID())
     {
@@ -461,8 +537,9 @@ std::string cfStringToStdString(CFTypeRef pRef)
     const CFIndex     maxSize =
         CFStringGetMaximumSizeForEncoding(len, kCFStringEncodingUTF8) + 1;
     std::string out(static_cast<size_t>(maxSize), '\0');
-    if (CFStringGetCString(pCfStr, out.data(), maxSize,
-                           kCFStringEncodingUTF8) == 0U)
+    if (CFStringGetCString(
+            pCfStr, out.data(), maxSize, kCFStringEncodingUTF8
+        ) == 0U)
     {
         return {};
     }
@@ -470,15 +547,21 @@ std::string cfStringToStdString(CFTypeRef pRef)
     return out;
 }
 
-bool cfNumberToUint16(CFTypeRef pRef, uint16_t &outVal)
+bool
+cfNumberToUint16
+(
+    CFTypeRef pRef,
+    uint16_t &outVal
+)
 {
     if (pRef == nullptr || CFGetTypeID(pRef) != CFNumberGetTypeID())
     {
         return false;
     }
     int32_t val = 0;
-    if (CFNumberGetValue(static_cast<CFNumberRef>(pRef), kCFNumberSInt32Type,
-                         &val) == 0U)
+    if (CFNumberGetValue(
+            static_cast<CFNumberRef>(pRef), kCFNumberSInt32Type, &val
+        ) == 0U)
     {
         return false;
     }
@@ -486,7 +569,12 @@ bool cfNumberToUint16(CFTypeRef pRef, uint16_t &outVal)
     return true;
 }
 
-std::string ioRegistryStringProp(io_registry_entry_t entry, CFStringRef pKey)
+std::string
+ioRegistryStringProp
+(
+    io_registry_entry_t entry,
+    CFStringRef         pKey
+)
 {
     CFTypeRef pProp =
         IORegistryEntryCreateCFProperty(entry, pKey, kCFAllocatorDefault, 0);
@@ -499,8 +587,13 @@ std::string ioRegistryStringProp(io_registry_entry_t entry, CFStringRef pKey)
     return res;
 }
 
-bool ioRegistryUint16Prop(io_registry_entry_t entry, CFStringRef pKey,
-                          uint16_t &outVal)
+bool
+ioRegistryUint16Prop
+(
+    io_registry_entry_t entry,
+    CFStringRef         pKey,
+    uint16_t           &outVal
+)
 {
     CFTypeRef pProp =
         IORegistryEntryCreateCFProperty(entry, pKey, kCFAllocatorDefault, 0);
@@ -513,8 +606,12 @@ bool ioRegistryUint16Prop(io_registry_entry_t entry, CFStringRef pKey,
     return bOk;
 }
 
-void populateUsbPropsFromParentChain(io_registry_entry_t service,
-                                     SerialPortInfo     &info)
+void
+populateUsbPropsFromParentChain
+(
+    io_registry_entry_t service,
+    SerialPortInfo     &info
+)
 {
     // Walk up the IORegistry parent chain to locate USB device descriptors.
     // Note: IOUSBHostInterface may expose idVendor/idProduct without string
@@ -570,7 +667,11 @@ void populateUsbPropsFromParentChain(io_registry_entry_t service,
     IOObjectRelease(current);
 }
 
-void enumerateSerialPortsApple(std::vector<SerialPortInfo> &ports)
+void
+enumerateSerialPortsApple
+(
+    std::vector<SerialPortInfo> &ports
+)
 {
     CFMutableDictionaryRef pMatching =
         IOServiceMatching(kIOSerialBSDServiceValue);
@@ -606,7 +707,11 @@ void enumerateSerialPortsApple(std::vector<SerialPortInfo> &ports)
 
 #elif defined(__linux__)
 
-std::string readTrimmedSysfsFile(const std::filesystem::path &path)
+std::string
+readTrimmedSysfsFile
+(
+    const std::filesystem::path &path
+)
 {
     std::ifstream ifs(path);
     if (!ifs.is_open())
@@ -623,7 +728,11 @@ std::string readTrimmedSysfsFile(const std::filesystem::path &path)
     return line;
 }
 
-uint16_t parseHexUint16(const std::string &hex)
+uint16_t
+parseHexUint16
+(
+    const std::string &hex
+)
 {
     unsigned int       val = 0U;
     std::istringstream iss(hex);
@@ -631,7 +740,11 @@ uint16_t parseHexUint16(const std::string &hex)
     return static_cast<uint16_t>(val & 0xFFFFU);
 }
 
-void enumerateSerialPortsLinux(std::vector<SerialPortInfo> &ports)
+void
+enumerateSerialPortsLinux
+(
+    std::vector<SerialPortInfo> &ports
+)
 {
     namespace fs = std::filesystem;
     std::error_code ec;

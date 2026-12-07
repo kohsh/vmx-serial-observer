@@ -27,9 +27,13 @@ namespace vso::testing
 class FakeAudioSession final : public vmx::AudioSession
 {
   public:
-    FakeAudioSession(std::string name, uint32_t pid, float volume = 1.0F,
-                     bool              bMuted     = false,
-                     ControlCapability capability = ControlCapability::Full)
+    FakeAudioSession(
+        std::string       name,
+        uint32_t          pid,
+        float             volume     = 1.0F,
+        bool              bMuted     = false,
+        ControlCapability capability = ControlCapability::Full
+    )
     {
         updateName(std::move(name));
         updateProcessId(pid);
@@ -39,7 +43,9 @@ class FakeAudioSession final : public vmx::AudioSession
         updateControlCapability(capability);
     }
 
-    bool changeVolume(float volume) override
+    bool changeVolume(
+        float volume
+    ) override
     {
         if (m_bFailBackend.load(std::memory_order_acquire))
         {
@@ -49,7 +55,9 @@ class FakeAudioSession final : public vmx::AudioSession
         return true;
     }
 
-    bool changeMute(bool bMuted) override
+    bool changeMute(
+        bool bMuted
+    ) override
     {
         if (m_bFailBackend.load(std::memory_order_acquire))
         {
@@ -59,37 +67,51 @@ class FakeAudioSession final : public vmx::AudioSession
         return true;
     }
 
-    void setFailBackend(bool bFail)
+    void setFailBackend(
+        bool bFail
+    )
     {
         m_bFailBackend.store(bFail, std::memory_order_release);
     }
 
-    void emitName(std::string name)
+    void emitName(
+        std::string name
+    )
     {
         updateName(std::move(name));
     }
 
-    void emitState(State state)
+    void emitState(
+        State state
+    )
     {
         updateState(state);
     }
 
-    void emitVolume(float volume)
+    void emitVolume(
+        float volume
+    )
     {
         updateVolume(volume);
     }
 
-    void emitMute(bool bMuted)
+    void emitMute(
+        bool bMuted
+    )
     {
         updateMute(bMuted);
     }
 
-    void emitPeak(float peak)
+    void emitPeak(
+        float peak
+    )
     {
         updatePeakSample(peak);
     }
 
-    void emitControlCapability(ControlCapability cap)
+    void emitControlCapability(
+        ControlCapability cap
+    )
     {
         updateControlCapability(cap);
     }
@@ -101,8 +123,12 @@ class FakeAudioSession final : public vmx::AudioSession
 class FakeAudioDevice final : public vmx::AudioDevice
 {
   public:
-    explicit FakeAudioDevice(std::string name, bool bIsDefault = false,
-                             float volume = 0.8F, bool bMuted = false)
+    explicit FakeAudioDevice(
+        std::string name,
+        bool        bIsDefault = false,
+        float       volume     = 0.8F,
+        bool        bMuted     = false
+    )
     {
         updateName(std::move(name));
         updateState(State::Active);
@@ -111,7 +137,9 @@ class FakeAudioDevice final : public vmx::AudioDevice
         updateMute(bMuted);
     }
 
-    bool changeVolume(float volume) override
+    bool changeVolume(
+        float volume
+    ) override
     {
         if (m_bFailBackend.load(std::memory_order_acquire))
         {
@@ -121,7 +149,9 @@ class FakeAudioDevice final : public vmx::AudioDevice
         return true;
     }
 
-    bool changeMute(bool bMuted) override
+    bool changeMute(
+        bool bMuted
+    ) override
     {
         if (m_bFailBackend.load(std::memory_order_acquire))
         {
@@ -131,48 +161,66 @@ class FakeAudioDevice final : public vmx::AudioDevice
         return true;
     }
 
-    void setFailBackend(bool bFail)
+    void setFailBackend(
+        bool bFail
+    )
     {
         m_bFailBackend.store(bFail, std::memory_order_release);
     }
 
-    void emitName(std::string name)
+    void emitName(
+        std::string name
+    )
     {
         updateName(std::move(name));
     }
 
-    void emitState(State state)
+    void emitState(
+        State state
+    )
     {
         updateState(state);
     }
 
-    void emitDefault(bool bIsDefault)
+    void emitDefault(
+        bool bIsDefault
+    )
     {
         updateDefault(bIsDefault);
     }
 
-    void emitVolume(float volume)
+    void emitVolume(
+        float volume
+    )
     {
         updateVolume(volume);
     }
 
-    void emitMute(bool bMuted)
+    void emitMute(
+        bool bMuted
+    )
     {
         updateMute(bMuted);
     }
 
-    void emitPeak(float peak)
+    void emitPeak(
+        float peak
+    )
     {
         updatePeakSample(peak);
     }
 
-    void addFakeSession(const std::string                &sessionId,
-                        std::shared_ptr<FakeAudioSession> pSession)
+    void addFakeSession(
+        const std::string                &sessionId,
+        std::shared_ptr<FakeAudioSession> pSession
+    )
     {
         addSession(sessionId, std::move(pSession));
     }
 
-    void removeFakeSession(const std::string &sessionId)
+    void removeFakeSession(
+        const std::string &sessionId
+    )
     {
         removeSession(sessionId);
     }
@@ -184,7 +232,9 @@ class FakeAudioDevice final : public vmx::AudioDevice
 class FakeVolumeMixer final : public vmx::VolumeMixer
 {
   public:
-    void setPeakSamplingPeriod(std::chrono::milliseconds period) override
+    void setPeakSamplingPeriod(
+        std::chrono::milliseconds period
+    ) override
     {
         {
             const std::scoped_lock lock(m_mutex);
@@ -200,23 +250,28 @@ class FakeVolumeMixer final : public vmx::VolumeMixer
         return m_peakPeriod;
     }
 
-    [[nodiscard]] bool
-    waitPeakSamplingPeriod(std::chrono::milliseconds expected,
-                           std::chrono::milliseconds timeout =
-                               std::chrono::milliseconds(2000)) const
+    [[nodiscard]] bool waitPeakSamplingPeriod(
+        std::chrono::milliseconds expected,
+        std::chrono::milliseconds timeout = std::chrono::milliseconds(2000)
+    ) const
     {
         std::unique_lock<std::mutex> lock(m_mutex);
-        return m_cv.wait_for(lock, timeout, [this, expected]
-                             { return m_peakPeriod == expected; });
+        return m_cv.wait_for(
+            lock, timeout, [this, expected] { return m_peakPeriod == expected; }
+        );
     }
 
-    void addFakeDevice(const std::string               &deviceId,
-                       std::shared_ptr<FakeAudioDevice> pDevice)
+    void addFakeDevice(
+        const std::string               &deviceId,
+        std::shared_ptr<FakeAudioDevice> pDevice
+    )
     {
         addDevice(deviceId, std::move(pDevice));
     }
 
-    void removeFakeDevice(const std::string &deviceId)
+    void removeFakeDevice(
+        const std::string &deviceId
+    )
     {
         removeDevice(deviceId);
     }

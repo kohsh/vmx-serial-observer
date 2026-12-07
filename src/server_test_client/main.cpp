@@ -33,15 +33,20 @@
 namespace
 {
 
-bool parseHostPort(const std::string &spec, std::string &outHost,
-                   uint16_t &outPort);
-int  throwableMain(int argc, char *ppArgv[]);
+bool
+parseHostPort(const std::string &spec, std::string &outHost, uint16_t &outPort);
+int throwableMain(int argc, char *ppArgv[]);
 
 } // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
-int main(int argc, char *ppArgv[])
+int
+main
+(
+    int   argc,
+    char *ppArgv[]
+)
 {
     try
     {
@@ -53,8 +58,9 @@ int main(int argc, char *ppArgv[])
     }
     catch (...)
     {
-        fmt::print(stderr, "Unknown exception type caught. {}:{}\n", __FILE__,
-                   __LINE__);
+        fmt::print(
+            stderr, "Unknown exception type caught. {}:{}\n", __FILE__, __LINE__
+        );
     }
 
     return EXIT_FAILURE;
@@ -65,8 +71,13 @@ int main(int argc, char *ppArgv[])
 namespace
 {
 
-bool parseHostPort(const std::string &spec, std::string &outHost,
-                   uint16_t &outPort)
+bool
+parseHostPort
+(
+    const std::string &spec,
+    std::string       &outHost,
+    uint16_t          &outPort
+)
 {
     const auto colon = spec.rfind(':');
     if (colon == std::string::npos)
@@ -98,7 +109,12 @@ bool parseHostPort(const std::string &spec, std::string &outHost,
     }
 }
 
-int throwableMain(int argc, char *ppArgv[])
+int
+throwableMain
+(
+    int   argc,
+    char *ppArgv[]
+)
 {
     CLI::App    cli{"vmx serial observer server_test_client v1.0"};
     std::string tcpEndpoint = "127.0.0.1:9000";
@@ -112,26 +128,37 @@ int throwableMain(int argc, char *ppArgv[])
     bool        bLogPeaks            = false;
 
     auto *pTcpOpt = cli.add_option(
-        "--tcp", tcpEndpoint, "Server TCP host:port (default: 127.0.0.1:9000)");
-    auto *pSerialOpt =
-        cli.add_option("-s,--serial", serialPort,
-                       "Serial device path (e.g. /dev/ttys*, COM4)");
+        "--tcp", tcpEndpoint, "Server TCP host:port (default: 127.0.0.1:9000)"
+    );
+    auto *pSerialOpt = cli.add_option(
+        "-s,--serial", serialPort, "Serial device path (e.g. /dev/ttys*, COM4)"
+    );
     pTcpOpt->excludes(pSerialOpt);
 
     cli.add_option("-b,--baud", baudRate, "Serial baud rate (default: 115200)");
-    cli.add_option("-p,--peakSamplingPeriod", peakSamplingPeriodMs,
-                   "Requested peak sampling period in ms");
-    cli.add_option("--pingInterval", pingIntervalMs,
-                   "Heartbeat PING interval in ms");
-    cli.add_option("--heartbeatTimeout", heartbeatTimeoutMs,
-                   "Server heartbeat timeout in ms (0 disables)");
-    cli.add_flag("--headless", bHeadless,
-                 "Run in headless scripted CLI mode (stdout events, stdin "
-                 "commands)");
-    cli.add_flag("--no-reconnect", bNoReconnect,
-                 "Disable automatic transport reconnect");
-    cli.add_flag("--log-peaks", bLogPeaks,
-                 "Include PEAK_BATCH frames in protocol event log");
+    cli.add_option(
+        "-p,--peakSamplingPeriod", peakSamplingPeriodMs,
+        "Requested peak sampling period in ms"
+    );
+    cli.add_option(
+        "--pingInterval", pingIntervalMs, "Heartbeat PING interval in ms"
+    );
+    cli.add_option(
+        "--heartbeatTimeout", heartbeatTimeoutMs,
+        "Server heartbeat timeout in ms (0 disables)"
+    );
+    cli.add_flag(
+        "--headless", bHeadless,
+        "Run in headless scripted CLI mode (stdout events, stdin "
+        "commands)"
+    );
+    cli.add_flag(
+        "--no-reconnect", bNoReconnect, "Disable automatic transport reconnect"
+    );
+    cli.add_flag(
+        "--log-peaks", bLogPeaks,
+        "Include PEAK_BATCH frames in protocol event log"
+    );
 
     CLI11_PARSE(cli, argc, ppArgv);
 
@@ -146,7 +173,8 @@ int throwableMain(int argc, char *ppArgv[])
         cfg.bAutoReconnect    = !bNoReconnect;
         cfg.reconnectInterval = std::chrono::milliseconds(300);
         pTransport = std::make_shared<vso::server_transport::SerialTransport>(
-            std::move(cfg));
+            std::move(cfg)
+        );
     }
     else
     {
@@ -154,15 +182,18 @@ int throwableMain(int argc, char *ppArgv[])
         uint16_t    port = 0U;
         if (!parseHostPort(tcpEndpoint, host, port))
         {
-            fmt::print(stderr,
-                       "Invalid --tcp endpoint '{}'; expected host:port (e.g. "
-                       "127.0.0.1:9000)\n",
-                       tcpEndpoint);
+            fmt::print(
+                stderr,
+                "Invalid --tcp endpoint '{}'; expected host:port (e.g. "
+                "127.0.0.1:9000)\n",
+                tcpEndpoint
+            );
             return EXIT_FAILURE;
         }
         pTcpTransport =
             std::make_shared<vso::server_transport::TcpClientTransport>(
-                host, port, !bNoReconnect, std::chrono::milliseconds(300));
+                host, port, !bNoReconnect, std::chrono::milliseconds(300)
+            );
         pTransport = pTcpTransport;
     }
 

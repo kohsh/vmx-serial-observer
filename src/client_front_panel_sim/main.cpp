@@ -60,33 +60,65 @@ namespace
 {
 
 uint16_t parsePortArg(const char *pArg, uint16_t fallback);
-void     dispatchCommands(RenodeBridgeClient              &client,
-                          const std::vector<PanelCommand> &cmds);
-void     drawTextSdl(SDL_Renderer *pRenderer, int x, int y, const char *pText,
-                     int scale, SDL_Color col);
-void     drawFilledCircle(SDL_Renderer *pRenderer, int cx, int cy, int r,
-                          SDL_Color col);
-void     drawCircleOutline(SDL_Renderer *pRenderer, int cx, int cy, int r,
-                           SDL_Color col);
-void     drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob,
-                  SDL_Color accent);
-void     saveScreenshotBmp(const std::vector<uint16_t> &fb, const char *pPath);
-void handleKeyDown(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
-                   FrontPanelInputController &controls, bool &bQuit);
-void handleKeyUp(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
-                 FrontPanelInputController &controls);
-void handleSdlEvent(const SDL_Event &ev, RenodeBridgeClient &client,
-                    FrontPanelInputController &controls, bool &bQuit);
-void renderFrame(SDL_Renderer *pRenderer, SDL_Texture *pLcdTex,
-                 const PanelSnapshot             &snap,
-                 const FrontPanelInputController &controls);
-int  runApp(int argc, const char *const *ppArgv);
+void     dispatchCommands(
+    RenodeBridgeClient              &client,
+    const std::vector<PanelCommand> &cmds
+);
+void drawTextSdl(
+    SDL_Renderer *pRenderer,
+    int           x,
+    int           y,
+    const char   *pText,
+    int           scale,
+    SDL_Color     col
+);
+void
+drawFilledCircle(SDL_Renderer *pRenderer, int cx, int cy, int r, SDL_Color col);
+void drawCircleOutline(
+    SDL_Renderer *pRenderer,
+    int           cx,
+    int           cy,
+    int           r,
+    SDL_Color     col
+);
+void
+drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob, SDL_Color accent);
+void saveScreenshotBmp(const std::vector<uint16_t> &fb, const char *pPath);
+void handleKeyDown(
+    const SDL_KeyboardEvent   &keyEv,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls,
+    bool                      &bQuit
+);
+void handleKeyUp(
+    const SDL_KeyboardEvent   &keyEv,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls
+);
+void handleSdlEvent(
+    const SDL_Event           &ev,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls,
+    bool                      &bQuit
+);
+void renderFrame(
+    SDL_Renderer                    *pRenderer,
+    SDL_Texture                     *pLcdTex,
+    const PanelSnapshot             &snap,
+    const FrontPanelInputController &controls
+);
+int runApp(int argc, const char *const *ppArgv);
 
 } // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
-int main(int argc, char **argv) // NOLINT(misc-const-correctness)
+int
+main
+(
+    int    argc,
+    char **argv // NOLINT(misc-const-correctness)
+)
 {
     try
     {
@@ -109,7 +141,12 @@ int main(int argc, char **argv) // NOLINT(misc-const-correctness)
 namespace
 {
 
-uint16_t parsePortArg(const char *pArg, uint16_t fallback)
+uint16_t
+parsePortArg
+(
+    const char *pArg,
+    uint16_t    fallback
+)
 {
     if (pArg == nullptr || *pArg == '\0')
     {
@@ -124,8 +161,12 @@ uint16_t parsePortArg(const char *pArg, uint16_t fallback)
     return static_cast<uint16_t>(val);
 }
 
-void dispatchCommands(RenodeBridgeClient              &client,
-                      const std::vector<PanelCommand> &cmds)
+void
+dispatchCommands
+(
+    RenodeBridgeClient              &client,
+    const std::vector<PanelCommand> &cmds
+)
 {
     for (const auto &cmd : cmds)
     {
@@ -133,8 +174,16 @@ void dispatchCommands(RenodeBridgeClient              &client,
     }
 }
 
-void drawTextSdl(SDL_Renderer *pRenderer, int x, int y, const char *pText,
-                 int scale, SDL_Color col)
+void
+drawTextSdl
+(
+    SDL_Renderer *pRenderer,
+    int           x,
+    int           y,
+    const char   *pText,
+    int           scale,
+    SDL_Color     col
+)
 {
     SDL_SetRenderDrawColor(pRenderer, col.r, col.g, col.b, col.a);
     int cx = x;
@@ -162,20 +211,35 @@ void drawTextSdl(SDL_Renderer *pRenderer, int x, int y, const char *pText,
     }
 }
 
-void drawFilledCircle(SDL_Renderer *pRenderer, int cx, int cy, int r,
-                      SDL_Color col)
+void
+drawFilledCircle
+(
+    SDL_Renderer *pRenderer,
+    int           cx,
+    int           cy,
+    int           r,
+    SDL_Color     col
+)
 {
     SDL_SetRenderDrawColor(pRenderer, col.r, col.g, col.b, col.a);
     for (int dy = -r; dy <= r; ++dy)
     {
         const int dx = static_cast<int>(
-            std::sqrt(static_cast<double>((r * r) - (dy * dy))));
+            std::sqrt(static_cast<double>((r * r) - (dy * dy)))
+        );
         SDL_RenderDrawLine(pRenderer, cx - dx, cy + dy, cx + dx, cy + dy);
     }
 }
 
-void drawCircleOutline(SDL_Renderer *pRenderer, int cx, int cy, int r,
-                       SDL_Color col)
+void
+drawCircleOutline
+(
+    SDL_Renderer *pRenderer,
+    int           cx,
+    int           cy,
+    int           r,
+    SDL_Color     col
+)
 {
     SDL_SetRenderDrawColor(pRenderer, col.r, col.g, col.b, col.a);
     for (int deg = 0; deg < 360; ++deg)
@@ -187,13 +251,21 @@ void drawCircleOutline(SDL_Renderer *pRenderer, int cx, int cy, int r,
     }
 }
 
-void drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob, SDL_Color accent)
+void
+drawKnob
+(
+    SDL_Renderer     *pRenderer,
+    const KnobWidget &knob,
+    SDL_Color         accent
+)
 {
     const SDL_Color ringCol =
         knob.bPressed ? SDL_Color{.r = 250, .g = 204, .b = 21, .a = 255}
                       : accent;
-    drawFilledCircle(pRenderer, knob.cx, knob.cy, knob.radius + 4,
-                     SDL_Color{.r = 30, .g = 41, .b = 59, .a = 255});
+    drawFilledCircle(
+        pRenderer, knob.cx, knob.cy, knob.radius + 4,
+        SDL_Color{.r = 30, .g = 41, .b = 59, .a = 255}
+    );
     drawCircleOutline(pRenderer, knob.cx, knob.cy, knob.radius + 4, ringCol);
     drawCircleOutline(pRenderer, knob.cx, knob.cy, knob.radius + 3, ringCol);
 
@@ -201,8 +273,10 @@ void drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob, SDL_Color accent)
         knob.bPressed ? SDL_Color{.r = 51, .g = 65, .b = 85, .a = 255}
                       : SDL_Color{.r = 22, .g = 27, .b = 34, .a = 255};
     drawFilledCircle(pRenderer, knob.cx, knob.cy, knob.radius - 4, capCol);
-    drawCircleOutline(pRenderer, knob.cx, knob.cy, knob.radius - 4,
-                      SDL_Color{.r = 71, .g = 85, .b = 105, .a = 255});
+    drawCircleOutline(
+        pRenderer, knob.cx, knob.cy, knob.radius - 4,
+        SDL_Color{.r = 71, .g = 85, .b = 105, .a = 255}
+    );
 
     /* Radial notch line showing rotation angle. */
     const auto angle    = static_cast<double>(knob.angleRad);
@@ -223,21 +297,29 @@ void drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob, SDL_Color accent)
     }
 
     const int titleW = static_cast<int>(std::strlen(knob.pTitle)) * 12;
-    drawTextSdl(pRenderer, knob.cx - (titleW / 2), knob.cy + knob.radius + 14,
-                knob.pTitle, 2,
-                SDL_Color{.r = 240, .g = 246, .b = 252, .a = 255});
+    drawTextSdl(
+        pRenderer, knob.cx - (titleW / 2), knob.cy + knob.radius + 14,
+        knob.pTitle, 2, SDL_Color{.r = 240, .g = 246, .b = 252, .a = 255}
+    );
 
     const int subW = static_cast<int>(std::strlen(knob.pSubtitle)) * 6;
-    drawTextSdl(pRenderer, knob.cx - (subW / 2), knob.cy + knob.radius + 34,
-                knob.pSubtitle, 1,
-                SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255});
+    drawTextSdl(
+        pRenderer, knob.cx - (subW / 2), knob.cy + knob.radius + 34,
+        knob.pSubtitle, 1, SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
+    );
 }
 
-void saveScreenshotBmp(const std::vector<uint16_t> &fb, const char *pPath)
+void
+saveScreenshotBmp
+(
+    const std::vector<uint16_t> &fb,
+    const char                  *pPath
+)
 {
     SDL_Surface *pSurface = SDL_CreateRGBSurfaceWithFormatFrom(
         const_cast<uint16_t *>(fb.data()), kLcdW, kLcdH, 16, kLcdW * 2,
-        SDL_PIXELFORMAT_RGB565);
+        SDL_PIXELFORMAT_RGB565
+    );
     if (pSurface != nullptr)
     {
         if (SDL_SaveBMP(pSurface, pPath) == 0)
@@ -248,8 +330,14 @@ void saveScreenshotBmp(const std::vector<uint16_t> &fb, const char *pPath)
     }
 }
 
-void handleKeyDown(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
-                   FrontPanelInputController &controls, bool &bQuit)
+void
+handleKeyDown
+(
+    const SDL_KeyboardEvent   &keyEv,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls,
+    bool                      &bQuit
+)
 {
     const SDL_Keycode sym = keyEv.keysym.sym;
     if (keyEv.repeat != 0U &&
@@ -288,8 +376,9 @@ void handleKeyDown(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
             dispatchCommands(client, controls.setButton(1U, true));
             break;
         case SDLK_l:
-            dispatchCommands(client,
-                             controls.triggerK1LongPress(SDL_GetTicks()));
+            dispatchCommands(
+                client, controls.triggerK1LongPress(SDL_GetTicks())
+            );
             break;
         case SDLK_F12:
         {
@@ -301,8 +390,13 @@ void handleKeyDown(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
     }
 }
 
-void handleKeyUp(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
-                 FrontPanelInputController &controls)
+void
+handleKeyUp
+(
+    const SDL_KeyboardEvent   &keyEv,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls
+)
 {
     const SDL_Keycode sym = keyEv.keysym.sym;
     if (sym == SDLK_m || sym == SDLK_SPACE)
@@ -315,8 +409,14 @@ void handleKeyUp(const SDL_KeyboardEvent &keyEv, RenodeBridgeClient &client,
     }
 }
 
-void handleSdlEvent(const SDL_Event &ev, RenodeBridgeClient &client,
-                    FrontPanelInputController &controls, bool &bQuit)
+void
+handleSdlEvent
+(
+    const SDL_Event           &ev,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls,
+    bool                      &bQuit
+)
 {
     switch (ev.type)
     {
@@ -336,11 +436,13 @@ void handleSdlEvent(const SDL_Event &ev, RenodeBridgeClient &client,
         }
 
         case SDL_MOUSEBUTTONDOWN:
-            dispatchCommands(client, controls.onMouseDown(
-                                         ev.button.x, ev.button.y,
-                                         ev.button.button == SDL_BUTTON_LEFT,
-                                         ev.button.button == SDL_BUTTON_RIGHT,
-                                         SDL_GetTicks()));
+            dispatchCommands(
+                client, controls.onMouseDown(
+                            ev.button.x, ev.button.y,
+                            ev.button.button == SDL_BUTTON_LEFT,
+                            ev.button.button == SDL_BUTTON_RIGHT, SDL_GetTicks()
+                        )
+            );
             break;
 
         case SDL_MOUSEMOTION:
@@ -348,44 +450,60 @@ void handleSdlEvent(const SDL_Event &ev, RenodeBridgeClient &client,
             break;
 
         case SDL_MOUSEBUTTONUP:
-            dispatchCommands(client, controls.onMouseUp(ev.button.button ==
-                                                        SDL_BUTTON_LEFT));
+            dispatchCommands(
+                client, controls.onMouseUp(ev.button.button == SDL_BUTTON_LEFT)
+            );
             break;
 
         default: break;
     }
 }
 
-void renderFrame(SDL_Renderer *pRenderer, SDL_Texture *pLcdTex,
-                 const PanelSnapshot             &snap,
-                 const FrontPanelInputController &controls)
+void
+renderFrame
+(
+    SDL_Renderer                    *pRenderer,
+    SDL_Texture                     *pLcdTex,
+    const PanelSnapshot             &snap,
+    const FrontPanelInputController &controls
+)
 {
     /* Render enclosure background. */
     SDL_SetRenderDrawColor(pRenderer, 13, 17, 23, 255);
     SDL_RenderClear(pRenderer);
 
     /* Top status strip. */
-    drawTextSdl(pRenderer, 30, 12, "STM32F411CE + GMT020-02 (RENODE ELF)", 1,
-                SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255});
+    drawTextSdl(
+        pRenderer, 30, 12, "STM32F411CE + GMT020-02 (RENODE ELF)", 1,
+        SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
+    );
 
     /* PC13 LED indicator. */
-    drawFilledCircle(pRenderer, 455, 16, 5,
-                     snap.bLedOn
-                         ? SDL_Color{.r = 56, .g = 189, .b = 248, .a = 255}
-                         : SDL_Color{.r = 30, .g = 41, .b = 59, .a = 255});
-    drawTextSdl(pRenderer, 466, 12, "PC13", 1,
-                SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255});
+    drawFilledCircle(
+        pRenderer, 455, 16, 5,
+        snap.bLedOn ? SDL_Color{.r = 56, .g = 189, .b = 248, .a = 255}
+                    : SDL_Color{.r = 30, .g = 41, .b = 59, .a = 255}
+    );
+    drawTextSdl(
+        pRenderer, 466, 12, "PC13", 1,
+        SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
+    );
 
     char blBuf[16];
-    std::snprintf(blBuf, sizeof(blBuf), "BL:%3u%%",
-                  static_cast<unsigned>(snap.backlightPct));
-    drawTextSdl(pRenderer, 512, 12, blBuf, 1,
-                SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255});
+    std::snprintf(
+        blBuf, sizeof(blBuf), "BL:%3u%%",
+        static_cast<unsigned>(snap.backlightPct)
+    );
+    drawTextSdl(
+        pRenderer, 512, 12, blBuf, 1,
+        SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255}
+    );
 
     drawTextSdl(
         pRenderer, 584, 12, snap.bConnected ? "EMU:LIVE" : "EMU:WAIT", 1,
         snap.bConnected ? SDL_Color{.r = 52, .g = 211, .b = 153, .a = 255}
-                        : SDL_Color{.r = 239, .g = 68, .b = 68, .a = 255});
+                        : SDL_Color{.r = 239, .g = 68, .b = 68, .a = 255}
+    );
 
     /* LCD Bezel & 2x scaled RGB565 viewport. */
     const SDL_Rect bezel{
@@ -414,20 +532,31 @@ void renderFrame(SDL_Renderer *pRenderer, SDL_Texture *pLcdTex,
     }
 
     /* Draw interactive virtual encoder knobs. */
-    drawKnob(pRenderer, controls.knob1(),
-             SDL_Color{.r = 52, .g = 211, .b = 153, .a = 255});
-    drawKnob(pRenderer, controls.knob2(),
-             SDL_Color{.r = 167, .g = 139, .b = 250, .a = 255});
+    drawKnob(
+        pRenderer, controls.knob1(),
+        SDL_Color{.r = 52, .g = 211, .b = 153, .a = 255}
+    );
+    drawKnob(
+        pRenderer, controls.knob2(),
+        SDL_Color{.r = 167, .g = 139, .b = 250, .a = 255}
+    );
 
     /* Bottom hint bar. */
-    drawTextSdl(pRenderer, 175, kWinH - 18,
-                "WHEEL/DRAG: ROTATE   CLICK: PUSH   F12: SCREENSHOT", 1,
-                SDL_Color{.r = 100, .g = 116, .b = 139, .a = 255});
+    drawTextSdl(
+        pRenderer, 175, kWinH - 18,
+        "WHEEL/DRAG: ROTATE   CLICK: PUSH   F12: SCREENSHOT", 1,
+        SDL_Color{.r = 100, .g = 116, .b = 139, .a = 255}
+    );
 
     SDL_RenderPresent(pRenderer);
 }
 
-int runApp(int argc, const char *const *ppArgv)
+int
+runApp
+(
+    int                argc,
+    const char *const *ppArgv
+)
 {
     std::string host = "127.0.0.1";
     uint16_t    port = 9100U;
@@ -455,7 +584,8 @@ int runApp(int argc, const char *const *ppArgv)
     SDL_Window *pWindow = SDL_CreateWindow(
         "VMX Serial Observer — STM32F411CE Virtual Front Panel (Renode)",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, kWinW, kWinH,
-        SDL_WINDOW_SHOWN);
+        SDL_WINDOW_SHOWN
+    );
     if (pWindow == nullptr)
     {
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -464,16 +594,18 @@ int runApp(int argc, const char *const *ppArgv)
     }
 
     SDL_Renderer *pRenderer = SDL_CreateRenderer(
-        pWindow, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        pWindow, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC
+    );
     if (pRenderer == nullptr)
     {
         pRenderer = SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_SOFTWARE);
     }
     SDL_SetRenderDrawBlendMode(pRenderer, SDL_BLENDMODE_BLEND);
 
-    SDL_Texture *pLcdTex =
-        SDL_CreateTexture(pRenderer, SDL_PIXELFORMAT_RGB565,
-                          SDL_TEXTUREACCESS_STREAMING, kLcdW, kLcdH);
+    SDL_Texture *pLcdTex = SDL_CreateTexture(
+        pRenderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, kLcdW,
+        kLcdH
+    );
 
     RenodeBridgeClient        client(host, port);
     FrontPanelInputController controls;
@@ -495,8 +627,9 @@ int runApp(int argc, const char *const *ppArgv)
 
         if (client.consumeFrame(snap))
         {
-            SDL_UpdateTexture(pLcdTex, nullptr, snap.framebuffer.data(),
-                              kLcdW * 2);
+            SDL_UpdateTexture(
+                pLcdTex, nullptr, snap.framebuffer.data(), kLcdW * 2
+            );
         }
 
         renderFrame(pRenderer, pLcdTex, snap, controls);

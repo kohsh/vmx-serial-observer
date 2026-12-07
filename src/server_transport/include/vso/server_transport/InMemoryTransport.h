@@ -30,10 +30,13 @@ class InMemoryTransport final : public ITransport
     /**
      * @brief Creates a linked pair of in-memory endpoints (first <-> second).
      */
-    static std::pair<std::shared_ptr<InMemoryTransport>,
-                     std::shared_ptr<InMemoryTransport>>
-    createPair(std::string firstName  = "mem://server",
-               std::string secondName = "mem://client");
+    static std::pair<
+        std::shared_ptr<InMemoryTransport>,
+        std::shared_ptr<InMemoryTransport>>
+    createPair(
+        std::string firstName  = "mem://server",
+        std::string secondName = "mem://client"
+    );
 
     ~InMemoryTransport() override;
 
@@ -66,8 +69,11 @@ class InMemoryTransport final : public ITransport
 
   private:
     struct SharedLink;
-    InMemoryTransport(std::shared_ptr<SharedLink> pLink, bool bIsFirst,
-                      std::string name);
+    InMemoryTransport(
+        std::shared_ptr<SharedLink> pLink,
+        bool                        bIsFirst,
+        std::string                 name
+    );
 
     void               deliverBytes(std::span<const uint8_t> data);
     void               notifyConnected();

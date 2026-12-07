@@ -22,12 +22,18 @@
 namespace
 {
 
-vsoMessage_t roundTripViaFrame(const vsoMessage_t &input)
+vsoMessage_t
+roundTripViaFrame
+(
+    const vsoMessage_t &input
+)
 {
     std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
     size_t                                          frameLen = 0U;
-    EXPECT_EQ(vsoEncodeMessage(&input, frame.data(), frame.size(), &frameLen),
-              VSO_STATUS_OK);
+    EXPECT_EQ(
+        vsoEncodeMessage(&input, frame.data(), frame.size(), &frameLen),
+        VSO_STATUS_OK
+    );
 
     struct RxState
     {
@@ -47,7 +53,8 @@ vsoMessage_t roundTripViaFrame(const vsoMessage_t &input)
             pSt->status = vsoDecodePacket(pPkt, pktLen, &pSt->msg);
             pSt->count++;
         },
-        &rx);
+        &rx
+    );
 
     EXPECT_EQ(dec.framesOk, 1U);
     EXPECT_EQ(rx.count, 1U);
@@ -55,7 +62,8 @@ vsoMessage_t roundTripViaFrame(const vsoMessage_t &input)
     return rx.msg;
 }
 
-void verifyUq115Clamping()
+void
+verifyUq115Clamping()
 {
     EXPECT_EQ(vsoUq115FromFloat(0.0F), VSO_UQ1_15_ZERO);
     EXPECT_EQ(vsoUq115FromFloat(0.5F), static_cast<vsoUq115_t>(16384U));
@@ -64,15 +72,22 @@ void verifyUq115Clamping()
     // Out-of-range and NaN clamping
     EXPECT_EQ(vsoUq115FromFloat(-0.25F), VSO_UQ1_15_ZERO);
     EXPECT_EQ(vsoUq115FromFloat(1.5F), VSO_UQ1_15_ONE);
-    EXPECT_EQ(vsoUq115FromFloat(std::numeric_limits<float>::quiet_NaN()),
-              VSO_UQ1_15_ZERO);
-    EXPECT_EQ(vsoUq115FromFloat(-std::numeric_limits<float>::infinity()),
-              VSO_UQ1_15_ZERO);
-    EXPECT_EQ(vsoUq115FromFloat(std::numeric_limits<float>::infinity()),
-              VSO_UQ1_15_ONE);
+    EXPECT_EQ(
+        vsoUq115FromFloat(std::numeric_limits<float>::quiet_NaN()),
+        VSO_UQ1_15_ZERO
+    );
+    EXPECT_EQ(
+        vsoUq115FromFloat(-std::numeric_limits<float>::infinity()),
+        VSO_UQ1_15_ZERO
+    );
+    EXPECT_EQ(
+        vsoUq115FromFloat(std::numeric_limits<float>::infinity()),
+        VSO_UQ1_15_ONE
+    );
 }
 
-void verifyUq115FloatRoundTrip()
+void
+verifyUq115FloatRoundTrip()
 {
     // Exact round-trip at endpoints and 0.5
     EXPECT_FLOAT_EQ(vsoUq115ToFloat(VSO_UQ1_15_ZERO), 0.0F);
@@ -89,7 +104,8 @@ void verifyUq115FloatRoundTrip()
     }
 }
 
-void verifyHelloMessagesRoundTrip()
+void
+verifyHelloMessagesRoundTrip()
 {
     {
         vsoMessage_t tx{};
@@ -125,7 +141,8 @@ void verifyHelloMessagesRoundTrip()
     }
 }
 
-void verifyPingAndEmptyControlRoundTrip()
+void
+verifyPingAndEmptyControlRoundTrip()
 {
     const std::array<uint8_t, 2U> pingTypes = {
         static_cast<uint8_t>(VSO_MSG_PING),
@@ -162,7 +179,8 @@ void verifyPingAndEmptyControlRoundTrip()
     }
 }
 
-void verifySnapshotAndAckRoundTrip()
+void
+verifySnapshotAndAckRoundTrip()
 {
     {
         vsoMessage_t tx{};
@@ -198,8 +216,8 @@ void verifySnapshotAndAckRoundTrip()
         tx.body.ack.refSeq     = 99U;
         tx.body.ack.refMsgType = VSO_MSG_SET_SESSION_VOLUME;
         tx.body.ack.status     = static_cast<uint8_t>(
-            (msgType == VSO_MSG_ACK) ? VSO_STATUS_OK
-                                     : VSO_STATUS_ERR_NOT_FOUND);
+            (msgType == VSO_MSG_ACK) ? VSO_STATUS_OK : VSO_STATUS_ERR_NOT_FOUND
+        );
 
         const auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.header.msgType, msgType);
@@ -209,7 +227,8 @@ void verifySnapshotAndAckRoundTrip()
     }
 }
 
-void verifyVolumeCommandsRoundTrip()
+void
+verifyVolumeCommandsRoundTrip()
 {
     const std::array<uint8_t, 2U> volTypes = {
         static_cast<uint8_t>(VSO_MSG_SET_DEVICE_VOLUME),
@@ -231,7 +250,8 @@ void verifyVolumeCommandsRoundTrip()
     }
 }
 
-void verifyMuteAndPeakCommandsRoundTrip()
+void
+verifyMuteAndPeakCommandsRoundTrip()
 {
     const std::array<uint8_t, 2U> muteTypes = {
         static_cast<uint8_t>(VSO_MSG_SET_DEVICE_MUTE),
@@ -262,13 +282,19 @@ void verifyMuteAndPeakCommandsRoundTrip()
 
 /* ==== Tests =============================================================== */
 
-TEST(CodecTest, Uq1_15ConversionsAndClamping)
+TEST(
+    CodecTest,
+    Uq1_15ConversionsAndClamping
+)
 {
     verifyUq115Clamping();
     verifyUq115FloatRoundTrip();
 }
 
-TEST(CodecTest, CopyNameUtf8SafeTruncation)
+TEST(
+    CodecTest,
+    CopyNameUtf8SafeTruncation
+)
 {
     char    dst[VSO_MAX_NAME_LEN + 1U]{};
     uint8_t len = 0U;
@@ -284,14 +310,20 @@ TEST(CodecTest, CopyNameUtf8SafeTruncation)
     EXPECT_EQ(std::string(dst), std::string(63U, 'A'));
 }
 
-TEST(CodecTest, LinkControlMessagesRoundTrip)
+TEST(
+    CodecTest,
+    LinkControlMessagesRoundTrip
+)
 {
     verifyHelloMessagesRoundTrip();
     verifyPingAndEmptyControlRoundTrip();
     verifySnapshotAndAckRoundTrip();
 }
 
-TEST(CodecTest, DeviceMessagesRoundTrip)
+TEST(
+    CodecTest,
+    DeviceMessagesRoundTrip
+)
 {
     {
         vsoMessage_t tx{};
@@ -303,8 +335,10 @@ TEST(CodecTest, DeviceMessagesRoundTrip)
         tx.body.deviceAdded.volume       = vsoUq115FromFloat(0.75F);
         tx.body.deviceAdded.bIsMuted     = 0U;
         const std::string name           = "MacBook Pro Speakers";
-        vsoCopyName(tx.body.deviceAdded.name, &tx.body.deviceAdded.nameLen,
-                    name.data(), name.size());
+        vsoCopyName(
+            tx.body.deviceAdded.name, &tx.body.deviceAdded.nameLen, name.data(),
+            name.size()
+        );
 
         const auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.body.deviceAdded.deviceHandle, 1U);
@@ -337,7 +371,8 @@ TEST(CodecTest, DeviceMessagesRoundTrip)
         EXPECT_EQ(rx.body.deviceUpdated.deviceHandle, 5U);
         EXPECT_EQ(
             rx.body.deviceUpdated.fieldMask,
-            static_cast<uint8_t>(VSO_DEV_FIELD_VOLUME | VSO_DEV_FIELD_MUTE));
+            static_cast<uint8_t>(VSO_DEV_FIELD_VOLUME | VSO_DEV_FIELD_MUTE)
+        );
         EXPECT_EQ(rx.body.deviceUpdated.volume, VSO_UQ1_15_ONE);
         EXPECT_EQ(rx.body.deviceUpdated.bIsMuted, 1U);
         // Compact payloadLen: 2 (handle) + 1 (mask) + 2 (vol) + 1 (mute) = 6
@@ -355,8 +390,10 @@ TEST(CodecTest, DeviceMessagesRoundTrip)
         tx.body.deviceUpdated.volume       = 12345U;
         tx.body.deviceUpdated.bIsMuted     = 1U;
         const std::string name             = "USB DAC";
-        vsoCopyName(tx.body.deviceUpdated.name, &tx.body.deviceUpdated.nameLen,
-                    name.data(), name.size());
+        vsoCopyName(
+            tx.body.deviceUpdated.name, &tx.body.deviceUpdated.nameLen,
+            name.data(), name.size()
+        );
 
         const auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.body.deviceUpdated.state, VSO_DEVICE_STATE_UNPLUGGED);
@@ -367,7 +404,10 @@ TEST(CodecTest, DeviceMessagesRoundTrip)
     }
 }
 
-TEST(CodecTest, SessionMessagesRoundTrip)
+TEST(
+    CodecTest,
+    SessionMessagesRoundTrip
+)
 {
     {
         vsoMessage_t tx{};
@@ -381,16 +421,19 @@ TEST(CodecTest, SessionMessagesRoundTrip)
         tx.body.sessionAdded.volume            = vsoUq115FromFloat(0.42F);
         tx.body.sessionAdded.bIsMuted          = 1U;
         const std::string name                 = "Spotify";
-        vsoCopyName(tx.body.sessionAdded.name, &tx.body.sessionAdded.nameLen,
-                    name.data(), name.size());
+        vsoCopyName(
+            tx.body.sessionAdded.name, &tx.body.sessionAdded.nameLen,
+            name.data(), name.size()
+        );
 
         const auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.body.sessionAdded.sessionHandle, 100U);
         EXPECT_EQ(rx.body.sessionAdded.deviceHandle, 1U);
         EXPECT_EQ(rx.body.sessionAdded.processId, 98765U);
         EXPECT_EQ(rx.body.sessionAdded.state, VSO_SESSION_STATE_ACTIVE);
-        EXPECT_EQ(rx.body.sessionAdded.controlCapability,
-                  VSO_CONTROL_PENDING_AUTH);
+        EXPECT_EQ(
+            rx.body.sessionAdded.controlCapability, VSO_CONTROL_PENDING_AUTH
+        );
         EXPECT_EQ(rx.body.sessionAdded.bIsSystemSounds, 0U);
         EXPECT_EQ(rx.body.sessionAdded.volume, vsoUq115FromFloat(0.42F));
         EXPECT_EQ(rx.body.sessionAdded.bIsMuted, 1U);
@@ -410,21 +453,28 @@ TEST(CodecTest, SessionMessagesRoundTrip)
         tx.header.msgType                    = VSO_MSG_SESSION_UPDATED;
         tx.body.sessionUpdated.sessionHandle = 100U;
         tx.body.sessionUpdated.fieldMask     = static_cast<uint8_t>(
-            VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE);
+            VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE
+        );
         tx.body.sessionUpdated.state             = VSO_SESSION_STATE_INACTIVE;
         tx.body.sessionUpdated.controlCapability = VSO_CONTROL_FULL;
 
         const auto rx = roundTripViaFrame(tx);
         EXPECT_EQ(rx.body.sessionUpdated.sessionHandle, 100U);
-        EXPECT_EQ(rx.body.sessionUpdated.fieldMask,
-                  static_cast<uint8_t>(VSO_SESS_FIELD_CONTROL_CAPABILITY |
-                                       VSO_SESS_FIELD_STATE));
+        EXPECT_EQ(
+            rx.body.sessionUpdated.fieldMask,
+            static_cast<uint8_t>(
+                VSO_SESS_FIELD_CONTROL_CAPABILITY | VSO_SESS_FIELD_STATE
+            )
+        );
         EXPECT_EQ(rx.body.sessionUpdated.state, VSO_SESSION_STATE_INACTIVE);
         EXPECT_EQ(rx.body.sessionUpdated.controlCapability, VSO_CONTROL_FULL);
     }
 }
 
-TEST(CodecTest, PeakBatchMaxEntriesRoundTrip)
+TEST(
+    CodecTest,
+    PeakBatchMaxEntriesRoundTrip
+)
 {
     vsoMessage_t tx{};
     tx.header.msgType       = VSO_MSG_PEAK_BATCH;
@@ -442,22 +492,32 @@ TEST(CodecTest, PeakBatchMaxEntriesRoundTrip)
     ASSERT_EQ(rx.body.peakBatch.count, VSO_MAX_PEAK_BATCH_ENTRIES);
     for (size_t i = 0U; i < VSO_MAX_PEAK_BATCH_ENTRIES; ++i)
     {
-        EXPECT_EQ(rx.body.peakBatch.entries[i].kind,
-                  tx.body.peakBatch.entries[i].kind);
-        EXPECT_EQ(rx.body.peakBatch.entries[i].handle,
-                  tx.body.peakBatch.entries[i].handle);
-        EXPECT_EQ(rx.body.peakBatch.entries[i].peak,
-                  tx.body.peakBatch.entries[i].peak);
+        EXPECT_EQ(
+            rx.body.peakBatch.entries[i].kind, tx.body.peakBatch.entries[i].kind
+        );
+        EXPECT_EQ(
+            rx.body.peakBatch.entries[i].handle,
+            tx.body.peakBatch.entries[i].handle
+        );
+        EXPECT_EQ(
+            rx.body.peakBatch.entries[i].peak, tx.body.peakBatch.entries[i].peak
+        );
     }
 }
 
-TEST(CodecTest, ClientCommandsRoundTrip)
+TEST(
+    CodecTest,
+    ClientCommandsRoundTrip
+)
 {
     verifyVolumeCommandsRoundTrip();
     verifyMuteAndPeakCommandsRoundTrip();
 }
 
-TEST(CodecTest, RejectsInvalidPackets)
+TEST(
+    CodecTest,
+    RejectsInvalidPackets
+)
 {
     std::array<uint8_t, VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE> buf{};
     size_t                                                      len = 0U;
@@ -467,30 +527,38 @@ TEST(CodecTest, RejectsInvalidPackets)
     vsoMessage_t badVer{};
     badVer.header.version = 99U;
     badVer.header.msgType = VSO_MSG_REQUEST_SNAPSHOT;
-    ASSERT_EQ(vsoEncodePacket(&badVer, buf.data(), buf.size(), &len),
-              VSO_STATUS_OK);
-    EXPECT_EQ(vsoDecodePacket(buf.data(), len, &out),
-              VSO_STATUS_ERR_VERSION_MISMATCH);
+    ASSERT_EQ(
+        vsoEncodePacket(&badVer, buf.data(), buf.size(), &len), VSO_STATUS_OK
+    );
+    EXPECT_EQ(
+        vsoDecodePacket(buf.data(), len, &out), VSO_STATUS_ERR_VERSION_MISMATCH
+    );
 
     // Unknown message type on encode & decode
     vsoMessage_t unknown{};
     unknown.header.msgType = 0xFEU;
-    EXPECT_EQ(vsoEncodePacket(&unknown, buf.data(), buf.size(), &len),
-              VSO_STATUS_ERR_UNKNOWN_MSG);
+    EXPECT_EQ(
+        vsoEncodePacket(&unknown, buf.data(), buf.size(), &len),
+        VSO_STATUS_ERR_UNKNOWN_MSG
+    );
 
     const std::array<uint8_t, 6U> unknownRaw = {
         VSO_PROTOCOL_VERSION, 0xFEU, 0U, 0U, 0U, 0U,
     };
-    EXPECT_EQ(vsoDecodePacket(unknownRaw.data(), unknownRaw.size(), &out),
-              VSO_STATUS_ERR_UNKNOWN_MSG);
+    EXPECT_EQ(
+        vsoDecodePacket(unknownRaw.data(), unknownRaw.size(), &out),
+        VSO_STATUS_ERR_UNKNOWN_MSG
+    );
 
     // Out-of-range UQ1.15 (> 0x8000) rejected on encode and decode
     vsoMessage_t badVol{};
     badVol.header.msgType        = VSO_MSG_SET_DEVICE_VOLUME;
     badVol.body.setVolume.handle = 1U;
     badVol.body.setVolume.volume = static_cast<vsoUq115_t>(VSO_UQ1_15_ONE + 1U);
-    EXPECT_EQ(vsoEncodePacket(&badVol, buf.data(), buf.size(), &len),
-              VSO_STATUS_ERR_BAD_PAYLOAD);
+    EXPECT_EQ(
+        vsoEncodePacket(&badVol, buf.data(), buf.size(), &len),
+        VSO_STATUS_ERR_BAD_PAYLOAD
+    );
 
     const std::array<uint8_t, 10U> badVolRaw = {
         VSO_PROTOCOL_VERSION,
@@ -504,21 +572,27 @@ TEST(CodecTest, RejectsInvalidPackets)
         0x01U,
         0x80U, // 0x8001 > 0x8000
     };
-    EXPECT_EQ(vsoDecodePacket(badVolRaw.data(), badVolRaw.size(), &out),
-              VSO_STATUS_ERR_BAD_PAYLOAD);
+    EXPECT_EQ(
+        vsoDecodePacket(badVolRaw.data(), badVolRaw.size(), &out),
+        VSO_STATUS_ERR_BAD_PAYLOAD
+    );
 
     // Empty fieldMask rejected for DEVICE_UPDATED
     vsoMessage_t emptyMask{};
     emptyMask.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
     emptyMask.body.deviceUpdated.deviceHandle = 1U;
     emptyMask.body.deviceUpdated.fieldMask    = 0U;
-    EXPECT_EQ(vsoEncodePacket(&emptyMask, buf.data(), buf.size(), &len),
-              VSO_STATUS_ERR_BAD_PAYLOAD);
+    EXPECT_EQ(
+        vsoEncodePacket(&emptyMask, buf.data(), buf.size(), &len),
+        VSO_STATUS_ERR_BAD_PAYLOAD
+    );
 
     // Trailing garbage byte rejected
     const std::array<uint8_t, 7U> trailingByte = {
         VSO_PROTOCOL_VERSION, VSO_MSG_REQUEST_SNAPSHOT, 0U, 0U, 1U, 0U, 0xFFU,
     };
-    EXPECT_EQ(vsoDecodePacket(trailingByte.data(), trailingByte.size(), &out),
-              VSO_STATUS_ERR_BAD_PAYLOAD);
+    EXPECT_EQ(
+        vsoDecodePacket(trailingByte.data(), trailingByte.size(), &out),
+        VSO_STATUS_ERR_BAD_PAYLOAD
+    );
 }

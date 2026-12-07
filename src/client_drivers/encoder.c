@@ -12,13 +12,23 @@
 /* ==== Forward Declarations ================================================ */
 
 static int16_t s_sampleDetents(vsoEncoderDev_t *pDev);
-static void s_pollButton(vsoEncoderDev_t *pDev, bool bRawPressed, uint32_t dtMs,
-                         vsoEncoderEvent_t *pOutEvents, size_t *pOutCount,
-                         size_t maxEvents);
+static void    s_pollButton(
+    vsoEncoderDev_t   *pDev,
+    bool               bRawPressed,
+    uint32_t           dtMs,
+    vsoEncoderEvent_t *pOutEvents,
+    size_t            *pOutCount,
+    size_t             maxEvents
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoEncoderInit(vsoEncoderDev_t *pDev, const vsoEncoderConfig_t *pCfg)
+bool
+vsoEncoderInit
+(
+    vsoEncoderDev_t          *pDev,
+    const vsoEncoderConfig_t *pCfg
+)
 {
     if (pDev == NULL || pCfg == NULL)
     {
@@ -77,8 +87,14 @@ bool vsoEncoderInit(vsoEncoderDev_t *pDev, const vsoEncoderConfig_t *pCfg)
     return true;
 }
 
-size_t vsoEncoderPoll(vsoEncoderDev_t *pDev, uint32_t dtMs,
-                      vsoEncoderEvent_t *pOutEvents, size_t maxEvents)
+size_t
+vsoEncoderPoll
+(
+    vsoEncoderDev_t   *pDev,
+    uint32_t           dtMs,
+    vsoEncoderEvent_t *pOutEvents,
+    size_t             maxEvents
+)
 {
     if (pDev == NULL || !pDev->bInitialized || pOutEvents == NULL ||
         maxEvents == 0U)
@@ -107,7 +123,11 @@ size_t vsoEncoderPoll(vsoEncoderDev_t *pDev, uint32_t dtMs,
 
 /* ==== Static Function Implementations ===================================== */
 
-static int16_t s_sampleDetents(vsoEncoderDev_t *pDev)
+static int16_t
+s_sampleDetents
+(
+    vsoEncoderDev_t *pDev
+)
 {
     uint16_t now    = vsoHalQuadTimerGetCount(&pDev->timer.iface);
     int16_t  delta  = (int16_t)(now - pDev->lastCnt);
@@ -119,9 +139,16 @@ static int16_t s_sampleDetents(vsoEncoderDev_t *pDev)
     return detents;
 }
 
-static void s_pollButton(vsoEncoderDev_t *pDev, bool bRawPressed, uint32_t dtMs,
-                         vsoEncoderEvent_t *pOutEvents, size_t *pOutCount,
-                         size_t maxEvents)
+static void
+s_pollButton
+(
+    vsoEncoderDev_t   *pDev,
+    bool               bRawPressed,
+    uint32_t           dtMs,
+    vsoEncoderEvent_t *pOutEvents,
+    size_t            *pOutCount,
+    size_t             maxEvents
+)
 {
     if (bRawPressed != pDev->bRawPrev)
     {

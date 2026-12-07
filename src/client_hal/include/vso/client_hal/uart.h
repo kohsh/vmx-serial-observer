@@ -42,8 +42,12 @@ typedef struct vsoHalUartOps
 {
     bool (*enableRxIrq)(void *pCtx);
     void (*setTxIrq)(void *pCtx, bool bEnable);
-    bool (*transmitBlocking)(void *pCtx, const uint8_t *pData, uint16_t len,
-                             uint32_t timeoutMs);
+    bool (*transmitBlocking)(
+        void          *pCtx,
+        const uint8_t *pData,
+        uint16_t       len,
+        uint32_t       timeoutMs
+    );
     void (*writeByteIsr)(void *pCtx, uint8_t byte);
 } vsoHalUartOps_t;
 

@@ -57,9 +57,11 @@ struct ClientWaiter
         cv.notify_all();
     }
 
-    bool waitUntil(const ClientModel                                 &model,
-                   const std::function<bool(const ClientSnapshot &)> &pred,
-                   std::chrono::milliseconds timeout = 2000ms)
+    bool waitUntil(
+        const ClientModel                                 &model,
+        const std::function<bool(const ClientSnapshot &)> &pred,
+        std::chrono::milliseconds                          timeout = 2000ms
+    )
     {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (true)
@@ -70,8 +72,9 @@ struct ClientWaiter
             }
             std::unique_lock<std::mutex> lock(mutex);
             const int                    seen = updates;
-            if (!cv.wait_until(lock, deadline,
-                               [this, seen] { return updates != seen; }))
+            if (!cv.wait_until(
+                    lock, deadline, [this, seen] { return updates != seen; }
+                ))
             {
                 return pred(model.snapshot());
             }
@@ -81,27 +84,45 @@ struct ClientWaiter
 
 /* ==== Forward Declarations ================================================ */
 
-void verifyInitialSnapshot(ClientModel &client, ClientWaiter &waiter,
-                           uint16_t &devHandle, uint16_t &sessHandle);
-void verifyCommandsAndPeaks(ClientModel &client, ClientWaiter &waiter,
-                            const std::shared_ptr<FakeAudioDevice>  &pDev,
-                            const std::shared_ptr<FakeAudioSession> &pSess,
-                            uint16_t devHandle, uint16_t sessHandle);
+void verifyInitialSnapshot(
+    ClientModel  &client,
+    ClientWaiter &waiter,
+    uint16_t     &devHandle,
+    uint16_t     &sessHandle
+);
+void verifyCommandsAndPeaks(
+    ClientModel                             &client,
+    ClientWaiter                            &waiter,
+    const std::shared_ptr<FakeAudioDevice>  &pDev,
+    const std::shared_ptr<FakeAudioSession> &pSess,
+    uint16_t                                 devHandle,
+    uint16_t                                 sessHandle
+);
 void verifyRehandshakeAndReconnect(
-    ClientModel &client, ClientWaiter &waiter,
-    const std::shared_ptr<InMemoryTransport> &pServerTransport);
+    ClientModel                              &client,
+    ClientWaiter                             &waiter,
+    const std::shared_ptr<InMemoryTransport> &pServerTransport
+);
 
 /* ==== Static Function Implementations ===================================== */
 
-void verifyInitialSnapshot(ClientModel &client, ClientWaiter &waiter,
-                           uint16_t &devHandle, uint16_t &sessHandle)
+void
+verifyInitialSnapshot
+(
+    ClientModel  &client,
+    ClientWaiter &waiter,
+    uint16_t     &devHandle,
+    uint16_t     &sessHandle
+)
 {
-    ASSERT_TRUE(waiter.waitUntil(client,
-                                 [](const ClientSnapshot &s)
-                                 {
-                                     return s.state == ClientState::Connected &&
-                                            s.stats.snapshotsCompleted >= 1U;
-                                 }));
+    ASSERT_TRUE(waiter.waitUntil(
+        client,
+        [](const ClientSnapshot &s)
+        {
+            return s.state == ClientState::Connected &&
+                   s.stats.snapshotsCompleted >= 1U;
+        }
+    ));
 
     const auto snap = client.snapshot();
     EXPECT_EQ(snap.stats.sessionEpoch, 1U);
@@ -118,24 +139,29 @@ void verifyInitialSnapshot(ClientModel &client, ClientWaiter &waiter,
     sessHandle = snap.sessions[0].handle;
 }
 
-void verifyCommandsAndPeaks(ClientModel &client, ClientWaiter &waiter,
-                            const std::shared_ptr<FakeAudioDevice>  &pDev,
-                            const std::shared_ptr<FakeAudioSession> &pSess,
-                            uint16_t devHandle, uint16_t sessHandle)
+void
+verifyCommandsAndPeaks
+(
+    ClientModel                             &client,
+    ClientWaiter                            &waiter,
+    const std::shared_ptr<FakeAudioDevice>  &pDev,
+    const std::shared_ptr<FakeAudioSession> &pSess,
+    uint16_t                                 devHandle,
+    uint16_t                                 sessHandle
+)
 {
     ASSERT_TRUE(client.setDeviceVolume(devHandle, 0.25F));
     ASSERT_TRUE(client.setSessionMute(sessHandle, true));
 
-    ASSERT_TRUE(waiter.waitUntil(client,
-                                 [](const ClientSnapshot &s)
-                                 {
-                                     return s.stats.acksReceived >= 2U &&
-                                            !s.devices.empty() &&
-                                            s.devices[0].volume ==
-                                                vsoUq115FromFloat(0.25F) &&
-                                            !s.sessions.empty() &&
-                                            s.sessions[0].bIsMuted;
-                                 }));
+    ASSERT_TRUE(waiter.waitUntil(
+        client,
+        [](const ClientSnapshot &s)
+        {
+            return s.stats.acksReceived >= 2U && !s.devices.empty() &&
+                   s.devices[0].volume == vsoUq115FromFloat(0.25F) &&
+                   !s.sessions.empty() && s.sessions[0].bIsMuted;
+        }
+    ));
 
     pDev->emitPeak(0.5F);
     pSess->emitPeak(1.0F);
@@ -146,47 +172,59 @@ void verifyCommandsAndPeaks(ClientModel &client, ClientWaiter &waiter,
             return s.stats.peakBatchesRx >= 1U && !s.devices.empty() &&
                    s.devices[0].peak == vsoUq115FromFloat(0.5F) &&
                    !s.sessions.empty() && s.sessions[0].peak == VSO_UQ1_15_ONE;
-        }));
+        }
+    ));
 }
 
-void verifyRehandshakeAndReconnect(
-    ClientModel &client, ClientWaiter &waiter,
-    const std::shared_ptr<InMemoryTransport> &pServerTransport)
+void
+verifyRehandshakeAndReconnect
+(
+    ClientModel                              &client,
+    ClientWaiter                             &waiter,
+    const std::shared_ptr<InMemoryTransport> &pServerTransport
+)
 {
     ASSERT_TRUE(client.rehandshake());
-    ASSERT_TRUE(waiter.waitUntil(client,
-                                 [](const ClientSnapshot &s)
-                                 {
-                                     return s.state == ClientState::Connected &&
-                                            s.stats.sessionEpoch == 2U;
-                                 }));
+    ASSERT_TRUE(waiter.waitUntil(
+        client,
+        [](const ClientSnapshot &s)
+        {
+            return s.state == ClientState::Connected &&
+                   s.stats.sessionEpoch == 2U;
+        }
+    ));
 
     pServerTransport->disconnect("unplugged");
     ASSERT_TRUE(waiter.waitUntil(
         client, [](const ClientSnapshot &s)
-        { return s.state == ClientState::Disconnected && s.devices.empty(); }));
+        { return s.state == ClientState::Disconnected && s.devices.empty(); }
+    ));
 
     pServerTransport->connect();
-    ASSERT_TRUE(waiter.waitUntil(client,
-                                 [](const ClientSnapshot &s)
-                                 {
-                                     return s.state == ClientState::Connected &&
-                                            s.stats.sessionEpoch == 3U &&
-                                            s.devices.size() == 1U &&
-                                            s.devices[0].volume ==
-                                                vsoUq115FromFloat(0.25F);
-                                 }));
+    ASSERT_TRUE(waiter.waitUntil(
+        client,
+        [](const ClientSnapshot &s)
+        {
+            return s.state == ClientState::Connected &&
+                   s.stats.sessionEpoch == 3U && s.devices.size() == 1U &&
+                   s.devices[0].volume == vsoUq115FromFloat(0.25F);
+        }
+    ));
 }
 
 } // namespace
 
 /* ==== Tests =============================================================== */
 
-TEST(ClientModelTest, EndToEndSnapshotCommandsPeaksAndReconnect)
+TEST(
+    ClientModelTest,
+    EndToEndSnapshotCommandsPeaksAndReconnect
+)
 {
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
-    const auto pDev = std::make_shared<FakeAudioDevice>("Studio Monitors", true,
-                                                        0.75F, false);
+    const auto pDev   = std::make_shared<FakeAudioDevice>(
+        "Studio Monitors", true, 0.75F, false
+    );
     const auto pSess =
         std::make_shared<FakeAudioSession>("DAW", 8888U, 0.50F, false);
     pDev->addFakeSession("daw-1", pSess);
@@ -213,13 +251,15 @@ TEST(ClientModelTest, EndToEndSnapshotCommandsPeaksAndReconnect)
     ClientModel   client(pClientTransport, cliCfg);
     ClientWaiter  waiter;
 
-    client.setCallbacks(ClientCallbacks{
-        .onStateChanged     = [&waiter](ClientState) { waiter.notify(); },
-        .onModelUpdated     = [&waiter] { waiter.notify(); },
-        .onSnapshotComplete = [&waiter](uint32_t, size_t, size_t)
-        { waiter.notify(); },
-        .onProtocolEvent = [&waiter](const auto &) { waiter.notify(); },
-    });
+    client.setCallbacks(
+        ClientCallbacks{
+            .onStateChanged     = [&waiter](ClientState) { waiter.notify(); },
+            .onModelUpdated     = [&waiter] { waiter.notify(); },
+            .onSnapshotComplete = [&waiter](uint32_t, size_t, size_t)
+            { waiter.notify(); },
+            .onProtocolEvent = [&waiter](const auto &) { waiter.notify(); },
+        }
+    );
 
     ASSERT_TRUE(server.start());
     ASSERT_TRUE(client.start());

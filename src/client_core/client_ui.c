@@ -19,33 +19,62 @@ static void        s_formatPercent(char *pBuf, size_t cap, uint8_t pct);
 static const char *s_linkStateShort(vsoClientLinkState_t st);
 static uint16_t    s_linkStateBg(vsoClientLinkState_t st);
 static uint16_t    s_linkStateFg(vsoClientLinkState_t st);
-static void        s_drawHeader(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                const vsoClientDiag_t *pDiag);
-static void        s_drawFooter(vsoGfx_t *pGfx, vsoAppMode_t mode);
+static void        s_drawHeader(
+    vsoGfx_t              *pGfx,
+    const vsoClientApp_t  *pApp,
+    const vsoClientDiag_t *pDiag
+);
+static void s_drawFooter(vsoGfx_t *pGfx, vsoAppMode_t mode);
 static void s_drawWaitingOverlay(vsoGfx_t *pGfx, const vsoClientDiag_t *pDiag);
-static void s_drawModeMixerList(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                const vsoClientState_t *pState);
+static void s_drawModeMixerList(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState
+);
 static void s_drawModeFocusVu(vsoGfx_t *pGfx, const vsoClientState_t *pState);
-static void s_drawModeFaderBank(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                const vsoClientState_t *pState);
+static void s_drawModeFaderBank(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState
+);
 static void s_drawModeSettings(vsoGfx_t *pGfx, const vsoClientApp_t *pApp);
-static void s_drawDiagRow(vsoGfx_t *pGfx, int32_t row, const char *pKey,
-                          const char *pVal, uint16_t valCol);
+static void s_drawDiagRow(
+    vsoGfx_t   *pGfx,
+    int32_t     row,
+    const char *pKey,
+    const char *pVal,
+    uint16_t    valCol
+);
 static void s_drawDiagPageLink(vsoGfx_t *pGfx, const vsoClientDiag_t *pDiag);
-static void s_drawDiagPageSystem(vsoGfx_t *pGfx, const vsoClientState_t *pState,
-                                 const vsoClientDiag_t *pDiag);
-static void s_drawModeDiagnostics(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                  const vsoClientState_t *pState,
-                                  const vsoClientDiag_t  *pDiag);
-static void s_renderStripContents(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                  const vsoClientState_t *pState,
-                                  const vsoClientDiag_t  *pDiag);
+static void s_drawDiagPageSystem(
+    vsoGfx_t               *pGfx,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag
+);
+static void s_drawModeDiagnostics(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag
+);
+static void s_renderStripContents(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-uint8_t vsoUiRender(const vsoUiTarget_t *pTarget, const vsoClientApp_t *pApp,
-                    const vsoClientState_t *pState,
-                    const vsoClientDiag_t *pDiag, uint16_t dirtyStripsMask)
+uint8_t
+vsoUiRender
+(
+    const vsoUiTarget_t    *pTarget,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag,
+    uint16_t                dirtyStripsMask
+)
 {
     if ((pTarget == NULL) || (pTarget->pStripBufA == NULL) ||
         (pTarget->pFlushFn == NULL) || (pApp == NULL) || (pState == NULL))
@@ -80,14 +109,19 @@ uint8_t vsoUiRender(const vsoUiTarget_t *pTarget, const vsoClientApp_t *pApp,
         vsoGfxBeginStrip(&gfx, pBuf, VSO_UI_WIDTH, y0, VSO_UI_STRIP_H);
         s_renderStripContents(&gfx, pApp, pState, pDiag);
 
-        pTarget->pFlushFn(0U, y0, (uint16_t)(VSO_UI_WIDTH - 1U), y1, pBuf,
-                          pTarget->pUserData);
+        pTarget->pFlushFn(
+            0U, y0, (uint16_t)(VSO_UI_WIDTH - 1U), y1, pBuf, pTarget->pUserData
+        );
         rendered++;
     }
     return rendered;
 }
 
-uint16_t vsoUiPeakDirtyMask(vsoAppMode_t mode)
+uint16_t
+vsoUiPeakDirtyMask
+(
+    vsoAppMode_t mode
+)
 {
     switch (mode)
     {
@@ -108,12 +142,22 @@ uint16_t vsoUiPeakDirtyMask(vsoAppMode_t mode)
 
 /* ==== Static Function Implementations ===================================== */
 
-static void s_formatPercent(char *pBuf, size_t cap, uint8_t pct)
+static void
+s_formatPercent
+(
+    char   *pBuf,
+    size_t  cap,
+    uint8_t pct
+)
 {
     (void)snprintf(pBuf, cap, "%3u%%", (unsigned)pct);
 }
 
-static const char *s_linkStateShort(vsoClientLinkState_t st)
+static const char *
+s_linkStateShort
+(
+    vsoClientLinkState_t st
+)
 {
     switch (st)
     {
@@ -125,7 +169,11 @@ static const char *s_linkStateShort(vsoClientLinkState_t st)
     }
 }
 
-static uint16_t s_linkStateBg(vsoClientLinkState_t st)
+static uint16_t
+s_linkStateBg
+(
+    vsoClientLinkState_t st
+)
 {
     switch (st)
     {
@@ -136,7 +184,11 @@ static uint16_t s_linkStateBg(vsoClientLinkState_t st)
     }
 }
 
-static uint16_t s_linkStateFg(vsoClientLinkState_t st)
+static uint16_t
+s_linkStateFg
+(
+    vsoClientLinkState_t st
+)
 {
     switch (st)
     {
@@ -147,8 +199,13 @@ static uint16_t s_linkStateFg(vsoClientLinkState_t st)
     }
 }
 
-static void s_drawHeader(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                         const vsoClientDiag_t *pDiag)
+static void
+s_drawHeader
+(
+    vsoGfx_t              *pGfx,
+    const vsoClientApp_t  *pApp,
+    const vsoClientDiag_t *pDiag
+)
 {
     vsoGfxFillRect(pGfx, 0, 0, (int32_t)VSO_UI_WIDTH, 23, VSO_COL_HEADER);
     vsoGfxFillRect(pGfx, 0, 23, (int32_t)VSO_UI_WIDTH, 1, VSO_COL_BORDER);
@@ -158,24 +215,33 @@ static void s_drawHeader(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
     /* Mode pill. */
     vsoGfxFillRoundRect(pGfx, 54, 4, 86, 16, VSO_COL_CARD);
     vsoGfxDrawRect(pGfx, 54, 4, 86, 16, VSO_COL_CYAN);
-    vsoGfxDrawText(pGfx, 60, 8, vsoAppModeName(pApp->mode), 12U, VSO_COL_TEXT,
-                   1U);
+    vsoGfxDrawText(
+        pGfx, 60, 8, vsoAppModeName(pApp->mode), 12U, VSO_COL_TEXT, 1U
+    );
 
     /* Mode index badge (e.g., 1/5). */
     char idxBuf[8];
-    (void)snprintf(idxBuf, sizeof(idxBuf), "%u/%u", (unsigned)pApp->mode + 1U,
-                   (unsigned)VSO_APP_MODE_COUNT);
+    (void)snprintf(
+        idxBuf, sizeof(idxBuf), "%u/%u", (unsigned)pApp->mode + 1U,
+        (unsigned)VSO_APP_MODE_COUNT
+    );
     vsoGfxDrawText(pGfx, 148, 8, idxBuf, 4U, VSO_COL_TEXT_DIM, 1U);
 
     /* Right-aligned link status pill. */
     vsoClientLinkState_t ls =
         (pDiag != NULL) ? pDiag->linkState : VSO_LINK_DISCONNECTED;
     vsoGfxFillRoundRect(pGfx, 254, 4, 58, 16, s_linkStateBg(ls));
-    vsoGfxDrawText(pGfx, 262, 8, s_linkStateShort(ls), 7U, s_linkStateFg(ls),
-                   1U);
+    vsoGfxDrawText(
+        pGfx, 262, 8, s_linkStateShort(ls), 7U, s_linkStateFg(ls), 1U
+    );
 }
 
-static void s_drawFooter(vsoGfx_t *pGfx, vsoAppMode_t mode)
+static void
+s_drawFooter
+(
+    vsoGfx_t    *pGfx,
+    vsoAppMode_t mode
+)
 {
     vsoGfxFillRect(pGfx, 0, 216, (int32_t)VSO_UI_WIDTH, 1, VSO_COL_BORDER);
     vsoGfxFillRect(pGfx, 0, 217, (int32_t)VSO_UI_WIDTH, 23, VSO_COL_HEADER);
@@ -192,7 +258,12 @@ static void s_drawFooter(vsoGfx_t *pGfx, vsoAppMode_t mode)
     vsoGfxDrawText(pGfx, 8, 224, pHint, 50U, VSO_COL_TEXT_DIM, 1U);
 }
 
-static void s_drawWaitingOverlay(vsoGfx_t *pGfx, const vsoClientDiag_t *pDiag)
+static void
+s_drawWaitingOverlay
+(
+    vsoGfx_t              *pGfx,
+    const vsoClientDiag_t *pDiag
+)
 {
     vsoGfxFillRoundRect(pGfx, 24, 64, 272, 112, VSO_COL_CARD);
     vsoGfxDrawRect(pGfx, 24, 64, 272, 112, VSO_COL_BORDER);
@@ -202,22 +273,34 @@ static void s_drawWaitingOverlay(vsoGfx_t *pGfx, const vsoClientDiag_t *pDiag)
     vsoClientLinkState_t ls =
         (pDiag != NULL) ? pDiag->linkState : VSO_LINK_DISCONNECTED;
     char statusLine[40];
-    (void)snprintf(statusLine, sizeof(statusLine), "Link: %s  (USB-C / UART)",
-                   s_linkStateShort(ls));
+    (void)snprintf(
+        statusLine, sizeof(statusLine), "Link: %s  (USB-C / UART)",
+        s_linkStateShort(ls)
+    );
     vsoGfxDrawText(pGfx, 42, 116, statusLine, 38U, VSO_COL_TEXT, 1U);
-    vsoGfxDrawText(pGfx, 42, 134, "Sending CLIENT_HELLO every 1.0s...", 38U,
-                   VSO_COL_TEXT_DIM, 1U);
-    vsoGfxDrawText(pGfx, 42, 154, "Push K1 for Settings or Diagnostics", 38U,
-                   VSO_COL_AMBER, 1U);
+    vsoGfxDrawText(
+        pGfx, 42, 134, "Sending CLIENT_HELLO every 1.0s...", 38U,
+        VSO_COL_TEXT_DIM, 1U
+    );
+    vsoGfxDrawText(
+        pGfx, 42, 154, "Push K1 for Settings or Diagnostics", 38U,
+        VSO_COL_AMBER, 1U
+    );
 }
 
-static void s_drawModeMixerList(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                const vsoClientState_t *pState)
+static void
+s_drawModeMixerList
+(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState
+)
 {
     if (pState->itemCount == 0U)
     {
-        vsoGfxDrawText(pGfx, 64, 110, "No audio endpoints yet", 32U,
-                       VSO_COL_TEXT_DIM, 1U);
+        vsoGfxDrawText(
+            pGfx, 64, 110, "No audio endpoints yet", 32U, VSO_COL_TEXT_DIM, 1U
+        );
         return;
     }
 
@@ -265,10 +348,12 @@ static void s_drawModeMixerList(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
         }
 
         int32_t ry = 28 + ((int32_t)row * 37);
-        vsoGfxFillRoundRect(pGfx, 6, ry, 302, 34,
-                            bSelected ? VSO_COL_CARD_SEL : VSO_COL_CARD);
-        vsoGfxDrawRect(pGfx, 6, ry, 302, 34,
-                       bSelected ? VSO_COL_CYAN : VSO_COL_BORDER);
+        vsoGfxFillRoundRect(
+            pGfx, 6, ry, 302, 34, bSelected ? VSO_COL_CARD_SEL : VSO_COL_CARD
+        );
+        vsoGfxDrawRect(
+            pGfx, 6, ry, 302, 34, bSelected ? VSO_COL_CYAN : VSO_COL_BORDER
+        );
 
         /* Left tag pill: [D*] / [D] / [S]. */
         const char *pTag = "S ";
@@ -280,8 +365,10 @@ static void s_drawModeMixerList(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
         vsoGfxDrawText(pGfx, 12, ry + 5, pTag, 2U, tagCol, 1U);
 
         /* Name. */
-        vsoGfxDrawText(pGfx, 30, ry + 5, pName, 34U,
-                       bSelected ? VSO_COL_WHITE : VSO_COL_TEXT, 1U);
+        vsoGfxDrawText(
+            pGfx, 30, ry + 5, pName, 34U,
+            bSelected ? VSO_COL_WHITE : VSO_COL_TEXT, 1U
+        );
 
         /* Right-aligned percentage or MUTE / RO indicator. */
         if (bReadonly)
@@ -317,8 +404,9 @@ static void s_drawModeMixerList(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
         }
 
         /* Live peak meter directly beneath volume bar. */
-        vsoGfxDrawVuBarH(pGfx, barX, ry + 25, barW, 5, peak, peakH,
-                         VSO_COL_TRACK);
+        vsoGfxDrawVuBarH(
+            pGfx, barX, ry + 25, barW, 5, peak, peakH, VSO_COL_TRACK
+        );
     }
 
     /* Scrollbar when itemCount > visible. */
@@ -341,13 +429,19 @@ static void s_drawModeMixerList(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
     }
 }
 
-static void s_drawModeFocusVu(vsoGfx_t *pGfx, const vsoClientState_t *pState)
+static void
+s_drawModeFocusVu
+(
+    vsoGfx_t               *pGfx,
+    const vsoClientState_t *pState
+)
 {
     vsoClientItemRef_t ref;
     if (!vsoClientStateGetSelected(pState, &ref))
     {
-        vsoGfxDrawText(pGfx, 80, 110, "No item selected", 24U, VSO_COL_TEXT_DIM,
-                       1U);
+        vsoGfxDrawText(
+            pGfx, 80, 110, "No item selected", 24U, VSO_COL_TEXT_DIM, 1U
+        );
         return;
     }
 
@@ -394,8 +488,9 @@ static void s_drawModeFocusVu(vsoGfx_t *pGfx, const vsoClientState_t *pState)
     /* Giant volume readout. */
     char pct[8];
     s_formatPercent(pct, sizeof(pct), vsoUq115ToPercent(volume));
-    vsoGfxDrawText(pGfx, 20, 78, pct, 4U,
-                   bMuted ? VSO_COL_TEXT_DIM : VSO_COL_WHITE, 3U);
+    vsoGfxDrawText(
+        pGfx, 20, 78, pct, 4U, bMuted ? VSO_COL_TEXT_DIM : VSO_COL_WHITE, 3U
+    );
 
     if (bMuted)
     {
@@ -435,13 +530,19 @@ static void s_drawModeFocusVu(vsoGfx_t *pGfx, const vsoClientState_t *pState)
     vsoGfxDrawText(pGfx, 276, 192, "0dB", 3U, VSO_COL_RED, 1U);
 }
 
-static void s_drawModeFaderBank(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                const vsoClientState_t *pState)
+static void
+s_drawModeFaderBank
+(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState
+)
 {
     if (pState->itemCount == 0U)
     {
-        vsoGfxDrawText(pGfx, 64, 110, "No audio channels yet", 32U,
-                       VSO_COL_TEXT_DIM, 1U);
+        vsoGfxDrawText(
+            pGfx, 64, 110, "No audio channels yet", 32U, VSO_COL_TEXT_DIM, 1U
+        );
         return;
     }
 
@@ -484,10 +585,12 @@ static void s_drawModeFaderBank(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
         }
 
         int32_t cx = 8 + ((int32_t)c * 78);
-        vsoGfxFillRoundRect(pGfx, cx, 28, 72, 184,
-                            bSelected ? VSO_COL_CARD_SEL : VSO_COL_CARD);
-        vsoGfxDrawRect(pGfx, cx, 28, 72, 184,
-                       bSelected ? VSO_COL_CYAN : VSO_COL_BORDER);
+        vsoGfxFillRoundRect(
+            pGfx, cx, 28, 72, 184, bSelected ? VSO_COL_CARD_SEL : VSO_COL_CARD
+        );
+        vsoGfxDrawRect(
+            pGfx, cx, 28, 72, 184, bSelected ? VSO_COL_CYAN : VSO_COL_BORDER
+        );
 
         /* Top value / mute lamp. */
         if (bMuted)
@@ -517,8 +620,9 @@ static void s_drawModeFaderBank(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
         vsoGfxFillRect(pGfx, cx + 14, trkY, 20, trkH, VSO_COL_TRACK);
         if (fillH > 0)
         {
-            vsoGfxFillRect(pGfx, cx + 14, trkY + trkH - fillH, 20, fillH,
-                           fillCol);
+            vsoGfxFillRect(
+                pGfx, cx + 14, trkY + trkH - fillH, 20, fillH, fillCol
+            );
         }
         /* Fader cap thumb. */
         int32_t thumbY = trkY + trkH - fillH - 3;
@@ -533,17 +637,25 @@ static void s_drawModeFaderBank(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
         vsoGfxFillRect(pGfx, cx + 11, thumbY, 26, 6, VSO_COL_WHITE);
 
         /* Vertical peak meter. */
-        vsoGfxDrawVuBarV(pGfx, cx + 44, trkY, 14, trkH, peak, peakH,
-                         VSO_COL_TRACK);
+        vsoGfxDrawVuBarV(
+            pGfx, cx + 44, trkY, 14, trkH, peak, peakH, VSO_COL_TRACK
+        );
 
         /* Channel tag & short label at bottom. */
-        vsoGfxDrawText(pGfx, cx + 6, 184, pRef->bIsDevice ? "DEV" : "APP", 3U,
-                       pRef->bIsDevice ? VSO_COL_CYAN : VSO_COL_INDIGO, 1U);
+        vsoGfxDrawText(
+            pGfx, cx + 6, 184, pRef->bIsDevice ? "DEV" : "APP", 3U,
+            pRef->bIsDevice ? VSO_COL_CYAN : VSO_COL_INDIGO, 1U
+        );
         vsoGfxDrawText(pGfx, cx + 6, 196, pName, 10U, VSO_COL_TEXT, 1U);
     }
 }
 
-static void s_drawModeSettings(vsoGfx_t *pGfx, const vsoClientApp_t *pApp)
+static void
+s_drawModeSettings
+(
+    vsoGfx_t             *pGfx,
+    const vsoClientApp_t *pApp
+)
 {
     static const char *const settingLabels[VSO_SETTING_COUNT] = {
         "Peak Meter Rate",
@@ -558,13 +670,17 @@ static void s_drawModeSettings(vsoGfx_t *pGfx, const vsoClientApp_t *pApp)
         bool    bSelected = (pApp->settingsCursor == i);
         int32_t ry        = 32 + ((int32_t)i * 44);
 
-        vsoGfxFillRoundRect(pGfx, 12, ry, 296, 38,
-                            bSelected ? VSO_COL_CARD_SEL : VSO_COL_CARD);
-        vsoGfxDrawRect(pGfx, 12, ry, 296, 38,
-                       bSelected ? VSO_COL_CYAN : VSO_COL_BORDER);
+        vsoGfxFillRoundRect(
+            pGfx, 12, ry, 296, 38, bSelected ? VSO_COL_CARD_SEL : VSO_COL_CARD
+        );
+        vsoGfxDrawRect(
+            pGfx, 12, ry, 296, 38, bSelected ? VSO_COL_CYAN : VSO_COL_BORDER
+        );
 
-        vsoGfxDrawText(pGfx, 22, ry + 15, settingLabels[i], 22U,
-                       bSelected ? VSO_COL_WHITE : VSO_COL_TEXT, 1U);
+        vsoGfxDrawText(
+            pGfx, 22, ry + 15, settingLabels[i], 22U,
+            bSelected ? VSO_COL_WHITE : VSO_COL_TEXT, 1U
+        );
 
         switch ((vsoSettingItem_t)i)
         {
@@ -577,18 +693,23 @@ static void s_drawModeSettings(vsoGfx_t *pGfx, const vsoClientApp_t *pApp)
                 }
                 else
                 {
-                    (void)snprintf(valBuf, sizeof(valBuf), "< %3u ms >",
-                                   (unsigned)p);
+                    (void)snprintf(
+                        valBuf, sizeof(valBuf), "< %3u ms >", (unsigned)p
+                    );
                 }
-                vsoGfxDrawText(pGfx, 214, ry + 15, valBuf, 14U, VSO_COL_CYAN,
-                               1U);
+                vsoGfxDrawText(
+                    pGfx, 214, ry + 15, valBuf, 14U, VSO_COL_CYAN, 1U
+                );
                 break;
             }
             case VSO_SETTING_VOL_STEP:
-                (void)snprintf(valBuf, sizeof(valBuf), "<  %u%%  >",
-                               (unsigned)vsoClientAppVolStepPct(pApp));
-                vsoGfxDrawText(pGfx, 226, ry + 15, valBuf, 12U, VSO_COL_CYAN,
-                               1U);
+                (void)snprintf(
+                    valBuf, sizeof(valBuf), "<  %u%%  >",
+                    (unsigned)vsoClientAppVolStepPct(pApp)
+                );
+                vsoGfxDrawText(
+                    pGfx, 226, ry + 15, valBuf, 12U, VSO_COL_CYAN, 1U
+                );
                 break;
 
             case VSO_SETTING_BACKLIGHT:
@@ -598,14 +719,16 @@ static void s_drawModeSettings(vsoGfx_t *pGfx, const vsoClientApp_t *pApp)
                 vsoGfxFillRect(pGfx, 166, ry + 14, 64, 10, VSO_COL_TRACK);
                 vsoGfxFillRect(pGfx, 166, ry + 14, bw, 10, VSO_COL_AMBER);
                 (void)snprintf(valBuf, sizeof(valBuf), "%3u%%", (unsigned)bl);
-                vsoGfxDrawText(pGfx, 240, ry + 15, valBuf, 6U, VSO_COL_AMBER,
-                               1U);
+                vsoGfxDrawText(
+                    pGfx, 240, ry + 15, valBuf, 6U, VSO_COL_AMBER, 1U
+                );
                 break;
             }
 
             case VSO_SETTING_RESYNC:
-                vsoGfxDrawText(pGfx, 196, ry + 15, "[PUSH K2 SYNC]", 16U,
-                               VSO_COL_GREEN, 1U);
+                vsoGfxDrawText(
+                    pGfx, 196, ry + 15, "[PUSH K2 SYNC]", 16U, VSO_COL_GREEN, 1U
+                );
                 break;
 
             default: break;
@@ -613,86 +736,124 @@ static void s_drawModeSettings(vsoGfx_t *pGfx, const vsoClientApp_t *pApp)
     }
 }
 
-static void s_drawDiagRow(vsoGfx_t *pGfx, int32_t row, const char *pKey,
-                          const char *pVal, uint16_t valCol)
+static void
+s_drawDiagRow
+(
+    vsoGfx_t   *pGfx,
+    int32_t     row,
+    const char *pKey,
+    const char *pVal,
+    uint16_t    valCol
+)
 {
     int32_t y = 36 + (row * 21);
     vsoGfxDrawText(pGfx, 20, y, pKey, 20U, VSO_COL_TEXT_DIM, 1U);
     vsoGfxDrawText(pGfx, 152, y, pVal, 24U, valCol, 1U);
 }
 
-static void s_drawDiagPageLink(vsoGfx_t *pGfx, const vsoClientDiag_t *pDiag)
+static void
+s_drawDiagPageLink
+(
+    vsoGfx_t              *pGfx,
+    const vsoClientDiag_t *pDiag
+)
 {
     char buf[32];
 
-    s_drawDiagRow(pGfx, 0, "LINK STATE", s_linkStateShort(pDiag->linkState),
-                  s_linkStateFg(pDiag->linkState));
-    (void)snprintf(buf, sizeof(buf), "#%lu",
-                   (unsigned long)pDiag->sessionEpoch);
+    s_drawDiagRow(
+        pGfx, 0, "LINK STATE", s_linkStateShort(pDiag->linkState),
+        s_linkStateFg(pDiag->linkState)
+    );
+    (void)snprintf(
+        buf, sizeof(buf), "#%lu", (unsigned long)pDiag->sessionEpoch
+    );
     s_drawDiagRow(pGfx, 1, "SESSION EPOCH", buf, VSO_COL_TEXT);
 
-    (void)snprintf(buf, sizeof(buf), "%u ms",
-                   (unsigned)pDiag->activePeakPeriodMs);
+    (void)snprintf(
+        buf, sizeof(buf), "%u ms", (unsigned)pDiag->activePeakPeriodMs
+    );
     s_drawDiagRow(pGfx, 2, "PEAK PERIOD", buf, VSO_COL_CYAN);
 
     (void)snprintf(buf, sizeof(buf), "%lu ms", (unsigned long)pDiag->lastRttMs);
     s_drawDiagRow(pGfx, 3, "PING RTT", buf, VSO_COL_GREEN);
 
-    (void)snprintf(buf, sizeof(buf), "%lu / %lu",
-                   (unsigned long)pDiag->rxFrames,
-                   (unsigned long)pDiag->txFrames);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu / %lu", (unsigned long)pDiag->rxFrames,
+        (unsigned long)pDiag->txFrames
+    );
     s_drawDiagRow(pGfx, 4, "RX / TX FRAMES", buf, VSO_COL_TEXT);
 
     uint32_t wireErrs = pDiag->rxCrcErrors + pDiag->rxCobsErrors +
                         pDiag->rxLengthErrors + pDiag->rxOverflowErrors +
                         pDiag->rxDecodeErrors;
-    (void)snprintf(buf, sizeof(buf), "%lu (CRC:%lu)", (unsigned long)wireErrs,
-                   (unsigned long)pDiag->rxCrcErrors);
-    s_drawDiagRow(pGfx, 5, "WIRE ERRORS", buf,
-                  (wireErrs == 0U) ? VSO_COL_GREEN : VSO_COL_RED);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu (CRC:%lu)", (unsigned long)wireErrs,
+        (unsigned long)pDiag->rxCrcErrors
+    );
+    s_drawDiagRow(
+        pGfx, 5, "WIRE ERRORS", buf,
+        (wireErrs == 0U) ? VSO_COL_GREEN : VSO_COL_RED
+    );
 
-    (void)snprintf(buf, sizeof(buf), "%lu / %lu", (unsigned long)pDiag->acksOk,
-                   (unsigned long)pDiag->nacks);
-    s_drawDiagRow(pGfx, 6, "ACKS / NACKS", buf,
-                  (pDiag->nacks == 0U) ? VSO_COL_TEXT : VSO_COL_AMBER);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu / %lu", (unsigned long)pDiag->acksOk,
+        (unsigned long)pDiag->nacks
+    );
+    s_drawDiagRow(
+        pGfx, 6, "ACKS / NACKS", buf,
+        (pDiag->nacks == 0U) ? VSO_COL_TEXT : VSO_COL_AMBER
+    );
 
-    (void)snprintf(buf, sizeof(buf), "%lu   [PAGE 1/2]",
-                   (unsigned long)pDiag->reconnects);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu   [PAGE 1/2]", (unsigned long)pDiag->reconnects
+    );
     s_drawDiagRow(pGfx, 7, "RECONNECTS", buf, VSO_COL_TEXT_DIM);
 }
 
-static void s_drawDiagPageSystem(vsoGfx_t *pGfx, const vsoClientState_t *pState,
-                                 const vsoClientDiag_t *pDiag)
+static void
+s_drawDiagPageSystem
+(
+    vsoGfx_t               *pGfx,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag
+)
 {
     char buf[32];
 
-    (void)snprintf(buf, sizeof(buf), "%lu B",
-                   (unsigned long)pDiag->rtosFreeHeapBytes);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu B", (unsigned long)pDiag->rtosFreeHeapBytes
+    );
     s_drawDiagRow(pGfx, 0, "RTOS FREE HEAP", buf, VSO_COL_GREEN);
 
-    (void)snprintf(buf, sizeof(buf), "%lu B",
-                   (unsigned long)pDiag->rtosMinHeapBytes);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu B", (unsigned long)pDiag->rtosMinHeapBytes
+    );
     s_drawDiagRow(pGfx, 1, "MIN FREE HEAP", buf, VSO_COL_CYAN);
 
-    (void)snprintf(buf, sizeof(buf), "%u words",
-                   (unsigned)pDiag->rtosProtoStackHwm);
+    (void)snprintf(
+        buf, sizeof(buf), "%u words", (unsigned)pDiag->rtosProtoStackHwm
+    );
     s_drawDiagRow(pGfx, 2, "PROTO STACK HWM", buf, VSO_COL_TEXT);
 
-    (void)snprintf(buf, sizeof(buf), "%u words",
-                   (unsigned)pDiag->rtosInputStackHwm);
+    (void)snprintf(
+        buf, sizeof(buf), "%u words", (unsigned)pDiag->rtosInputStackHwm
+    );
     s_drawDiagRow(pGfx, 3, "INPUT STACK HWM", buf, VSO_COL_TEXT);
 
-    (void)snprintf(buf, sizeof(buf), "%u words",
-                   (unsigned)pDiag->rtosDisplayStackHwm);
+    (void)snprintf(
+        buf, sizeof(buf), "%u words", (unsigned)pDiag->rtosDisplayStackHwm
+    );
     s_drawDiagRow(pGfx, 4, "DISP STACK HWM", buf, VSO_COL_TEXT);
 
-    (void)snprintf(buf, sizeof(buf), "%u dev / %u sess",
-                   (unsigned)pState->deviceCount,
-                   (unsigned)pState->sessionCount);
+    (void)snprintf(
+        buf, sizeof(buf), "%u dev / %u sess", (unsigned)pState->deviceCount,
+        (unsigned)pState->sessionCount
+    );
     s_drawDiagRow(pGfx, 5, "AUDIO ITEMS", buf, VSO_COL_TEXT);
 
-    (void)snprintf(buf, sizeof(buf), "%lu",
-                   (unsigned long)pState->completedSnapshots);
+    (void)snprintf(
+        buf, sizeof(buf), "%lu", (unsigned long)pState->completedSnapshots
+    );
     s_drawDiagRow(pGfx, 6, "SNAPSHOTS", buf, VSO_COL_TEXT);
 
     const char *pBoard =
@@ -703,9 +864,14 @@ static void s_drawDiagPageSystem(vsoGfx_t *pGfx, const vsoClientState_t *pState,
     s_drawDiagRow(pGfx, 7, "BOARD", buf, VSO_COL_TEXT_DIM);
 }
 
-static void s_drawModeDiagnostics(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                  const vsoClientState_t *pState,
-                                  const vsoClientDiag_t  *pDiag)
+static void
+s_drawModeDiagnostics
+(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag
+)
 {
     vsoGfxFillRoundRect(pGfx, 10, 28, 300, 182, VSO_COL_CARD);
     vsoGfxDrawRect(pGfx, 10, 28, 300, 182, VSO_COL_BORDER);
@@ -720,9 +886,14 @@ static void s_drawModeDiagnostics(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
     }
 }
 
-static void s_renderStripContents(vsoGfx_t *pGfx, const vsoClientApp_t *pApp,
-                                  const vsoClientState_t *pState,
-                                  const vsoClientDiag_t  *pDiag)
+static void
+s_renderStripContents
+(
+    vsoGfx_t               *pGfx,
+    const vsoClientApp_t   *pApp,
+    const vsoClientState_t *pState,
+    const vsoClientDiag_t  *pDiag
+)
 {
     if (pApp->bDisplaySleeping)
     {

@@ -13,21 +13,30 @@
 
 /* ==== Tests =============================================================== */
 
-TEST(Crc16Test, StandardCheckVector)
+TEST(
+    Crc16Test,
+    StandardCheckVector
+)
 {
     // CRC-16/CCITT-FALSE check value for ASCII "123456789" is 0x29B1.
     const uint8_t data[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     EXPECT_EQ(vsoCrc16(data, sizeof(data)), 0x29B1U);
 }
 
-TEST(Crc16Test, EmptyInputReturnsInit)
+TEST(
+    Crc16Test,
+    EmptyInputReturnsInit
+)
 {
     EXPECT_EQ(vsoCrc16(nullptr, 0U), VSO_CRC16_INIT);
     const uint8_t dummy = 0x42U;
     EXPECT_EQ(vsoCrc16(&dummy, 0U), VSO_CRC16_INIT);
 }
 
-TEST(Crc16Test, IncrementalMatchesOneShot)
+TEST(
+    Crc16Test,
+    IncrementalMatchesOneShot
+)
 {
     const uint8_t data[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
@@ -38,7 +47,10 @@ TEST(Crc16Test, IncrementalMatchesOneShot)
     EXPECT_EQ(crc, vsoCrc16(data, sizeof(data)));
 }
 
-TEST(Crc16Test, DetectsSingleBitFlip)
+TEST(
+    Crc16Test,
+    DetectsSingleBitFlip
+)
 {
     std::array<uint8_t, 16U> packet{};
     for (size_t i = 0U; i < packet.size(); ++i)

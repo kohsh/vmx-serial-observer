@@ -11,7 +11,12 @@
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoLedInit(vsoLedDev_t *pDev, const vsoLedConfig_t *pCfg)
+bool
+vsoLedInit
+(
+    vsoLedDev_t          *pDev,
+    const vsoLedConfig_t *pCfg
+)
 {
     if (pDev == NULL || pCfg == NULL)
     {
@@ -42,7 +47,12 @@ bool vsoLedInit(vsoLedDev_t *pDev, const vsoLedConfig_t *pCfg)
     return true;
 }
 
-void vsoLedSet(vsoLedDev_t *pDev, bool bOn)
+void
+vsoLedSet
+(
+    vsoLedDev_t *pDev,
+    bool         bOn
+)
 {
     if (pDev == NULL || !pDev->bInitialized)
     {
@@ -54,7 +64,11 @@ void vsoLedSet(vsoLedDev_t *pDev, bool bOn)
     vsoHalGpioWrite(&pDev->gpio.iface, bPinHigh);
 }
 
-bool vsoLedGet(const vsoLedDev_t *pDev)
+bool
+vsoLedGet
+(
+    const vsoLedDev_t *pDev
+)
 {
     return (pDev != NULL) && pDev->bOn;
 }

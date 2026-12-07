@@ -33,12 +33,14 @@ std::string formatCommandDetail(const vsoMessage_t &msg);
 
 /* ==== Public Function Implementations ===================================== */
 
-ServerSession::ServerSession(
+ServerSession::ServerSession
+(
     std::shared_ptr<vso::server_transport::ITransport> pTransport,
-    std::shared_ptr<VmxBridge> pBridge, ServerSessionConfig config)
-    : m_pTransport(std::move(pTransport)), m_pBridge(std::move(pBridge)),
-      m_config(std::move(config)),
-      m_activePeakPeriod(m_config.defaultPeakPeriod)
+    std::shared_ptr<VmxBridge>                         pBridge,
+    ServerSessionConfig                                config
+)
+: m_pTransport(std::move(pTransport)), m_pBridge(std::move(pBridge)),
+  m_config(std::move(config)), m_activePeakPeriod(m_config.defaultPeakPeriod)
 {
     vsoFrameDecoderInit(&m_decoder);
 }
@@ -55,7 +57,8 @@ ServerSession::~ServerSession()
     }
 }
 
-bool ServerSession::start()
+bool
+ServerSession::start()
 {
     if (!m_pTransport || !m_pBridge)
     {
@@ -80,13 +83,15 @@ bool ServerSession::start()
     m_pBridge->start();
     m_pBridge->setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
 
-    m_pTransport->setCallbacks(vso::server_transport::TransportCallbacks{
-        .onConnected    = [this] { onTransportConnected(); },
-        .onDisconnected = [this](const std::string &reason)
-        { onTransportDisconnected(reason); },
-        .onBytesReceived = [this](std::span<const uint8_t> data)
-        { onTransportBytes(data); },
-    });
+    m_pTransport->setCallbacks(
+        vso::server_transport::TransportCallbacks{
+            .onConnected    = [this] { onTransportConnected(); },
+            .onDisconnected = [this](const std::string &reason)
+            { onTransportDisconnected(reason); },
+            .onBytesReceived = [this](std::span<const uint8_t> data)
+            { onTransportBytes(data); },
+        }
+    );
 
     if (!m_pTransport->start())
     {
@@ -101,7 +106,8 @@ bool ServerSession::start()
     return true;
 }
 
-void ServerSession::stop()
+void
+ServerSession::stop()
 {
     if (!m_bRunning.exchange(false, std::memory_order_acq_rel))
     {
@@ -145,22 +151,26 @@ void ServerSession::stop()
     m_state.store(SessionState::Disconnected, std::memory_order_release);
 }
 
-SessionState ServerSession::state() const
+SessionState
+ServerSession::state() const
 {
     return m_state.load(std::memory_order_acquire);
 }
 
-bool ServerSession::isSessionConnected() const
+bool
+ServerSession::isSessionConnected() const
 {
     return state() == SessionState::Connected;
 }
 
-uint32_t ServerSession::sessionEpoch() const
+uint32_t
+ServerSession::sessionEpoch() const
 {
     return m_sessionEpoch.load(std::memory_order_acquire);
 }
 
-ServerSessionStats ServerSession::stats() const
+ServerSessionStats
+ServerSession::stats() const
 {
     ServerSessionStats out{};
     {
@@ -183,7 +193,8 @@ ServerSessionStats ServerSession::stats() const
 
 /* ==== Private Function Implementations ==================================== */
 
-void ServerSession::onTransportConnected()
+void
+ServerSession::onTransportConnected()
 {
     {
         const std::scoped_lock lock(m_rxMutex);
@@ -193,7 +204,11 @@ void ServerSession::onTransportConnected()
         "), awaiting CLIENT_HELLO");
 }
 
-void ServerSession::onTransportDisconnected(const std::string &reason)
+void
+ServerSession::onTransportDisconnected
+(
+    const std::string &reason
+)
 {
     {
         const std::scoped_lock lock(m_rxMutex);
@@ -202,7 +217,11 @@ void ServerSession::onTransportDisconnected(const std::string &reason)
     transitionToDisconnected("transport disconnected: " + reason);
 }
 
-void ServerSession::onTransportBytes(std::span<const uint8_t> data)
+void
+ServerSession::onTransportBytes
+(
+    std::span<const uint8_t> data
+)
 {
     if (m_bStopping.load(std::memory_order_acquire) || data.empty())
     {
@@ -233,7 +252,8 @@ void ServerSession::onTransportBytes(std::span<const uint8_t> data)
                     pList->push_back(entry);
                 }
             },
-            &packets);
+            &packets
+        );
     }
 
     for (const auto &pkt : packets)
@@ -246,7 +266,12 @@ void ServerSession::onTransportBytes(std::span<const uint8_t> data)
     }
 }
 
-void ServerSession::onFrameDecoded(const uint8_t *pPacket, size_t packetLen)
+void
+ServerSession::onFrameDecoded
+(
+    const uint8_t *pPacket,
+    size_t         packetLen
+)
 {
     vsoMessage_t      msg{};
     const vsoStatus_t decodeStatus = vsoDecodePacket(pPacket, packetLen, &msg);
@@ -277,8 +302,9 @@ void ServerSession::onFrameDecoded(const uint8_t *pPacket, size_t packetLen)
     {
         log(std::string("RX ") + msgTypeToString(msg.header.msgType) +
             " while disconnected -> NACK(ERR_INVALID_STATE)");
-        sendAckOrNack(msg.header.seq, msg.header.msgType,
-                      VSO_STATUS_ERR_INVALID_STATE);
+        sendAckOrNack(
+            msg.header.seq, msg.header.msgType, VSO_STATUS_ERR_INVALID_STATE
+        );
         return;
     }
 
@@ -322,7 +348,8 @@ void ServerSession::onFrameDecoded(const uint8_t *pPacket, size_t packetLen)
                     (cmdStatus == VSO_STATUS_OK))
                 {
                     m_activePeakPeriod = std::chrono::milliseconds(
-                        msg.body.setPeakPeriod.periodMs);
+                        msg.body.setPeakPeriod.periodMs
+                    );
                 }
             }
             log(std::string("RX ") + msgTypeToString(msg.header.msgType) +
@@ -338,13 +365,18 @@ void ServerSession::onFrameDecoded(const uint8_t *pPacket, size_t packetLen)
             log(std::string("RX unknown message type 0x") +
                 std::to_string(msg.header.msgType) +
                 " -> NACK(ERR_UNKNOWN_MSG)");
-            sendAckOrNack(msg.header.seq, msg.header.msgType,
-                          VSO_STATUS_ERR_UNKNOWN_MSG);
+            sendAckOrNack(
+                msg.header.seq, msg.header.msgType, VSO_STATUS_ERR_UNKNOWN_MSG
+            );
             break;
     }
 }
 
-void ServerSession::handleClientHello(const vsoMessage_t &msg)
+void
+ServerSession::handleClientHello
+(
+    const vsoMessage_t &msg
+)
 {
     const auto now           = std::chrono::steady_clock::now();
     const bool bWasConnected = isSessionConnected();
@@ -353,7 +385,8 @@ void ServerSession::handleClientHello(const vsoMessage_t &msg)
     if (msg.body.clientHello.requestedPeakPeriodMs > 0U)
     {
         activePeriod = std::chrono::milliseconds(
-            msg.body.clientHello.requestedPeakPeriodMs);
+            msg.body.clientHello.requestedPeakPeriodMs
+        );
     }
 
     const uint32_t epoch =
@@ -376,21 +409,28 @@ void ServerSession::handleClientHello(const vsoMessage_t &msg)
     hello.body.serverHello.maxFrameSize =
         static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
     hello.body.serverHello.activePeakPeriodMs = static_cast<uint16_t>(
-        std::min<long long>(activePeriod.count(), 65535LL));
+        std::min<long long>(activePeriod.count(), 65535LL)
+    );
     hello.body.serverHello.sessionEpoch = epoch;
     hello.body.serverHello.capabilities = 0U;
     sendMessage(hello);
 
-    log(std::string(bWasConnected ? "RX unsolicited CLIENT_HELLO (client "
-                                    "rebooted/resyncing)"
-                                  : "RX CLIENT_HELLO") +
+    log(std::string(
+            bWasConnected ? "RX unsolicited CLIENT_HELLO (client "
+                            "rebooted/resyncing)"
+                          : "RX CLIENT_HELLO"
+        ) +
         " -> TX SERVER_HELLO (epoch=" + std::to_string(epoch) +
         ", peakPeriod=" + std::to_string(activePeriod.count()) + "ms)");
 
     sendSnapshot(snapshotId);
 }
 
-void ServerSession::sendSnapshot(uint32_t snapshotId)
+void
+ServerSession::sendSnapshot
+(
+    uint32_t snapshotId
+)
 {
     const auto messages  = m_pBridge->buildSnapshot(snapshotId);
     uint16_t   devCount  = 0U;
@@ -420,8 +460,13 @@ void ServerSession::sendSnapshot(uint32_t snapshotId)
         " sessions)");
 }
 
-void ServerSession::sendAckOrNack(uint8_t refSeq, uint8_t refMsgType,
-                                  vsoStatus_t status)
+void
+ServerSession::sendAckOrNack
+(
+    uint8_t     refSeq,
+    uint8_t     refMsgType,
+    vsoStatus_t status
+)
 {
     vsoMessage_t reply{};
     reply.header.msgType      = (status == VSO_STATUS_OK)
@@ -433,7 +478,11 @@ void ServerSession::sendAckOrNack(uint8_t refSeq, uint8_t refMsgType,
     sendMessage(reply);
 }
 
-void ServerSession::onBridgeEvent(const vsoMessage_t &msg)
+void
+ServerSession::onBridgeEvent
+(
+    const vsoMessage_t &msg
+)
 {
     if (m_bStopping.load(std::memory_order_acquire) || !isSessionConnected())
     {
@@ -445,7 +494,11 @@ void ServerSession::onBridgeEvent(const vsoMessage_t &msg)
     }
 }
 
-bool ServerSession::sendMessage(vsoMessage_t msg)
+bool
+ServerSession::sendMessage
+(
+    vsoMessage_t msg
+)
 {
     if (!m_pTransport || !m_pTransport->isConnected())
     {
@@ -474,7 +527,11 @@ bool ServerSession::sendMessage(vsoMessage_t msg)
     return true;
 }
 
-void ServerSession::transitionToDisconnected(const std::string &reason)
+void
+ServerSession::transitionToDisconnected
+(
+    const std::string &reason
+)
 {
     const auto prev =
         m_state.exchange(SessionState::Disconnected, std::memory_order_acq_rel);
@@ -491,14 +548,16 @@ void ServerSession::transitionToDisconnected(const std::string &reason)
     }
 }
 
-void ServerSession::housekeepingLoop()
+void
+ServerSession::housekeepingLoop()
 {
     std::unique_lock<std::mutex> lock(m_stateMutex);
     while (!m_bStopping.load(std::memory_order_acquire))
     {
         (void)m_housekeepingCv.wait_for(
             lock, m_config.housekeepingTick,
-            [this] { return m_bStopping.load(std::memory_order_acquire); });
+            [this] { return m_bStopping.load(std::memory_order_acquire); }
+        );
 
         if (m_bStopping.load(std::memory_order_acquire))
         {
@@ -543,7 +602,11 @@ void ServerSession::housekeepingLoop()
     }
 }
 
-void ServerSession::log(const std::string &line) const
+void
+ServerSession::log
+(
+    const std::string &line
+) const
 {
     if (m_config.logCallback)
     {
@@ -556,7 +619,11 @@ void ServerSession::log(const std::string &line) const
 namespace
 {
 
-const char *statusToString(vsoStatus_t status)
+const char *
+statusToString
+(
+    vsoStatus_t status
+)
 {
     switch (status)
     {
@@ -572,7 +639,11 @@ const char *statusToString(vsoStatus_t status)
     }
 }
 
-const char *msgTypeToString(uint8_t msgType)
+const char *
+msgTypeToString
+(
+    uint8_t msgType
+)
 {
     switch (msgType)
     {
@@ -602,7 +673,11 @@ const char *msgTypeToString(uint8_t msgType)
     }
 }
 
-std::string formatCommandDetail(const vsoMessage_t &msg)
+std::string
+formatCommandDetail
+(
+    const vsoMessage_t &msg
+)
 {
     char buf[128]{};
     switch (msg.header.msgType)
@@ -615,18 +690,21 @@ std::string formatCommandDetail(const vsoMessage_t &msg)
             (void)std::snprintf(
                 buf, sizeof(buf), "handle=%u volume=%.1f%% (uq1.15=%u)",
                 msg.body.setVolume.handle, static_cast<double>(pct),
-                msg.body.setVolume.volume);
+                msg.body.setVolume.volume
+            );
             return buf;
         }
         case VSO_MSG_SET_DEVICE_MUTE:
         case VSO_MSG_SET_SESSION_MUTE:
             (void)std::snprintf(
                 buf, sizeof(buf), "handle=%u muted=%s", msg.body.setMute.handle,
-                (msg.body.setMute.bIsMuted != 0U) ? "true" : "false");
+                (msg.body.setMute.bIsMuted != 0U) ? "true" : "false"
+            );
             return buf;
         case VSO_MSG_SET_PEAK_PERIOD:
-            (void)std::snprintf(buf, sizeof(buf), "period=%ums",
-                                msg.body.setPeakPeriod.periodMs);
+            (void)std::snprintf(
+                buf, sizeof(buf), "period=%ums", msg.body.setPeakPeriod.periodMs
+            );
             return buf;
         default: return "";
     }

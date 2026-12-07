@@ -77,8 +77,12 @@ struct TcpServerTransport::Impl
 
 /* ==== Public Function Implementations ===================================== */
 
-TcpServerTransport::TcpServerTransport(std::string bindHost, uint16_t port)
-    : m_pImpl(std::make_unique<Impl>(std::move(bindHost), port))
+TcpServerTransport::TcpServerTransport
+(
+    std::string bindHost,
+    uint16_t    port
+)
+: m_pImpl(std::make_unique<Impl>(std::move(bindHost), port))
 {
 }
 
@@ -94,13 +98,18 @@ TcpServerTransport::~TcpServerTransport()
     }
 }
 
-void TcpServerTransport::setCallbacks(TransportCallbacks callbacks)
+void
+TcpServerTransport::setCallbacks
+(
+    TransportCallbacks callbacks
+)
 {
     const std::scoped_lock lock(m_pImpl->cbMutex);
     m_pImpl->callbacks = std::move(callbacks);
 }
 
-bool TcpServerTransport::start()
+bool
+TcpServerTransport::start()
 {
     if (m_pImpl->bRunning.load(std::memory_order_acquire))
     {
@@ -143,8 +152,9 @@ bool TcpServerTransport::start()
         return false;
     }
 
-    m_pImpl->boundPort.store(m_pImpl->acceptor.local_endpoint().port(),
-                             std::memory_order_release);
+    m_pImpl->boundPort.store(
+        m_pImpl->acceptor.local_endpoint().port(), std::memory_order_release
+    );
     m_pImpl->bRunning.store(true, std::memory_order_release);
 
     m_pImpl->doAccept();
@@ -153,7 +163,8 @@ bool TcpServerTransport::start()
     return true;
 }
 
-void TcpServerTransport::stop()
+void
+TcpServerTransport::stop()
 {
     if (!m_pImpl->bRunning.load(std::memory_order_acquire))
     {
@@ -185,7 +196,11 @@ void TcpServerTransport::stop()
     m_pImpl->bRunning.store(false, std::memory_order_release);
 }
 
-bool TcpServerTransport::send(std::span<const uint8_t> data)
+bool
+TcpServerTransport::send
+(
+    std::span<const uint8_t> data
+)
 {
     if (!m_pImpl->bRunning.load(std::memory_order_acquire) ||
         m_pImpl->bStopping.load(std::memory_order_acquire) ||
@@ -205,28 +220,34 @@ bool TcpServerTransport::send(std::span<const uint8_t> data)
     }
 
     std::vector<uint8_t> payload(data.begin(), data.end());
-    asio::post(m_pImpl->io,
-               [this, bytes = std::move(payload)]() mutable
-               {
-                   if (m_pImpl->bStopping.load(std::memory_order_acquire) ||
-                       !m_pImpl->bConnected.load(std::memory_order_acquire))
-                   {
-                       m_pImpl->decrementPendingWrite();
-                       return;
-                   }
-                   if (m_pImpl->writeQueue.size() >= kMaxQueuedWrites)
-                   {
-                       m_pImpl->decrementPendingWrite();
-                       return;
-                   }
-                   m_pImpl->writeQueue.push_back(std::move(bytes));
-                   m_pImpl->doWrite();
-               });
+    asio::post(
+        m_pImpl->io,
+        [this, bytes = std::move(payload)]() mutable
+        {
+            if (m_pImpl->bStopping.load(std::memory_order_acquire) ||
+                !m_pImpl->bConnected.load(std::memory_order_acquire))
+            {
+                m_pImpl->decrementPendingWrite();
+                return;
+            }
+            if (m_pImpl->writeQueue.size() >= kMaxQueuedWrites)
+            {
+                m_pImpl->decrementPendingWrite();
+                return;
+            }
+            m_pImpl->writeQueue.push_back(std::move(bytes));
+            m_pImpl->doWrite();
+        }
+    );
 
     return true;
 }
 
-void TcpServerTransport::flush(std::chrono::milliseconds timeout)
+void
+TcpServerTransport::flush
+(
+    std::chrono::milliseconds timeout
+)
 {
     if (!m_pImpl->bRunning.load(std::memory_order_acquire) ||
         !m_pImpl->bConnected.load(std::memory_order_acquire))
@@ -247,15 +268,18 @@ void TcpServerTransport::flush(std::chrono::milliseconds timeout)
             return (m_pImpl->pendingWrites == 0U) ||
                    m_pImpl->bStopping.load(std::memory_order_acquire) ||
                    !m_pImpl->bConnected.load(std::memory_order_acquire);
-        });
+        }
+    );
 }
 
-bool TcpServerTransport::isConnected() const
+bool
+TcpServerTransport::isConnected() const
 {
     return m_pImpl->bConnected.load(std::memory_order_acquire);
 }
 
-std::string TcpServerTransport::endpointDescription() const
+std::string
+TcpServerTransport::endpointDescription() const
 {
     uint16_t port = m_pImpl->boundPort.load(std::memory_order_acquire);
     if (port == 0U)
@@ -265,25 +289,32 @@ std::string TcpServerTransport::endpointDescription() const
     return "tcp://" + m_pImpl->bindHost + ":" + std::to_string(port);
 }
 
-uint16_t TcpServerTransport::boundPort() const
+uint16_t
+TcpServerTransport::boundPort() const
 {
     return m_pImpl->boundPort.load(std::memory_order_acquire);
 }
 
 /* ==== Private Function Implementations ==================================== */
 
-TcpServerTransport::Impl::Impl(std::string host, uint16_t port)
-    : bindHost(std::move(host)), requestedPort(port)
+TcpServerTransport::Impl::Impl
+(
+    std::string host,
+    uint16_t    port
+)
+: bindHost(std::move(host)), requestedPort(port)
 {
 }
 
-TransportCallbacks TcpServerTransport::Impl::copyCallbacks() const
+TransportCallbacks
+TcpServerTransport::Impl::copyCallbacks() const
 {
     const std::scoped_lock lock(cbMutex);
     return callbacks;
 }
 
-void TcpServerTransport::Impl::clearPendingWritesAndNotify()
+void
+TcpServerTransport::Impl::clearPendingWritesAndNotify()
 {
     {
         const std::scoped_lock lock(flushMutex);
@@ -292,7 +323,8 @@ void TcpServerTransport::Impl::clearPendingWritesAndNotify()
     flushCv.notify_all();
 }
 
-void TcpServerTransport::Impl::decrementPendingWrite()
+void
+TcpServerTransport::Impl::decrementPendingWrite()
 {
     bool bEmpty = false;
     {
@@ -309,7 +341,8 @@ void TcpServerTransport::Impl::decrementPendingWrite()
     }
 }
 
-void TcpServerTransport::Impl::closeAllOnIoThread()
+void
+TcpServerTransport::Impl::closeAllOnIoThread()
 {
     asio::error_code ec;
     if (acceptor.is_open())
@@ -329,7 +362,11 @@ void TcpServerTransport::Impl::closeAllOnIoThread()
     workGuard.reset();
 }
 
-void TcpServerTransport::Impl::handleClientDisconnect(const std::string &reason)
+void
+TcpServerTransport::Impl::handleClientDisconnect
+(
+    const std::string &reason
+)
 {
     if (!bConnected.exchange(false, std::memory_order_acq_rel))
     {
@@ -357,7 +394,8 @@ void TcpServerTransport::Impl::handleClientDisconnect(const std::string &reason)
     }
 }
 
-void TcpServerTransport::Impl::doAccept()
+void
+TcpServerTransport::Impl::doAccept()
 {
     if (bStopping.load(std::memory_order_acquire) || !acceptor.is_open())
     {
@@ -406,10 +444,12 @@ void TcpServerTransport::Impl::doAccept()
             }
 
             doAccept();
-        });
+        }
+    );
 }
 
-void TcpServerTransport::Impl::doRead()
+void
+TcpServerTransport::Impl::doRead()
 {
     if (bStopping.load(std::memory_order_acquire) ||
         !bConnected.load(std::memory_order_acquire))
@@ -428,9 +468,10 @@ void TcpServerTransport::Impl::doRead()
 
             if (ec)
             {
-                handleClientDisconnect(ec == asio::error::eof
-                                           ? "client disconnected"
-                                           : ec.message());
+                handleClientDisconnect(
+                    ec == asio::error::eof ? "client disconnected"
+                                           : ec.message()
+                );
                 return;
             }
 
@@ -439,16 +480,21 @@ void TcpServerTransport::Impl::doRead()
                 const auto cb = copyCallbacks();
                 if (cb.onBytesReceived)
                 {
-                    cb.onBytesReceived(std::span<const uint8_t>(
-                        readBuf.data(), bytesTransferred));
+                    cb.onBytesReceived(
+                        std::span<const uint8_t>(
+                            readBuf.data(), bytesTransferred
+                        )
+                    );
                 }
             }
 
             doRead();
-        });
+        }
+    );
 }
 
-void TcpServerTransport::Impl::doWrite()
+void
+TcpServerTransport::Impl::doWrite()
 {
     if (bStopping.load(std::memory_order_acquire) ||
         !bConnected.load(std::memory_order_acquire) || bWriteInFlight ||
@@ -462,32 +508,38 @@ void TcpServerTransport::Impl::doWrite()
         std::make_shared<std::vector<uint8_t>>(std::move(writeQueue.front()));
     writeQueue.pop_front();
 
-    asio::async_write(clientSocket, asio::buffer(*pActiveBuf),
-                      [this, pActiveBuf](const asio::error_code &ec,
-                                         size_t /*bytesTransferred*/)
-                      {
-                          bWriteInFlight = false;
-                          decrementPendingWrite();
+    asio::async_write(
+        clientSocket, asio::buffer(*pActiveBuf),
+        [this,
+         pActiveBuf](const asio::error_code &ec, size_t /*bytesTransferred*/)
+        {
+            bWriteInFlight = false;
+            decrementPendingWrite();
 
-                          if (bStopping.load(std::memory_order_acquire))
-                          {
-                              return;
-                          }
+            if (bStopping.load(std::memory_order_acquire))
+            {
+                return;
+            }
 
-                          if (ec)
-                          {
-                              handleClientDisconnect(ec.message());
-                              return;
-                          }
+            if (ec)
+            {
+                handleClientDisconnect(ec.message());
+                return;
+            }
 
-                          if (pKickWrite != nullptr)
-                          {
-                              pKickWrite(this);
-                          }
-                      });
+            if (pKickWrite != nullptr)
+            {
+                pKickWrite(this);
+            }
+        }
+    );
 }
 
-void TcpServerTransport::Impl::kickWrite(Impl *pSelf)
+void
+TcpServerTransport::Impl::kickWrite
+(
+    Impl *pSelf
+)
 {
     pSelf->doWrite();
 }

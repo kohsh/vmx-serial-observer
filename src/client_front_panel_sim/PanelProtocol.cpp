@@ -17,8 +17,12 @@ namespace vso::client_front_panel_sim
 
 /* ==== Public Function Implementations ===================================== */
 
-std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t encId,
-                                                         int8_t  detents)
+std::array<uint8_t, kCommandPacketSize>
+encodeEncoderCmd
+(
+    uint8_t encId,
+    int8_t  detents
+)
 {
     return {
         static_cast<uint8_t>('E'),
@@ -28,8 +32,12 @@ std::array<uint8_t, kCommandPacketSize> encodeEncoderCmd(uint8_t encId,
     };
 }
 
-std::array<uint8_t, kCommandPacketSize> encodeButtonCmd(uint8_t btnId,
-                                                        bool    bPressed)
+std::array<uint8_t, kCommandPacketSize>
+encodeButtonCmd
+(
+    uint8_t btnId,
+    bool    bPressed
+)
 {
     return {
         static_cast<uint8_t>('B'),
@@ -39,7 +47,12 @@ std::array<uint8_t, kCommandPacketSize> encodeButtonCmd(uint8_t btnId,
     };
 }
 
-std::optional<FrameHeader> parseFrameHeader(const uint8_t *pHdr, size_t len)
+std::optional<FrameHeader>
+parseFrameHeader
+(
+    const uint8_t *pHdr,
+    size_t         len
+)
 {
     if (pHdr == nullptr || len < kFrameHeaderSize)
     {
@@ -53,10 +66,12 @@ std::optional<FrameHeader> parseFrameHeader(const uint8_t *pHdr, size_t len)
 
     const auto width = static_cast<uint16_t>(
         static_cast<uint16_t>(pHdr[4]) |
-        static_cast<uint16_t>(static_cast<uint16_t>(pHdr[5]) << 8U));
+        static_cast<uint16_t>(static_cast<uint16_t>(pHdr[5]) << 8U)
+    );
     const auto height = static_cast<uint16_t>(
         static_cast<uint16_t>(pHdr[6]) |
-        static_cast<uint16_t>(static_cast<uint16_t>(pHdr[7]) << 8U));
+        static_cast<uint16_t>(static_cast<uint16_t>(pHdr[7]) << 8U)
+    );
     if (width != kLcdWidth || height != kLcdHeight)
     {
         return std::nullopt;
@@ -70,11 +85,16 @@ std::optional<FrameHeader> parseFrameHeader(const uint8_t *pHdr, size_t len)
     return parsed;
 }
 
-uint8_t backlightOverlayAlpha(uint8_t backlightPct)
+uint8_t
+backlightOverlayAlpha
+(
+    uint8_t backlightPct
+)
 {
     const uint8_t clamped = std::min<uint8_t>(backlightPct, 100U);
     return static_cast<uint8_t>(
-        ((100U - static_cast<unsigned>(clamped)) * 255U) / 100U);
+        ((100U - static_cast<unsigned>(clamped)) * 255U) / 100U
+    );
 }
 
 FrameStreamParser::FrameStreamParser() : m_payloadBuf(kFramePayloadSize, 0U)
@@ -82,7 +102,8 @@ FrameStreamParser::FrameStreamParser() : m_payloadBuf(kFramePayloadSize, 0U)
     m_scratchFrame.pixels.resize(kFramePixelCount, 0U);
 }
 
-void FrameStreamParser::reset()
+void
+FrameStreamParser::reset()
 {
     m_state      = State::SyncMagic0;
     m_hdrPos     = 0U;
@@ -90,8 +111,12 @@ void FrameStreamParser::reset()
 }
 
 size_t
-FrameStreamParser::feed(const uint8_t *pData, size_t len,
-                        const std::function<void(const PanelFrame &)> &onFrame)
+FrameStreamParser::feed
+(
+    const uint8_t                                 *pData,
+    size_t                                         len,
+    const std::function<void(const PanelFrame &)> &onFrame
+)
 {
     if (pData == nullptr || len == 0U)
     {
@@ -187,8 +212,9 @@ FrameStreamParser::feed(const uint8_t *pData, size_t len,
             {
                 const size_t need = kFramePayloadSize - m_payloadPos;
                 const size_t take = std::min(need, len - idx);
-                std::memcpy(m_payloadBuf.data() + m_payloadPos, pData + idx,
-                            take);
+                std::memcpy(
+                    m_payloadBuf.data() + m_payloadPos, pData + idx, take
+                );
                 m_payloadPos += take;
                 idx          += take;
 
@@ -200,7 +226,8 @@ FrameStreamParser::feed(const uint8_t *pData, size_t len,
                         const uint16_t lo = m_payloadBuf[px * 2U];
                         const uint16_t hi = m_payloadBuf[(px * 2U) + 1U];
                         m_scratchFrame.pixels[px] = static_cast<uint16_t>(
-                            lo | static_cast<uint16_t>(hi << 8U));
+                            lo | static_cast<uint16_t>(hi << 8U)
+                        );
                     }
                     ++m_framesDecoded;
                     ++emitted;
@@ -223,7 +250,12 @@ FrameStreamParser::feed(const uint8_t *pData, size_t len,
 
 /* ==== Private Function Implementations ==================================== */
 
-void FrameStreamParser::rescanHeaderBytes(const uint8_t *pBytes, size_t len)
+void
+FrameStreamParser::rescanHeaderBytes
+(
+    const uint8_t *pBytes,
+    size_t         len
+)
 {
     for (size_t i = 0U; i < len; ++i)
     {

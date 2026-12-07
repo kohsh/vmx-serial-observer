@@ -21,12 +21,18 @@ typedef struct stm32QuadTimer
     TIM_HandleTypeDef htim;
 } stm32QuadTimer_t;
 
-_Static_assert(sizeof(stm32QuadTimer_t) <= VSO_HAL_QUAD_TIMER_STORAGE_SIZE,
-               "VSO_HAL_QUAD_TIMER_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32QuadTimer_t) <= 8U,
-               "stm32QuadTimer_t alignment exceeds storage alignment");
-_Static_assert((offsetof(vsoHalQuadTimerObj_t, storage) % 8U) == 0U,
-               "vsoHalQuadTimerObj_t.storage must be 8-byte aligned");
+_Static_assert(
+    sizeof(stm32QuadTimer_t) <= VSO_HAL_QUAD_TIMER_STORAGE_SIZE,
+    "VSO_HAL_QUAD_TIMER_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32QuadTimer_t) <= 8U,
+    "stm32QuadTimer_t alignment exceeds storage alignment"
+);
+_Static_assert(
+    (offsetof(vsoHalQuadTimerObj_t, storage) % 8U) == 0U,
+    "vsoHalQuadTimerObj_t.storage must be 8-byte aligned"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -46,8 +52,12 @@ static const vsoHalQuadTimerOps_t stm32QuadTimerOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalQuadTimerCreate(vsoHalQuadTimerObj_t          *pObj,
-                           const vsoHalQuadTimerConfig_t *pCfg)
+bool
+vsoHalQuadTimerCreate
+(
+    vsoHalQuadTimerObj_t          *pObj,
+    const vsoHalQuadTimerConfig_t *pCfg
+)
 {
     if (pObj == NULL || pCfg == NULL)
     {
@@ -100,7 +110,11 @@ bool vsoHalQuadTimerCreate(vsoHalQuadTimerObj_t          *pObj,
 
 /* ==== Static Function Implementations ===================================== */
 
-static TIM_TypeDef *s_mapQuadTimer(uint8_t timerId)
+static TIM_TypeDef *
+s_mapQuadTimer
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -113,7 +127,11 @@ static TIM_TypeDef *s_mapQuadTimer(uint8_t timerId)
     }
 }
 
-static void s_enableQuadTimerClk(uint8_t timerId)
+static void
+s_enableQuadTimerClk
+(
+    uint8_t timerId
+)
 {
     switch (timerId)
     {
@@ -126,7 +144,11 @@ static void s_enableQuadTimerClk(uint8_t timerId)
     }
 }
 
-static bool s_quadStart(void *pCtx)
+static bool
+s_quadStart
+(
+    void *pCtx
+)
 {
     stm32QuadTimer_t *pHw = (stm32QuadTimer_t *)pCtx;
     if (pHw == NULL || pHw->htim.Instance == NULL)
@@ -136,7 +158,11 @@ static bool s_quadStart(void *pCtx)
     return HAL_TIM_Encoder_Start(&pHw->htim, TIM_CHANNEL_ALL) == HAL_OK;
 }
 
-static uint16_t s_quadGetCount(void *pCtx)
+static uint16_t
+s_quadGetCount
+(
+    void *pCtx
+)
 {
     stm32QuadTimer_t *pHw = (stm32QuadTimer_t *)pCtx;
     if (pHw == NULL || pHw->htim.Instance == NULL)
@@ -146,7 +172,12 @@ static uint16_t s_quadGetCount(void *pCtx)
     return (uint16_t)__HAL_TIM_GET_COUNTER(&pHw->htim);
 }
 
-static void s_quadSetCount(void *pCtx, uint16_t count)
+static void
+s_quadSetCount
+(
+    void    *pCtx,
+    uint16_t count
+)
 {
     stm32QuadTimer_t *pHw = (stm32QuadTimer_t *)pCtx;
     if (pHw == NULL || pHw->htim.Instance == NULL)

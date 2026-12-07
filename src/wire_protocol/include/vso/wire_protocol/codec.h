@@ -54,8 +54,12 @@ void vsoCopyName(char *pDst, uint8_t *pOutLen, const char *pSrc, size_t srcLen);
  *         unrecognized message type, or `VSO_STATUS_ERR_BAD_PAYLOAD` on invalid
  *         fields or capacity.
  */
-vsoStatus_t vsoEncodePacket(const vsoMessage_t *pMsg, uint8_t *pOutBuf,
-                            size_t outCap, size_t *pOutLen);
+vsoStatus_t vsoEncodePacket(
+    const vsoMessage_t *pMsg,
+    uint8_t            *pOutBuf,
+    size_t              outCap,
+    size_t             *pOutLen
+);
 
 /**
  * @brief Deserializes and validates an unframed packet (`[header][payload]`)
@@ -73,8 +77,11 @@ vsoStatus_t vsoEncodePacket(const vsoMessage_t *pMsg, uint8_t *pOutBuf,
  * @return `VSO_STATUS_OK` on success, `VSO_STATUS_ERR_VERSION_MISMATCH`,
  *         `VSO_STATUS_ERR_UNKNOWN_MSG`, or `VSO_STATUS_ERR_BAD_PAYLOAD`.
  */
-vsoStatus_t vsoDecodePacket(const uint8_t *pPacket, size_t packetLen,
-                            vsoMessage_t *pOutMsg);
+vsoStatus_t vsoDecodePacket(
+    const uint8_t *pPacket,
+    size_t         packetLen,
+    vsoMessage_t  *pOutMsg
+);
 
 /**
  * @brief Convenience helper that serializes @p pMsg and frames it
@@ -88,8 +95,12 @@ vsoStatus_t vsoDecodePacket(const uint8_t *pPacket, size_t packetLen,
  *                  delimiter.
  * @return `VSO_STATUS_OK` on success or an error `vsoStatus_t`.
  */
-vsoStatus_t vsoEncodeMessage(const vsoMessage_t *pMsg, uint8_t *pOutFrame,
-                             size_t outCap, size_t *pOutLen);
+vsoStatus_t vsoEncodeMessage(
+    const vsoMessage_t *pMsg,
+    uint8_t            *pOutFrame,
+    size_t              outCap,
+    size_t             *pOutLen
+);
 
 #ifdef __cplusplus
 }

@@ -42,8 +42,12 @@ typedef void (*vsoHalSpiTxCpltFn_t)(void *pCtx);
 /** @brief Operations table for an 8-bit SPI master transmitter. */
 typedef struct vsoHalSpiOps
 {
-    bool (*transmit)(void *pCtx, const uint8_t *pData, uint16_t len,
-                     uint32_t timeoutMs);
+    bool (*transmit)(
+        void          *pCtx,
+        const uint8_t *pData,
+        uint16_t       len,
+        uint32_t       timeoutMs
+    );
     bool (*transmitDma)(void *pCtx, const uint8_t *pData, uint16_t len);
 } vsoHalSpiOps_t;
 
@@ -136,9 +140,13 @@ void vsoHalSpiDmaTxIrqHandler(vsoHalSpiObj_t *pObj);
 void vsoHalSpiIrqHandler(vsoHalSpiObj_t *pObj);
 
 /** @brief Performs a blocking SPI transmit on a bound SPI bus. */
-static inline bool vsoHalSpiTransmit(const vsoHalSpi_t *pSpi,
-                                     const uint8_t *pData, uint16_t len,
-                                     uint32_t timeoutMs)
+static inline bool
+vsoHalSpiTransmit(
+    const vsoHalSpi_t *pSpi,
+    const uint8_t     *pData,
+    uint16_t           len,
+    uint32_t           timeoutMs
+)
 {
     if (pSpi != NULL && pSpi->pOps != NULL && pSpi->pOps->transmit != NULL)
     {
@@ -151,8 +159,12 @@ static inline bool vsoHalSpiTransmit(const vsoHalSpi_t *pSpi,
  * @brief Starts an asynchronous DMA SPI transmit (returns false if unavailable
  *        or busy).
  */
-static inline bool vsoHalSpiTransmitDma(const vsoHalSpi_t *pSpi,
-                                        const uint8_t *pData, uint16_t len)
+static inline bool
+vsoHalSpiTransmitDma(
+    const vsoHalSpi_t *pSpi,
+    const uint8_t     *pData,
+    uint16_t           len
+)
 {
     if (pSpi != NULL && pSpi->pOps != NULL && pSpi->pOps->transmitDma != NULL)
     {

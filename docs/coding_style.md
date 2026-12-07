@@ -9,6 +9,7 @@ This document defines the canonical formatting, linting, naming, and file layout
 - **Braces:** Allman (`{` on its own line) everywhere; no single-line `if`/`for`/`while`/function bodies. Short `switch` cases (`case X: return "X";`) may stay on one line.
 - **Pointers & References:** Right-aligned (`int *pValue`, `const std::string &name`).
 - **Alignment:** Align consecutive `=` / compound assignments (`+=`, `-=`), consecutive declarations, bitfields, and macros within reason.
+- **Function Definitions (`.c` / `.cpp` / `.mm`):** Return type on its own line, function name on its own line, opening `(` on its own line, one column-aligned parameter per line, closing `)` on its own line, and constructor initializer list `:` starting at column 0 (`BreakAfterReturnType: TopLevelDefinitions`, `BreakFunctionDefinitionParameters: true`, `ConstructorInitializerIndentWidth: 0`, plus `tools/format/format_code.py` for the `funcName\n(` line break).
 - **Includes:** Sorted alphabetically within each labeled section (`IncludeBlocks: Preserve`).
 
 ## 2. Naming Conventions
@@ -51,8 +52,10 @@ Order file sections consistently with single-line 80-column section banners (`/*
 
 ## 4. Local Commands
 
+Use `python3 vso.py --run format` / `python3 tools/format/format_code.py` as the canonical formatter (running stock editor `clang-format` on save would collapse `funcName\n(` back onto one line, so either configure your editor's format command to pipe through `python3 tools/format/format_code.py --stdin --assume-filename <file>` or disable stock `clang-format` on save).
+
 ```console
-python3 vso.py --run format-check   # Check clang-format compliance (dry-run)
+python3 vso.py --run format-check   # Check formatting compliance (dry-run)
 python3 vso.py --run format         # Auto-format all C/C++ files in-place
 python3 vso.py --run lint           # Run clang-tidy on C++20 & portable C11 libs
 ```

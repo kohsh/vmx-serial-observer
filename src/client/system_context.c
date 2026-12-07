@@ -17,12 +17,16 @@
 #include <stdio.h>
 #include <string.h>
 
-_Static_assert(VSO_UART_TX_BUF_SIZE >= VSO_MAX_ENCODED_FRAME_SIZE,
-               "UART driver TX staging buffer must fit a full encoded VSO "
-               "frame");
-_Static_assert(VSO_USB_TX_BUF_SIZE >= VSO_MAX_ENCODED_FRAME_SIZE,
-               "USB driver TX staging buffer must fit a full encoded VSO "
-               "frame");
+_Static_assert(
+    VSO_UART_TX_BUF_SIZE >= VSO_MAX_ENCODED_FRAME_SIZE,
+    "UART driver TX staging buffer must fit a full encoded VSO "
+    "frame"
+);
+_Static_assert(
+    VSO_USB_TX_BUF_SIZE >= VSO_MAX_ENCODED_FRAME_SIZE,
+    "USB driver TX staging buffer must fit a full encoded VSO "
+    "frame"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -30,7 +34,11 @@ static bool s_linkTxAdapter(const uint8_t *pFrame, size_t len, void *pUserData);
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoSystemInitPreScheduler(vsoSystem_t *pSys)
+bool
+vsoSystemInitPreScheduler
+(
+    vsoSystem_t *pSys
+)
 {
     if (pSys == NULL)
     {
@@ -67,8 +75,9 @@ bool vsoSystemInitPreScheduler(vsoSystem_t *pSys)
     /* 3. Portable client core models (state, app, protocol engine). */
     vsoClientStateInit(&pSys->core.audioState);
     vsoClientAppInit(&pSys->core.app);
-    vsoClientProtoInit(&pSys->core.proto, &pSys->core.audioState,
-                       s_linkTxAdapter, pSys);
+    vsoClientProtoInit(
+        &pSys->core.proto, &pSys->core.audioState, s_linkTxAdapter, pSys
+    );
     pSys->core.dirtyStrips = VSO_UI_ALL_STRIPS_MASK;
 
     /*
@@ -77,7 +86,8 @@ bool vsoSystemInitPreScheduler(vsoSystem_t *pSys)
      */
     pSys->os.pStateMutex = vsoOsMutexCreate(&pSys->os.api);
     pSys->os.pInputQueue = vsoOsQueueCreate(
-        &pSys->os.api, VSO_INPUT_QUEUE_LENGTH, sizeof(vsoInputEvent_t));
+        &pSys->os.api, VSO_INPUT_QUEUE_LENGTH, sizeof(vsoInputEvent_t)
+    );
     if (pSys->os.pStateMutex == NULL || pSys->os.pInputQueue == NULL)
     {
         return false;
@@ -134,7 +144,12 @@ bool vsoSystemInitPreScheduler(vsoSystem_t *pSys)
     return vsoEncoderInit(&pSys->devices.encVol, &encVolDrvCfg);
 }
 
-bool vsoSystemStartUsb(vsoSystem_t *pSys, vsoOsTask_t *pRxTask)
+bool
+vsoSystemStartUsb
+(
+    vsoSystem_t *pSys,
+    vsoOsTask_t *pRxTask
+)
 {
     if (pSys == NULL || pSys->pBoard == NULL)
     {
@@ -156,7 +171,11 @@ bool vsoSystemStartUsb(vsoSystem_t *pSys, vsoOsTask_t *pRxTask)
     return vsoSerialUsbInit(&pSys->devices.serialUsb, &usbDrvCfg);
 }
 
-bool vsoSystemInitDisplay(vsoSystem_t *pSys)
+bool
+vsoSystemInitDisplay
+(
+    vsoSystem_t *pSys
+)
 {
     if (pSys == NULL || pSys->pBoard == NULL)
     {
@@ -194,7 +213,12 @@ bool vsoSystemInitDisplay(vsoSystem_t *pSys)
     return vsoSt7789Init(&pSys->devices.display, &lcdDrvCfg);
 }
 
-void vsoSystemSetStatusLed(vsoSystem_t *pSys, bool bOn)
+void
+vsoSystemSetStatusLed
+(
+    vsoSystem_t *pSys,
+    bool         bOn
+)
 {
     if (pSys == NULL)
     {
@@ -203,7 +227,12 @@ void vsoSystemSetStatusLed(vsoSystem_t *pSys, bool bOn)
     vsoLedSet(&pSys->devices.statusLed, bOn);
 }
 
-void vsoSystemMarkDirtyStrips(vsoSystem_t *pSys, uint16_t mask)
+void
+vsoSystemMarkDirtyStrips
+(
+    vsoSystem_t *pSys,
+    uint16_t     mask
+)
 {
     if (pSys == NULL || mask == 0U)
     {
@@ -215,7 +244,11 @@ void vsoSystemMarkDirtyStrips(vsoSystem_t *pSys, uint16_t mask)
     vsoOsTaskNotifyGive(&pSys->os.api, pSys->os.pDisplayTask);
 }
 
-uint16_t vsoSystemTakeDirtyStrips(vsoSystem_t *pSys)
+uint16_t
+vsoSystemTakeDirtyStrips
+(
+    vsoSystem_t *pSys
+)
 {
     if (pSys == NULL)
     {
@@ -228,7 +261,12 @@ uint16_t vsoSystemTakeDirtyStrips(vsoSystem_t *pSys)
     return mask;
 }
 
-void vsoSystemRestoreDirtyStrips(vsoSystem_t *pSys, uint16_t mask)
+void
+vsoSystemRestoreDirtyStrips
+(
+    vsoSystem_t *pSys,
+    uint16_t     mask
+)
 {
     if (pSys == NULL || mask == 0U)
     {
@@ -239,7 +277,12 @@ void vsoSystemRestoreDirtyStrips(vsoSystem_t *pSys, uint16_t mask)
     vsoOsExitCritical(&pSys->os.api);
 }
 
-void vsoSystemDebugPutsPolling(vsoSystem_t *pSys, const char *pMsg)
+void
+vsoSystemDebugPutsPolling
+(
+    vsoSystem_t *pSys,
+    const char  *pMsg
+)
 {
     if (pSys == NULL || pMsg == NULL ||
         !vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
@@ -249,7 +292,13 @@ void vsoSystemDebugPutsPolling(vsoSystem_t *pSys, const char *pMsg)
     vsoSerialUartWritePollingStr(&pSys->devices.serialUart, pMsg);
 }
 
-void vsoSystemDebugLog(vsoSystem_t *pSys, const char *pFmt, ...)
+void
+vsoSystemDebugLog
+(
+    vsoSystem_t *pSys,
+    const char  *pFmt,
+    ...
+)
 {
     if (pSys == NULL || pFmt == NULL ||
         !vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
@@ -299,7 +348,12 @@ void vsoSystemDebugLog(vsoSystem_t *pSys, const char *pFmt, ...)
     vsoSerialUartWriteStr(&pSys->devices.serialUart, line);
 }
 
-void vsoSystemFatalHalt(vsoSystem_t *pSys, const char *pReason)
+void
+vsoSystemFatalHalt
+(
+    vsoSystem_t *pSys,
+    const char  *pReason
+)
 {
     if (pReason != NULL)
     {
@@ -311,7 +365,13 @@ void vsoSystemFatalHalt(vsoSystem_t *pSys, const char *pReason)
 
 /* ==== Static Function Implementations ===================================== */
 
-static bool s_linkTxAdapter(const uint8_t *pFrame, size_t len, void *pUserData)
+static bool
+s_linkTxAdapter
+(
+    const uint8_t *pFrame,
+    size_t         len,
+    void          *pUserData
+)
 {
     vsoSystem_t *pSys = (vsoSystem_t *)pUserData;
     if (pSys == NULL)

@@ -96,9 +96,11 @@ class ServerSession
      * @param config     Peak period, heartbeat timeout, and logging
      *                   configuration.
      */
-    ServerSession(std::shared_ptr<vso::server_transport::ITransport> pTransport,
-                  std::shared_ptr<VmxBridge>                         pBridge,
-                  ServerSessionConfig config = {});
+    ServerSession(
+        std::shared_ptr<vso::server_transport::ITransport> pTransport,
+        std::shared_ptr<VmxBridge>                         pBridge,
+        ServerSessionConfig                                config = {}
+    );
     ~ServerSession();
 
     ServerSession(const ServerSession &)            = delete;

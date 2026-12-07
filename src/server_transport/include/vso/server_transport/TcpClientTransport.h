@@ -36,10 +36,13 @@ class TcpClientTransport final : public ITransport
      *                          disconnect.
      * @param reconnectInterval Delay between automatic reconnect attempts.
      */
-    TcpClientTransport(std::string host, uint16_t port,
-                       bool                      bAutoReconnect = false,
-                       std::chrono::milliseconds reconnectInterval =
-                           std::chrono::milliseconds(500));
+    TcpClientTransport(
+        std::string               host,
+        uint16_t                  port,
+        bool                      bAutoReconnect = false,
+        std::chrono::milliseconds reconnectInterval =
+            std::chrono::milliseconds(500)
+    );
     ~TcpClientTransport() override;
 
     TcpClientTransport(const TcpClientTransport &)            = delete;

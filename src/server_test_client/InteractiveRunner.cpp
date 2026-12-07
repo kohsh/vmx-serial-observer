@@ -79,47 +79,64 @@ struct InteractiveState
 unsigned int          toPercent(vsoUq115_t raw);
 std::string           truncateLabel(const std::string &text, size_t maxChars);
 std::vector<MixerRow> buildMixerRows(const ClientSnapshot &snap);
-size_t resolveSelection(const std::vector<MixerRow> &rows, SelectionKey &key,
-                        size_t fallbackIndex);
-ftxui::Color   stateColor(ClientState state);
-ftxui::Color   peakColor(float peak);
-ftxui::Color   eventTypeColor(const ProtocolEvent &ev);
-ftxui::Element renderHeader(const ClientSnapshot &snap,
-                            bool                  bManuallyDisconnected);
+size_t                resolveSelection(
+    const std::vector<MixerRow> &rows,
+    SelectionKey                &key,
+    size_t                       fallbackIndex
+);
+ftxui::Color stateColor(ClientState state);
+ftxui::Color peakColor(float peak);
+ftxui::Color eventTypeColor(const ProtocolEvent &ev);
+ftxui::Element
+renderHeader(const ClientSnapshot &snap, bool bManuallyDisconnected);
 ftxui::Element renderMixerRow(const MixerRow &row, bool bSelected);
-ftxui::Element renderMixerPanel(const ClientSnapshot        &snap,
-                                const std::vector<MixerRow> &rows,
-                                size_t                       selectedIndex);
-ftxui::Element renderProtocolLogPanel(const ClientSnapshot &snap,
-                                      bool                  bLogFrozen);
-ftxui::Element renderFooter(const std::string &statusMessage,
-                            bool               bHasTcpTransport);
-void           adjustSelectedVolume(ClientModel &model, InteractiveState &ui,
-                                    int deltaPercent);
-void           toggleSelectedMute(ClientModel &model, InteractiveState &ui);
+ftxui::Element renderMixerPanel(
+    const ClientSnapshot        &snap,
+    const std::vector<MixerRow> &rows,
+    size_t                       selectedIndex
+);
+ftxui::Element
+renderProtocolLogPanel(const ClientSnapshot &snap, bool bLogFrozen);
+ftxui::Element
+renderFooter(const std::string &statusMessage, bool bHasTcpTransport);
+void adjustSelectedVolume(
+    ClientModel      &model,
+    InteractiveState &ui,
+    int               deltaPercent
+);
+void toggleSelectedMute(ClientModel &model, InteractiveState &ui);
 void moveSelection(const ClientModel &model, InteractiveState &ui, int delta);
 void cyclePeakPeriod(ClientModel &model, InteractiveState &ui);
 void toggleLogFreeze(const ClientModel &model, InteractiveState &ui);
 void toggleTcpConnection(
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
                      &pTcpTransport,
-    InteractiveState &ui);
-bool handleNavigationEvent(const ftxui::Event &event, ClientModel &model,
-                           InteractiveState &ui);
+    InteractiveState &ui
+);
+bool handleNavigationEvent(
+    const ftxui::Event &event,
+    ClientModel        &model,
+    InteractiveState   &ui
+);
 bool handleCommandEvent(
-    const ftxui::Event &event, ClientModel &model,
+    const ftxui::Event &event,
+    ClientModel        &model,
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
                      &pTcpTransport,
-    InteractiveState &ui);
+    InteractiveState &ui
+);
 
 } // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
-int runInteractive(
+int
+runInteractive
+(
     ClientModel &model,
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
-        &pTcpTransport)
+        &pTcpTransport
+)
 {
     auto screen = ftxui::ScreenInteractive::Fullscreen();
     screen.ForceHandleCtrlC(false);
@@ -184,13 +201,16 @@ int runInteractive(
             ui.selectedIndex =
                 resolveSelection(rows, ui.selection, ui.selectedIndex);
 
-            return ftxui::vbox({
-                renderHeader(snap, ui.bManuallyDisconnected),
-                renderMixerPanel(snap, rows, ui.selectedIndex),
-                renderProtocolLogPanel(snap, ui.bLogFrozen),
-                renderFooter(ui.statusMessage, pTcpTransport != nullptr),
-            });
-        });
+            return ftxui::vbox(
+                {
+                    renderHeader(snap, ui.bManuallyDisconnected),
+                    renderMixerPanel(snap, rows, ui.selectedIndex),
+                    renderProtocolLogPanel(snap, ui.bLogFrozen),
+                    renderFooter(ui.statusMessage, pTcpTransport != nullptr),
+                }
+            );
+        }
+    );
 
     const auto app = ftxui::CatchEvent(
         root,
@@ -216,7 +236,8 @@ int runInteractive(
             }
 
             return handleCommandEvent(event, model, pTcpTransport, ui);
-        });
+        }
+    );
 
     screen.Loop(app);
 
@@ -231,14 +252,23 @@ int runInteractive(
 namespace
 {
 
-unsigned int toPercent(vsoUq115_t raw)
+unsigned int
+toPercent
+(
+    vsoUq115_t raw
+)
 {
     const float value = vsoUq115ToFloat(raw);
     const int   pct   = static_cast<int>(std::lround(value * 100.0F));
     return static_cast<unsigned int>(std::clamp(pct, 0, 100));
 }
 
-std::string truncateLabel(const std::string &text, size_t maxChars)
+std::string
+truncateLabel
+(
+    const std::string &text,
+    size_t             maxChars
+)
 {
     if (text.size() <= maxChars)
     {
@@ -251,7 +281,11 @@ std::string truncateLabel(const std::string &text, size_t maxChars)
     return text.substr(0U, maxChars - 3U) + "...";
 }
 
-std::vector<MixerRow> buildMixerRows(const ClientSnapshot &snap)
+std::vector<MixerRow>
+buildMixerRows
+(
+    const ClientSnapshot &snap
+)
 {
     std::vector<MixerRow> rows;
     rows.reserve(snap.devices.size() + snap.sessions.size());
@@ -319,8 +353,13 @@ std::vector<MixerRow> buildMixerRows(const ClientSnapshot &snap)
     return rows;
 }
 
-size_t resolveSelection(const std::vector<MixerRow> &rows, SelectionKey &key,
-                        size_t fallbackIndex)
+size_t
+resolveSelection
+(
+    const std::vector<MixerRow> &rows,
+    SelectionKey                &key,
+    size_t                       fallbackIndex
+)
 {
     if (rows.empty())
     {
@@ -347,7 +386,11 @@ size_t resolveSelection(const std::vector<MixerRow> &rows, SelectionKey &key,
     return clamped;
 }
 
-ftxui::Color stateColor(ClientState state)
+ftxui::Color
+stateColor
+(
+    ClientState state
+)
 {
     switch (state)
     {
@@ -359,7 +402,11 @@ ftxui::Color stateColor(ClientState state)
     }
 }
 
-ftxui::Color peakColor(float peak)
+ftxui::Color
+peakColor
+(
+    float peak
+)
 {
     if (peak >= 0.85F)
     {
@@ -372,7 +419,11 @@ ftxui::Color peakColor(float peak)
     return ftxui::Color::GreenLight;
 }
 
-ftxui::Color eventTypeColor(const ProtocolEvent &ev)
+ftxui::Color
+eventTypeColor
+(
+    const ProtocolEvent &ev
+)
 {
     if (ev.direction == "SYS")
     {
@@ -398,8 +449,12 @@ ftxui::Color eventTypeColor(const ProtocolEvent &ev)
     return ftxui::Color::GreenLight;
 }
 
-ftxui::Element renderHeader(const ClientSnapshot &snap,
-                            bool                  bManuallyDisconnected)
+ftxui::Element
+renderHeader
+(
+    const ClientSnapshot &snap,
+    bool                  bManuallyDisconnected
+)
 {
     using namespace ftxui;
 
@@ -429,10 +484,14 @@ ftxui::Element renderHeader(const ClientSnapshot &snap,
     }
 
     topRow.push_back(
-        text(fmt::format("  endpoint={}  epoch={}  peak={}  rtt={}",
-                         endpointText, snap.stats.sessionEpoch, peakText,
-                         rttText)) |
-        color(Color::GrayLight));
+        text(
+            fmt::format(
+                "  endpoint={}  epoch={}  peak={}  rtt={}", endpointText,
+                snap.stats.sessionEpoch, peakText, rttText
+            )
+        ) |
+        color(Color::GrayLight)
+    );
 
     const auto errStyle = [](uint32_t count)
     {
@@ -440,33 +499,42 @@ ftxui::Element renderHeader(const ClientSnapshot &snap,
                             : color(Color::GrayDark);
     };
 
-    const auto statsRow = hbox({
-        text(fmt::format(" TX:{}", snap.stats.framesTx)) |
-            color(Color::CyanLight),
-        text(fmt::format("  RX:{}", snap.stats.framesRx)) |
-            color(Color::GreenLight),
-        text(fmt::format("  PEAKS:{}", snap.stats.peakBatchesRx)) |
-            color(Color::GrayLight),
-        text(fmt::format("  SNAP:{}", snap.stats.snapshotsCompleted)) |
-            color(Color::YellowLight),
-        text(fmt::format("  ACK:{}", snap.stats.acksReceived)) |
-            color(Color::Green),
-        text(fmt::format("  NACK:{}", snap.stats.nacksReceived)) |
-            errStyle(snap.stats.nacksReceived),
-        text(fmt::format("  CRC_ERR:{}", snap.stats.crcErrors)) |
-            errStyle(snap.stats.crcErrors),
-        text(fmt::format("  COBS_ERR:{}", snap.stats.cobsErrors)) |
-            errStyle(snap.stats.cobsErrors),
-    });
+    const auto statsRow = hbox(
+        {
+            text(fmt::format(" TX:{}", snap.stats.framesTx)) |
+                color(Color::CyanLight),
+            text(fmt::format("  RX:{}", snap.stats.framesRx)) |
+                color(Color::GreenLight),
+            text(fmt::format("  PEAKS:{}", snap.stats.peakBatchesRx)) |
+                color(Color::GrayLight),
+            text(fmt::format("  SNAP:{}", snap.stats.snapshotsCompleted)) |
+                color(Color::YellowLight),
+            text(fmt::format("  ACK:{}", snap.stats.acksReceived)) |
+                color(Color::Green),
+            text(fmt::format("  NACK:{}", snap.stats.nacksReceived)) |
+                errStyle(snap.stats.nacksReceived),
+            text(fmt::format("  CRC_ERR:{}", snap.stats.crcErrors)) |
+                errStyle(snap.stats.crcErrors),
+            text(fmt::format("  COBS_ERR:{}", snap.stats.cobsErrors)) |
+                errStyle(snap.stats.cobsErrors),
+        }
+    );
 
-    return vbox({
-               hbox(std::move(topRow)),
-               statsRow,
-           }) |
+    return vbox(
+               {
+                   hbox(std::move(topRow)),
+                   statsRow,
+               }
+           ) |
            border;
 }
 
-ftxui::Element renderMixerRow(const MixerRow &row, bool bSelected)
+ftxui::Element
+renderMixerRow
+(
+    const MixerRow &row,
+    bool            bSelected
+)
 {
     using namespace ftxui;
 
@@ -478,17 +546,20 @@ ftxui::Element renderMixerRow(const MixerRow &row, bool bSelected)
     std::string label;
     if (row.bIsDevice)
     {
-        label = fmt::format("[DEV #{:<2}] {}{}", row.handle,
-                            truncateLabel(row.name, 24U),
-                            row.bIsDefault ? " *" : "");
+        label = fmt::format(
+            "[DEV #{:<2}] {}{}", row.handle, truncateLabel(row.name, 24U),
+            row.bIsDefault ? " *" : ""
+        );
     }
     else
     {
         const std::string tag = row.bIsSystemSounds ? " [SYS]" : "";
         const std::string cap =
             (row.controlCapability == VSO_CONTROL_UNSUPPORTED) ? " [RO]" : "";
-        label = fmt::format("  └─ [SES #{:<2}] {}{}{}", row.handle,
-                            truncateLabel(row.name, 20U), tag, cap);
+        label = fmt::format(
+            "  └─ [SES #{:<2}] {}{}{}", row.handle,
+            truncateLabel(row.name, 20U), tag, cap
+        );
     }
 
     const auto pointerEl =
@@ -510,27 +581,34 @@ ftxui::Element renderMixerRow(const MixerRow &row, bool bSelected)
 
     const auto volGaugeColor =
         row.bIsMuted ? Color::GrayDark : Color::CyanLight;
-    const auto volSection = hbox({
-        text("Vol ") | color(Color::GrayLight),
-        gauge(volFloat) | color(volGaugeColor) | size(WIDTH, EQUAL, 16),
-        text(fmt::format(" {:3}% (0x{:04X}) ", volPct, row.volume)) |
-            color(Color::GrayLight),
-    });
+    const auto volSection = hbox(
+        {
+            text("Vol ") | color(Color::GrayLight),
+            gauge(volFloat) | color(volGaugeColor) | size(WIDTH, EQUAL, 16),
+            text(fmt::format(" {:3}% (0x{:04X}) ", volPct, row.volume)) |
+                color(Color::GrayLight),
+        }
+    );
 
-    const auto peakSection = hbox({
-        text("Peak ") | color(Color::GrayLight),
-        gauge(peakFloat) | color(peakColor(peakFloat)) | size(WIDTH, EQUAL, 12),
-        text(fmt::format(" {:3}%", peakPct)) | color(Color::GrayLight),
-    });
+    const auto peakSection = hbox(
+        {
+            text("Peak ") | color(Color::GrayLight),
+            gauge(peakFloat) | color(peakColor(peakFloat)) |
+                size(WIDTH, EQUAL, 12),
+            text(fmt::format(" {:3}%", peakPct)) | color(Color::GrayLight),
+        }
+    );
 
-    auto line = hbox({
-        pointerEl,
-        labelEl,
-        muteEl,
-        volSection,
-        peakSection,
-        filler(),
-    });
+    auto line = hbox(
+        {
+            pointerEl,
+            labelEl,
+            muteEl,
+            volSection,
+            peakSection,
+            filler(),
+        }
+    );
 
     if (bSelected)
     {
@@ -539,15 +617,20 @@ ftxui::Element renderMixerRow(const MixerRow &row, bool bSelected)
     return line;
 }
 
-ftxui::Element renderMixerPanel(const ClientSnapshot        &snap,
-                                const std::vector<MixerRow> &rows,
-                                size_t                       selectedIndex)
+ftxui::Element
+renderMixerPanel
+(
+    const ClientSnapshot        &snap,
+    const std::vector<MixerRow> &rows,
+    size_t                       selectedIndex
+)
 {
     using namespace ftxui;
 
-    const std::string title =
-        fmt::format(" Audio Mixer ({} devices, {} sessions) ",
-                    snap.devices.size(), snap.sessions.size());
+    const std::string title = fmt::format(
+        " Audio Mixer ({} devices, {} sessions) ", snap.devices.size(),
+        snap.sessions.size()
+    );
 
     Element body;
     if (rows.empty())
@@ -581,20 +664,26 @@ ftxui::Element renderMixerPanel(const ClientSnapshot        &snap,
     return window(text(title) | bold | color(Color::CyanLight), body) | flex;
 }
 
-ftxui::Element renderProtocolLogPanel(const ClientSnapshot &snap,
-                                      bool                  bLogFrozen)
+ftxui::Element
+renderProtocolLogPanel
+(
+    const ClientSnapshot &snap,
+    bool                  bLogFrozen
+)
 {
     using namespace ftxui;
 
-    const std::string title =
-        fmt::format(" Live Serial Protocol Feed ({} events){} ",
-                    snap.recentEvents.size(), bLogFrozen ? " [PAUSED]" : "");
+    const std::string title = fmt::format(
+        " Live Serial Protocol Feed ({} events){} ", snap.recentEvents.size(),
+        bLogFrozen ? " [PAUSED]" : ""
+    );
 
     Element body;
     if (snap.recentEvents.empty())
     {
-        body = center(text("No protocol frames observed yet...") |
-                      color(Color::GrayDark));
+        body = center(
+            text("No protocol frames observed yet...") | color(Color::GrayDark)
+        );
     }
     else
     {
@@ -613,14 +702,16 @@ ftxui::Element renderProtocolLogPanel(const ClientSnapshot &snap,
             {
                 dirClr = Color::GreenLight;
             }
-            const auto lineEl = hbox({
-                text(ev.timestamp + " ") | color(Color::GrayDark),
-                text(fmt::format("{:<3} ", ev.direction)) | bold |
-                    color(dirClr),
-                text(fmt::format("{:<18} ", ev.msgType)) |
-                    color(eventTypeColor(ev)),
-                text(ev.detail) | color(Color::White),
-            });
+            const auto lineEl = hbox(
+                {
+                    text(ev.timestamp + " ") | color(Color::GrayDark),
+                    text(fmt::format("{:<3} ", ev.direction)) | bold |
+                        color(dirClr),
+                    text(fmt::format("{:<18} ", ev.msgType)) |
+                        color(eventTypeColor(ev)),
+                    text(ev.detail) | color(Color::White),
+                }
+            );
 
             if (bIsLast && !bLogFrozen)
             {
@@ -638,8 +729,12 @@ ftxui::Element renderProtocolLogPanel(const ClientSnapshot &snap,
            size(HEIGHT, LESS_THAN, 16) | size(HEIGHT, GREATER_THAN, 7);
 }
 
-ftxui::Element renderFooter(const std::string &statusMessage,
-                            bool               bHasTcpTransport)
+ftxui::Element
+renderFooter
+(
+    const std::string &statusMessage,
+    bool               bHasTcpTransport
+)
 {
     using namespace ftxui;
 
@@ -663,8 +758,13 @@ ftxui::Element renderFooter(const std::string &statusMessage,
     return vbox(std::move(rows));
 }
 
-void adjustSelectedVolume(ClientModel &model, InteractiveState &ui,
-                          int deltaPercent)
+void
+adjustSelectedVolume
+(
+    ClientModel      &model,
+    InteractiveState &ui,
+    int               deltaPercent
+)
 {
     const ClientSnapshot snap = model.snapshot();
     const auto           rows = buildMixerRows(snap);
@@ -692,10 +792,16 @@ void adjustSelectedVolume(ClientModel &model, InteractiveState &ui,
     ui.statusMessage = fmt::format(
         "{} {} #{} '{}' volume -> {}%", bSent ? "Sent" : "Failed to send",
         target.bIsDevice ? "DEV" : "SES", target.handle,
-        truncateLabel(target.name, 20U), newPct);
+        truncateLabel(target.name, 20U), newPct
+    );
 }
 
-void toggleSelectedMute(ClientModel &model, InteractiveState &ui)
+void
+toggleSelectedMute
+(
+    ClientModel      &model,
+    InteractiveState &ui
+)
 {
     const ClientSnapshot snap = model.snapshot();
     const auto           rows = buildMixerRows(snap);
@@ -721,10 +827,17 @@ void toggleSelectedMute(ClientModel &model, InteractiveState &ui)
     ui.statusMessage = fmt::format(
         "{} {} #{} '{}' mute -> {}", bSent ? "Sent" : "Failed to send",
         target.bIsDevice ? "DEV" : "SES", target.handle,
-        truncateLabel(target.name, 20U), bNewMute ? "MUTED" : "UNMUTED");
+        truncateLabel(target.name, 20U), bNewMute ? "MUTED" : "UNMUTED"
+    );
 }
 
-void moveSelection(const ClientModel &model, InteractiveState &ui, int delta)
+void
+moveSelection
+(
+    const ClientModel &model,
+    InteractiveState  &ui,
+    int                delta
+)
 {
     const ClientSnapshot snap = model.snapshot();
     const auto           rows = buildMixerRows(snap);
@@ -734,15 +847,21 @@ void moveSelection(const ClientModel &model, InteractiveState &ui, int delta)
     }
     const size_t current =
         resolveSelection(rows, ui.selection, ui.selectedIndex);
-    const int next         = std::clamp(static_cast<int>(current) + delta, 0,
-                                        static_cast<int>(rows.size()) - 1);
+    const int next = std::clamp(
+        static_cast<int>(current) + delta, 0, static_cast<int>(rows.size()) - 1
+    );
     ui.selectedIndex       = static_cast<size_t>(next);
     ui.selection.bValid    = true;
     ui.selection.bIsDevice = rows[ui.selectedIndex].bIsDevice;
     ui.selection.handle    = rows[ui.selectedIndex].handle;
 }
 
-void cyclePeakPeriod(ClientModel &model, InteractiveState &ui)
+void
+cyclePeakPeriod
+(
+    ClientModel      &model,
+    InteractiveState &ui
+)
 {
     const ClientSnapshot snap       = model.snapshot();
     const uint16_t       curPeriod  = snap.stats.activePeakPeriodMs;
@@ -755,14 +874,20 @@ void cyclePeakPeriod(ClientModel &model, InteractiveState &ui)
             break;
         }
     }
-    const bool bOk = model.setPeakPeriod(nextPeriod);
-    ui.statusMessage =
-        bOk ? fmt::format("Sent SET_PEAK_PERIOD -> {}ms{}", nextPeriod,
-                          (nextPeriod == 0U) ? " (disabled)" : "")
-            : "Failed to send SET_PEAK_PERIOD";
+    const bool bOk   = model.setPeakPeriod(nextPeriod);
+    ui.statusMessage = bOk ? fmt::format(
+                                 "Sent SET_PEAK_PERIOD -> {}ms{}", nextPeriod,
+                                 (nextPeriod == 0U) ? " (disabled)" : ""
+                             )
+                           : "Failed to send SET_PEAK_PERIOD";
 }
 
-void toggleLogFreeze(const ClientModel &model, InteractiveState &ui)
+void
+toggleLogFreeze
+(
+    const ClientModel &model,
+    InteractiveState  &ui
+)
 {
     ui.bLogFrozen = !ui.bLogFrozen;
     if (ui.bLogFrozen)
@@ -778,10 +903,13 @@ void toggleLogFreeze(const ClientModel &model, InteractiveState &ui)
     }
 }
 
-void toggleTcpConnection(
+void
+toggleTcpConnection
+(
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
                      &pTcpTransport,
-    InteractiveState &ui)
+    InteractiveState &ui
+)
 {
     if (!pTcpTransport)
     {
@@ -803,8 +931,13 @@ void toggleTcpConnection(
     }
 }
 
-bool handleNavigationEvent(const ftxui::Event &event, ClientModel &model,
-                           InteractiveState &ui)
+bool
+handleNavigationEvent
+(
+    const ftxui::Event &event,
+    ClientModel        &model,
+    InteractiveState   &ui
+)
 {
     if ((event == ftxui::Event::ArrowUp) ||
         (event == ftxui::Event::Character('k')))
@@ -858,11 +991,15 @@ bool handleNavigationEvent(const ftxui::Event &event, ClientModel &model,
     return false;
 }
 
-bool handleCommandEvent(
-    const ftxui::Event &event, ClientModel &model,
+bool
+handleCommandEvent
+(
+    const ftxui::Event &event,
+    ClientModel        &model,
     const std::shared_ptr<vso::server_transport::TcpClientTransport>
                      &pTcpTransport,
-    InteractiveState &ui)
+    InteractiveState &ui
+)
 {
     if ((event == ftxui::Event::Character('r')) ||
         (event == ftxui::Event::Character('R')))

@@ -23,12 +23,18 @@ typedef struct stm32Uart
     void                 *pCbCtx;
 } stm32Uart_t;
 
-_Static_assert(sizeof(stm32Uart_t) <= VSO_HAL_UART_STORAGE_SIZE,
-               "VSO_HAL_UART_STORAGE_SIZE is too small");
-_Static_assert(_Alignof(stm32Uart_t) <= 8U,
-               "stm32Uart_t alignment exceeds storage alignment");
-_Static_assert((offsetof(vsoHalUartObj_t, storage) % 8U) == 0U,
-               "vsoHalUartObj_t.storage must be 8-byte aligned");
+_Static_assert(
+    sizeof(stm32Uart_t) <= VSO_HAL_UART_STORAGE_SIZE,
+    "VSO_HAL_UART_STORAGE_SIZE is too small"
+);
+_Static_assert(
+    _Alignof(stm32Uart_t) <= 8U,
+    "stm32Uart_t alignment exceeds storage alignment"
+);
+_Static_assert(
+    (offsetof(vsoHalUartObj_t, storage) % 8U) == 0U,
+    "vsoHalUartObj_t.storage must be 8-byte aligned"
+);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -37,9 +43,13 @@ static void           s_enableUartClk(vsoUartId_t id);
 static IRQn_Type      s_mapUartIrqn(vsoUartId_t id);
 static bool           s_uartEnableRxIrq(void *pCtx);
 static void           s_uartSetTxIrq(void *pCtx, bool bEnable);
-static bool           s_uartTransmitBlocking(void *pCtx, const uint8_t *pData,
-                                             uint16_t len, uint32_t timeoutMs);
-static void           s_uartWriteByteIsr(void *pCtx, uint8_t byte);
+static bool           s_uartTransmitBlocking(
+    void          *pCtx,
+    const uint8_t *pData,
+    uint16_t       len,
+    uint32_t       timeoutMs
+);
+static void s_uartWriteByteIsr(void *pCtx, uint8_t byte);
 
 /* ==== Static Constants ==================================================== */
 
@@ -52,7 +62,12 @@ static const vsoHalUartOps_t stm32UartOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoHalUartCreate(vsoHalUartObj_t *pObj, const vsoHalUartConfig_t *pCfg)
+bool
+vsoHalUartCreate
+(
+    vsoHalUartObj_t          *pObj,
+    const vsoHalUartConfig_t *pCfg
+)
 {
     if (pObj == NULL || pCfg == NULL)
     {
@@ -101,7 +116,11 @@ bool vsoHalUartCreate(vsoHalUartObj_t *pObj, const vsoHalUartConfig_t *pCfg)
     return true;
 }
 
-void vsoHalUartIrqHandler(vsoHalUartObj_t *pObj)
+void
+vsoHalUartIrqHandler
+(
+    vsoHalUartObj_t *pObj
+)
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
     {
@@ -147,7 +166,11 @@ void vsoHalUartIrqHandler(vsoHalUartObj_t *pObj)
 
 /* ==== Static Function Implementations ===================================== */
 
-static USART_TypeDef *s_mapUart(vsoUartId_t id)
+static USART_TypeDef *
+s_mapUart
+(
+    vsoUartId_t id
+)
 {
     switch (id)
     {
@@ -158,7 +181,11 @@ static USART_TypeDef *s_mapUart(vsoUartId_t id)
     }
 }
 
-static void s_enableUartClk(vsoUartId_t id)
+static void
+s_enableUartClk
+(
+    vsoUartId_t id
+)
 {
     switch (id)
     {
@@ -169,7 +196,11 @@ static void s_enableUartClk(vsoUartId_t id)
     }
 }
 
-static IRQn_Type s_mapUartIrqn(vsoUartId_t id)
+static IRQn_Type
+s_mapUartIrqn
+(
+    vsoUartId_t id
+)
 {
     switch (id)
     {
@@ -180,7 +211,11 @@ static IRQn_Type s_mapUartIrqn(vsoUartId_t id)
     }
 }
 
-static bool s_uartEnableRxIrq(void *pCtx)
+static bool
+s_uartEnableRxIrq
+(
+    void *pCtx
+)
 {
     stm32Uart_t *pHw = (stm32Uart_t *)pCtx;
     if (pHw == NULL || pHw->huart.Instance == NULL)
@@ -191,7 +226,12 @@ static bool s_uartEnableRxIrq(void *pCtx)
     return true;
 }
 
-static void s_uartSetTxIrq(void *pCtx, bool bEnable)
+static void
+s_uartSetTxIrq
+(
+    void *pCtx,
+    bool  bEnable
+)
 {
     stm32Uart_t *pHw = (stm32Uart_t *)pCtx;
     if (pHw == NULL || pHw->huart.Instance == NULL)
@@ -208,8 +248,14 @@ static void s_uartSetTxIrq(void *pCtx, bool bEnable)
     }
 }
 
-static bool s_uartTransmitBlocking(void *pCtx, const uint8_t *pData,
-                                   uint16_t len, uint32_t timeoutMs)
+static bool
+s_uartTransmitBlocking
+(
+    void          *pCtx,
+    const uint8_t *pData,
+    uint16_t       len,
+    uint32_t       timeoutMs
+)
 {
     stm32Uart_t *pHw = (stm32Uart_t *)pCtx;
     if (pHw == NULL || pHw->huart.Instance == NULL || pData == NULL ||
@@ -220,7 +266,12 @@ static bool s_uartTransmitBlocking(void *pCtx, const uint8_t *pData,
     return HAL_UART_Transmit(&pHw->huart, pData, len, timeoutMs) == HAL_OK;
 }
 
-static void s_uartWriteByteIsr(void *pCtx, uint8_t byte)
+static void
+s_uartWriteByteIsr
+(
+    void   *pCtx,
+    uint8_t byte
+)
 {
     stm32Uart_t *pHw = (stm32Uart_t *)pCtx;
     if (pHw != NULL && pHw->huart.Instance != NULL)

@@ -93,7 +93,10 @@ typedef struct vsoHalPwmConfig
 bool vsoHalPwmCreate(vsoHalPwmObj_t *pObj, const vsoHalPwmConfig_t *pCfg);
 
 /** @brief Starts PWM generation on a bound channel. */
-static inline bool vsoHalPwmStart(const vsoHalPwm_t *pPwm)
+static inline bool
+vsoHalPwmStart(
+    const vsoHalPwm_t *pPwm
+)
 {
     if (pPwm != NULL && pPwm->pOps != NULL && pPwm->pOps->start != NULL)
     {
@@ -103,8 +106,11 @@ static inline bool vsoHalPwmStart(const vsoHalPwm_t *pPwm)
 }
 
 /** @brief Sets the raw compare value on a bound PWM channel. */
-static inline void vsoHalPwmSetCompare(const vsoHalPwm_t *pPwm,
-                                       uint32_t           compare)
+static inline void
+vsoHalPwmSetCompare(
+    const vsoHalPwm_t *pPwm,
+    uint32_t           compare
+)
 {
     if (pPwm != NULL && pPwm->pOps != NULL && pPwm->pOps->setCompare != NULL)
     {

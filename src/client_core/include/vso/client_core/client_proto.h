@@ -60,8 +60,11 @@ typedef enum vsoClientLinkState
 } vsoClientLinkState_t;
 
 /** @brief Wire frame transmit callback invoked by `vsoClientProto_t`. */
-typedef bool (*vsoClientTxFn_t)(const uint8_t *pFrame, size_t frameLen,
-                                void *pUserData);
+typedef bool (*vsoClientTxFn_t)(
+    const uint8_t *pFrame,
+    size_t         frameLen,
+    void          *pUserData
+);
 
 /** @brief Protocol & RTOS telemetry snapshot displayed in Diagnostics mode. */
 typedef struct vsoClientDiag
@@ -132,16 +135,24 @@ typedef struct vsoClientProto
  * @brief Initializes a client protocol session attached to @p pState and
  *        @p pTxFn.
  */
-void vsoClientProtoInit(vsoClientProto_t *pProto, vsoClientState_t *pState,
-                        vsoClientTxFn_t pTxFn, void *pTxUserData);
+void vsoClientProtoInit(
+    vsoClientProto_t *pProto,
+    vsoClientState_t *pState,
+    vsoClientTxFn_t   pTxFn,
+    void             *pTxUserData
+);
 
 /**
  * @brief Feeds raw received serial bytes into the streaming decoder and updates
  *        state.
  * @return true if link state or audio mirror changed.
  */
-bool vsoClientProtoFeedBytes(vsoClientProto_t *pProto, const uint8_t *pData,
-                             size_t len, uint32_t nowMs);
+bool vsoClientProtoFeedBytes(
+    vsoClientProto_t *pProto,
+    const uint8_t    *pData,
+    size_t            len,
+    uint32_t          nowMs
+);
 
 /**
  * @brief Drives periodic handshake retries, keepalive PINGs, timeouts, and
@@ -174,16 +185,24 @@ bool vsoClientProtoRequestHelloNow(vsoClientProto_t *pProto, uint32_t nowMs);
  * @brief Queues a coalesced volume update and applies it optimistically to
  *        local state.
  */
-void vsoClientProtoRequestVolume(vsoClientProto_t *pProto, bool bIsDevice,
-                                 uint16_t handle, vsoUq115_t volume,
-                                 uint32_t nowMs);
+void vsoClientProtoRequestVolume(
+    vsoClientProto_t *pProto,
+    bool              bIsDevice,
+    uint16_t          handle,
+    vsoUq115_t        volume,
+    uint32_t          nowMs
+);
 
 /**
  * @brief Sends an immediate mute command and applies it optimistically to local
  *        state.
  */
-bool vsoClientProtoSendMute(vsoClientProto_t *pProto, bool bIsDevice,
-                            uint16_t handle, bool bIsMuted);
+bool vsoClientProtoSendMute(
+    vsoClientProto_t *pProto,
+    bool              bIsDevice,
+    uint16_t          handle,
+    bool              bIsMuted
+);
 
 /** @brief Sends `VSO_MSG_SET_PEAK_PERIOD` (0 disables peak streaming). */
 bool vsoClientProtoSendPeakPeriod(vsoClientProto_t *pProto, uint16_t periodMs);
@@ -198,8 +217,10 @@ bool vsoClientProtoSendPing(vsoClientProto_t *pProto, uint32_t nowMs);
  * @brief Refreshes decoder error counters in `pProto->diag` and copies it to
  *        @p pOutDiag.
  */
-void vsoClientProtoGetDiag(const vsoClientProto_t *pProto,
-                           vsoClientDiag_t        *pOutDiag);
+void vsoClientProtoGetDiag(
+    const vsoClientProto_t *pProto,
+    vsoClientDiag_t        *pOutDiag
+);
 
 #ifdef __cplusplus
 }

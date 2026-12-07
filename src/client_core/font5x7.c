@@ -114,7 +114,11 @@ static const uint8_t font5x7[95][5] = {
 
 /* ==== Public Function Implementations ===================================== */
 
-const uint8_t *vsoFont5x7Glyph(char ch)
+const uint8_t *
+vsoFont5x7Glyph
+(
+    char ch
+)
 {
     uint8_t c = (uint8_t)ch;
     if ((c < 0x20U) || (c > 0x7EU))

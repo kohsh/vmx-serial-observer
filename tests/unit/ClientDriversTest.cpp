@@ -43,41 +43,58 @@ struct FakeOs
 
     std::function<void()> onSemTake;
 
-    static vsoOsSem_t *semCreateBinary(void *pCtx)
+    static vsoOsSem_t *semCreateBinary(
+        void *pCtx
+    )
     {
         auto *pSelf = static_cast<FakeOs *>(pCtx);
         pSelf->semsCreated++;
         return reinterpret_cast<vsoOsSem_t *>(&pSelf->semToken);
     }
 
-    static vsoOsMutex_t *mutexCreate(void *pCtx)
+    static vsoOsMutex_t *mutexCreate(
+        void *pCtx
+    )
     {
         auto *pSelf = static_cast<FakeOs *>(pCtx);
         pSelf->mutexesCreated++;
         return reinterpret_cast<vsoOsMutex_t *>(&pSelf->mutexToken);
     }
 
-    static void delayMs(void *pCtx, uint32_t ms)
+    static void delayMs(
+        void    *pCtx,
+        uint32_t ms
+    )
     {
         static_cast<FakeOs *>(pCtx)->totalDelayMs += ms;
     }
 
-    static bool isSchedulerRunning(void *pCtx)
+    static bool isSchedulerRunning(
+        void *pCtx
+    )
     {
         return static_cast<FakeOs *>(pCtx)->bSchedulerRunning;
     }
 
-    static void enterCritical(void *pCtx)
+    static void enterCritical(
+        void *pCtx
+    )
     {
         static_cast<FakeOs *>(pCtx)->criticalDepth++;
     }
 
-    static void exitCritical(void *pCtx)
+    static void exitCritical(
+        void *pCtx
+    )
     {
         static_cast<FakeOs *>(pCtx)->criticalDepth--;
     }
 
-    static bool semTake(void *pCtx, vsoOsSem_t *pSem, uint32_t timeoutMs)
+    static bool semTake(
+        void       *pCtx,
+        vsoOsSem_t *pSem,
+        uint32_t    timeoutMs
+    )
     {
         (void)pSem;
         auto *pSelf = static_cast<FakeOs *>(pCtx);
@@ -93,19 +110,29 @@ struct FakeOs
         return false;
     }
 
-    static void semGive(void *pCtx, vsoOsSem_t *pSem)
+    static void semGive(
+        void       *pCtx,
+        vsoOsSem_t *pSem
+    )
     {
         (void)pSem;
         static_cast<FakeOs *>(pCtx)->semCount++;
     }
 
-    static void semGiveFromIsr(void *pCtx, vsoOsSem_t *pSem)
+    static void semGiveFromIsr(
+        void       *pCtx,
+        vsoOsSem_t *pSem
+    )
     {
         (void)pSem;
         static_cast<FakeOs *>(pCtx)->semCount++;
     }
 
-    static bool mutexLock(void *pCtx, vsoOsMutex_t *pMutex, uint32_t timeoutMs)
+    static bool mutexLock(
+        void         *pCtx,
+        vsoOsMutex_t *pMutex,
+        uint32_t      timeoutMs
+    )
     {
         (void)pMutex;
         (void)timeoutMs;
@@ -113,13 +140,19 @@ struct FakeOs
         return true;
     }
 
-    static void mutexUnlock(void *pCtx, vsoOsMutex_t *pMutex)
+    static void mutexUnlock(
+        void         *pCtx,
+        vsoOsMutex_t *pMutex
+    )
     {
         (void)pMutex;
         static_cast<FakeOs *>(pCtx)->mutexUnlocks++;
     }
 
-    static void notifyTaskFromIsr(void *pCtx, vsoOsTask_t *pTask)
+    static void notifyTaskFromIsr(
+        void        *pCtx,
+        vsoOsTask_t *pTask
+    )
     {
         auto *pSelf = static_cast<FakeOs *>(pCtx);
         pSelf->taskNotifies++;
@@ -163,12 +196,17 @@ struct FakeGpio
     bool              bLevel = true;
     std::vector<bool> writes;
 
-    static bool readPin(void *pCtx)
+    static bool readPin(
+        void *pCtx
+    )
     {
         return static_cast<FakeGpio *>(pCtx)->bLevel;
     }
 
-    static void writePin(void *pCtx, bool bHigh)
+    static void writePin(
+        void *pCtx,
+        bool  bHigh
+    )
     {
         auto *pSelf   = static_cast<FakeGpio *>(pCtx);
         pSelf->bLevel = bHigh;
@@ -192,14 +230,19 @@ struct FakePwm
     uint32_t lastCompare  = 0U;
     int      setCalls     = 0;
 
-    static bool start(void *pCtx)
+    static bool start(
+        void *pCtx
+    )
     {
         auto *pSelf     = static_cast<FakePwm *>(pCtx);
         pSelf->bStarted = pSelf->bStartResult;
         return pSelf->bStartResult;
     }
 
-    static void setCompare(void *pCtx, uint32_t cmp)
+    static void setCompare(
+        void    *pCtx,
+        uint32_t cmp
+    )
     {
         auto *pSelf        = static_cast<FakePwm *>(pCtx);
         pSelf->lastCompare = cmp;
@@ -221,18 +264,25 @@ struct FakeQuadTimer
     bool     bStarted = false;
     uint16_t count    = 0U;
 
-    static bool start(void *pCtx)
+    static bool start(
+        void *pCtx
+    )
     {
         static_cast<FakeQuadTimer *>(pCtx)->bStarted = true;
         return true;
     }
 
-    static uint16_t getCount(void *pCtx)
+    static uint16_t getCount(
+        void *pCtx
+    )
     {
         return static_cast<FakeQuadTimer *>(pCtx)->count;
     }
 
-    static void setCount(void *pCtx, uint16_t c)
+    static void setCount(
+        void    *pCtx,
+        uint16_t c
+    )
     {
         static_cast<FakeQuadTimer *>(pCtx)->count = c;
     }
@@ -263,35 +313,49 @@ struct FakeSpi
     bool                   bDmaOk = true;
     std::vector<FakeSpiTx> transfers;
 
-    static bool transmit(void *pCtx, const uint8_t *pData, uint16_t len,
-                         uint32_t timeoutMs)
+    static bool transmit(
+        void          *pCtx,
+        const uint8_t *pData,
+        uint16_t       len,
+        uint32_t       timeoutMs
+    )
     {
         (void)timeoutMs;
         auto *pSelf = static_cast<FakeSpi *>(pCtx);
-        pSelf->transfers.push_back(FakeSpiTx{
-            .bDcIsData = (pSelf->pDc != nullptr) ? pSelf->pDc->bLevel : true,
-            .bCsWasLow =
-                (pSelf->pCs != nullptr) ? (!pSelf->pCs->bLevel) : false,
-            .bViaDma = false,
-            .bytes   = std::vector<uint8_t>(pData, pData + len),
-        });
+        pSelf->transfers.push_back(
+            FakeSpiTx{
+                .bDcIsData =
+                    (pSelf->pDc != nullptr) ? pSelf->pDc->bLevel : true,
+                .bCsWasLow =
+                    (pSelf->pCs != nullptr) ? (!pSelf->pCs->bLevel) : false,
+                .bViaDma = false,
+                .bytes   = std::vector<uint8_t>(pData, pData + len),
+            }
+        );
         return true;
     }
 
-    static bool transmitDma(void *pCtx, const uint8_t *pData, uint16_t len)
+    static bool transmitDma(
+        void          *pCtx,
+        const uint8_t *pData,
+        uint16_t       len
+    )
     {
         auto *pSelf = static_cast<FakeSpi *>(pCtx);
         if (!pSelf->bDmaOk)
         {
             return false;
         }
-        pSelf->transfers.push_back(FakeSpiTx{
-            .bDcIsData = (pSelf->pDc != nullptr) ? pSelf->pDc->bLevel : true,
-            .bCsWasLow =
-                (pSelf->pCs != nullptr) ? (!pSelf->pCs->bLevel) : false,
-            .bViaDma = true,
-            .bytes   = std::vector<uint8_t>(pData, pData + len),
-        });
+        pSelf->transfers.push_back(
+            FakeSpiTx{
+                .bDcIsData =
+                    (pSelf->pDc != nullptr) ? pSelf->pDc->bLevel : true,
+                .bCsWasLow =
+                    (pSelf->pCs != nullptr) ? (!pSelf->pCs->bLevel) : false,
+                .bViaDma = true,
+                .bytes   = std::vector<uint8_t>(pData, pData + len),
+            }
+        );
         return true;
     }
 
@@ -312,19 +376,28 @@ struct FakeUart
     std::vector<uint8_t> blockingTx;
     std::vector<uint8_t> isrTx;
 
-    static bool enableRxIrq(void *pCtx)
+    static bool enableRxIrq(
+        void *pCtx
+    )
     {
         static_cast<FakeUart *>(pCtx)->bRxIrqEnabled = true;
         return true;
     }
 
-    static void setTxIrq(void *pCtx, bool bEnable)
+    static void setTxIrq(
+        void *pCtx,
+        bool  bEnable
+    )
     {
         static_cast<FakeUart *>(pCtx)->bTxIrqEnabled = bEnable;
     }
 
-    static bool transmitBlocking(void *pCtx, const uint8_t *pData, uint16_t len,
-                                 uint32_t timeoutMs)
+    static bool transmitBlocking(
+        void          *pCtx,
+        const uint8_t *pData,
+        uint16_t       len,
+        uint32_t       timeoutMs
+    )
     {
         (void)timeoutMs;
         auto *pSelf = static_cast<FakeUart *>(pCtx);
@@ -332,7 +405,10 @@ struct FakeUart
         return true;
     }
 
-    static void writeByteIsr(void *pCtx, uint8_t byte)
+    static void writeByteIsr(
+        void   *pCtx,
+        uint8_t byte
+    )
     {
         static_cast<FakeUart *>(pCtx)->isrTx.push_back(byte);
     }
@@ -369,54 +445,81 @@ struct FakeUsbPcd
     uint32_t               armedRxMax  = 0U;
     uint32_t               lastRxCount = 0U;
 
-    static bool isPresent(void *pCtx)
+    static bool isPresent(
+        void *pCtx
+    )
     {
         return static_cast<FakeUsbPcd *>(pCtx)->bPresent;
     }
 
-    static bool start(void *pCtx)
+    static bool start(
+        void *pCtx
+    )
     {
         static_cast<FakeUsbPcd *>(pCtx)->bStarted = true;
         return true;
     }
 
-    static void setAddress(void *pCtx, uint8_t addr)
+    static void setAddress(
+        void   *pCtx,
+        uint8_t addr
+    )
     {
         static_cast<FakeUsbPcd *>(pCtx)->address = addr;
     }
 
-    static void epOpen(void *pCtx, uint8_t ep, uint16_t maxPkt,
-                       vsoUsbEpType_t type)
+    static void epOpen(
+        void          *pCtx,
+        uint8_t        ep,
+        uint16_t       maxPkt,
+        vsoUsbEpType_t type
+    )
     {
         (void)maxPkt;
         (void)type;
         static_cast<FakeUsbPcd *>(pCtx)->openedEps.push_back(ep);
     }
 
-    static void epClose(void *pCtx, uint8_t ep)
+    static void epClose(
+        void   *pCtx,
+        uint8_t ep
+    )
     {
         (void)pCtx;
         (void)ep;
     }
 
-    static void epFlush(void *pCtx, uint8_t ep)
+    static void epFlush(
+        void   *pCtx,
+        uint8_t ep
+    )
     {
         static_cast<FakeUsbPcd *>(pCtx)->flushedEps.push_back(ep);
     }
 
-    static void epSetStall(void *pCtx, uint8_t ep)
+    static void epSetStall(
+        void   *pCtx,
+        uint8_t ep
+    )
     {
         static_cast<FakeUsbPcd *>(pCtx)->stalledEps.push_back(ep);
     }
 
-    static void epClrStall(void *pCtx, uint8_t ep)
+    static void epClrStall(
+        void   *pCtx,
+        uint8_t ep
+    )
     {
         (void)pCtx;
         (void)ep;
     }
 
-    static bool epTransmit(void *pCtx, uint8_t ep, const uint8_t *pBuf,
-                           uint32_t len)
+    static bool epTransmit(
+        void          *pCtx,
+        uint8_t        ep,
+        const uint8_t *pBuf,
+        uint32_t       len
+    )
     {
         auto                *pSelf = static_cast<FakeUsbPcd *>(pCtx);
         std::vector<uint8_t> payload;
@@ -425,11 +528,17 @@ struct FakeUsbPcd
             payload.assign(pBuf, pBuf + len);
         }
         pSelf->txLog.push_back(
-            FakeUsbTx{.epAddr = ep, .data = std::move(payload)});
+            FakeUsbTx{.epAddr = ep, .data = std::move(payload)}
+        );
         return true;
     }
 
-    static bool epReceive(void *pCtx, uint8_t ep, uint8_t *pBuf, uint32_t len)
+    static bool epReceive(
+        void    *pCtx,
+        uint8_t  ep,
+        uint8_t *pBuf,
+        uint32_t len
+    )
     {
         auto *pSelf = static_cast<FakeUsbPcd *>(pCtx);
         if (ep == 0x01U)
@@ -440,13 +549,19 @@ struct FakeUsbPcd
         return true;
     }
 
-    static uint32_t epGetRxCount(void *pCtx, uint8_t ep)
+    static uint32_t epGetRxCount(
+        void   *pCtx,
+        uint8_t ep
+    )
     {
         (void)ep;
         return static_cast<FakeUsbPcd *>(pCtx)->lastRxCount;
     }
 
-    static void getDeviceUid(void *pCtx, uint32_t uidOut[3])
+    static void getDeviceUid(
+        void    *pCtx,
+        uint32_t uidOut[3]
+    )
     {
         const auto *pSelf = static_cast<const FakeUsbPcd *>(pCtx);
         uidOut[0]         = pSelf->uid[0];
@@ -478,7 +593,10 @@ struct FakeUsbPcd
 
 /* ==== Tests =============================================================== */
 
-TEST(ClientDriversTest, LedActiveHighAndActiveLowPolarity)
+TEST(
+    ClientDriversTest,
+    LedActiveHighAndActiveLowPolarity
+)
 {
     FakeGpio pinLow;
     FakeGpio pinHigh;
@@ -516,7 +634,10 @@ TEST(ClientDriversTest, LedActiveHighAndActiveLowPolarity)
     EXPECT_FALSE(pinHigh.bLevel); // active-high OFF -> LOW
 }
 
-TEST(ClientDriversTest, BacklightScalingClampingAndMultipleInstances)
+TEST(
+    ClientDriversTest,
+    BacklightScalingClampingAndMultipleInstances
+)
 {
     FakePwm pwmA;
     FakePwm pwmB;
@@ -556,7 +677,10 @@ TEST(ClientDriversTest, BacklightScalingClampingAndMultipleInstances)
     EXPECT_EQ(pwmB.lastCompare, 75U); // untouched
 }
 
-TEST(ClientDriversTest, EncoderDetentsWraparoundDebounceAndLongPress)
+TEST(
+    ClientDriversTest,
+    EncoderDetentsWraparoundDebounceAndLongPress
+)
 {
     FakeQuadTimer timNav;
     FakeGpio      swNav;
@@ -622,7 +746,10 @@ TEST(ClientDriversTest, EncoderDetentsWraparoundDebounceAndLongPress)
     EXPECT_EQ(vsoEncoderPoll(&encNav, 20U, ev, 4U), 0U);
 }
 
-TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
+TEST(
+    ClientDriversTest,
+    St7789InitSequenceByteSwapAndDmaLifecycle
+)
 {
     FakeGpio cs;
     FakeGpio dc;
@@ -671,8 +798,10 @@ TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
     EXPECT_TRUE(last.bViaDma);
     EXPECT_TRUE(last.bDcIsData);
     EXPECT_TRUE(last.bCsWasLow);
-    EXPECT_EQ(last.bytes,
-              std::vector<uint8_t>({0x12U, 0x34U, 0xABU, 0xCDU, 0xF8U, 0x00U}));
+    EXPECT_EQ(
+        last.bytes,
+        std::vector<uint8_t>({0x12U, 0x34U, 0xABU, 0xCDU, 0xF8U, 0x00U})
+    );
     EXPECT_FALSE(cs.bLevel); // CS remains LOW while DMA is in flight
     EXPECT_TRUE(lcd.bDmaBusy);
 
@@ -683,7 +812,10 @@ TEST(ClientDriversTest, St7789InitSequenceByteSwapAndDmaLifecycle)
     EXPECT_EQ(os.semCount, 1);
 }
 
-TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
+TEST(
+    ClientDriversTest,
+    SerialUartRingBufferAndInterruptTx
+)
 {
     FakeUart hw;
     FakeOs   os;
@@ -742,7 +874,10 @@ TEST(ClientDriversTest, SerialUartRingBufferAndInterruptTx)
     EXPECT_EQ(os.mutexUnlocks, 1);
 }
 
-TEST(ClientDriversTest, SerialUsbAbsentHardwareReturnsFalseCleanly)
+TEST(
+    ClientDriversTest,
+    SerialUsbAbsentHardwareReturnsFalseCleanly
+)
 {
     FakeUsbPcd pcd;
     pcd.bPresent = false;
@@ -768,7 +903,10 @@ TEST(ClientDriversTest, SerialUsbAbsentHardwareReturnsFalseCleanly)
     EXPECT_FALSE(pcd.bStarted);
 }
 
-TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
+TEST(
+    ClientDriversTest,
+    SerialUsbEnumerationDtrLifecycleAndZlpBulkTx
+)
 {
     FakeUsbPcd pcd;
     FakeOs     os;
@@ -888,7 +1026,10 @@ TEST(ClientDriversTest, SerialUsbEnumerationDtrLifecycleAndZlpBulkTx)
     EXPECT_EQ(pcd.txLog[1].data.size(), 0U); // ZLP
 }
 
-TEST(ClientDriversTest, DriversAutoCreatePrivateOsPrimitives)
+TEST(
+    ClientDriversTest,
+    DriversAutoCreatePrivateOsPrimitives
+)
 {
     FakeOs     os;
     FakeGpio   cs;

@@ -25,32 +25,49 @@ static const uint8_t  volStepOptions[]    = {1U, 2U, 5U};
 /* ==== Forward Declarations ================================================ */
 
 static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi);
-static void    s_adjustSelectedVolume(const vsoClientApp_t *pApp,
-                                      vsoClientProto_t     *pProto,
-                                      int32_t detentDelta, uint32_t nowMs,
-                                      vsoClientAppActions_t *pActions);
-static void    s_toggleSelectedMute(vsoClientProto_t      *pProto,
-                                    vsoClientAppActions_t *pActions);
-static void    s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
-                                        vsoClientProto_t *pProto, int32_t delta,
-                                        vsoClientAppActions_t *pActions);
-static void    s_handleMixerModeInput(vsoClientApp_t        *pApp,
-                                      vsoClientProto_t      *pProto,
-                                      const vsoInputEvent_t *pEvent,
-                                      uint32_t               nowMs,
-                                      vsoClientAppActions_t *pActions);
-static void    s_handleSettingsModeInput(vsoClientApp_t        *pApp,
-                                         vsoClientProto_t      *pProto,
-                                         const vsoInputEvent_t *pEvent,
-                                         vsoClientAppActions_t *pActions);
-static void s_handleDiagModeInput(vsoClientApp_t        *pApp,
-                                  vsoClientProto_t      *pProto,
-                                  const vsoInputEvent_t *pEvent, uint32_t nowMs,
-                                  vsoClientAppActions_t *pActions);
+static void    s_adjustSelectedVolume(
+    const vsoClientApp_t  *pApp,
+    vsoClientProto_t      *pProto,
+    int32_t                detentDelta,
+    uint32_t               nowMs,
+    vsoClientAppActions_t *pActions
+);
+static void
+s_toggleSelectedMute(vsoClientProto_t *pProto, vsoClientAppActions_t *pActions);
+static void s_handleSettingsVolDelta(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    int32_t                delta,
+    vsoClientAppActions_t *pActions
+);
+static void s_handleMixerModeInput(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    uint32_t               nowMs,
+    vsoClientAppActions_t *pActions
+);
+static void s_handleSettingsModeInput(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    vsoClientAppActions_t *pActions
+);
+static void s_handleDiagModeInput(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    uint32_t               nowMs,
+    vsoClientAppActions_t *pActions
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-void vsoClientAppInit(vsoClientApp_t *pApp)
+void
+vsoClientAppInit
+(
+    vsoClientApp_t *pApp
+)
 {
     if (pApp == NULL)
     {
@@ -63,7 +80,11 @@ void vsoClientAppInit(vsoClientApp_t *pApp)
     pApp->settings.backlightPct  = 100U; /* Full brightness */
 }
 
-uint16_t vsoClientAppPeakPeriodMs(const vsoClientApp_t *pApp)
+uint16_t
+vsoClientAppPeakPeriodMs
+(
+    const vsoClientApp_t *pApp
+)
 {
     if (pApp == NULL)
     {
@@ -78,7 +99,11 @@ uint16_t vsoClientAppPeakPeriodMs(const vsoClientApp_t *pApp)
     return peakPeriodOptions[idx];
 }
 
-uint8_t vsoClientAppVolStepPct(const vsoClientApp_t *pApp)
+uint8_t
+vsoClientAppVolStepPct
+(
+    const vsoClientApp_t *pApp
+)
 {
     if (pApp == NULL)
     {
@@ -92,7 +117,11 @@ uint8_t vsoClientAppVolStepPct(const vsoClientApp_t *pApp)
     return volStepOptions[idx];
 }
 
-uint8_t vsoClientAppEffectiveBacklight(const vsoClientApp_t *pApp)
+uint8_t
+vsoClientAppEffectiveBacklight
+(
+    const vsoClientApp_t *pApp
+)
 {
     if ((pApp == NULL) || pApp->bDisplaySleeping)
     {
@@ -101,10 +130,14 @@ uint8_t vsoClientAppEffectiveBacklight(const vsoClientApp_t *pApp)
     return pApp->settings.backlightPct;
 }
 
-vsoClientAppActions_t vsoClientAppHandleInput(vsoClientApp_t        *pApp,
-                                              vsoClientProto_t      *pProto,
-                                              const vsoInputEvent_t *pEvent,
-                                              uint32_t               nowMs)
+vsoClientAppActions_t
+vsoClientAppHandleInput
+(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    uint32_t               nowMs
+)
 {
     vsoClientAppActions_t actions;
     memset(&actions, 0, sizeof(actions));
@@ -174,8 +207,12 @@ vsoClientAppActions_t vsoClientAppHandleInput(vsoClientApp_t        *pApp,
     return actions;
 }
 
-void vsoClientAppSyncScroll(vsoClientApp_t         *pApp,
-                            const vsoClientState_t *pState)
+void
+vsoClientAppSyncScroll
+(
+    vsoClientApp_t         *pApp,
+    const vsoClientState_t *pState
+)
 {
     if ((pApp == NULL) || (pState == NULL))
     {
@@ -212,7 +249,11 @@ void vsoClientAppSyncScroll(vsoClientApp_t         *pApp,
     }
 }
 
-const char *vsoAppModeName(vsoAppMode_t mode)
+const char *
+vsoAppModeName
+(
+    vsoAppMode_t mode
+)
 {
     switch (mode)
     {
@@ -227,7 +268,14 @@ const char *vsoAppModeName(vsoAppMode_t mode)
 
 /* ==== Static Function Implementations ===================================== */
 
-static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi)
+static uint8_t
+s_clampU8Add
+(
+    uint8_t val,
+    int32_t delta,
+    uint8_t lo,
+    uint8_t hi
+)
 {
     int32_t next = (int32_t)val + delta;
     if (next < (int32_t)lo)
@@ -241,10 +289,15 @@ static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi)
     return (uint8_t)next;
 }
 
-static void s_adjustSelectedVolume(const vsoClientApp_t *pApp,
-                                   vsoClientProto_t     *pProto,
-                                   int32_t detentDelta, uint32_t nowMs,
-                                   vsoClientAppActions_t *pActions)
+static void
+s_adjustSelectedVolume
+(
+    const vsoClientApp_t  *pApp,
+    vsoClientProto_t      *pProto,
+    int32_t                detentDelta,
+    uint32_t               nowMs,
+    vsoClientAppActions_t *pActions
+)
 {
     if ((pProto == NULL) || (pProto->pState == NULL) || (detentDelta == 0))
     {
@@ -267,8 +320,9 @@ static void s_adjustSelectedVolume(const vsoClientApp_t *pApp,
         vsoUq115_t               nextVal = vsoUq115FromPercent(nextPct);
         if (nextVal != pDev->volume)
         {
-            vsoClientProtoRequestVolume(pProto, true, pDev->handle, nextVal,
-                                        nowMs);
+            vsoClientProtoRequestVolume(
+                pProto, true, pDev->handle, nextVal, nowMs
+            );
             pActions->bUiDirty = true;
         }
     }
@@ -284,15 +338,20 @@ static void s_adjustSelectedVolume(const vsoClientApp_t *pApp,
         vsoUq115_t nextVal = vsoUq115FromPercent(nextPct);
         if (nextVal != pSess->volume)
         {
-            vsoClientProtoRequestVolume(pProto, false, pSess->handle, nextVal,
-                                        nowMs);
+            vsoClientProtoRequestVolume(
+                pProto, false, pSess->handle, nextVal, nowMs
+            );
             pActions->bUiDirty = true;
         }
     }
 }
 
-static void s_toggleSelectedMute(vsoClientProto_t      *pProto,
-                                 vsoClientAppActions_t *pActions)
+static void
+s_toggleSelectedMute
+(
+    vsoClientProto_t      *pProto,
+    vsoClientAppActions_t *pActions
+)
 {
     if ((pProto == NULL) || (pProto->pState == NULL))
     {
@@ -325,9 +384,14 @@ static void s_toggleSelectedMute(vsoClientProto_t      *pProto,
     }
 }
 
-static void s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
-                                     vsoClientProto_t *pProto, int32_t delta,
-                                     vsoClientAppActions_t *pActions)
+static void
+s_handleSettingsVolDelta
+(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    int32_t                delta,
+    vsoClientAppActions_t *pActions
+)
 {
     if (delta == 0)
     {
@@ -350,8 +414,9 @@ static void s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
                 pApp->settings.peakPeriodIdx = next;
                 if (pProto != NULL)
                 {
-                    (void)vsoClientProtoSendPeakPeriod(pProto,
-                                                       peakPeriodOptions[next]);
+                    (void)vsoClientProtoSendPeakPeriod(
+                        pProto, peakPeriodOptions[next]
+                    );
                 }
                 pActions->bUiDirty = true;
             }
@@ -375,8 +440,9 @@ static void s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
 
         case VSO_SETTING_BACKLIGHT:
         {
-            uint8_t next = s_clampU8Add(pApp->settings.backlightPct, delta * 10,
-                                        10U, 100U);
+            uint8_t next = s_clampU8Add(
+                pApp->settings.backlightPct, delta * 10, 10U, 100U
+            );
             if (next != pApp->settings.backlightPct)
             {
                 pApp->settings.backlightPct = next;
@@ -391,11 +457,15 @@ static void s_handleSettingsVolDelta(vsoClientApp_t   *pApp,
     }
 }
 
-static void s_handleMixerModeInput(vsoClientApp_t        *pApp,
-                                   vsoClientProto_t      *pProto,
-                                   const vsoInputEvent_t *pEvent,
-                                   uint32_t               nowMs,
-                                   vsoClientAppActions_t *pActions)
+static void
+s_handleMixerModeInput
+(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    uint32_t               nowMs,
+    vsoClientAppActions_t *pActions
+)
 {
     if (pEvent->kind == VSO_INPUT_NAV_DELTA)
     {
@@ -416,15 +486,21 @@ static void s_handleMixerModeInput(vsoClientApp_t        *pApp,
     }
 }
 
-static void s_handleSettingsModeInput(vsoClientApp_t        *pApp,
-                                      vsoClientProto_t      *pProto,
-                                      const vsoInputEvent_t *pEvent,
-                                      vsoClientAppActions_t *pActions)
+static void
+s_handleSettingsModeInput
+(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    vsoClientAppActions_t *pActions
+)
 {
     if (pEvent->kind == VSO_INPUT_NAV_DELTA)
     {
-        uint8_t next = s_clampU8Add(pApp->settingsCursor, pEvent->delta, 0U,
-                                    (uint8_t)(VSO_SETTING_COUNT - 1U));
+        uint8_t next = s_clampU8Add(
+            pApp->settingsCursor, pEvent->delta, 0U,
+            (uint8_t)(VSO_SETTING_COUNT - 1U)
+        );
         if (next != pApp->settingsCursor)
         {
             pApp->settingsCursor = next;
@@ -444,10 +520,15 @@ static void s_handleSettingsModeInput(vsoClientApp_t        *pApp,
     }
 }
 
-static void s_handleDiagModeInput(vsoClientApp_t        *pApp,
-                                  vsoClientProto_t      *pProto,
-                                  const vsoInputEvent_t *pEvent, uint32_t nowMs,
-                                  vsoClientAppActions_t *pActions)
+static void
+s_handleDiagModeInput
+(
+    vsoClientApp_t        *pApp,
+    vsoClientProto_t      *pProto,
+    const vsoInputEvent_t *pEvent,
+    uint32_t               nowMs,
+    vsoClientAppActions_t *pActions
+)
 {
     if (pEvent->kind == VSO_INPUT_NAV_DELTA)
     {

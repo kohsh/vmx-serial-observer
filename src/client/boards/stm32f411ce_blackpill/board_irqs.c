@@ -35,8 +35,12 @@ void OTG_FS_IRQHandler(void);
 
 /* ==== Public Function Implementations ===================================== */
 
-bool vsoBoardGetTimebase(vsoHalTimebaseObj_t   **ppOutObj,
-                         vsoHalTimebaseConfig_t *pOutCfg)
+bool
+vsoBoardGetTimebase
+(
+    vsoHalTimebaseObj_t   **ppOutObj,
+    vsoHalTimebaseConfig_t *pOutCfg
+)
 {
     if (ppOutObj == NULL || pOutCfg == NULL)
     {
@@ -48,77 +52,114 @@ bool vsoBoardGetTimebase(vsoHalTimebaseObj_t   **ppOutObj,
     return true;
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void NMI_Handler(void)
+// NOLINTBEGIN(readability-identifier-naming)
+
+void
+NMI_Handler
+(
+    void
+)
 {
     for (;;)
     {
     }
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void HardFault_Handler(void)
+void
+HardFault_Handler
+(
+    void
+)
 {
     for (;;)
     {
     }
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void MemManage_Handler(void)
+void
+MemManage_Handler
+(
+    void
+)
 {
     for (;;)
     {
     }
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void BusFault_Handler(void)
+void
+BusFault_Handler
+(
+    void
+)
 {
     for (;;)
     {
     }
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void UsageFault_Handler(void)
+void
+UsageFault_Handler
+(
+    void
+)
 {
     for (;;)
     {
     }
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void DebugMon_Handler(void)
+void
+DebugMon_Handler
+(
+    void
+)
 {
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void TIM1_TRG_COM_TIM11_IRQHandler(void)
+void
+TIM1_TRG_COM_TIM11_IRQHandler
+(
+    void
+)
 {
     vsoHalTimebaseIrqHandler(&gVsoSystem.timebase);
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void USART1_IRQHandler(void)
+void
+USART1_IRQHandler
+(
+    void
+)
 {
     vsoSerialUartIrqHandler(&gVsoSystem.devices.serialUart);
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void DMA2_Stream3_IRQHandler(void)
+void
+DMA2_Stream3_IRQHandler
+(
+    void
+)
 {
     vsoSt7789DmaTxIrqHandler(&gVsoSystem.devices.display);
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void SPI1_IRQHandler(void)
+void
+SPI1_IRQHandler
+(
+    void
+)
 {
     vsoSt7789SpiIrqHandler(&gVsoSystem.devices.display);
 }
 
-// NOLINTNEXTLINE(readability-identifier-naming)
-void OTG_FS_IRQHandler(void)
+void
+OTG_FS_IRQHandler
+(
+    void
+)
 {
     vsoSerialUsbIrqHandler(&gVsoSystem.devices.serialUsb);
 }
+
+// NOLINTEND(readability-identifier-naming)

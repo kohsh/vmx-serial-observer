@@ -33,8 +33,10 @@ namespace vso::server_test_client
  *                      commands (nullptr in serial mode).
  * @return Process exit status (`0` on success, non-zero on startup failure).
  */
-int runHeadless(ClientModel &model,
-                const std::shared_ptr<vso::server_transport::TcpClientTransport>
-                    &pTcpTransport);
+int runHeadless(
+    ClientModel &model,
+    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+        &pTcpTransport
+);
 
 } // namespace vso::server_test_client

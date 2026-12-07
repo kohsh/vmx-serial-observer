@@ -25,13 +25,13 @@
 
 /* ==== Forward Declarations ================================================ */
 
-static TickType_t  s_toTicks(uint32_t timeoutMs);
-static bool        s_osIsSchedulerRunning(void *pCtx);
-static void        s_osStartScheduler(void *pCtx);
-static uint32_t    s_osNowMs(void *pCtx);
-static void        s_osDelayMs(void *pCtx, uint32_t ms);
-static void        s_osDelayUntilMs(void *pCtx, uint32_t *pLastWakeMs,
-                                    uint32_t periodMs);
+static TickType_t s_toTicks(uint32_t timeoutMs);
+static bool       s_osIsSchedulerRunning(void *pCtx);
+static void       s_osStartScheduler(void *pCtx);
+static uint32_t   s_osNowMs(void *pCtx);
+static void       s_osDelayMs(void *pCtx, uint32_t ms);
+static void
+s_osDelayUntilMs(void *pCtx, uint32_t *pLastWakeMs, uint32_t periodMs);
 static void        s_osEnterCritical(void *pCtx);
 static void        s_osExitCritical(void *pCtx);
 static vsoOsSem_t *s_osSemCreateBinary(void *pCtx);
@@ -41,15 +41,28 @@ static void s_osSemGiveFromIsr(void *pCtx, vsoOsSem_t *pSem);
 static vsoOsMutex_t *s_osMutexCreate(void *pCtx);
 static bool s_osMutexLock(void *pCtx, vsoOsMutex_t *pMutex, uint32_t timeoutMs);
 static void s_osMutexUnlock(void *pCtx, vsoOsMutex_t *pMutex);
-static vsoOsQueue_t *s_osQueueCreate(void *pCtx, size_t capacity,
-                                     size_t itemSize);
-static bool s_osQueueSend(void *pCtx, vsoOsQueue_t *pQueue, const void *pItem,
-                          uint32_t timeoutMs);
-static bool s_osQueueReceive(void *pCtx, vsoOsQueue_t *pQueue, void *pItemOut,
-                             uint32_t timeoutMs);
-static vsoOsTask_t *s_osTaskCreate(void *pCtx, vsoOsTaskFn_t entry,
-                                   const char *pName, uint32_t stackWords,
-                                   void *pArg, uint32_t priority);
+static vsoOsQueue_t *
+s_osQueueCreate(void *pCtx, size_t capacity, size_t itemSize);
+static bool s_osQueueSend(
+    void         *pCtx,
+    vsoOsQueue_t *pQueue,
+    const void   *pItem,
+    uint32_t      timeoutMs
+);
+static bool s_osQueueReceive(
+    void         *pCtx,
+    vsoOsQueue_t *pQueue,
+    void         *pItemOut,
+    uint32_t      timeoutMs
+);
+static vsoOsTask_t *s_osTaskCreate(
+    void         *pCtx,
+    vsoOsTaskFn_t entry,
+    const char   *pName,
+    uint32_t      stackWords,
+    void         *pArg,
+    uint32_t      priority
+);
 static vsoOsTask_t *s_osTaskCurrent(void *pCtx);
 static uint32_t     s_osTaskNotifyTake(void *pCtx, uint32_t timeoutMs);
 static void         s_osTaskNotifyGive(void *pCtx, vsoOsTask_t *pTask);
@@ -88,31 +101,52 @@ static const vsoOsOps_t freeRtosOsOps = {
 
 /* ==== Public Function Implementations ===================================== */
 
-vsoOs_t vsoOsCreate(void)
+vsoOs_t
+vsoOsCreate
+(
+    void
+)
 {
     vsoOs_t os = {.pOps = &freeRtosOsOps, .pCtx = NULL};
     return os;
 }
 
-void vApplicationStackOverflowHook( // NOLINT(readability-identifier-naming)
-    TaskHandle_t pTask, char *pTaskName)
+// NOLINTBEGIN(readability-identifier-naming)
+
+void
+vApplicationStackOverflowHook
+(
+    TaskHandle_t pTask,
+    char        *pTaskName
+)
 {
     (void)pTask;
     char msg[96];
-    (void)snprintf(msg, sizeof(msg),
-                   "\r\n[VSO][FATAL] Stack overflow in task: %s",
-                   (pTaskName != NULL) ? pTaskName : "?");
+    (void)snprintf(
+        msg, sizeof(msg), "\r\n[VSO][FATAL] Stack overflow in task: %s",
+        (pTaskName != NULL) ? pTaskName : "?"
+    );
     vsoBoardOnOsFatal(msg);
 }
 
-void vApplicationMallocFailedHook(void) // NOLINT(readability-identifier-naming)
+void
+vApplicationMallocFailedHook
+(
+    void
+)
 {
     vsoBoardOnOsFatal("\r\n[VSO][FATAL] FreeRTOS heap allocation failed");
 }
 
+// NOLINTEND(readability-identifier-naming)
+
 /* ==== Static Function Implementations ===================================== */
 
-static TickType_t s_toTicks(uint32_t timeoutMs)
+static TickType_t
+s_toTicks
+(
+    uint32_t timeoutMs
+)
 {
     if (timeoutMs == VSO_OS_WAIT_FOREVER)
     {
@@ -121,19 +155,31 @@ static TickType_t s_toTicks(uint32_t timeoutMs)
     return pdMS_TO_TICKS(timeoutMs);
 }
 
-static bool s_osIsSchedulerRunning(void *pCtx)
+static bool
+s_osIsSchedulerRunning
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     return xTaskGetSchedulerState() == taskSCHEDULER_RUNNING;
 }
 
-static void s_osStartScheduler(void *pCtx)
+static void
+s_osStartScheduler
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     vTaskStartScheduler();
 }
 
-static uint32_t s_osNowMs(void *pCtx)
+static uint32_t
+s_osNowMs
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
@@ -143,7 +189,12 @@ static uint32_t s_osNowMs(void *pCtx)
     return vsoHalSystemGetTickMs();
 }
 
-static void s_osDelayMs(void *pCtx, uint32_t ms)
+static void
+s_osDelayMs
+(
+    void    *pCtx,
+    uint32_t ms
+)
 {
     (void)pCtx;
     if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
@@ -156,8 +207,13 @@ static void s_osDelayMs(void *pCtx, uint32_t ms)
     }
 }
 
-static void s_osDelayUntilMs(void *pCtx, uint32_t *pLastWakeMs,
-                             uint32_t periodMs)
+static void
+s_osDelayUntilMs
+(
+    void     *pCtx,
+    uint32_t *pLastWakeMs,
+    uint32_t  periodMs
+)
 {
     (void)pCtx;
     TickType_t wake = pdMS_TO_TICKS(*pLastWakeMs);
@@ -165,25 +221,43 @@ static void s_osDelayUntilMs(void *pCtx, uint32_t *pLastWakeMs,
     *pLastWakeMs = (uint32_t)(wake * portTICK_PERIOD_MS);
 }
 
-static void s_osEnterCritical(void *pCtx)
+static void
+s_osEnterCritical
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     taskENTER_CRITICAL();
 }
 
-static void s_osExitCritical(void *pCtx)
+static void
+s_osExitCritical
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     taskEXIT_CRITICAL();
 }
 
-static vsoOsSem_t *s_osSemCreateBinary(void *pCtx)
+static vsoOsSem_t *
+s_osSemCreateBinary
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     return (vsoOsSem_t *)xSemaphoreCreateBinary();
 }
 
-static bool s_osSemTake(void *pCtx, vsoOsSem_t *pSem, uint32_t timeoutMs)
+static bool
+s_osSemTake
+(
+    void       *pCtx,
+    vsoOsSem_t *pSem,
+    uint32_t    timeoutMs
+)
 {
     (void)pCtx;
     if (pSem == NULL)
@@ -194,7 +268,12 @@ static bool s_osSemTake(void *pCtx, vsoOsSem_t *pSem, uint32_t timeoutMs)
            pdTRUE;
 }
 
-static void s_osSemGive(void *pCtx, vsoOsSem_t *pSem)
+static void
+s_osSemGive
+(
+    void       *pCtx,
+    vsoOsSem_t *pSem
+)
 {
     (void)pCtx;
     if (pSem != NULL)
@@ -203,7 +282,12 @@ static void s_osSemGive(void *pCtx, vsoOsSem_t *pSem)
     }
 }
 
-static void s_osSemGiveFromIsr(void *pCtx, vsoOsSem_t *pSem)
+static void
+s_osSemGiveFromIsr
+(
+    void       *pCtx,
+    vsoOsSem_t *pSem
+)
 {
     (void)pCtx;
     if (pSem != NULL)
@@ -214,13 +298,23 @@ static void s_osSemGiveFromIsr(void *pCtx, vsoOsSem_t *pSem)
     }
 }
 
-static vsoOsMutex_t *s_osMutexCreate(void *pCtx)
+static vsoOsMutex_t *
+s_osMutexCreate
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     return (vsoOsMutex_t *)xSemaphoreCreateMutex();
 }
 
-static bool s_osMutexLock(void *pCtx, vsoOsMutex_t *pMutex, uint32_t timeoutMs)
+static bool
+s_osMutexLock
+(
+    void         *pCtx,
+    vsoOsMutex_t *pMutex,
+    uint32_t      timeoutMs
+)
 {
     (void)pCtx;
     if (pMutex == NULL)
@@ -231,7 +325,12 @@ static bool s_osMutexLock(void *pCtx, vsoOsMutex_t *pMutex, uint32_t timeoutMs)
            pdTRUE;
 }
 
-static void s_osMutexUnlock(void *pCtx, vsoOsMutex_t *pMutex)
+static void
+s_osMutexUnlock
+(
+    void         *pCtx,
+    vsoOsMutex_t *pMutex
+)
 {
     (void)pCtx;
     if (pMutex != NULL)
@@ -240,16 +339,28 @@ static void s_osMutexUnlock(void *pCtx, vsoOsMutex_t *pMutex)
     }
 }
 
-static vsoOsQueue_t *s_osQueueCreate(void *pCtx, size_t capacity,
-                                     size_t itemSize)
+static vsoOsQueue_t *
+s_osQueueCreate
+(
+    void  *pCtx,
+    size_t capacity,
+    size_t itemSize
+)
 {
     (void)pCtx;
-    return (vsoOsQueue_t *)xQueueCreate((UBaseType_t)capacity,
-                                        (UBaseType_t)itemSize);
+    return (vsoOsQueue_t *)xQueueCreate(
+        (UBaseType_t)capacity, (UBaseType_t)itemSize
+    );
 }
 
-static bool s_osQueueSend(void *pCtx, vsoOsQueue_t *pQueue, const void *pItem,
-                          uint32_t timeoutMs)
+static bool
+s_osQueueSend
+(
+    void         *pCtx,
+    vsoOsQueue_t *pQueue,
+    const void   *pItem,
+    uint32_t      timeoutMs
+)
 {
     (void)pCtx;
     if (pQueue == NULL || pItem == NULL)
@@ -260,46 +371,75 @@ static bool s_osQueueSend(void *pCtx, vsoOsQueue_t *pQueue, const void *pItem,
            pdPASS;
 }
 
-static bool s_osQueueReceive(void *pCtx, vsoOsQueue_t *pQueue, void *pItemOut,
-                             uint32_t timeoutMs)
+static bool
+s_osQueueReceive
+(
+    void         *pCtx,
+    vsoOsQueue_t *pQueue,
+    void         *pItemOut,
+    uint32_t      timeoutMs
+)
 {
     (void)pCtx;
     if (pQueue == NULL || pItemOut == NULL)
     {
         return false;
     }
-    return xQueueReceive((QueueHandle_t)pQueue, pItemOut,
-                         s_toTicks(timeoutMs)) == pdPASS;
+    return xQueueReceive(
+               (QueueHandle_t)pQueue, pItemOut, s_toTicks(timeoutMs)
+           ) == pdPASS;
 }
 
-static vsoOsTask_t *s_osTaskCreate(void *pCtx, vsoOsTaskFn_t entry,
-                                   const char *pName, uint32_t stackWords,
-                                   void *pArg, uint32_t priority)
+static vsoOsTask_t *
+s_osTaskCreate
+(
+    void         *pCtx,
+    vsoOsTaskFn_t entry,
+    const char   *pName,
+    uint32_t      stackWords,
+    void         *pArg,
+    uint32_t      priority
+)
 {
     (void)pCtx;
     TaskHandle_t pHandle = NULL;
-    if (xTaskCreate(entry, pName, (configSTACK_DEPTH_TYPE)stackWords, pArg,
-                    (UBaseType_t)(tskIDLE_PRIORITY + priority),
-                    &pHandle) != pdPASS)
+    if (xTaskCreate(
+            entry, pName, (configSTACK_DEPTH_TYPE)stackWords, pArg,
+            (UBaseType_t)(tskIDLE_PRIORITY + priority), &pHandle
+        ) != pdPASS)
     {
         return NULL;
     }
     return (vsoOsTask_t *)pHandle;
 }
 
-static vsoOsTask_t *s_osTaskCurrent(void *pCtx)
+static vsoOsTask_t *
+s_osTaskCurrent
+(
+    void *pCtx
+)
 {
     (void)pCtx;
     return (vsoOsTask_t *)xTaskGetCurrentTaskHandle();
 }
 
-static uint32_t s_osTaskNotifyTake(void *pCtx, uint32_t timeoutMs)
+static uint32_t
+s_osTaskNotifyTake
+(
+    void    *pCtx,
+    uint32_t timeoutMs
+)
 {
     (void)pCtx;
     return (uint32_t)ulTaskNotifyTake(pdTRUE, s_toTicks(timeoutMs));
 }
 
-static void s_osTaskNotifyGive(void *pCtx, vsoOsTask_t *pTask)
+static void
+s_osTaskNotifyGive
+(
+    void        *pCtx,
+    vsoOsTask_t *pTask
+)
 {
     (void)pCtx;
     if (pTask != NULL)
@@ -308,7 +448,12 @@ static void s_osTaskNotifyGive(void *pCtx, vsoOsTask_t *pTask)
     }
 }
 
-static void s_osTaskNotifyGiveFromIsr(void *pCtx, vsoOsTask_t *pTask)
+static void
+s_osTaskNotifyGiveFromIsr
+(
+    void        *pCtx,
+    vsoOsTask_t *pTask
+)
 {
     (void)pCtx;
     if (pTask != NULL)
@@ -319,7 +464,12 @@ static void s_osTaskNotifyGiveFromIsr(void *pCtx, vsoOsTask_t *pTask)
     }
 }
 
-static void s_osGetHeapStats(void *pCtx, vsoOsHeapStats_t *pOutStats)
+static void
+s_osGetHeapStats
+(
+    void             *pCtx,
+    vsoOsHeapStats_t *pOutStats
+)
 {
     (void)pCtx;
     if (pOutStats != NULL)
@@ -330,7 +480,12 @@ static void s_osGetHeapStats(void *pCtx, vsoOsHeapStats_t *pOutStats)
     }
 }
 
-static uint16_t s_osGetTaskStackHwm(void *pCtx, vsoOsTask_t *pTask)
+static uint16_t
+s_osGetTaskStackHwm
+(
+    void        *pCtx,
+    vsoOsTask_t *pTask
+)
 {
     (void)pCtx;
     return (uint16_t)uxTaskGetStackHighWaterMark((TaskHandle_t)pTask);

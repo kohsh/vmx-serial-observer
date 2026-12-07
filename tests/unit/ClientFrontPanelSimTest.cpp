@@ -60,23 +60,35 @@ struct CapturedFrame
 
 /* ==== Forward Declarations ================================================ */
 
-std::vector<uint8_t> buildWireFrame(bool bLedOn, uint8_t backlightPct,
-                                    uint16_t width, uint16_t height,
-                                    uint16_t fillPixel);
-void                 closeTestSocket(TestSocket s);
+std::vector<uint8_t> buildWireFrame(
+    bool     bLedOn,
+    uint8_t  backlightPct,
+    uint16_t width,
+    uint16_t height,
+    uint16_t fillPixel
+);
+void closeTestSocket(TestSocket s);
 bool sendAllTest(TestSocket s, const uint8_t *pData, size_t len);
 bool recvExactTest(TestSocket s, uint8_t *pBuf, size_t len);
 bool waitUntil(const std::function<bool()> &pred, int timeoutMs = 3000);
 bool bindLoopbackListener(TestSocket &listenSock, uint16_t &port);
-void verifyCapturedFrames(const FrameStreamParser          &parser,
-                          const std::vector<CapturedFrame> &captured);
+void verifyCapturedFrames(
+    const FrameStreamParser          &parser,
+    const std::vector<CapturedFrame> &captured
+);
 void verifyLoopbackSnapshot(RenodeBridgeClient &client);
 
 /* ==== Static Function Implementations ===================================== */
 
-std::vector<uint8_t> buildWireFrame(bool bLedOn, uint8_t backlightPct,
-                                    uint16_t width, uint16_t height,
-                                    uint16_t fillPixel)
+std::vector<uint8_t>
+buildWireFrame
+(
+    bool     bLedOn,
+    uint8_t  backlightPct,
+    uint16_t width,
+    uint16_t height,
+    uint16_t fillPixel
+)
 {
     const size_t payloadBytes =
         static_cast<size_t>(width) * static_cast<size_t>(height) * 2U;
@@ -95,7 +107,8 @@ std::vector<uint8_t> buildWireFrame(bool bLedOn, uint8_t backlightPct,
     const auto lo =
         static_cast<uint8_t>(static_cast<unsigned int>(fillPixel) & 0xFFU);
     const auto hi = static_cast<uint8_t>(
-        (static_cast<unsigned int>(fillPixel) >> 8U) & 0xFFU);
+        (static_cast<unsigned int>(fillPixel) >> 8U) & 0xFFU
+    );
     for (size_t i = kFrameHeaderSize; i + 1U < out.size(); i += 2U)
     {
         out[i]      = lo;
@@ -104,7 +117,11 @@ std::vector<uint8_t> buildWireFrame(bool bLedOn, uint8_t backlightPct,
     return out;
 }
 
-void closeTestSocket(TestSocket s)
+void
+closeTestSocket
+(
+    TestSocket s
+)
 {
     if (s != kInvalidTestSocket)
     {
@@ -116,14 +133,22 @@ void closeTestSocket(TestSocket s)
     }
 }
 
-bool sendAllTest(TestSocket s, const uint8_t *pData, size_t len)
+bool
+sendAllTest
+(
+    TestSocket     s,
+    const uint8_t *pData,
+    size_t         len
+)
 {
     size_t sent = 0U;
     while (sent < len)
     {
 #ifdef _WIN32
-        const int n = ::send(s, reinterpret_cast<const char *>(pData + sent),
-                             static_cast<int>(len - sent), 0);
+        const int n = ::send(
+            s, reinterpret_cast<const char *>(pData + sent),
+            static_cast<int>(len - sent), 0
+        );
 #else
         const ssize_t n = ::send(s, pData + sent, len - sent, 0);
 #endif
@@ -136,14 +161,22 @@ bool sendAllTest(TestSocket s, const uint8_t *pData, size_t len)
     return true;
 }
 
-bool recvExactTest(TestSocket s, uint8_t *pBuf, size_t len)
+bool
+recvExactTest
+(
+    TestSocket s,
+    uint8_t   *pBuf,
+    size_t     len
+)
 {
     size_t got = 0U;
     while (got < len)
     {
 #ifdef _WIN32
-        const int n = ::recv(s, reinterpret_cast<char *>(pBuf + got),
-                             static_cast<int>(len - got), 0);
+        const int n = ::recv(
+            s, reinterpret_cast<char *>(pBuf + got),
+            static_cast<int>(len - got), 0
+        );
 #else
         const ssize_t n = ::recv(s, pBuf + got, len - got, 0);
 #endif
@@ -156,7 +189,12 @@ bool recvExactTest(TestSocket s, uint8_t *pBuf, size_t len)
     return true;
 }
 
-bool waitUntil(const std::function<bool()> &pred, int timeoutMs)
+bool
+waitUntil
+(
+    const std::function<bool()> &pred,
+    int                          timeoutMs
+)
 {
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
@@ -171,7 +209,12 @@ bool waitUntil(const std::function<bool()> &pred, int timeoutMs)
     return pred();
 }
 
-bool bindLoopbackListener(TestSocket &listenSock, uint16_t &port)
+bool
+bindLoopbackListener
+(
+    TestSocket &listenSock,
+    uint16_t   &port
+)
 {
     listenSock = ::socket(AF_INET, SOCK_STREAM, 0);
     if (listenSock == kInvalidTestSocket)
@@ -183,8 +226,10 @@ bool bindLoopbackListener(TestSocket &listenSock, uint16_t &port)
     bindAddr.sin_family      = AF_INET;
     bindAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     bindAddr.sin_port        = 0U;
-    if (::bind(listenSock, reinterpret_cast<sockaddr *>(&bindAddr),
-               sizeof(bindAddr)) != 0 ||
+    if (::bind(
+            listenSock, reinterpret_cast<sockaddr *>(&bindAddr),
+            sizeof(bindAddr)
+        ) != 0 ||
         ::listen(listenSock, 1) != 0)
     {
         closeTestSocket(listenSock);
@@ -198,8 +243,9 @@ bool bindLoopbackListener(TestSocket &listenSock, uint16_t &port)
 #else
     socklen_t boundLen = sizeof(boundAddr);
 #endif
-    if (::getsockname(listenSock, reinterpret_cast<sockaddr *>(&boundAddr),
-                      &boundLen) != 0)
+    if (::getsockname(
+            listenSock, reinterpret_cast<sockaddr *>(&boundAddr), &boundLen
+        ) != 0)
     {
         closeTestSocket(listenSock);
         listenSock = kInvalidTestSocket;
@@ -210,8 +256,12 @@ bool bindLoopbackListener(TestSocket &listenSock, uint16_t &port)
     return port != 0U;
 }
 
-void verifyCapturedFrames(const FrameStreamParser          &parser,
-                          const std::vector<CapturedFrame> &captured)
+void
+verifyCapturedFrames
+(
+    const FrameStreamParser          &parser,
+    const std::vector<CapturedFrame> &captured
+)
 {
     ASSERT_EQ(captured.size(), 2U);
     EXPECT_EQ(parser.framesDecoded(), 2U);
@@ -228,7 +278,11 @@ void verifyCapturedFrames(const FrameStreamParser          &parser,
     EXPECT_EQ(captured[1].lastPx, 0xABCDU);
 }
 
-void verifyLoopbackSnapshot(RenodeBridgeClient &client)
+void
+verifyLoopbackSnapshot
+(
+    RenodeBridgeClient &client
+)
 {
     PanelSnapshot snap;
     EXPECT_TRUE(client.consumeFrame(snap));
@@ -247,14 +301,18 @@ void verifyLoopbackSnapshot(RenodeBridgeClient &client)
 
 /* ==== Tests =============================================================== */
 
-TEST(ClientFrontPanelSimTest, CommandEncodingAndBacklightAlpha)
+TEST(
+    ClientFrontPanelSimTest,
+    CommandEncodingAndBacklightAlpha
+)
 {
     const auto encPos = encodeEncoderCmd(2U, 3);
     EXPECT_EQ(encPos, (std::array<uint8_t, 4>{'E', 2U, 3U, 0U}));
 
     const auto encNeg = encodeEncoderCmd(1U, -2);
-    EXPECT_EQ(encNeg,
-              (std::array<uint8_t, 4>{'E', 1U, static_cast<uint8_t>(-2), 0U}));
+    EXPECT_EQ(
+        encNeg, (std::array<uint8_t, 4>{'E', 1U, static_cast<uint8_t>(-2), 0U})
+    );
 
     const auto btnDown = encodeButtonCmd(1U, true);
     EXPECT_EQ(btnDown, (std::array<uint8_t, 4>{'B', 1U, 1U, 0U}));
@@ -268,7 +326,10 @@ TEST(ClientFrontPanelSimTest, CommandEncodingAndBacklightAlpha)
     EXPECT_EQ(backlightOverlayAlpha(50U), 127U);
 }
 
-TEST(ClientFrontPanelSimTest, ParseFrameHeaderValidationAndClamping)
+TEST(
+    ClientFrontPanelSimTest,
+    ParseFrameHeaderValidationAndClamping
+)
 {
     const uint8_t valid[8] = {
         'V',
@@ -302,7 +363,10 @@ TEST(ClientFrontPanelSimTest, ParseFrameHeaderValidationAndClamping)
     EXPECT_FALSE(parseFrameHeader(badDims, sizeof(badDims)).has_value());
 }
 
-TEST(ClientFrontPanelSimTest, FrameStreamParserHandlesChunkingAndGarbageResync)
+TEST(
+    ClientFrontPanelSimTest,
+    FrameStreamParserHandlesChunkingAndGarbageResync
+)
 {
     FrameStreamParser parser;
 
@@ -325,21 +389,28 @@ TEST(ClientFrontPanelSimTest, FrameStreamParserHandlesChunkingAndGarbageResync)
     for (size_t off = 0U; off < stream.size(); off += 17U)
     {
         const size_t chunkLen = std::min<size_t>(17U, stream.size() - off);
-        (void)parser.feed(stream.data() + off, chunkLen,
-                          [&captured](const PanelFrame &f)
-                          {
-                              captured.push_back(CapturedFrame{
-                                  .header  = f.header,
-                                  .firstPx = f.pixels.front(),
-                                  .lastPx  = f.pixels.back(),
-                              });
-                          });
+        (void)parser.feed(
+            stream.data() + off, chunkLen,
+            [&captured](const PanelFrame &f)
+            {
+                captured.push_back(
+                    CapturedFrame{
+                        .header  = f.header,
+                        .firstPx = f.pixels.front(),
+                        .lastPx  = f.pixels.back(),
+                    }
+                );
+            }
+        );
     }
 
     verifyCapturedFrames(parser, captured);
 }
 
-TEST(ClientFrontPanelSimTest, KnobControllerWheelDragClickAndLongPress)
+TEST(
+    ClientFrontPanelSimTest,
+    KnobControllerWheelDragClickAndLongPress
+)
 {
     FrontPanelInputController ctrl;
     const KnobWidget          k1 = ctrl.knob1();
@@ -400,7 +471,10 @@ TEST(ClientFrontPanelSimTest, KnobControllerWheelDragClickAndLongPress)
     EXPECT_FALSE(ctrl.knob1().bPressed);
 }
 
-TEST(ClientFrontPanelSimTest, RenodeBridgeClientLoopbackRoundTrip)
+TEST(
+    ClientFrontPanelSimTest,
+    RenodeBridgeClientLoopbackRoundTrip
+)
 {
     // Construct client early (also ensures Winsock initialization on Windows).
     // First bind an ephemeral loopback TCP server mimicking VsoFrontPanel.cs.
@@ -429,22 +503,25 @@ TEST(ClientFrontPanelSimTest, RenodeBridgeClientLoopbackRoundTrip)
             // over TCP.
             const size_t split = 4096U;
             const bool   bOk1  = sendAllTest(peer, txFrame.data(), split);
-            const bool bOk2 = bOk1 && sendAllTest(peer, txFrame.data() + split,
-                                                  txFrame.size() - split);
+            const bool   bOk2 =
+                bOk1 && sendAllTest(
+                            peer, txFrame.data() + split, txFrame.size() - split
+                        );
             const bool bOk3 =
                 bOk2 && recvExactTest(peer, rxCmd1.data(), rxCmd1.size());
             const bool bOk4 =
                 bOk3 && recvExactTest(peer, rxCmd2.data(), rxCmd2.size());
             bServerOk.store(bOk4);
             closeTestSocket(peer);
-        });
+        }
+    );
 
     RenodeBridgeClient client("127.0.0.1", port);
     client.start();
 
     ASSERT_TRUE(waitUntil(
-        [&client]
-        { return client.isConnected() && client.frameCount() >= 1U; }));
+        [&client] { return client.isConnected() && client.frameCount() >= 1U; }
+    ));
 
     verifyLoopbackSnapshot(client);
 
@@ -453,8 +530,9 @@ TEST(ClientFrontPanelSimTest, RenodeBridgeClientLoopbackRoundTrip)
 
     mockRenode.join();
     EXPECT_TRUE(bServerOk.load());
-    EXPECT_EQ(rxCmd1,
-              (std::array<uint8_t, 4>{'E', 2U, static_cast<uint8_t>(-3), 0U}));
+    EXPECT_EQ(
+        rxCmd1, (std::array<uint8_t, 4>{'E', 2U, static_cast<uint8_t>(-3), 0U})
+    );
     EXPECT_EQ(rxCmd2, (std::array<uint8_t, 4>{'B', 1U, 1U, 0U}));
 
     client.stop();

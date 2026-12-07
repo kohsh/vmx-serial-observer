@@ -136,8 +136,12 @@ bool vsoEncoderInit(vsoEncoderDev_t *pDev, const vsoEncoderConfig_t *pCfg);
  * @param maxEvents  Capacity of @p pOutEvents.
  * @return Number of events written to @p pOutEvents.
  */
-size_t vsoEncoderPoll(vsoEncoderDev_t *pDev, uint32_t dtMs,
-                      vsoEncoderEvent_t *pOutEvents, size_t maxEvents);
+size_t vsoEncoderPoll(
+    vsoEncoderDev_t   *pDev,
+    uint32_t           dtMs,
+    vsoEncoderEvent_t *pOutEvents,
+    size_t             maxEvents
+);
 
 #ifdef __cplusplus
 }

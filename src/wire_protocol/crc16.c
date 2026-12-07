@@ -10,7 +10,13 @@
 
 /* ==== Public Function Implementations ===================================== */
 
-uint16_t vsoCrc16Update(uint16_t crc, const uint8_t *pData, size_t len)
+uint16_t
+vsoCrc16Update
+(
+    uint16_t       crc,
+    const uint8_t *pData,
+    size_t         len
+)
 {
     if ((pData == NULL) || (len == 0U))
     {
@@ -36,7 +42,12 @@ uint16_t vsoCrc16Update(uint16_t crc, const uint8_t *pData, size_t len)
     return crc;
 }
 
-uint16_t vsoCrc16(const uint8_t *pData, size_t len)
+uint16_t
+vsoCrc16
+(
+    const uint8_t *pData,
+    size_t         len
+)
 {
     return vsoCrc16Update(VSO_CRC16_INIT, pData, len);
 }

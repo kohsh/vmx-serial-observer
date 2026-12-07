@@ -19,16 +19,29 @@
 static const char *s_linkStateName(vsoClientLinkState_t state);
 static size_t s_linkRxRead(vsoSystem_t *pSys, uint8_t *pDst, size_t maxLen);
 static bool   s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs);
-static void s_drainRxBytes(vsoSystem_t *pSys, uint8_t *pRxChunk,
-                           size_t chunkCap, uint32_t nowMs, bool *pFullChanged,
-                           bool *pPeakOnly);
-static void s_updateStatusLed(vsoSystem_t *pSys, vsoClientLinkState_t linkState,
-                              uint32_t nowMs, uint32_t *pLastLedMs,
-                              bool *pLedBlink);
+static void   s_drainRxBytes(
+    vsoSystem_t *pSys,
+    uint8_t     *pRxChunk,
+    size_t       chunkCap,
+    uint32_t     nowMs,
+    bool        *pFullChanged,
+    bool        *pPeakOnly
+);
+static void s_updateStatusLed(
+    vsoSystem_t         *pSys,
+    vsoClientLinkState_t linkState,
+    uint32_t             nowMs,
+    uint32_t            *pLastLedMs,
+    bool                *pLedBlink
+);
 
 /* ==== Public Function Implementations ===================================== */
 
-void vsoTaskProtocol(void *pArg)
+void
+vsoTaskProtocol
+(
+    void *pArg
+)
 {
     vsoSystem_t         *pSys = (vsoSystem_t *)pArg;
     uint8_t              rxChunk[128];
@@ -58,8 +71,10 @@ void vsoTaskProtocol(void *pArg)
          * protocol, board debug UART = debug console exclusively.
          */
         vsoSerialUartSetRxTask(&pSys->devices.serialUart, NULL);
-        vsoSystemDebugLog(pSys, "%s | prod=USB-C CDC (%s) | debug=%s", pBanner,
-                          bUsbOk ? "started" : "init-failed", pUartLabel);
+        vsoSystemDebugLog(
+            pSys, "%s | prod=USB-C CDC (%s) | debug=%s", pBanner,
+            bUsbOk ? "started" : "init-failed", pUartLabel
+        );
     }
     else
     {
@@ -79,8 +94,9 @@ void vsoTaskProtocol(void *pArg)
         bool bFullChanged = false;
         bool bLinkChanged = s_handleUsbEvents(pSys, nowMs);
 
-        s_drainRxBytes(pSys, rxChunk, sizeof(rxChunk), nowMs, &bFullChanged,
-                       &bPeakOnly);
+        s_drainRxBytes(
+            pSys, rxChunk, sizeof(rxChunk), nowMs, &bFullChanged, &bPeakOnly
+        );
 
         /*
          * Advance handshake retry, keepalive PING, link timeout, and volume
@@ -92,8 +108,9 @@ void vsoTaskProtocol(void *pArg)
         uint32_t             reconnects = 0U;
         size_t               devCount   = 0U;
         size_t               sessCount  = 0U;
-        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
-                           VSO_OS_WAIT_FOREVER))
+        if (vsoOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+            ))
         {
             uint32_t revBefore = pSys->core.audioState.revision;
             if (vsoClientProtoTick(&pSys->core.proto, nowMs))
@@ -120,7 +137,8 @@ void vsoTaskProtocol(void *pArg)
                 "Link: %s -> %s (epoch=%lu devs=%u sess=%u reconnects=%lu)",
                 s_linkStateName(prevLinkState), s_linkStateName(linkState),
                 (unsigned long)epoch, (unsigned)devCount, (unsigned)sessCount,
-                (unsigned long)reconnects);
+                (unsigned long)reconnects
+            );
             prevLinkState = linkState;
             bLinkChanged  = true;
             if (linkState != VSO_LINK_READY)
@@ -150,7 +168,11 @@ void vsoTaskProtocol(void *pArg)
 
 /* ==== Static Function Implementations ===================================== */
 
-static const char *s_linkStateName(vsoClientLinkState_t state)
+static const char *
+s_linkStateName
+(
+    vsoClientLinkState_t state
+)
 {
     switch (state)
     {
@@ -162,7 +184,13 @@ static const char *s_linkStateName(vsoClientLinkState_t state)
     }
 }
 
-static size_t s_linkRxRead(vsoSystem_t *pSys, uint8_t *pDst, size_t maxLen)
+static size_t
+s_linkRxRead
+(
+    vsoSystem_t *pSys,
+    uint8_t     *pDst,
+    size_t       maxLen
+)
 {
     if (vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
@@ -175,7 +203,12 @@ static size_t s_linkRxRead(vsoSystem_t *pSys, uint8_t *pDst, size_t maxLen)
     return vsoSerialUartRead(&pSys->devices.serialUart, pDst, maxLen);
 }
 
-static bool s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs)
+static bool
+s_handleUsbEvents
+(
+    vsoSystem_t *pSys,
+    uint32_t     nowMs
+)
 {
     if (!vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
@@ -198,9 +231,11 @@ static bool s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs)
                                  : "DTR dropped";
         vsoSystemDebugLog(
             pSys, "USB-C host closed/disconnected (%s) -> immediate link down",
-            pCause);
-        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
-                           VSO_OS_WAIT_FOREVER))
+            pCause
+        );
+        if (vsoOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+            ))
         {
             if (vsoClientProtoNotifyLinkDown(&pSys->core.proto, nowMs))
             {
@@ -214,9 +249,11 @@ static bool s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs)
     {
         vsoSystemDebugLog(
             pSys,
-            "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO");
-        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
-                           VSO_OS_WAIT_FOREVER))
+            "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO"
+        );
+        if (vsoOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+            ))
         {
             if (vsoClientProtoRequestHelloNow(&pSys->core.proto, nowMs))
             {
@@ -229,9 +266,16 @@ static bool s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs)
     return bLinkChanged;
 }
 
-static void s_drainRxBytes(vsoSystem_t *pSys, uint8_t *pRxChunk,
-                           size_t chunkCap, uint32_t nowMs, bool *pFullChanged,
-                           bool *pPeakOnly)
+static void
+s_drainRxBytes
+(
+    vsoSystem_t *pSys,
+    uint8_t     *pRxChunk,
+    size_t       chunkCap,
+    uint32_t     nowMs,
+    bool        *pFullChanged,
+    bool        *pPeakOnly
+)
 {
     /*
      * Drain all queued protocol bytes (USB-C CDC on USB-equipped hardware; UART
@@ -240,13 +284,15 @@ static void s_drainRxBytes(vsoSystem_t *pSys, uint8_t *pRxChunk,
     size_t bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
     while (bytesRead > 0U)
     {
-        if (vsoOsMutexLock(&pSys->os.api, pSys->os.pStateMutex,
-                           VSO_OS_WAIT_FOREVER))
+        if (vsoOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+            ))
         {
             uint32_t             revBefore = pSys->core.audioState.revision;
             vsoClientLinkState_t lsBefore  = pSys->core.proto.linkState;
-            if (vsoClientProtoFeedBytes(&pSys->core.proto, pRxChunk, bytesRead,
-                                        nowMs))
+            if (vsoClientProtoFeedBytes(
+                    &pSys->core.proto, pRxChunk, bytesRead, nowMs
+                ))
             {
                 if (pSys->core.audioState.revision != revBefore ||
                     pSys->core.proto.linkState != lsBefore)
@@ -264,9 +310,15 @@ static void s_drainRxBytes(vsoSystem_t *pSys, uint8_t *pRxChunk,
     }
 }
 
-static void s_updateStatusLed(vsoSystem_t *pSys, vsoClientLinkState_t linkState,
-                              uint32_t nowMs, uint32_t *pLastLedMs,
-                              bool *pLedBlink)
+static void
+s_updateStatusLed
+(
+    vsoSystem_t         *pSys,
+    vsoClientLinkState_t linkState,
+    uint32_t             nowMs,
+    uint32_t            *pLastLedMs,
+    bool                *pLedBlink
+)
 {
     /* Status LED: solid ON when READY, 2 Hz blink while waiting. */
     if (linkState == VSO_LINK_READY)

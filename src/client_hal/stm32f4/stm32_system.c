@@ -20,18 +20,32 @@ static uint32_t s_mapVoltageScale(uint32_t scale);
 
 /* ==== Public Function Implementations ===================================== */
 
-void HAL_MspInit(void) // NOLINT(readability-identifier-naming)
+// NOLINTBEGIN(readability-identifier-naming)
+void
+HAL_MspInit
+(
+    void
+)
 {
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     __HAL_RCC_PWR_CLK_ENABLE();
 }
+// NOLINTEND(readability-identifier-naming)
 
-bool vsoHalSystemInit(void)
+bool
+vsoHalSystemInit
+(
+    void
+)
 {
     return HAL_Init() == HAL_OK;
 }
 
-bool vsoHalSystemClockInit(const vsoHalClockConfig_t *pCfg)
+bool
+vsoHalSystemClockInit
+(
+    const vsoHalClockConfig_t *pCfg
+)
 {
     if (pCfg == NULL)
     {
@@ -63,8 +77,9 @@ bool vsoHalSystemClockInit(const vsoHalClockConfig_t *pCfg)
     rccClkInit.AHBCLKDivider  = s_mapAhbDiv(pCfg->ahbDiv);
     rccClkInit.APB1CLKDivider = s_mapApbDiv(pCfg->apb1Div);
     rccClkInit.APB2CLKDivider = s_mapApbDiv(pCfg->apb2Div);
-    if (HAL_RCC_ClockConfig(&rccClkInit,
-                            s_mapFlashLatency(pCfg->flashWaitStates)) != HAL_OK)
+    if (HAL_RCC_ClockConfig(
+            &rccClkInit, s_mapFlashLatency(pCfg->flashWaitStates)
+        ) != HAL_OK)
     {
         return false;
     }
@@ -73,17 +88,29 @@ bool vsoHalSystemClockInit(const vsoHalClockConfig_t *pCfg)
     return true;
 }
 
-uint32_t vsoHalSystemGetTickMs(void)
+uint32_t
+vsoHalSystemGetTickMs
+(
+    void
+)
 {
     return HAL_GetTick();
 }
 
-void vsoHalSystemDelayMs(uint32_t ms)
+void
+vsoHalSystemDelayMs
+(
+    uint32_t ms
+)
 {
     HAL_Delay(ms);
 }
 
-void vsoHalSystemHalt(void)
+void
+vsoHalSystemHalt
+(
+    void
+)
 {
     __disable_irq();
     while (true)
@@ -93,7 +120,11 @@ void vsoHalSystemHalt(void)
 
 /* ==== Static Function Implementations ===================================== */
 
-static uint32_t s_mapPllP(uint32_t pllP)
+static uint32_t
+s_mapPllP
+(
+    uint32_t pllP
+)
 {
     switch (pllP)
     {
@@ -105,7 +136,11 @@ static uint32_t s_mapPllP(uint32_t pllP)
     }
 }
 
-static uint32_t s_mapAhbDiv(uint32_t div)
+static uint32_t
+s_mapAhbDiv
+(
+    uint32_t div
+)
 {
     switch (div)
     {
@@ -118,7 +153,11 @@ static uint32_t s_mapAhbDiv(uint32_t div)
     }
 }
 
-static uint32_t s_mapApbDiv(uint32_t div)
+static uint32_t
+s_mapApbDiv
+(
+    uint32_t div
+)
 {
     switch (div)
     {
@@ -131,7 +170,11 @@ static uint32_t s_mapApbDiv(uint32_t div)
     }
 }
 
-static uint32_t s_mapFlashLatency(uint32_t waitStates)
+static uint32_t
+s_mapFlashLatency
+(
+    uint32_t waitStates
+)
 {
     switch (waitStates)
     {
@@ -145,7 +188,11 @@ static uint32_t s_mapFlashLatency(uint32_t waitStates)
     }
 }
 
-static uint32_t s_mapVoltageScale(uint32_t scale)
+static uint32_t
+s_mapVoltageScale
+(
+    uint32_t scale
+)
 {
     switch (scale)
     {

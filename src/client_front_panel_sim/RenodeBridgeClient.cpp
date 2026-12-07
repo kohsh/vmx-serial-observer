@@ -60,9 +60,13 @@ bool sendAll(NativeSocket sock, const uint8_t *pBuf, size_t len);
 
 /* ==== Public Function Implementations ===================================== */
 
-RenodeBridgeClient::RenodeBridgeClient(std::string host, uint16_t port)
-    : m_host(std::move(host)), m_port(port),
-      m_sock(static_cast<SocketHandle>(kInvalidNativeSocket))
+RenodeBridgeClient::RenodeBridgeClient
+(
+    std::string host,
+    uint16_t    port
+)
+: m_host(std::move(host)), m_port(port),
+  m_sock(static_cast<SocketHandle>(kInvalidNativeSocket))
 {
     ensureWinsock();
 }
@@ -79,7 +83,8 @@ RenodeBridgeClient::~RenodeBridgeClient()
     }
 }
 
-void RenodeBridgeClient::start()
+void
+RenodeBridgeClient::start()
 {
     if (m_bRunning.exchange(true))
     {
@@ -88,7 +93,8 @@ void RenodeBridgeClient::start()
     m_rxThread = std::thread(&RenodeBridgeClient::rxLoop, this);
 }
 
-void RenodeBridgeClient::stop()
+void
+RenodeBridgeClient::stop()
 {
     if (!m_bRunning.exchange(false))
     {
@@ -110,7 +116,12 @@ void RenodeBridgeClient::stop()
     }
 }
 
-bool RenodeBridgeClient::sendEncoder(uint8_t encId, int8_t detents)
+bool
+RenodeBridgeClient::sendEncoder
+(
+    uint8_t encId,
+    int8_t  detents
+)
 {
     if (detents == 0)
     {
@@ -119,12 +130,21 @@ bool RenodeBridgeClient::sendEncoder(uint8_t encId, int8_t detents)
     return sendRaw(encodeEncoderCmd(encId, detents));
 }
 
-bool RenodeBridgeClient::sendButton(uint8_t btnId, bool bPressed)
+bool
+RenodeBridgeClient::sendButton
+(
+    uint8_t btnId,
+    bool    bPressed
+)
 {
     return sendRaw(encodeButtonCmd(btnId, bPressed));
 }
 
-bool RenodeBridgeClient::sendCommand(const PanelCommand &cmd)
+bool
+RenodeBridgeClient::sendCommand
+(
+    const PanelCommand &cmd
+)
 {
     if (cmd.kind == PanelCommand::Kind::Encoder)
     {
@@ -133,7 +153,11 @@ bool RenodeBridgeClient::sendCommand(const PanelCommand &cmd)
     return sendButton(cmd.id, cmd.value != 0);
 }
 
-bool RenodeBridgeClient::consumeFrame(PanelSnapshot &out)
+bool
+RenodeBridgeClient::consumeFrame
+(
+    PanelSnapshot &out
+)
 {
     const std::scoped_lock lock(m_stateMutex);
     out.bConnected   = m_state.bConnected;
@@ -149,19 +173,22 @@ bool RenodeBridgeClient::consumeFrame(PanelSnapshot &out)
     return true;
 }
 
-PanelSnapshot RenodeBridgeClient::snapshot() const
+PanelSnapshot
+RenodeBridgeClient::snapshot() const
 {
     const std::scoped_lock lock(m_stateMutex);
     return m_state;
 }
 
-bool RenodeBridgeClient::isConnected() const
+bool
+RenodeBridgeClient::isConnected() const
 {
     const std::scoped_lock lock(m_stateMutex);
     return m_state.bConnected;
 }
 
-uint64_t RenodeBridgeClient::frameCount() const
+uint64_t
+RenodeBridgeClient::frameCount() const
 {
     const std::scoped_lock lock(m_stateMutex);
     return m_state.frameCount;
@@ -169,8 +196,11 @@ uint64_t RenodeBridgeClient::frameCount() const
 
 /* ==== Private Function Implementations ==================================== */
 
-bool RenodeBridgeClient::sendRaw(
-    const std::array<uint8_t, kCommandPacketSize> &cmd)
+bool
+RenodeBridgeClient::sendRaw
+(
+    const std::array<uint8_t, kCommandPacketSize> &cmd
+)
 {
     const std::scoped_lock lock(m_txMutex);
     const auto             sock = static_cast<NativeSocket>(m_sock);
@@ -181,7 +211,11 @@ bool RenodeBridgeClient::sendRaw(
     return sendAll(sock, cmd.data(), cmd.size());
 }
 
-void RenodeBridgeClient::sleepInterruptibleMs(int totalMs) const
+void
+RenodeBridgeClient::sleepInterruptibleMs
+(
+    int totalMs
+) const
 {
     constexpr int kStepMs = 20;
     int           slept   = 0;
@@ -194,7 +228,8 @@ void RenodeBridgeClient::sleepInterruptibleMs(int totalMs) const
     }
 }
 
-void RenodeBridgeClient::rxLoop()
+void
+RenodeBridgeClient::rxLoop()
 {
     FrameStreamParser    parser;
     std::vector<uint8_t> chunk(16384U, 0U);
@@ -212,8 +247,9 @@ void RenodeBridgeClient::rxLoop()
         addr.sin_family = AF_INET;
         addr.sin_port   = htons(m_port);
         if (::inet_pton(AF_INET, m_host.c_str(), &addr.sin_addr) != 1 ||
-            ::connect(sock, reinterpret_cast<sockaddr *>(&addr),
-                      sizeof(addr)) != 0)
+            ::connect(
+                sock, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)
+            ) != 0)
         {
             closeNativeSocket(sock);
             {
@@ -225,8 +261,10 @@ void RenodeBridgeClient::rxLoop()
         }
 
         const int one = 1;
-        (void)::setsockopt(sock, IPPROTO_TCP, TCP_NODELAY,
-                           reinterpret_cast<const char *>(&one), sizeof(one));
+        (void)::setsockopt(
+            sock, IPPROTO_TCP, TCP_NODELAY,
+            reinterpret_cast<const char *>(&one), sizeof(one)
+        );
 
         parser.reset();
 
@@ -268,8 +306,10 @@ void RenodeBridgeClient::rxLoop()
             }
 
 #ifdef _WIN32
-            const int n = ::recv(sock, reinterpret_cast<char *>(chunk.data()),
-                                 static_cast<int>(chunk.size()), 0);
+            const int n = ::recv(
+                sock, reinterpret_cast<char *>(chunk.data()),
+                static_cast<int>(chunk.size()), 0
+            );
 #else
             const ssize_t n = ::recv(sock, chunk.data(), chunk.size(), 0);
 #endif
@@ -278,17 +318,18 @@ void RenodeBridgeClient::rxLoop()
                 break;
             }
 
-            (void)parser.feed(chunk.data(), static_cast<size_t>(n),
-                              [this](const PanelFrame &frame)
-                              {
-                                  const std::scoped_lock lock(m_stateMutex);
-                                  m_state.bLedOn = frame.header.bLedOn;
-                                  m_state.backlightPct =
-                                      frame.header.backlightPct;
-                                  m_state.framebuffer = frame.pixels;
-                                  ++m_state.frameCount;
-                                  m_bFbDirty = true;
-                              });
+            (void)parser.feed(
+                chunk.data(), static_cast<size_t>(n),
+                [this](const PanelFrame &frame)
+                {
+                    const std::scoped_lock lock(m_stateMutex);
+                    m_state.bLedOn       = frame.header.bLedOn;
+                    m_state.backlightPct = frame.header.backlightPct;
+                    m_state.framebuffer  = frame.pixels;
+                    ++m_state.frameCount;
+                    m_bFbDirty = true;
+                }
+            );
         }
 
         {
@@ -310,18 +351,25 @@ namespace
 {
 
 #ifdef _WIN32
-void ensureWinsock()
+void
+ensureWinsock()
 {
     static std::once_flag once;
-    std::call_once(once,
-                   []
-                   {
-                       WSADATA wsa{};
-                       (void)WSAStartup(MAKEWORD(2, 2), &wsa);
-                   });
+    std::call_once(
+        once,
+        []
+        {
+            WSADATA wsa{};
+            (void)WSAStartup(MAKEWORD(2, 2), &wsa);
+        }
+    );
 }
 
-void shutdownNativeSocket(NativeSocket sock)
+void
+shutdownNativeSocket
+(
+    NativeSocket sock
+)
 {
     if (sock != kInvalidNativeSocket)
     {
@@ -329,7 +377,11 @@ void shutdownNativeSocket(NativeSocket sock)
     }
 }
 
-void closeNativeSocket(NativeSocket sock)
+void
+closeNativeSocket
+(
+    NativeSocket sock
+)
 {
     if (sock != kInvalidNativeSocket)
     {
@@ -337,11 +389,16 @@ void closeNativeSocket(NativeSocket sock)
     }
 }
 #else
-void ensureWinsock()
+void
+ensureWinsock()
 {
 }
 
-void shutdownNativeSocket(NativeSocket sock)
+void
+shutdownNativeSocket
+(
+    NativeSocket sock
+)
 {
     if (sock != kInvalidNativeSocket)
     {
@@ -349,7 +406,11 @@ void shutdownNativeSocket(NativeSocket sock)
     }
 }
 
-void closeNativeSocket(NativeSocket sock)
+void
+closeNativeSocket
+(
+    NativeSocket sock
+)
 {
     if (sock != kInvalidNativeSocket)
     {
@@ -358,14 +419,22 @@ void closeNativeSocket(NativeSocket sock)
 }
 #endif
 
-bool sendAll(NativeSocket sock, const uint8_t *pBuf, size_t len)
+bool
+sendAll
+(
+    NativeSocket   sock,
+    const uint8_t *pBuf,
+    size_t         len
+)
 {
     size_t sent = 0U;
     while (sent < len)
     {
 #ifdef _WIN32
-        const int n = ::send(sock, reinterpret_cast<const char *>(pBuf + sent),
-                             static_cast<int>(len - sent), 0);
+        const int n = ::send(
+            sock, reinterpret_cast<const char *>(pBuf + sent),
+            static_cast<int>(len - sent), 0
+        );
 #else
         const ssize_t n = ::send(sock, pBuf + sent, len - sent, 0);
 #endif

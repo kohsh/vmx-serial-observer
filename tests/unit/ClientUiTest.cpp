@@ -31,8 +31,14 @@ struct MockDisplay
     uint32_t                           flushCount = 0U;
     std::vector<const uint16_t *>      seenBufs;
 
-    static void flushFn(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1,
-                        const uint16_t *pPixels, void *pUd)
+    static void flushFn(
+        uint16_t        x0,
+        uint16_t        y0,
+        uint16_t        x1,
+        uint16_t        y1,
+        const uint16_t *pPixels,
+        void           *pUd
+    )
     {
         auto *pSelf = static_cast<MockDisplay *>(pUd);
         ASSERT_LT(x0, VSO_UI_WIDTH);
@@ -47,10 +53,11 @@ struct MockDisplay
         const size_t h = static_cast<size_t>(y1) - static_cast<size_t>(y0) + 1U;
         for (size_t row = 0U; row < h; ++row)
         {
-            std::memcpy(pSelf->fb.data() +
-                            ((static_cast<size_t>(y0) + row) * VSO_UI_WIDTH) +
-                            x0,
-                        pPixels + (row * w), w * sizeof(uint16_t));
+            std::memcpy(
+                pSelf->fb.data() +
+                    ((static_cast<size_t>(y0) + row) * VSO_UI_WIDTH) + x0,
+                pPixels + (row * w), w * sizeof(uint16_t)
+            );
         }
         pSelf->flushCount++;
         pSelf->seenBufs.push_back(pPixels);
@@ -65,7 +72,8 @@ struct MockDisplay
 
 /* ==== Static Function Implementations ===================================== */
 
-vsoClientState_t makeSampleState()
+vsoClientState_t
+makeSampleState()
 {
     vsoClientState_t state{};
     vsoClientStateInit(&state);
@@ -77,8 +85,9 @@ vsoClientState_t makeSampleState()
     msg.body.deviceAdded.state        = VSO_DEVICE_STATE_ACTIVE;
     msg.body.deviceAdded.bIsDefault   = 1U;
     msg.body.deviceAdded.volume       = vsoUq115FromPercent(75U);
-    vsoCopyName(msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen,
-                "Speakers", 8U);
+    vsoCopyName(
+        msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen, "Speakers", 8U
+    );
     vsoClientStateApplyMessage(&state, &msg);
 
     std::memset(&msg, 0, sizeof(msg));
@@ -89,8 +98,10 @@ vsoClientState_t makeSampleState()
     msg.body.sessionAdded.state             = VSO_SESSION_STATE_ACTIVE;
     msg.body.sessionAdded.controlCapability = VSO_CONTROL_FULL;
     msg.body.sessionAdded.volume            = vsoUq115FromPercent(60U);
-    vsoCopyName(msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
-                "Spotify", 7U);
+    vsoCopyName(
+        msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen, "Spotify",
+        7U
+    );
     vsoClientStateApplyMessage(&state, &msg);
 
     std::memset(&msg, 0, sizeof(msg));
@@ -116,7 +127,10 @@ vsoClientState_t makeSampleState()
 
 /* ==== Tests =============================================================== */
 
-TEST(ClientUiTest, AllFiveModesRenderDistinctFramesWithPingPongBuffers)
+TEST(
+    ClientUiTest,
+    AllFiveModesRenderDistinctFramesWithPingPongBuffers
+)
 {
     const auto state = makeSampleState();
 
@@ -160,8 +174,9 @@ TEST(ClientUiTest, AllFiveModesRenderDistinctFramesWithPingPongBuffers)
         ASSERT_EQ(disp.seenBufs.size(), VSO_UI_STRIP_COUNT);
         for (size_t i = 0U; i < disp.seenBufs.size(); ++i)
         {
-            EXPECT_EQ(disp.seenBufs[i],
-                      (i % 2U == 0U) ? bufA.data() : bufB.data());
+            EXPECT_EQ(
+                disp.seenBufs[i], (i % 2U == 0U) ? bufA.data() : bufB.data()
+            );
         }
 
         frames.push_back(disp.fb);
@@ -178,7 +193,10 @@ TEST(ClientUiTest, AllFiveModesRenderDistinctFramesWithPingPongBuffers)
     }
 }
 
-TEST(ClientUiTest, DirtyBandCullingAndSleepBlackout)
+TEST(
+    ClientUiTest,
+    DirtyBandCullingAndSleepBlackout
+)
 {
     const auto state = makeSampleState();
 
@@ -207,9 +225,12 @@ TEST(ClientUiTest, DirtyBandCullingAndSleepBlackout)
 
     // Sleep mode blacks out every single pixel.
     app.bDisplaySleeping = true;
-    EXPECT_EQ(vsoUiRender(&target, &app, &state, &diag, VSO_UI_ALL_STRIPS_MASK),
-              VSO_UI_STRIP_COUNT);
-    const bool bAllBlack = std::ranges::all_of(disp.fb, [](uint16_t px)
-                                               { return px == VSO_COL_BLACK; });
+    EXPECT_EQ(
+        vsoUiRender(&target, &app, &state, &diag, VSO_UI_ALL_STRIPS_MASK),
+        VSO_UI_STRIP_COUNT
+    );
+    const bool bAllBlack = std::ranges::all_of(
+        disp.fb, [](uint16_t px) { return px == VSO_COL_BLACK; }
+    );
     EXPECT_TRUE(bAllBlack);
 }

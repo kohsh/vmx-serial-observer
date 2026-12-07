@@ -87,30 +87,30 @@ typedef struct vsoSerialUartDev
  * @param pCfg UART HAL, OS, and RTOS handle bindings.
  * @return true on success.
  */
-bool vsoSerialUartInit(vsoSerialUartDev_t          *pDev,
-                       const vsoSerialUartConfig_t *pCfg);
+bool
+vsoSerialUartInit(vsoSerialUartDev_t *pDev, const vsoSerialUartConfig_t *pCfg);
 
 /**
  * @brief Registers or updates the opaque task handle notified when RX data
  *        arrives.
  */
-void vsoSerialUartSetRxTask(vsoSerialUartDev_t *pDev,
-                            vsoOsTask_t        *pRxNotifyTask);
+void
+vsoSerialUartSetRxTask(vsoSerialUartDev_t *pDev, vsoOsTask_t *pRxNotifyTask);
 
 /**
  * @brief Reads up to @p maxLen bytes from the lock-free RX ring buffer.
  * @return Number of bytes copied into @p pDst.
  */
-size_t vsoSerialUartRead(vsoSerialUartDev_t *pDev, uint8_t *pDst,
-                         size_t maxLen);
+size_t
+vsoSerialUartRead(vsoSerialUartDev_t *pDev, uint8_t *pDst, size_t maxLen);
 
 /**
  * @brief Transmits a complete buffer over UART (interrupt-driven when scheduler
  *        is running, polling otherwise).
  * @return true if the entire buffer was transmitted.
  */
-bool vsoSerialUartWrite(vsoSerialUartDev_t *pDev, const uint8_t *pData,
-                        size_t len);
+bool
+vsoSerialUartWrite(vsoSerialUartDev_t *pDev, const uint8_t *pData, size_t len);
 
 /**
  * @brief Transmits a NUL-terminated debug log string over UART in chunks

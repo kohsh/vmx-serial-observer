@@ -48,8 +48,10 @@ typedef struct vsoHalTimebaseConfig
  * @brief Board-provided hook supplying caller-owned timebase object and
  *        configuration.
  */
-bool vsoBoardGetTimebase(vsoHalTimebaseObj_t   **ppOutObj,
-                         vsoHalTimebaseConfig_t *pOutCfg);
+bool vsoBoardGetTimebase(
+    vsoHalTimebaseObj_t   **ppOutObj,
+    vsoHalTimebaseConfig_t *pOutCfg
+);
 
 /** @brief Handles the hardware timer update interrupt for @p pObj. */
 void vsoHalTimebaseIrqHandler(vsoHalTimebaseObj_t *pObj);

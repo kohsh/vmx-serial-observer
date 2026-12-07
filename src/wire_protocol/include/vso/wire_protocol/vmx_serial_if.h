@@ -550,7 +550,10 @@ typedef struct vsoMessage
  * @param value Raw UQ1.15 value.
  * @return Clamped value in [0x0000, 0x8000].
  */
-static inline vsoUq115_t vsoUq115Clamp(vsoUq115_t value)
+static inline vsoUq115_t
+vsoUq115Clamp(
+    vsoUq115_t value
+)
 {
     return (value > VSO_UQ1_15_ONE) ? VSO_UQ1_15_ONE : value;
 }
@@ -565,7 +568,10 @@ static inline vsoUq115_t vsoUq115Clamp(vsoUq115_t value)
  * @param value Normalized volume or peak level.
  * @return Clamped UQ1.15 fixed-point representation.
  */
-static inline vsoUq115_t vsoUq115FromFloat(float value)
+static inline vsoUq115_t
+vsoUq115FromFloat(
+    float value
+)
 {
     /* Reject NaN and negative values. */
     if (!(value > 0.0F))
@@ -592,7 +598,10 @@ static inline vsoUq115_t vsoUq115FromFloat(float value)
  *              1.0F).
  * @return Normalized floating-point level.
  */
-static inline float vsoUq115ToFloat(vsoUq115_t value)
+static inline float
+vsoUq115ToFloat(
+    vsoUq115_t value
+)
 {
     vsoUq115_t clamped = vsoUq115Clamp(value);
     return (float)clamped / (float)VSO_UQ1_15_ONE;
