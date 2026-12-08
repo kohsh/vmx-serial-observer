@@ -3,15 +3,15 @@
 
 Produces an accurate, bottom-up orthogonal schematic of every CMake target,
 external dependency, deliverable executable, and testing/emulation offshoot
-with NO hidden direct CMake links and strictly three link semantics:
-  - PUBLIC    (solid sky blue):  headers & dependencies propagate upstream
-  - INTERFACE (dotted amber):    interface contract / black-box runtime I/O
-  - PRIVATE   (dashed pink):     internal impl / test link (no upstream leak)
+with NO hidden direct CMake links and strictly four legend-enumerated link
+semantics:
+  - PUBLIC              (solid sky blue):   headers & dependencies propagate upstream
+  - INTERFACE           (dotted amber):     header contract / black-box runtime I/O
+  - PRIVATE             (dashed pink):      internal impl link (stops inside target)
+  - PRIVATE (unit test) (muted dashed violet): explicit vso_unit_tests links
 
-Enforces orthogonal routing, automatic semicircle line-jump arcs at crossings,
-strict 3-link-type legend consistency, and geometry assertions guaranteeing
-zero box overlaps, zero title/subtitle/badge collisions, zero collinear wire
-overlaps, and zero wires crossing through boxes.
+Unit-test wires are dimmed and painted beneath production wires, and columns are
+aligned bottom-up to keep line crossings to an absolute minimum.
 """
 
 from __future__ import annotations
@@ -24,16 +24,18 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_SVG = REPO_ROOT / "docs/build_dependency_graph.svg"
 
-CANVAS_W = 2180
+CANVAS_W = 2280
 CANVAS_H = 1480
 SIDEBAR_W = 164  # Dedicated left tier-label column (zero wire crossings!)
 
 
-# Strictly 3 connecting line semantics across the entire graph & legend.
-LINK_STYLES: dict[str, tuple[str, str, float, str]] = {
-    "public": ("#38bdf8", "solid", 2.4, "PUBLIC — headers &amp; link interface propagate upstream"),
-    "interface": ("#f59e0b", "dotted", 2.4, "INTERFACE — header contract / black-box runtime interface"),
-    "private": ("#f472b6", "dashed", 2.2, "PRIVATE — internal impl / test link (stops inside target)"),
+# Strictly 4 connecting line semantics across the entire graph & legend:
+# key -> (color, dash_style, width, opacity, legend_label)
+LINK_STYLES: dict[str, tuple[str, str, float, float, str]] = {
+    "public": ("#38bdf8", "solid", 2.4, 1.0, "PUBLIC — headers &amp; link interface propagate upstream"),
+    "interface": ("#f59e0b", "dotted", 2.4, 1.0, "INTERFACE — header contract / black-box runtime I/O"),
+    "private": ("#f472b6", "dashed", 2.2, 1.0, "PRIVATE — internal impl link (stops inside target)"),
+    "unit_test": ("#a78bfa", "unit_dash", 1.7, 0.68, "PRIVATE (unit test) — linked by vso_unit_tests"),
 }
 
 
@@ -84,10 +86,11 @@ class Box:
 @dataclass
 class Net:
     id: str
-    kind: str  # "public" | "interface" | "private"
+    kind: str  # "public" | "interface" | "private" | "unit_test"
     color: str
     style: str
     width: float
+    opacity: float = 1.0
     segments: list[tuple[int, int, int, int]] = field(default_factory=list)
     up_arrows: list[tuple[int, int]] = field(default_factory=list)
     left_arrows: list[tuple[int, int]] = field(default_factory=list)
@@ -180,223 +183,231 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ]
 
     # ---- Tier 0: External Libraries & Toolchains (y = 1304, h = 84) ---------
-    ext_stm = add(Box("ext_stm", 196, 1304, 215, 84, "STM32CubeF4 & CMSIS", "stm32-cmake · arm-none-eabi-gcc", "EXT (FW)", "external", True))
-    ext_rtos = add(Box("ext_rtos", 424, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "GCC_ARM_CM4F · heap_4", "EXT (FW)", "external", True))
-    ext_sdl = add(Box("ext_sdl", 1200, 1304, 148, 84, "SDL2 2.32.10", "Desktop GUI (or Sys)", "EXT (HOST)", "external", True))
-    ext_vmx = add(Box("ext_vmx", 1358, 1304, 208, 84, "vmx v0.2.0 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
-    ext_asio = add(Box("ext_asio", 1574, 1304, 206, 84, "Standalone Asio 1.36.0", "Threads · IOKit / setupapi", "EXT (HOST)", "external", True))
-    ext_cli = add(Box("ext_cli", 1790, 1304, 166, 84, "CLI11 & fmt", "v2.7.2 · 12.2.1 (shared)", "EXT (HOST)", "external", True))
-    ext_ftxui = add(Box("ext_ftxui", 1966, 1304, 144, 84, "FTXUI v6.1.9", "Interactive TUI", "EXT (HOST)", "external", True))
+    # Col 1 (OS) | Col 2 (STM32) | Host Libraries aligned right under consumers
+    ext_rtos = add(Box("ext_rtos", 196, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "GCC_ARM_CM4F · heap_4", "EXT (FW)", "external", True))
+    ext_stm = add(Box("ext_stm", 448, 1304, 222, 84, "STM32CubeF4 & CMSIS", "stm32-cmake · arm-none-eabi-gcc", "EXT (FW)", "external", True))
+    ext_sdl = add(Box("ext_sdl", 1310, 1304, 148, 84, "SDL2 2.32.10", "Desktop GUI (or Sys)", "EXT (HOST)", "external", True))
+    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.2.0 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
+    ext_asio = add(Box("ext_asio", 1690, 1304, 206, 84, "Standalone Asio 1.36.0", "Threads · IOKit / setupapi", "EXT (HOST)", "external", True))
+    ext_cli = add(Box("ext_cli", 1908, 1304, 166, 84, "CLI11 & fmt", "v2.7.2 · 12.2.1 (shared)", "EXT (HOST)", "external", True))
+    ext_ftxui = add(Box("ext_ftxui", 2086, 1304, 148, 84, "FTXUI v6.1.9", "Interactive TUI", "EXT (HOST)", "external", True))
 
     # ---- Tier 1: Interfaces, Wire Protocol & Transport (y = 1086, h = 84) ---
-    hal_start = add(Box("hal_start", 196, 1086, 220, 84, "vso::client_hal_startup", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
-    os_if = add(Box("os_if", 450, 1086, 200, 84, "vso::client_os_if", "os.h (RTOS contract)", "INTERFACE (C11)", "shared"))
-    hal_if = add(Box("hal_if", 662, 1086, 232, 84, "vso::client_hal_if", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
-    wp = add(Box("wp", 936, 1086, 255, 84, "vso::wire_protocol", "cobs · crc16 · frame · codec · vmx_if", "STATIC (C11)", "shared"))
-    transport = add(Box("transport", 1456, 1086, 255, 84, "vso::server_transport", "InMemory | TcpServer/Client | Serial", "STATIC (C++20)", "host"))
+    os_if = add(Box("os_if", 248, 1086, 198, 84, "vso::client_os_if", "os.h (RTOS contract)", "INTERFACE (C11)", "shared"))
+    hal_start = add(Box("hal_start", 458, 1086, 220, 84, "vso::client_hal_startup", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
+    hal_if = add(Box("hal_if", 780, 1086, 232, 84, "vso::client_hal_if", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
+    wp = add(Box("wp", 1048, 1086, 255, 84, "vso::wire_protocol", "cobs · crc16 · frame · codec · vmx_if", "STATIC (C11)", "shared"))
+    transport = add(Box("transport", 1518, 1086, 250, 84, "vso::server_transport", "InMemory | TcpServer/Client | Serial", "STATIC (C++20)", "host"))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
-    client_os = add(Box("client_os", 418, 854, 202, 84, "vso::client_os", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
-    client_hal = add(Box("client_hal", 662, 854, 212, 84, "vso::client_hal", "stm32f4/* | host_hal_stub", "STATIC (C11)", "shared"))
-    client_core = add(Box("client_core", 936, 854, 255, 84, "vso::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
-    server_core = add(Box("server_core", 1372, 854, 280, 84, "vso::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
-    test_cli_core = add(Box("test_cli_core", 1748, 854, 305, 84, "vso::server_test_client", "vso_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
+    client_os = add(Box("client_os", 196, 854, 202, 84, "vso::client_os", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
+    client_hal = add(Box("client_hal", 740, 854, 212, 84, "vso::client_hal", "stm32f4/* | host_hal_stub", "STATIC (C11)", "shared"))
+    client_core = add(Box("client_core", 1048, 854, 255, 84, "vso::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
+    server_core = add(Box("server_core", 1482, 854, 280, 84, "vso::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
+    test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vso::server_test_client", "vso_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
-    board = add(Box("board", 240, 622, 248, 84, "vso::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
-    drivers = add(Box("drivers", 544, 622, 344, 84, "vso::client_drivers (6 STATIC)", "led · backlight · encoder · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
-    fp_core = add(Box("fp_core", 1038, 622, 268, 84, "vso::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
+    board = add(Box("board", 482, 622, 248, 84, "vso::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
+    drivers = add(Box("drivers", 756, 622, 272, 84, "vso::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
+    fp_core = add(Box("fp_core", 1168, 622, 268, 84, "vso::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
 
     # ---- Tier 4: Runnable Executables (y = 392, h = 84) ---------------------
-    client_elf = add(Box("client_elf", 196, 392, 434, 84, "client (client.elf)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))
-    fp_exe = add(Box("fp_exe", 1038, 392, 268, 84, "client_front_panel_sim", "main.cpp (Virtual Hardware Panel GUI)", "EXECUTABLE", "host_exe"))
-    server_exe = add(Box("server_exe", 1372, 392, 280, 84, "server", "server/main.cpp (WASAPI/CoreAudio/Mock)", "EXECUTABLE", "host_exe"))
-    test_cli_exe = add(Box("test_cli_exe", 1748, 392, 305, 84, "server_test_client", "main · HeadlessRunner · InteractiveRunner", "EXECUTABLE", "host_exe"))
+    client_elf = add(Box("client_elf", 196, 392, 650, 84, "client (client.elf)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))
+    fp_exe = add(Box("fp_exe", 1168, 392, 268, 84, "client_front_panel_sim", "main.cpp (Virtual Hardware Panel GUI)", "EXECUTABLE", "host_exe"))
+    server_exe = add(Box("server_exe", 1482, 392, 280, 84, "server", "server/main.cpp (WASAPI/CoreAudio/Mock)", "EXECUTABLE", "host_exe"))
+    test_cli_exe = add(Box("test_cli_exe", 1824, 392, 305, 84, "server_test_client", "main · HeadlessRunner · InteractiveRunner", "EXECUTABLE", "host_exe"))
 
     # ---- Tier 5: Testing & Verification Offshoots (y = 130, h = 86) ---------
     ext_renode = add(Box("ext_renode", 196, 130, 224, 86, "Renode v1.17.1", "STM32F411CE + VsoFrontPanel.cs", "EXT HIL", "external", True))
-    renode_hil = add(Box("renode_hil", 446, 130, 315, 86, "Tier 5: Renode Full-ELF HIL", "sim/renode/run_e2e.py (7 checks) · run_emulator.py", "END-TO-END", "test"))
-    unit_tests = add(Box("unit_tests", 790, 130, 336, 86, "vso_unit_tests (Tiers 1–3)", "GoogleTest / GMock across all core libs", "UNIT SUITE", "test"))
-    ext_gtest = add(Box("ext_gtest", 1152, 130, 200, 86, "GoogleTest v1.17.0", "GTest::gtest_main · gmock", "EXT TEST", "external", True))
-    int_tests = add(Box("int_tests", 1412, 130, 345, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py", "INTEGRATION", "test"))
-    ext_py = add(Box("ext_py", 1790, 130, 230, 86, "Python 3 & CTest", "OS subprocess + POSIX PTY", "EXT TEST", "external", True))
+    renode_hil = add(Box("renode_hil", 446, 130, 320, 86, "Tier 5: Renode Full-ELF HIL", "sim/renode/run_e2e.py (7 checks) · run_emulator.py", "END-TO-END", "test"))
+    ext_py = add(Box("ext_py", 1072, 130, 220, 86, "Python 3 & CTest", "OS subprocess + POSIX PTY", "EXT TEST", "external", True))
+    int_tests = add(Box("int_tests", 1316, 130, 344, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py", "INTEGRATION", "test"))
+    unit_tests = add(Box("unit_tests", 1712, 130, 316, 86, "vso_unit_tests (Tiers 1–3)", "GoogleTest / GMock across all core libs", "UNIT SUITE", "test"))
+    ext_gtest = add(Box("ext_gtest", 2048, 130, 196, 86, "GoogleTest v1.17.0", "GTest::gtest_main · gmock", "EXT TEST", "external", True))
 
     # =========================================================================
-    # ROUTING NETS — 100% orthogonal, accurate direct CMake links, minimal jumps
+    # ROUTING NETS — 100% orthogonal, dimmed unit-test bus, minimal line jumps
     # =========================================================================
     nets: list[Net] = []
 
     def new_net(net_id: str, kind: str) -> Net:
-        color, style, width, _ = LINK_STYLES[kind]
-        n = Net(net_id, kind, color, style, width)
+        color, style, width, opacity, _ = LINK_STYLES[kind]
+        n = Net(net_id, kind, color, style, width, opacity)
         nets.append(n)
         return n
 
     # --- 1. Tier 0 -> Tier 1 / Tier 2 / Tier 4 -------------------------------
-    # STM32CubeF4 -> vso::client_hal_startup (INTERFACE)
-    n_stm_start = new_net("stm32_to_startup", "interface")
-    n_stm_start.connect_up((306, ext_stm.top), hal_start.port_bottom(0))
-
-    # STM32CubeF4 -> vso::client_hal (PRIVATE HAL::STM32::F4*, gutter x=906)
-    n_stm_hal = new_net("stm32_to_hal", "private")
-    n_stm_hal.route_trunk_up((384, ext_stm.top), 906, 1244, 1036, client_hal.port_bottom(62))
-
-    # FreeRTOS-Kernel -> vso::client_os (PRIVATE, clean left of os_if)
+    # FreeRTOS-Kernel -> vso::client_os (PRIVATE, straight up left of os_if)
     n_rtos = new_net("rtos_to_os", "private")
-    n_rtos.connect_up((434, ext_rtos.top), (434, client_os.bottom))
+    n_rtos.connect_up((218, ext_rtos.top), (218, client_os.bottom))
+
+    # STM32CubeF4 -> vso::client_hal_startup (INTERFACE, straight up)
+    n_stm_start = new_net("stm32_to_startup", "interface")
+    n_stm_start.connect_up((568, ext_stm.top), (568, hal_start.bottom))
+
+    # STM32CubeF4 -> vso::client_hal (PRIVATE HAL::STM32::F4*, clean gap between hal_start & hal_if)
+    n_stm_hal = new_net("stm32_to_hal", "private")
+    n_stm_hal.route_trunk_up((648, ext_stm.top), 758, 1244, 1244, (758, client_hal.bottom))
 
     # vmx::core -> vso::server_core (PUBLIC, clean left of transport)
     n_vmx = new_net("vmx_to_server_core", "public")
-    n_vmx.connect_up((1418, ext_vmx.top), (1418, server_core.bottom))
+    n_vmx.connect_up((1496, ext_vmx.top), (1496, server_core.bottom))
 
     # Standalone Asio -> vso::server_transport (PRIVATE, straight up)
     n_asio = new_net("asio_to_transport", "private")
-    n_asio.connect_up((1642, ext_asio.top), (1642, transport.bottom))
+    n_asio.connect_up((1720, ext_asio.top), (1720, transport.bottom))
 
-    # SDL2 -> client_front_panel_sim EXE (PRIVATE, clean corridor x=1322)
+    # SDL2 -> client_front_panel_sim EXE (PRIVATE, rises cleanly in 1436..1460 corridor)
     n_sdl = new_net("sdl_to_fp_exe", "private")
-    n_sdl.connect_up((1322, ext_sdl.top), (1284, fp_exe.bottom), bus_y=520)
+    n_sdl.route_trunk_up((1384, ext_sdl.top), 1448, 1244, 520, (1402, fp_exe.bottom))
 
-    # CLI11 & fmt -> server & server_test_client EXEs (PRIVATE, gutter x=1726)
+    # CLI11 & fmt -> server & server_test_client EXEs (PRIVATE, center gutter x=1818? No, 1794 right of server_core 1762 & left of test_cli_core 1824)
     n_cli = new_net("cli_to_exes", "private")
-    n_cli.route_trunk_up((1806, ext_cli.top), 1726, 1244, 524, server_exe.port_bottom(105))
-    n_cli.dots.append((1726, 524))
-    n_cli.add_seg(1726, 524, 1785, 524)
-    n_cli.add_seg(1785, 524, 1785, test_cli_exe.bottom)
-    n_cli.up_arrows.append((1785, test_cli_exe.bottom))
+    n_cli.route_trunk_up((1936, ext_cli.top), 1796, 1244, 524, (1716, server_exe.bottom))
+    n_cli.dots.append((1796, 524))
+    n_cli.add_seg(1796, 524, 1862, 524)
+    n_cli.add_seg(1862, 524, 1862, test_cli_exe.bottom)
+    n_cli.up_arrows.append((1862, test_cli_exe.bottom))
 
-    # FTXUI -> server_test_client EXE (PRIVATE, far-right gutter x=2120)
+    # FTXUI -> server_test_client EXE (PRIVATE, x=2142 cleanly inside unit_tests trunk x=2182)
     n_ftx = new_net("ftxui_to_test_cli_exe", "private")
-    n_ftx.route_trunk_up(ext_ftxui.port_top(0), 2120, 1244, 524, test_cli_exe.port_bottom(120))
+    n_ftx.route_trunk_up((2142, ext_ftxui.top), 2142, 1244, 524, (2096, test_cli_exe.bottom))
 
-    # --- 2. Tier 1 -> Tier 2 / Tier 3 / Tier 4 / Tier 5 ----------------------
-    # vso::client_hal_startup -> client.elf (PRIVATE, gutter x=216)
-    n_start_elf = new_net("hal_start_to_elf", "private")
-    n_start_elf.connect_up((216, hal_start.top), (216, client_elf.bottom))
-
+    # --- 2. Tier 1 -> Tier 2 / Tier 3 / Tier 4 -------------------------------
     # vso::client_os_if -> vso::client_os & vso::client_drivers (PUBLIC)
     n_os_if = new_net("os_if_pub", "public")
-    n_os_if.connect_up((520, os_if.top), (520, client_os.bottom))
-    n_os_if.connect_up((634, os_if.top), (634, drivers.bottom))
+    n_os_if.connect_up((322, os_if.top), (322, client_os.bottom))
+    n_os_if.connect_up((432, os_if.top), (710, 994), bus_y=994, with_arrow=False)
+    n_os_if.add_seg(710, 994, 710, 748)
+    n_os_if.add_seg(710, 748, 774, 748)
+    n_os_if.add_seg(774, 748, 774, drivers.bottom)
+    n_os_if.up_arrows.append((774, drivers.bottom))
 
-    # vso::client_hal_if -> vso::client_hal & vso::client_drivers (PUBLIC)
-    # Clean separation: drivers only exposes client_hal_if PUBLIC, never client_hal!
+    # vso::client_hal_startup -> client.elf (PRIVATE, left of board)
+    n_start_elf = new_net("hal_start_to_elf", "private")
+    n_start_elf.connect_up((466, hal_start.top), (466, client_elf.bottom))
+
+    # vso::client_hal_if -> vso::client_hal & vso::client_drivers (PUBLIC, straight up)
     n_hal_if = new_net("hal_if_pub", "public")
-    n_hal_if.connect_up((768, hal_if.top), (768, client_hal.bottom))
-    n_hal_if.connect_up((880, hal_if.top), (880, drivers.bottom))
+    n_hal_if.connect_up((858, hal_if.top), (858, client_hal.bottom))
+    n_hal_if.connect_up((988, hal_if.top), (988, drivers.bottom))
 
     # vso::wire_protocol -> client_core, server_core & test_cli_core (PUBLIC)
     n_wp_pub = new_net("wp_pub", "public")
     n_wp_pub.connect_up((wp.cx, wp.top), (wp.cx, client_core.bottom))
-    n_wp_pub.connect_up((1140, wp.top), (1492, server_core.bottom), bus_y=1022)
-    n_wp_pub.dots.append((1492, 1022))
-    n_wp_pub.add_seg(1492, 1022, 1848, 1022)
-    n_wp_pub.add_seg(1848, 1022, 1848, test_cli_core.bottom)
-    n_wp_pub.up_arrows.append((1848, test_cli_core.bottom))
+    n_wp_pub.connect_up((1262, wp.top), (1592, server_core.bottom), bus_y=1022)
+    n_wp_pub.dots.append((1592, 1022))
+    n_wp_pub.add_seg(1592, 1022, 2005, 1022)
+    n_wp_pub.add_seg(2005, 1022, 2005, test_cli_core.bottom)
+    n_wp_pub.up_arrows.append((2005, test_cli_core.bottom))
 
     # vso::server_transport -> server_core & test_cli_core (PUBLIC)
+    # Note: lands LEFT of wp_pub on test_cli_core (1910 < 2005) -> 0 crossings between wp & transport!
     n_tr_pub = new_net("transport_pub", "public")
-    n_tr_pub.connect_up((transport.cx, transport.top), (1584, server_core.bottom), bus_y=994)
+    n_tr_pub.connect_up((transport.cx, transport.top), (1682, server_core.bottom), bus_y=994)
     n_tr_pub.dots.append((transport.cx, 994))
-    n_tr_pub.add_seg(transport.cx, 994, 1942, 994)
-    n_tr_pub.add_seg(1942, 994, 1942, test_cli_core.bottom)
-    n_tr_pub.up_arrows.append((1942, test_cli_core.bottom))
+    n_tr_pub.add_seg(transport.cx, 994, 1910, 994)
+    n_tr_pub.add_seg(1910, 994, 1910, test_cli_core.bottom)
+    n_tr_pub.up_arrows.append((1910, test_cli_core.bottom))
 
-    # --- 3. Tier 2 -> Tier 3 / Tier 4 (Explicit, Zero Hidden Chains!) --------
-    # vso::client_os -> client.elf (PRIVATE, passes between board & drivers)
+    # --- 3. Tier 2 -> Tier 3 / Tier 4 (Explicit Direct Links) ----------------
+    # vso::client_os -> client.elf (PRIVATE, straight up on far left)
     n_os_elf = new_net("client_os_to_elf", "private")
-    n_os_elf.connect_up((512, client_os.top), (512, client_elf.bottom))
+    n_os_elf.connect_up((296, client_os.top), (296, client_elf.bottom))
 
     # vso::client_hal -> vso::client_drivers & vso::board (PRIVATE)
     n_hal_priv = new_net("client_hal_priv", "private")
-    n_hal_priv.connect_up((768, client_hal.top), (768, drivers.bottom))
-    n_hal_priv.dots.append((768, 778))
-    n_hal_priv.add_seg(768, 778, 438, 778)
-    n_hal_priv.add_seg(438, 778, 438, board.bottom)
-    n_hal_priv.up_arrows.append((438, board.bottom))
+    n_hal_priv.connect_up((858, client_hal.top), (858, drivers.bottom))
+    n_hal_priv.dots.append((858, 778))
+    n_hal_priv.add_seg(858, 778, 646, 778)
+    n_hal_priv.add_seg(646, 778, 646, board.bottom)
+    n_hal_priv.up_arrows.append((646, board.bottom))
 
-    # vso::client_drivers -> vso::board & client.elf (PRIVATE)
+    # vso::client_drivers -> vso::board & client.elf (PRIVATE, zero crossing between board & drivers)
     n_drv_priv = new_net("drivers_priv", "private")
     n_drv_priv.add_seg(drivers.left, drivers.cy, board.right, board.cy)
     n_drv_priv.left_arrows.append((board.right, board.cy))
-    n_drv_priv.connect_up((576, drivers.top), (576, client_elf.bottom))
+    n_drv_priv.connect_up((780, drivers.top), (780, client_elf.bottom))
 
-    # vso::client_core -> client.elf DIRECTLY (PRIVATE — NOT through vso::board!)
+    # vso::client_core -> client.elf DIRECTLY (PRIVATE — cleanly decoupled from vso::board!)
     n_cc_elf = new_net("client_core_to_elf", "private")
-    n_cc_elf.connect_up((980, client_core.top), (608, client_elf.bottom), bus_y=582)
+    n_cc_elf.connect_up((1120, client_core.top), (822, client_elf.bottom), bus_y=518)
 
     # vso::server_core -> server EXE (PRIVATE, straight up)
     n_srv_exe = new_net("server_core_to_exe", "private")
-    n_srv_exe.connect_up((1520, server_core.top), (1520, server_exe.bottom))
+    n_srv_exe.connect_up((1610, server_core.top), (1610, server_exe.bottom))
 
     # vso::server_test_client -> server_test_client EXE (PRIVATE, straight up)
     n_cli_exe = new_net("test_cli_core_to_exe", "private")
-    n_cli_exe.connect_up((1895, test_cli_core.top), (1895, test_cli_exe.bottom))
+    n_cli_exe.connect_up((1965, test_cli_core.top), (1965, test_cli_exe.bottom))
 
     # --- 4. Tier 3 -> Tier 4 -------------------------------------------------
     # vso::board -> client.elf (PRIVATE, straight up)
     n_brd_elf = new_net("board_to_elf", "private")
     n_brd_elf.connect_up((board.cx, board.top), (board.cx, client_elf.bottom))
 
-    # vso::client_front_panel_sim_core -> client_front_panel_sim EXE (PRIVATE)
+    # vso::client_front_panel_sim_core -> client_front_panel_sim EXE (PRIVATE, straight up)
     n_fp_exe = new_net("fp_core_to_exe", "private")
-    n_fp_exe.connect_up((fp_core.cx, fp_core.top), (fp_core.cx, fp_exe.bottom))
+    n_fp_exe.connect_up((1302, fp_core.top), (1302, fp_exe.bottom))
 
-    # --- 5. Tier 5 Testing & Emulation Offshoots -----------------------------
-    # Explicit vso_unit_tests PRIVATE taps:
-    #   wire_protocol + server_transport + client_drivers + client_core
-    #   + client_front_panel_sim + server_core + server_test_client
-    # All merged onto y=556 before rising via single clean trunk x=922!
-    n_ut = new_net("unit_tests_priv", "private")
-    n_ut.route_trunk_up((965, wp.top), 922, 1044, 556, (922, 556), with_arrow=False)  # wire_protocol
-    n_ut.add_seg(825, drivers.top, 825, 556)  # client_drivers
-    n_ut.dots.append((922, 556))
-    n_ut.add_seg(1015, client_core.top, 1015, 556)  # client_core
-    n_ut.dots.append((1015, 556))
-    n_ut.add_seg(1090, fp_core.top, 1090, 556)  # client_front_panel_sim
-    n_ut.dots.append((1090, 556))
-    n_ut.route_trunk_up((1468, transport.top), 1348, 966, 556, (1348, 556), with_arrow=False)  # server_transport
-    n_ut.dots.append((1348, 556))
-    n_ut.add_seg(1425, server_core.top, 1425, 556)  # server_core
-    n_ut.dots.append((1425, 556))
-    n_ut.add_seg(1765, test_cli_core.top, 1765, 556)  # server_test_client
-    n_ut.add_seg(825, 556, 1765, 556)
-    n_ut.add_seg(922, 556, 922, unit_tests.bottom)
-    n_ut.up_arrows.append((922, unit_tests.bottom))
-
-    # Renode Full-ELF HIL runtime interfaces (INTERFACE: client.elf + front_panel_sim + server)
+    # --- 5. Tier 4 -> Tier 5 Runtime Interfaces (INTERFACE — 0 crossings!) ---
     n_hil = new_net("renode_hil_if", "interface")
-    n_hil.connect_up((350, client_elf.top), (495, renode_hil.bottom), bus_y=338)
-    n_hil.connect_up((1125, fp_exe.top), (600, renode_hil.bottom), bus_y=316)
-    n_hil.connect_up((1435, server_exe.top), (705, renode_hil.bottom), bus_y=294)
+    n_hil.connect_up((520, client_elf.top), (520, renode_hil.bottom))
+    n_hil.connect_up((1236, fp_exe.top), (620, renode_hil.bottom), bus_y=316)
+    n_hil.connect_up((1546, server_exe.top), (710, renode_hil.bottom), bus_y=294)
 
-    # Two-Process Integration runtime interfaces (INTERFACE: server + server_test_client)
     n_int = new_net("integration_if", "interface")
-    n_int.connect_up((1580, server_exe.top), (1580, int_tests.bottom))
-    n_int.connect_up((1895, test_cli_exe.top), (1700, int_tests.bottom), bus_y=316)
+    n_int.connect_up((1600, server_exe.top), (1600, int_tests.bottom))
+    n_int.connect_up((1892, test_cli_exe.top), (1648, int_tests.bottom), bus_y=340)
 
-    # Tier 5 External Test Tools (PRIVATE: Renode, GoogleTest, Python 3 & CTest)
+    # Tier 5 External Test Tools (PRIVATE / unit_test)
     n_ext_t = new_net("ext_test_tools", "private")
     n_ext_t.add_seg(ext_renode.right, ext_renode.cy, renode_hil.left, renode_hil.cy)
     n_ext_t.right_arrows.append((renode_hil.left, renode_hil.cy))
-    n_ext_t.add_seg(ext_gtest.left, ext_gtest.cy, unit_tests.right, unit_tests.cy)
-    n_ext_t.left_arrows.append((unit_tests.right, unit_tests.cy))
-    n_ext_t.add_seg(ext_py.left, ext_py.cy, int_tests.right, int_tests.cy)
-    n_ext_t.left_arrows.append((int_tests.right, int_tests.cy))
+    n_ext_t.add_seg(ext_py.right, ext_py.cy, int_tests.left, int_tests.cy)
+    n_ext_t.right_arrows.append((int_tests.left, int_tests.cy))
+
+    n_ut_gtest = new_net("unit_tests_gtest", "unit_test")
+    n_ut_gtest.add_seg(ext_gtest.left, ext_gtest.cy, unit_tests.right, unit_tests.cy)
+    n_ut_gtest.left_arrows.append((unit_tests.right, unit_tests.cy))
+
+    # --- 6. Muted vso_unit_tests Bus (unit_test, painted behind prod lines) ---
+    # Explicitly collects all 7 testable core libs:
+    #   client_drivers, wire_protocol, client_core, client_front_panel_sim,
+    #   server_transport, server_core, server_test_client
+    # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
+    n_ut = new_net("unit_tests_bus", "unit_test")
+    n_ut.add_seg(995, drivers.top, 995, 546)  # client_drivers
+    n_ut.route_trunk_up((1076, wp.top), 1038, 1044, 546, (1038, 546), with_arrow=False)  # wire_protocol
+    n_ut.dots.append((1038, 546))
+    n_ut.add_seg(1152, client_core.top, 1152, 546)  # client_core
+    n_ut.dots.append((1152, 546))
+    n_ut.add_seg(1240, fp_core.top, 1240, 546)  # client_front_panel_sim
+    n_ut.dots.append((1240, 546))
+    n_ut.route_trunk_up((1572, transport.top), 1464, 966, 546, (1464, 546), with_arrow=False)  # server_transport
+    n_ut.dots.append((1464, 546))
+    n_ut.add_seg(1542, server_core.top, 1542, 546)  # server_core
+    n_ut.dots.append((1542, 546))
+    n_ut.add_seg(2056, test_cli_core.top, 2056, 546)  # server_test_client
+    n_ut.dots.append((2056, 546))
+    n_ut.add_seg(995, 546, 2182, 546)
+    n_ut.route_trunk_up((2182, 546), 2182, 546, 256, (1940, unit_tests.bottom))
 
     return boxes, nets, tier_bands
 
 
 def validate_geometry(boxes: list[Box], nets: list[Net]) -> None:
-    # 1. Strict 3-link-type legend invariant
+    # 1. Strict 4-link-type legend invariant
     allowed_styles = {
-        k: (col, st) for k, (col, st, _, _) in LINK_STYLES.items()
+        k: (col, st, op) for k, (col, st, _, op, _) in LINK_STYLES.items()
     }
     for net in nets:
         if net.kind not in allowed_styles:
             raise RuntimeError(f"Net {net.id}: invalid kind '{net.kind}' not in {list(allowed_styles)}")
-        if (net.color, net.style) != allowed_styles[net.kind]:
-            raise RuntimeError(f"Net {net.id}: color/style {(net.color, net.style)} mismatches LINK_STYLES[{net.kind}]")
+        if (net.color, net.style, net.opacity) != allowed_styles[net.kind]:
+            raise RuntimeError(
+                f"Net {net.id}: style {(net.color, net.style, net.opacity)} mismatches LINK_STYLES[{net.kind}]"
+            )
 
     # 2. No box overlaps or sidebar infringement
     for i, a in enumerate(boxes):
@@ -478,8 +489,16 @@ def compute_crossings(nets: list[Net]) -> dict[tuple[str, int], list[int]]:
 def dash_attr(style: str) -> str:
     if style == "dashed":
         return ' stroke-dasharray="8 5"'
+    if style == "unit_dash":
+        return ' stroke-dasharray="5 5"'
     if style == "dotted":
         return ' stroke-dasharray="3 5"'
+    return ""
+
+
+def opacity_attr(opacity: float, attr: str = "stroke-opacity") -> str:
+    if opacity < 0.999:
+        return f' {attr}="{opacity:.2f}"'
     return ""
 
 
@@ -490,6 +509,9 @@ def render_svg(
 ) -> tuple[str, int]:
     crossings = compute_crossings(nets)
     total_jumps = sum(len(xs) for xs in crossings.values())
+
+    # Render muted unit_test nets FIRST so bright production wires sit on top!
+    ordered_nets = [n for n in nets if n.kind == "unit_test"] + [n for n in nets if n.kind != "unit_test"]
 
     parts: list[str] = []
     parts.append(
@@ -508,7 +530,7 @@ def render_svg(
       .box-title { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; font-weight: 700; }
       .box-sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #cbd5e1; }
       .box-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #f8fafc; }
-      .legend-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #e6edf3; }
+      .legend-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12.2px; fill: #e6edf3; }
       .band-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; }
       .wire { fill: none; stroke-linecap: round; stroke-linejoin: round; }
       .halo { fill: none; stroke: #0d1117; stroke-linecap: round; stroke-linejoin: round; }
@@ -525,7 +547,7 @@ def render_svg(
     parts.append('  <text x="36" y="42" class="title">VMX Serial Observer — Bottom-Up Component &amp; Test Dependency Graph</text>')
     parts.append(
         '  <text x="36" y="66" class="subtitle">'
-        'Strict bottom-up dependency flow with explicit CMake links (zero hidden chains, decoupled BSP/OS/sim layers, &amp; 3 link visibilities)'
+        'Strict bottom-up dependency flow with explicit CMake links, dimmed unit-test offshoots, and minimal crossings'
         '</text>'
     )
     parts.append(f'  <line x1="36" y1="84" x2="{CANVAS_W - 36}" y2="84" stroke="#30363d" stroke-width="1.2"/>')
@@ -553,21 +575,23 @@ def render_svg(
     parts.append('  <line x1="20" y1="1380" x2="20" y2="128" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>')
     parts.append('  <polygon points="20,120 15,131 25,131" fill="#64748b"/>')
 
-    # Wires pass 1: Vertical segments
+    # Wires pass 1: Vertical segments (unit_test painted first)
     parts.append("  <!-- ======================== WIRE ROUTING (VERTICAL) ======================== -->")
-    for net in nets:
+    for net in ordered_nets:
         da = dash_attr(net.style)
+        oa = opacity_attr(net.opacity, "stroke-opacity")
         for (x1, y1, x2, y2) in net.segments:
             if x1 == x2:
                 parts.append(
-                    f'  <path d="M {x1} {y1} L {x2} {y2}" class="wire" stroke="{net.color}" stroke-width="{net.width}"{da}/>'
+                    f'  <path d="M {x1} {y1} L {x2} {y2}" class="wire" stroke="{net.color}" stroke-width="{net.width}"{da}{oa}/>'
                 )
 
     # Wires pass 2: Horizontal segments with semicircle line-jump arcs
     parts.append("  <!-- ======================== WIRE ROUTING (HORIZONTAL + LINE JUMPS) ======================== -->")
     r = 6
-    for net in nets:
+    for net in ordered_nets:
         da = dash_attr(net.style)
+        oa = opacity_attr(net.opacity, "stroke-opacity")
         for idx, (x1, y1, x2, y2) in enumerate(net.segments):
             if y1 != y2:
                 continue
@@ -576,7 +600,7 @@ def render_svg(
             jumps = crossings.get((net.id, idx), [])
             if not jumps:
                 parts.append(
-                    f'  <path d="M {sx} {hy} L {ex} {hy}" class="wire" stroke="{net.color}" stroke-width="{net.width}"{da}/>'
+                    f'  <path d="M {sx} {hy} L {ex} {hy}" class="wire" stroke="{net.color}" stroke-width="{net.width}"{da}{oa}/>'
                 )
             else:
                 d_cmds = [f"M {sx} {hy}"]
@@ -591,20 +615,22 @@ def render_svg(
                 for hp in halo_paths:
                     parts.append(f'  <path d="{hp}" class="halo" stroke-width="{net.width + 3.8}"/>')
                 parts.append(
-                    f'  <path d="{" ".join(d_cmds)}" class="wire" stroke="{net.color}" stroke-width="{net.width}"{da}/>'
+                    f'  <path d="{" ".join(d_cmds)}" class="wire" stroke="{net.color}" stroke-width="{net.width}"{da}{oa}/>'
                 )
 
     # Junction dots & arrowheads
     parts.append("  <!-- ======================== JUNCTIONS & ARROWHEADS ======================== -->")
-    for net in nets:
+    for net in ordered_nets:
+        fo = opacity_attr(net.opacity, "fill-opacity")
+        so = opacity_attr(net.opacity, "stroke-opacity")
         for (dx, dy) in net.dots:
-            parts.append(f'  <circle cx="{dx}" cy="{dy}" r="4.2" fill="{net.color}" stroke="#0d1117" stroke-width="1.4"/>')
+            parts.append(f'  <circle cx="{dx}" cy="{dy}" r="4.0" fill="{net.color}"{fo} stroke="#0d1117"{so} stroke-width="1.4"/>')
         for (ax, ay) in net.up_arrows:
-            parts.append(f'  <polygon points="{ax},{ay} {ax - 5},{ay + 9} {ax + 5},{ay + 9}" fill="{net.color}"/>')
+            parts.append(f'  <polygon points="{ax},{ay} {ax - 5},{ay + 9} {ax + 5},{ay + 9}" fill="{net.color}"{fo}/>')
         for (ax, ay) in net.left_arrows:
-            parts.append(f'  <polygon points="{ax},{ay} {ax + 9},{ay - 5} {ax + 9},{ay + 5}" fill="{net.color}"/>')
+            parts.append(f'  <polygon points="{ax},{ay} {ax + 9},{ay - 5} {ax + 9},{ay + 5}" fill="{net.color}"{fo}/>')
         for (ax, ay) in net.right_arrows:
-            parts.append(f'  <polygon points="{ax},{ay} {ax - 9},{ay - 5} {ax - 9},{ay + 5}" fill="{net.color}"/>')
+            parts.append(f'  <polygon points="{ax},{ay} {ax - 9},{ay - 5} {ax - 9},{ay + 5}" fill="{net.color}"{fo}/>')
 
     # Component Boxes
     parts.append("  <!-- ======================== COMPONENT BOXES ======================== -->")
@@ -643,28 +669,30 @@ def render_svg(
     parts.append(f'  <text x="52" y="{ly + 24}" class="band-lbl" fill="#94a3b8">LEGEND</text>')
 
     legend_links = [
-        (135, "public"),
-        (650, "interface"),
-        (1170, "private"),
+        (130, "public"),
+        (580, "interface"),
+        (1065, "private"),
+        (1515, "unit_test"),
     ]
     for ix, kind in legend_links:
-        col, st, _, label = LINK_STYLES[kind]
+        col, st, sw, op, label = LINK_STYLES[kind]
         da = dash_attr(st)
-        parts.append(f'  <line x1="{ix}" y1="{ly + 19}" x2="{ix + 38}" y2="{ly + 19}" stroke="{col}" stroke-width="2.8"{da}/>')
-        parts.append(f'  <text x="{ix + 46}" y="{ly + 23}" class="legend-txt">{label}</text>')
+        oa = opacity_attr(op, "stroke-opacity")
+        parts.append(f'  <line x1="{ix}" y1="{ly + 19}" x2="{ix + 36}" y2="{ly + 19}" stroke="{col}" stroke-width="{max(2.2, sw):.1f}"{da}{oa}/>')
+        parts.append(f'  <text x="{ix + 44}" y="{ly + 23}" class="legend-txt">{label}</text>')
 
-    jx = 1755
+    jx = 1970
     jy = ly + 19
     parts.append(f'  <path d="M {jx} {jy} L {jx + 12} {jy} A 6 6 0 0 1 {jx + 24} {jy} L {jx + 36} {jy}" class="wire" stroke="#cbd5e1" stroke-width="2.4"/>')
     parts.append(f'  <text x="{jx + 44}" y="{jy + 4}" class="legend-txt">Line jump (crossing)</text>')
 
     zones_legend = [
-        (135, "#db2777", "Firmware only (arm-none-eabi-gcc)"),
-        (475, "#d97706", "Shared C11 (host &amp; firmware)"),
-        (805, "#2563eb", "Host C++20 UI-free libs"),
-        (1115, "#38bdf8", "Runnable Executables"),
-        (1405, "#9333ea", "Test / Verification Targets"),
-        (1755, "#6e7681", "External / FetchContent"),
+        (130, "#db2777", "Firmware only (arm-none-eabi-gcc)"),
+        (485, "#d97706", "Shared C11 (host &amp; firmware)"),
+        (825, "#2563eb", "Host C++20 UI-free libs"),
+        (1145, "#38bdf8", "Runnable Executables"),
+        (1450, "#9333ea", "Test / Verification Targets"),
+        (1810, "#6e7681", "External / FetchContent"),
     ]
     for zx, zcol, zlbl in zones_legend:
         parts.append(f'  <rect x="{zx}" y="{ly + 35}" width="13" height="13" rx="3" fill="{zcol}" fill-opacity="0.3" stroke="{zcol}" stroke-width="1.6"/>')
