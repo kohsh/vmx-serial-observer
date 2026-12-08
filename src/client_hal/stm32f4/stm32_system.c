@@ -20,25 +20,19 @@ static uint32_t s_mapVoltageScale(uint32_t scale);
 
 /* ==== Public Function Implementations ===================================== */
 
-// NOLINTBEGIN(readability-identifier-naming)
-void
-HAL_MspInit
-(
-    void
-)
-{
-    __HAL_RCC_SYSCFG_CLK_ENABLE();
-    __HAL_RCC_PWR_CLK_ENABLE();
-}
-// NOLINTEND(readability-identifier-naming)
-
 bool
 vsoHalSystemInit
 (
     void
 )
 {
-    return HAL_Init() == HAL_OK;
+    if (HAL_Init() != HAL_OK)
+    {
+        return false;
+    }
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    __HAL_RCC_PWR_CLK_ENABLE();
+    return true;
 }
 
 bool

@@ -1,6 +1,6 @@
 /**
  * @file stm32_timebase.c
- * @brief STM32F4 dedicated timer HAL timebase implementation (zero globals,
+ * @brief STM32F4 dedicated timer HAL timebase implementation (caller-owned
  *        opaque storage).
  */
 
@@ -30,14 +30,38 @@ _Static_assert(
     "stm32Timebase_t alignment exceeds storage alignment"
 );
 
+/* ==== Private Variables ================================================== */
+
+static vsoHalTimebaseObj_t   *s_pTimebaseObj = NULL;
+static vsoHalTimebaseConfig_t s_timebaseCfg  = {0};
+
 /* ==== Forward Declarations ================================================ */
 
 static TIM_TypeDef     *s_mapTimebaseTimer(uint8_t timerId);
 static void             s_enableTimebaseTimerClk(uint8_t timerId);
 static IRQn_Type        s_mapTimebaseTimerIrqn(uint8_t timerId);
 static stm32Timebase_t *s_fromObj(vsoHalTimebaseObj_t *pObj);
+static void             s_timebasePeriodElapsedCb(TIM_HandleTypeDef *pHtim);
 
 /* ==== Public Function Implementations ===================================== */
+
+void
+vsoHalTimebaseBind
+(
+    vsoHalTimebaseObj_t          *pObj,
+    const vsoHalTimebaseConfig_t *pCfg
+)
+{
+    s_pTimebaseObj = pObj;
+    if (pCfg != NULL)
+    {
+        s_timebaseCfg = *pCfg;
+    }
+    else
+    {
+        s_timebaseCfg = (vsoHalTimebaseConfig_t){0};
+    }
+}
 
 // NOLINTBEGIN(readability-identifier-naming)
 HAL_StatusTypeDef
@@ -46,24 +70,22 @@ HAL_InitTick
     uint32_t tickPriority
 )
 {
-    vsoHalTimebaseObj_t   *pObj = NULL;
-    vsoHalTimebaseConfig_t cfg  = {0};
-    if (!vsoBoardGetTimebase(&pObj, &cfg) || pObj == NULL || cfg.tickHz == 0U)
+    if (s_pTimebaseObj == NULL || s_timebaseCfg.tickHz == 0U)
     {
         return HAL_ERROR;
     }
 
-    TIM_TypeDef *pTimInst = s_mapTimebaseTimer(cfg.timerId);
+    TIM_TypeDef *pTimInst = s_mapTimebaseTimer(s_timebaseCfg.timerId);
     if (pTimInst == NULL)
     {
         return HAL_ERROR;
     }
 
-    stm32Timebase_t   *pTb          = s_fromObj(pObj);
+    stm32Timebase_t   *pTb          = s_fromObj(s_pTimebaseObj);
     RCC_ClkInitTypeDef clkConfig    = {0};
     uint32_t           flashLatency = 0U;
 
-    s_enableTimebaseTimerClk(cfg.timerId);
+    s_enableTimebaseTimerClk(s_timebaseCfg.timerId);
 
     /* Compute APB2 timer clock (doubles when APB2 prescaler != 1). */
     HAL_RCC_GetClockConfig(&clkConfig, &flashLatency);
@@ -75,15 +97,22 @@ HAL_InitTick
 
     const uint32_t prescaler = (timClock / 1000000U) - 1U;
 
-    pTb->irqn                        = s_mapTimebaseTimerIrqn(cfg.timerId);
-    pTb->htim.Instance               = pTimInst;
-    pTb->htim.Init.Period            = (1000000U / cfg.tickHz) - 1U;
-    pTb->htim.Init.Prescaler         = prescaler;
+    pTb->irqn                = s_mapTimebaseTimerIrqn(s_timebaseCfg.timerId);
+    pTb->htim.Instance       = pTimInst;
+    pTb->htim.Init.Period    = (1000000U / s_timebaseCfg.tickHz) - 1U;
+    pTb->htim.Init.Prescaler = prescaler;
     pTb->htim.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
     pTb->htim.Init.CounterMode       = TIM_COUNTERMODE_UP;
     pTb->htim.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
 
     if (HAL_TIM_Base_Init(&pTb->htim) != HAL_OK)
+    {
+        return HAL_ERROR;
+    }
+
+    if (HAL_TIM_RegisterCallback(
+            &pTb->htim, HAL_TIM_PERIOD_ELAPSED_CB_ID, s_timebasePeriodElapsedCb
+        ) != HAL_OK)
     {
         return HAL_ERROR;
     }
@@ -112,11 +141,9 @@ HAL_SuspendTick
     void
 )
 {
-    vsoHalTimebaseObj_t   *pObj = NULL;
-    vsoHalTimebaseConfig_t cfg  = {0};
-    if (vsoBoardGetTimebase(&pObj, &cfg) && pObj != NULL)
+    if (s_pTimebaseObj != NULL)
     {
-        stm32Timebase_t *pTb = s_fromObj(pObj);
+        stm32Timebase_t *pTb = s_fromObj(s_pTimebaseObj);
         if (pTb->htim.Instance != NULL)
         {
             __HAL_TIM_DISABLE_IT(&pTb->htim, TIM_IT_UPDATE);
@@ -130,32 +157,12 @@ HAL_ResumeTick
     void
 )
 {
-    vsoHalTimebaseObj_t   *pObj = NULL;
-    vsoHalTimebaseConfig_t cfg  = {0};
-    if (vsoBoardGetTimebase(&pObj, &cfg) && pObj != NULL)
+    if (s_pTimebaseObj != NULL)
     {
-        stm32Timebase_t *pTb = s_fromObj(pObj);
+        stm32Timebase_t *pTb = s_fromObj(s_pTimebaseObj);
         if (pTb->htim.Instance != NULL)
         {
             __HAL_TIM_ENABLE_IT(&pTb->htim, TIM_IT_UPDATE);
-        }
-    }
-}
-
-void
-HAL_TIM_PeriodElapsedCallback
-(
-    TIM_HandleTypeDef *pHtim
-)
-{
-    vsoHalTimebaseObj_t   *pObj = NULL;
-    vsoHalTimebaseConfig_t cfg  = {0};
-    if (vsoBoardGetTimebase(&pObj, &cfg) && pObj != NULL)
-    {
-        stm32Timebase_t *pTb = s_fromObj(pObj);
-        if (pHtim == &pTb->htim)
-        {
-            HAL_IncTick();
         }
     }
 }
@@ -179,6 +186,16 @@ vsoHalTimebaseIrqHandler
 }
 
 /* ==== Static Function Implementations ===================================== */
+
+static void
+s_timebasePeriodElapsedCb
+(
+    TIM_HandleTypeDef *pHtim
+)
+{
+    (void)pHtim;
+    HAL_IncTick();
+}
 
 static TIM_TypeDef *
 s_mapTimebaseTimer

@@ -31,6 +31,7 @@ _Static_assert(
 /* ==== Forward Declarations ================================================ */
 
 static bool s_linkTxAdapter(const uint8_t *pFrame, size_t len, void *pUserData);
+static void s_onOsFatal(void *pCtx, const char *pReason);
 
 /* ==== Public Function Implementations ===================================== */
 
@@ -62,6 +63,8 @@ vsoSystemInitPreScheduler
     const vsoOsConfig_t osCfg = {
         .preSchedNowMs   = vsoHalSystemGetTickMs,
         .preSchedDelayMs = vsoHalSystemDelayMs,
+        .onFatal         = s_onOsFatal,
+        .pFatalCtx       = pSys,
     };
     pSys->os.api = vsoOsCreate(&osCfg);
 
@@ -392,4 +395,14 @@ s_linkTxAdapter
     }
     /* Emulators without USB OTG FS silicon (e.g. Renode): use emulated UART. */
     return vsoSerialUartWrite(&pSys->devices.serialUart, pFrame, len);
+}
+
+static void
+s_onOsFatal
+(
+    void       *pCtx,
+    const char *pReason
+)
+{
+    vsoSystemFatalHalt((vsoSystem_t *)pCtx, pReason);
 }

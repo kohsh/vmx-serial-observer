@@ -54,6 +54,12 @@ static bool
 s_usbEpReceive(void *pCtx, uint8_t epAddr, uint8_t *pBuf, uint32_t len);
 static uint32_t s_usbEpGetRxCount(void *pCtx, uint8_t epAddr);
 static void     s_usbGetDeviceUid(void *pCtx, uint32_t uidOut[3]);
+static void     s_usbResetCb(PCD_HandleTypeDef *pHpcd);
+static void     s_usbDisconnectCb(PCD_HandleTypeDef *pHpcd);
+static void     s_usbSuspendCb(PCD_HandleTypeDef *pHpcd);
+static void     s_usbSetupStageCb(PCD_HandleTypeDef *pHpcd);
+static void     s_usbDataInStageCb(PCD_HandleTypeDef *pHpcd, uint8_t epNum);
+static void     s_usbDataOutStageCb(PCD_HandleTypeDef *pHpcd, uint8_t epNum);
 
 /* ==== Static Constants ==================================================== */
 
@@ -112,10 +118,10 @@ vsoHalUsbPcdIrqHandler
     }
 }
 
-// NOLINTBEGIN(readability-identifier-naming)
+/* ==== Static Function Implementations ===================================== */
 
-void
-HAL_PCD_ResetCallback
+static void
+s_usbResetCb
 (
     PCD_HandleTypeDef *pHpcd
 )
@@ -128,8 +134,8 @@ HAL_PCD_ResetCallback
     }
 }
 
-void
-HAL_PCD_DisconnectCallback
+static void
+s_usbDisconnectCb
 (
     PCD_HandleTypeDef *pHpcd
 )
@@ -142,8 +148,8 @@ HAL_PCD_DisconnectCallback
     }
 }
 
-void
-HAL_PCD_SuspendCallback
+static void
+s_usbSuspendCb
 (
     PCD_HandleTypeDef *pHpcd
 )
@@ -156,8 +162,8 @@ HAL_PCD_SuspendCallback
     }
 }
 
-void
-HAL_PCD_SetupStageCallback
+static void
+s_usbSetupStageCb
 (
     PCD_HandleTypeDef *pHpcd
 )
@@ -172,8 +178,8 @@ HAL_PCD_SetupStageCallback
     }
 }
 
-void
-HAL_PCD_DataInStageCallback
+static void
+s_usbDataInStageCb
 (
     PCD_HandleTypeDef *pHpcd,
     uint8_t            epNum
@@ -187,8 +193,8 @@ HAL_PCD_DataInStageCallback
     }
 }
 
-void
-HAL_PCD_DataOutStageCallback
+static void
+s_usbDataOutStageCb
 (
     PCD_HandleTypeDef *pHpcd,
     uint8_t            epNum
@@ -201,10 +207,6 @@ HAL_PCD_DataOutStageCallback
         pHw->cfg.pCallbacks->onDataOut(pHw->cfg.pCbCtx, epNum);
     }
 }
-
-// NOLINTEND(readability-identifier-naming)
-
-/* ==== Static Function Implementations ===================================== */
 
 static uint8_t
 s_toStm32EpType
@@ -284,6 +286,26 @@ s_usbStart
     pHw->hpcd.Init.use_dedicated_ep1   = DISABLE;
 
     if (HAL_PCD_Init(&pHw->hpcd) != HAL_OK)
+    {
+        return false;
+    }
+
+    if (HAL_PCD_RegisterCallback(
+            &pHw->hpcd, HAL_PCD_RESET_CB_ID, s_usbResetCb
+        ) != HAL_OK ||
+        HAL_PCD_RegisterCallback(
+            &pHw->hpcd, HAL_PCD_DISCONNECT_CB_ID, s_usbDisconnectCb
+        ) != HAL_OK ||
+        HAL_PCD_RegisterCallback(
+            &pHw->hpcd, HAL_PCD_SUSPEND_CB_ID, s_usbSuspendCb
+        ) != HAL_OK ||
+        HAL_PCD_RegisterCallback(
+            &pHw->hpcd, HAL_PCD_SETUPSTAGE_CB_ID, s_usbSetupStageCb
+        ) != HAL_OK ||
+        HAL_PCD_RegisterDataInStageCallback(&pHw->hpcd, s_usbDataInStageCb) !=
+            HAL_OK ||
+        HAL_PCD_RegisterDataOutStageCallback(&pHw->hpcd, s_usbDataOutStageCb) !=
+            HAL_OK)
     {
         return false;
     }

@@ -10,7 +10,6 @@
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
-#include "board_pinout.h"
 
 /* ==== Library Includes ==================================================== */
 #include <vso/drivers/serial_uart.h>
@@ -58,23 +57,6 @@ vsoBoardBindIrqTargets
         return;
     }
     s_irqTargets = *pTargets;
-}
-
-bool
-vsoBoardGetTimebase
-(
-    vsoHalTimebaseObj_t   **ppOutObj,
-    vsoHalTimebaseConfig_t *pOutCfg
-)
-{
-    if (ppOutObj == NULL || pOutCfg == NULL || s_irqTargets.pTimebase == NULL)
-    {
-        return false;
-    }
-    *ppOutObj        = s_irqTargets.pTimebase;
-    pOutCfg->timerId = VSO_TIMEBASE_TIMER;
-    pOutCfg->tickHz  = VSO_TIMEBASE_TICK_HZ;
-    return true;
 }
 
 // NOLINTBEGIN(readability-identifier-naming)

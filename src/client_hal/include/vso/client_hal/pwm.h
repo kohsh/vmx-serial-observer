@@ -30,7 +30,7 @@ extern "C"
  * @brief Opaque byte storage size for one concrete platform PWM channel
  *        instance.
  */
-#define VSO_HAL_PWM_STORAGE_SIZE (96U)
+#define VSO_HAL_PWM_STORAGE_SIZE (256U)
 
 /* ==== Types =============================================================== */
 

@@ -3,9 +3,10 @@
  * @brief Target-independent Board Support Package (BSP) configuration contract.
  *
  * Each concrete board package under `src/client/boards/<VSO_BOARD>/` implements
- * `vsoBoardGetConfig()` (plus its board-specific interrupt vectors and timebase
- * hook), keeping `main.c`, `system_context.c`, and `tasks/task_*.c` 100%
- * portable across MCUs and board revisions from different vendors.
+ * `vsoBoardGetConfig()` and `vsoBoardBindIrqTargets()` (alongside its
+ * board-specific interrupt vectors), keeping `main.c`, `system_context.c`, and
+ * `tasks/task_*.c` 100% portable across MCUs and board revisions from different
+ * vendors.
  *
  * @defgroup vso_client_firmware Embedded Client Firmware
  * @brief Board-agnostic embedded application built around a single global
@@ -74,6 +75,8 @@ typedef struct vsoBoardConfig
 
     /** @brief System oscillator/PLL/bus clock config. */
     vsoHalClockConfig_t clock;
+    /** @brief Dedicated HAL 1 kHz tick timer config. */
+    vsoHalTimebaseConfig_t timebase;
 
     /** @brief Status LED GPIO config. */
     vsoHalGpioConfig_t ledGpio;

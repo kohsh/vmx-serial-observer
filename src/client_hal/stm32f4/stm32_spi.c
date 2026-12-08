@@ -59,6 +59,7 @@ static bool                s_spiTransmit(
     uint32_t       timeoutMs
 );
 static bool s_spiTransmitDma(void *pCtx, const uint8_t *pData, uint16_t len);
+static void s_spiTxCpltCb(SPI_HandleTypeDef *pHspi);
 
 /* ==== Static Constants ==================================================== */
 
@@ -151,6 +152,13 @@ vsoHalSpiCreate
         return false;
     }
 
+    if (HAL_SPI_RegisterCallback(
+            &pHw->hspi, HAL_SPI_TX_COMPLETE_CB_ID, s_spiTxCpltCb
+        ) != HAL_OK)
+    {
+        return false;
+    }
+
     pObj->iface.pOps = &stm32SpiOps;
     pObj->iface.pCtx = pHw;
     return true;
@@ -190,9 +198,10 @@ vsoHalSpiIrqHandler
     }
 }
 
-// NOLINTBEGIN(readability-identifier-naming)
-void
-HAL_SPI_TxCpltCallback
+/* ==== Static Function Implementations ===================================== */
+
+static void
+s_spiTxCpltCb
 (
     SPI_HandleTypeDef *pHspi
 )
@@ -207,9 +216,6 @@ HAL_SPI_TxCpltCallback
         pHw->txCpltCb(pHw->pTxCpltCtx);
     }
 }
-// NOLINTEND(readability-identifier-naming)
-
-/* ==== Static Function Implementations ===================================== */
 
 static SPI_TypeDef *
 s_mapSpi

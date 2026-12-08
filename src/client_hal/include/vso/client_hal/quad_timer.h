@@ -30,7 +30,7 @@ extern "C"
  * @brief Opaque byte storage size for one concrete platform quadrature timer
  *        instance.
  */
-#define VSO_HAL_QUAD_TIMER_STORAGE_SIZE (96U)
+#define VSO_HAL_QUAD_TIMER_STORAGE_SIZE (256U)
 
 /* ==== Types =============================================================== */
 

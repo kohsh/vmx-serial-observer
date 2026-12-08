@@ -129,11 +129,11 @@ typedef struct vsoOs
 } vsoOs_t;
 
 /**
- * @brief Optional pre-scheduler timing callbacks injected into `vsoOsCreate()`.
+ * @brief Optional runtime callbacks injected into `vsoOsCreate()`.
  *
- * Keeps `vso::client_os` completely decoupled from `vso::client_hal` while still
- * allowing `vsoOsNowMs()` and `vsoOsDelayMs()` to work during early boot before
- * the RTOS scheduler starts.
+ * Keeps `vso::client_os` completely decoupled from `vso::client_hal` and board
+ * fatal-halt routines while allowing `vsoOsNowMs()` / `vsoOsDelayMs()` before
+ * the scheduler starts and forwarding fatal OS errors to the application.
  */
 typedef struct vsoOsConfig
 {
@@ -141,6 +141,10 @@ typedef struct vsoOsConfig
     uint32_t (*preSchedNowMs)(void);
     /** @brief Optional pre-scheduler busy-wait millisecond delay (may be NULL). */
     void (*preSchedDelayMs)(uint32_t ms);
+    /** @brief Optional fatal-condition handler (e.g. stack overflow, OOM). */
+    void (*onFatal)(void *pCtx, const char *pReason);
+    /** @brief Opaque caller context passed back to @ref onFatal. */
+    void *pFatalCtx;
 } vsoOsConfig_t;
 
 /* ==== Public Function Declarations ======================================== */
@@ -152,17 +156,10 @@ typedef struct vsoOsConfig
  * Implemented by the linked `vso::client_os` backend library
  * (e.g. `src/client_os/freertos/os_freertos.c`).
  *
- * @param pCfg Optional configuration supplying pre-scheduler timing callbacks
- *             (copied internally; may be NULL).
+ * @param pCfg Optional configuration supplying pre-scheduler timing and
+ *             fatal-handling callbacks (copied internally; may be NULL).
  */
 vsoOs_t vsoOsCreate(const vsoOsConfig_t *pCfg);
-
-/**
- * @brief Application-provided fatal hook invoked on OS-detected fatal
- *        conditions (e.g. stack overflow, OOM).
- * @param pReason Human-readable fatal description string.
- */
-void vsoBoardOnOsFatal(const char *pReason);
 
 static inline bool
 vsoOsIsSchedulerRunning(

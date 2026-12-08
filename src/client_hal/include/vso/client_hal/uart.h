@@ -27,7 +27,7 @@ extern "C"
 /* ==== Defines ============================================================= */
 
 /** @brief Opaque byte storage size for one concrete platform UART instance. */
-#define VSO_HAL_UART_STORAGE_SIZE (128U)
+#define VSO_HAL_UART_STORAGE_SIZE (256U)
 
 /* ==== Types =============================================================== */
 

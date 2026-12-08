@@ -34,6 +34,11 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .flashWaitStates = VSO_CLK_FLASH_WAIT_STATES,
             .voltageScale    = VSO_CLK_VOLTAGE_SCALE,
         },
+    .timebase =
+        {
+            .timerId = VSO_TIMEBASE_TIMER,
+            .tickHz  = VSO_TIMEBASE_TICK_HZ,
+        },
 
     .ledGpio =
         {

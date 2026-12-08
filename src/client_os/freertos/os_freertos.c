@@ -22,6 +22,7 @@
 
 /* ==== Forward Declarations ================================================ */
 
+static void       s_reportFatal(const char *pReason);
 static TickType_t s_toTicks(uint32_t timeoutMs);
 static bool       s_osIsSchedulerRunning(void *pCtx);
 static void       s_osStartScheduler(void *pCtx);
@@ -136,7 +137,7 @@ vApplicationStackOverflowHook
         msg, sizeof(msg), "\r\n[VSO][FATAL] Stack overflow in task: %s",
         (pTaskName != NULL) ? pTaskName : "?"
     );
-    vsoBoardOnOsFatal(msg);
+    s_reportFatal(msg);
 }
 
 void
@@ -145,12 +146,28 @@ vApplicationMallocFailedHook
     void
 )
 {
-    vsoBoardOnOsFatal("\r\n[VSO][FATAL] FreeRTOS heap allocation failed");
+    s_reportFatal("\r\n[VSO][FATAL] FreeRTOS heap allocation failed");
 }
 
 // NOLINTEND(readability-identifier-naming)
 
 /* ==== Static Function Implementations ===================================== */
+
+static void
+s_reportFatal
+(
+    const char *pReason
+)
+{
+    if (s_osConfig.onFatal != NULL)
+    {
+        s_osConfig.onFatal(s_osConfig.pFatalCtx, pReason);
+    }
+    taskDISABLE_INTERRUPTS();
+    for (;;)
+    {
+    }
+}
 
 static TickType_t
 s_toTicks

@@ -11,49 +11,17 @@
  */
 
 /* ==== Application Includes ================================================ */
+#include "board.h"
 #include "system_context.h"
 #include "tasks/task_display.h"
 #include "tasks/task_input.h"
 #include "tasks/task_protocol.h"
 
-/* ==== Standard Library Includes =========================================== */
-#include <stdint.h>
-
 /* ==== Global Variables ==================================================== */
 
 vsoSystem_t gVsoSystem = {0};
 
-/* ==== Forward Declarations ================================================ */
-
-// NOLINTNEXTLINE(bugprone-reserved-identifier,misc-use-internal-linkage,readability-identifier-naming)
-int __io_putchar(int ch);
-
 /* ==== Public Function Implementations ===================================== */
-
-// NOLINTBEGIN(bugprone-reserved-identifier,readability-identifier-naming)
-int
-__io_putchar
-(
-    int ch
-)
-{
-    if (vsoSerialUsbIsPresent(&gVsoSystem.devices.serialUsb))
-    {
-        uint8_t byte = (uint8_t)ch;
-        (void)vsoSerialUartWrite(&gVsoSystem.devices.serialUart, &byte, 1U);
-    }
-    return ch;
-}
-// NOLINTEND(bugprone-reserved-identifier,readability-identifier-naming)
-
-void
-vsoBoardOnOsFatal
-(
-    const char *pReason
-)
-{
-    vsoSystemFatalHalt(&gVsoSystem, pReason);
-}
 
 int
 main
@@ -61,6 +29,7 @@ main
     void
 )
 {
+    const vsoBoardConfig_t    *pBoard     = vsoBoardGetConfig();
     const vsoBoardIrqTargets_t irqTargets = {
         .pTimebase   = &gVsoSystem.timebase,
         .pSerialUart = &gVsoSystem.devices.serialUart,
@@ -68,6 +37,7 @@ main
         .pSerialUsb  = &gVsoSystem.devices.serialUsb,
     };
     vsoBoardBindIrqTargets(&irqTargets);
+    vsoHalTimebaseBind(&gVsoSystem.timebase, &pBoard->timebase);
 
     if (!vsoHalSystemInit())
     {

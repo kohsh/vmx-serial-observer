@@ -22,7 +22,7 @@ extern "C"
 /* ==== Defines ============================================================= */
 
 /** @brief Opaque byte storage size for one platform timebase HAL instance. */
-#define VSO_HAL_TIMEBASE_STORAGE_SIZE (96U)
+#define VSO_HAL_TIMEBASE_STORAGE_SIZE (256U)
 
 /* ==== Types =============================================================== */
 
@@ -45,12 +45,15 @@ typedef struct vsoHalTimebaseConfig
 /* ==== Public Function Declarations ======================================== */
 
 /**
- * @brief Board-provided hook supplying caller-owned timebase object and
- *        configuration.
+ * @brief Binds the caller-owned timebase object and configuration before
+ *        `vsoHalSystemInit()` / `HAL_InitTick()`.
+ * @param pObj Caller-owned opaque timebase storage (must remain valid for the
+ *             lifetime of the firmware).
+ * @param pCfg Timer selection and tick rate configuration (copied internally).
  */
-bool vsoBoardGetTimebase(
-    vsoHalTimebaseObj_t   **ppOutObj,
-    vsoHalTimebaseConfig_t *pOutCfg
+void vsoHalTimebaseBind(
+    vsoHalTimebaseObj_t          *pObj,
+    const vsoHalTimebaseConfig_t *pCfg
 );
 
 /** @brief Handles the hardware timer update interrupt for @p pObj. */

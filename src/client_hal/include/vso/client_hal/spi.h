@@ -30,7 +30,7 @@ extern "C"
  * @brief Opaque byte storage size for one concrete platform SPI + TX DMA
  *        instance.
  */
-#define VSO_HAL_SPI_STORAGE_SIZE (256U)
+#define VSO_HAL_SPI_STORAGE_SIZE (320U)
 
 /* ==== Types =============================================================== */
 
