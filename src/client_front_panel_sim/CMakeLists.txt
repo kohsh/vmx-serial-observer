@@ -19,8 +19,6 @@ target_include_directories(vso_client_front_panel_sim_core
 )
 
 target_link_libraries(vso_client_front_panel_sim_core
-  PUBLIC
-    vso::client_core
   PRIVATE
     Threads::Threads
 )

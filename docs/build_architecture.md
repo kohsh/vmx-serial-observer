@@ -80,14 +80,15 @@ Reading strictly from **bottom (`Tier 0`) to top (`Tier 5`)**, external `FetchCo
 
 *(Regenerate via `python3 tools/docs/generate_build_graph.py` — enforces orthogonal routing, semicircle line jumps, strictly 3 link visibilities, and zero overlaps.)*
 
-How to read the bottom-up tiers and the **three** connecting line types (with redundant `PUBLIC` transitive edges reduced for readability):
-- **Solid blue lines (`PUBLIC`):** Public headers and link interfaces propagate upward to dependent targets (for example, `vso::wire_protocol` into `vso::client_core` / `vso::server_core` / `vso::server_test_client`, and `vso::client_hal` / `vso::client_core` upward through `vso::client_drivers` and `vso::board`).
+How to read the bottom-up tiers and the **three** connecting line types (with explicit direct CMake links shown directly into each consumer):
+- **Solid blue lines (`PUBLIC`):** Public headers and link interfaces propagate upward to dependent targets (for example, `vso::wire_protocol` into `vso::client_core` / `vso::server_core` / `vso::server_test_client`, `vso::client_hal_if` & `vso::client_os_if` into `vso::client_drivers` / `vso::client_hal` / `vso::client_os`, and `vmx::core` into `vso::server_core`).
 - **Dotted amber lines (`INTERFACE`):** Header-only / linker-flag contracts (`STM32CubeF4 & CMSIS` -> `vso::client_hal_startup`) and black-box runtime/emulation interfaces (`client.elf`, `client_front_panel_sim`, `server`, `server_test_client` exercised by **Tier 4 Two-Process Integration** and **Tier 5 Renode Full-ELF HIL**).
-- **Dashed pink lines (`PRIVATE`):** Implementation-only libraries, third-party SDKs (`STM32CubeF4`, `FreeRTOS-Kernel`, `Standalone Asio`, `SDL2`, `FTXUI`, `CLI11 & fmt`), executable composition (`client.elf`, `server`, `server_test_client`, `client_front_panel_sim`), external test runners (`Renode v1.17.1`, `GoogleTest v1.17.0`, `Python 3 & CTest`), and the direct `vso_unit_tests` links into Tiers 1–3 UI-free core targets (`vso::client_drivers`, `vso::client_core`, `vso::client_front_panel_sim`, `vso::server_core`, `vso::server_test_client`). They terminate strictly inside their consuming target and never leak upward.
+- **Dashed pink lines (`PRIVATE`):** Implementation-only libraries, third-party SDKs (`STM32CubeF4`, `FreeRTOS-Kernel`, `Standalone Asio`, `SDL2`, `FTXUI`, `CLI11 & fmt`), `vso::client_hal` inside `vso::client_drivers` / `vso::board`, direct executable composition (`client.elf` linking `vso::board`, `vso::client_os`, `vso::client_drivers`, `vso::client_core`, `vso::client_hal_startup`), external test runners (`Renode v1.17.1`, `GoogleTest v1.17.0`, `Python 3 & CTest`), and explicit `vso_unit_tests` links into Tiers 1–3 UI-free core targets. They terminate strictly inside their consuming target and never leak upward.
 
-Notice two intentional architectural bridges in the dependency graph:
-1. **`vso::client_drivers` umbrella (`vso_client_drivers`):** Links the six individually compiled driver static libraries (`vso::driver_led`, `vso::driver_backlight`, `vso::driver_encoder`, `vso::driver_st7789`, `vso::driver_serial_uart`, `vso::driver_serial_usb`) together while allowing host unit tests (`ClientDriversTest`) or embedded apps to inspect or link drivers cleanly against `vso::client_hal` (`host_hal_stub.c` on host) and header-only `vso::client_os_if`.
-2. **`vso::client_front_panel_sim` (`vso_client_front_panel_sim_core`):** Links `vso::client_core` (`PUBLIC`) on the host so the virtual front-panel bridge reuses canonical wire/UI constants (display geometry, backlight bounds, button/knob mappings) without depending on SDL2 or Renode at unit-test time.
+Notice three deliberate boundary separations enforced in CMake:
+1. **`vso::client_core` feeds `client.elf` directly (`PRIVATE`), not through `vso::board`:** `vso::board` binds interrupt targets at boot via `vsoBoardBindIrqTargets()` (`board.h`) without touching `system_context.h` or `vso::client_core`, and `vso::client_os` receives pre-scheduler tick/delay hooks via `vsoOsCreate()` with zero HAL dependency.
+2. **`vso::client_drivers` umbrella (`vso_client_drivers`):** Exposes `PUBLIC` header interfaces (`vso::client_hal_if` and, for `st7789`/`serial_uart`/`serial_usb`, `vso::client_os_if`) while keeping concrete `vso::client_hal` (`stm32f4/` on firmware or `host_hal_stub.c` on host) `PRIVATE`.
+3. **`vso::client_front_panel_sim` (`vso_client_front_panel_sim_core`):** Builds as a completely standalone host utility library (`320 x 240` panel constants local to `PanelProtocol.h`, zero firmware or `vso::client_core` dependencies). For the planned BSP-owned geometry contract so firmware UI and the simulator share a single `VSO_BOARD` display spec, see [`docs/bsp_display_geometry_plan.md`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/bsp_display_geometry_plan.md).
 
 ---
 
@@ -164,19 +165,19 @@ Every component below can only `#include` headers from its own private paths plu
 | **`vso::client_hal`** *(host)* | `src/client_hal/include` | `src/client_hal/host/` | — | `stm32f4/`, STM32CubeF4, `client_os`, `client_core` |
 | **`vso::client_hal`** *(firmware)* | `src/client_hal/include` | `src/client_hal/stm32f4/`, `stm32f4/config/`, `HAL::STM32::F4`, `CMSIS::STM32::F4`, `STM32::F411xE` | — | `client_os`, `FreeRTOS`, `client_core`, `client_drivers` (HAL never leaks `STM32` upward) |
 | **`vso::client_os_if`** | `src/client_os/include` | — | C11 standard library only | `freertos/`, FreeRTOS kernel headers |
-| **`vso::client_os`** *(firmware)* | `src/client_os/include` | `src/client_os/freertos/`, `freertos/config/`, `freertos_kernel`, `src/client_hal/include` | — | STM32CubeF4 HAL/CMSIS, `client_drivers`, `client_core`, `board.h` |
-| **`vso::driver_{led,backlight,encoder}`** | `src/client_drivers/include` | `src/client_drivers/` | `src/client_hal/include` | `client_os`, `client_core`, STM32CubeF4, FreeRTOS, `src/client/` |
-| **`vso::driver_{st7789,serial_uart,serial_usb}`** | `src/client_drivers/include` | `src/client_drivers/` | `src/client_hal/include`, `src/client_os/include` | `client_core`, STM32CubeF4, FreeRTOS, `src/client/` |
-| **`vso::board`** (`stm32f411ce_blackpill`) | Inherits `PUBLIC` links below (`board.h` is resolved via `-Isrc/client`) | `src/client/boards/stm32f411ce_blackpill/` (`board_pinout.h`), `src/client/` | `client_hal/include`, `client_os/include`, `client_drivers/include`, `client_core/include`, `wire_protocol/include` | STM32CubeF4 HAL/CMSIS (`stm32f4xx.h` is **not** visible), FreeRTOS kernel headers (`FreeRTOS.h` / `task.h` are **not** visible) |
-| **`client`** (`client.elf`) | — | `src/client/` (`board.h`, `system_context.h`, `tasks/*.h`) | `client_hal/include`, `client_os/include`, `client_drivers/include`, `client_core/include`, `wire_protocol/include`, CMSIS startup (`vso::client_hal_startup`) | `board_pinout.h` (private to `vso::board`), `stm32f4/`, `freertos/`, STM32CubeF4 HAL headers, FreeRTOS kernel headers |
+| **`vso::client_os`** *(firmware)* | `src/client_os/include` | `src/client_os/freertos/`, `freertos/config/`, `freertos_kernel` | — *(pre-scheduler timing callbacks injected via `vsoOsCreate()`)* | `client_hal`, STM32CubeF4 HAL/CMSIS, `client_drivers`, `client_core`, `board.h` |
+| **`vso::driver_{led,backlight,encoder}`** | `src/client_drivers/include` | `src/client_drivers/`, `PRIVATE vso::client_hal` | `src/client_hal/include` (`vso::client_hal_if`) | Concrete `vso::client_hal` backend internals, `client_os`, `client_core`, STM32CubeF4, FreeRTOS, `src/client/` |
+| **`vso::driver_{st7789,serial_uart,serial_usb}`** | `src/client_drivers/include` | `src/client_drivers/`, `PRIVATE vso::client_hal` | `src/client_hal/include` (`vso::client_hal_if`), `src/client_os/include` (`vso::client_os_if`) | Concrete `vso::client_hal` backend internals, `client_core`, STM32CubeF4, FreeRTOS, `src/client/` |
+| **`vso::board`** (`stm32f411ce_blackpill`) | — *(strictly `PRIVATE` links; `board.h` resolved by `client`)* | `src/client/boards/stm32f411ce_blackpill/` (`board_pinout.h`), `src/client/` (`board.h`), `PRIVATE vso::client_hal`, `PRIVATE vso::client_drivers` | — | `vso::client_core`, `vso::client_os_if`, STM32CubeF4 HAL/CMSIS (`stm32f4xx.h` is **not** visible), FreeRTOS kernel headers (`FreeRTOS.h` / `task.h` are **not** visible) |
+| **`client`** (`client.elf`) | — | `src/client/` (`board.h`, `system_context.h`, `tasks/*.h`), `PRIVATE` links below | Direct access to `client_hal/include`, `client_os/include`, `client_drivers/include`, `client_core/include`, `wire_protocol/include`, CMSIS startup (`vso::client_hal_startup`) | `board_pinout.h` (private to `vso::board`), `stm32f4/`, `freertos/`, STM32CubeF4 HAL headers, FreeRTOS kernel headers |
 | **`vso::server_transport`** | `src/server_transport/include` | `src/server_transport/`, `asio_standalone`, OS socket/serial libs (`ws2_32`, `setupapi`, `IOKit`) | C++20 stdlib + OS APIs encapsulated inside `.cpp` | `wire_protocol`, `vmx`, `CLI11`, `fmt`, `FTXUI`, `SDL2` |
 | **`vso::server_core`** | `src/server/include` | `src/server/` (`VmxBridge.cpp`, `ServerSession.cpp`) | `vmx::core`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `CLI11`, `fmt`, `server_test_client`, `client_*` |
 | **`server`** *(exe)* | — | `src/server/main.cpp`, `CLI11::CLI11`, `fmt::fmt` | `src/server/include`, `vmx::core`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `FTXUI`, `SDL2`, `client_*` |
 | **`vso::server_test_client`** (`*_core`) | `src/server_test_client/include` | `src/server_test_client/ClientModel.cpp` | `wire_protocol/include`, `server_transport/include` | `FTXUI`, `CLI11`, `fmt`, `asio_standalone`, `vmx`, `vso::server_core` |
 | **`server_test_client`** *(exe)* | — | `src/server_test_client/` (`main.cpp`, `HeadlessRunner.*`, `InteractiveRunner.*`), `FTXUI`, `CLI11`, `fmt` | `src/server_test_client/include`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `vmx`, `vso::server_core`, `SDL2` |
-| **`vso::client_front_panel_sim`** (`*_core`) | `src/client_front_panel_sim/include` | `src/client_front_panel_sim/`, `Threads`, `ws2_32` | `client_core/include`, `wire_protocol/include` | `SDL2`, `asio_standalone`, `vmx`, `server*` |
-| **`client_front_panel_sim`** *(exe)* | — | `src/client_front_panel_sim/main.cpp`, `SDL2` | `src/client_front_panel_sim/include`, `client_core/include`, `wire_protocol/include` | `asio_standalone`, `FTXUI`, `server*` |
-| **`vso_unit_tests`** *(exe)* | — | `tests/`, `GTest::gtest_main`, `GTest::gmock`, `ws2_32` | Public include trees of `server_core`, `client_core`, `client_drivers`, `client_hal`, `client_os_if`, `wire_protocol`, `server_transport`, `server_test_client`, `client_front_panel_sim` | `asio_standalone`, `FTXUI`, `SDL2`, `CLI11`, `fmt`, private `.cpp`/internal `src/client/` firmware files |
+| **`vso::client_front_panel_sim`** (`*_core`) | `src/client_front_panel_sim/include` | `src/client_front_panel_sim/`, `Threads`, `ws2_32` | C++20 stdlib only | `client_core`, `wire_protocol`, `SDL2`, `asio_standalone`, `vmx`, `server*` |
+| **`client_front_panel_sim`** *(exe)* | — | `src/client_front_panel_sim/main.cpp`, `SDL2` | `src/client_front_panel_sim/include` | `client_core`, `wire_protocol`, `asio_standalone`, `FTXUI`, `server*` |
+| **`vso_unit_tests`** *(exe)* | — | `tests/`, `GTest::gtest_main`, `GTest::gmock` | Public include trees of `server_core`, `server_transport`, `wire_protocol`, `client_core`, `client_drivers`, `client_hal_if`, `client_os_if`, `server_test_client`, `client_front_panel_sim` | `asio_standalone`, `FTXUI`, `SDL2`, `CLI11`, `fmt`, private `.cpp`/internal `src/client/` firmware files |
 
 ---
 
@@ -192,15 +193,15 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_client_hal` | `vso::client_hal` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`; firmware adds `PRIVATE HAL::STM32::F4*`, `CMSIS::STM32::F4`, `STM32::F411xE` | `src/client_hal/` |
 | `vso_client_hal_startup` | `vso::client_hal_startup` | `INTERFACE` | ASM / C | `firmware` | `INTERFACE CMSIS::STM32::F411CE`, `STM32::NoSys` | `src/client_hal/` |
 | `vso_client_os_if` | `vso::client_os_if` | `INTERFACE` | C11 | `host` & `firmware` | — | `src/client_os/include/` |
-| `vso_client_os` | `vso::client_os` | `STATIC` | C11 | `firmware` | `PUBLIC vso::client_os_if`; `PRIVATE vso::client_hal_if`, `freertos_kernel` | `src/client_os/` |
-| `vso_driver_led` | `vso::driver_led` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal` | `src/client_drivers/` |
-| `vso_driver_backlight` | `vso::driver_backlight` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal` | `src/client_drivers/` |
-| `vso_driver_encoder` | `vso::driver_encoder` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal` | `src/client_drivers/` |
-| `vso_driver_st7789` | `vso::driver_st7789` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal`, `vso::client_os_if` | `src/client_drivers/` |
-| `vso_driver_serial_uart` | `vso::driver_serial_uart` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal`, `vso::client_os_if` | `src/client_drivers/` |
-| `vso_driver_serial_usb` | `vso::driver_serial_usb` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal`, `vso::client_os_if` | `src/client_drivers/` |
+| `vso_client_os` | `vso::client_os` | `STATIC` | C11 | `firmware` | `PUBLIC vso::client_os_if`; `PRIVATE freertos_kernel` | `src/client_os/` |
+| `vso_driver_led` | `vso::driver_led` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
+| `vso_driver_backlight` | `vso::driver_backlight` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
+| `vso_driver_encoder` | `vso::driver_encoder` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
+| `vso_driver_st7789` | `vso::driver_st7789` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`, `vso::client_os_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
+| `vso_driver_serial_uart` | `vso::driver_serial_uart` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`, `vso::client_os_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
+| `vso_driver_serial_usb` | `vso::driver_serial_usb` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`, `vso::client_os_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
 | `vso_client_drivers` | `vso::client_drivers` | `INTERFACE` | C11 | `host` & `firmware` | `INTERFACE` all 6 `vso::driver_*` targets | `src/client_drivers/` |
-| `vso_board` | `vso::board` | `OBJECT` | C11 | `firmware` | `PUBLIC vso::client_hal_if`, `vso::client_os_if`, `vso::client_drivers`, `vso::client_core` | `src/client/boards/<VSO_BOARD>/` |
+| `vso_board` | `vso::board` | `OBJECT` | C11 | `firmware` | `PRIVATE vso::client_hal`, `vso::client_drivers` | `src/client/boards/<VSO_BOARD>/` |
 | `client` (`client.elf`) | — | `EXECUTABLE` | C11 + ASM | `firmware` | `PRIVATE vso::board`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `vso::client_hal`, `vso::client_os`, `vso::client_hal_startup` | `src/client/` |
 | `asio_standalone` | — | `INTERFACE` | C++ | `host` | `INTERFACE ws2_32`, `mswsock` (on `WIN32`) | `src/server_transport/` |
 | `vso_server_transport` | `vso::server_transport` | `STATIC` | C++20 | `host` | `PRIVATE asio_standalone`, `Threads::Threads`, `setupapi` (Win) / `IOKit`+`CoreFoundation` (macOS) | `src/server_transport/` |
@@ -208,17 +209,17 @@ Every component below can only `#include` headers from its own private paths plu
 | `server` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_core`, `CLI11::CLI11`, `fmt::fmt` | `src/server/` |
 | `vso_server_test_client_core` | `vso::server_test_client` | `STATIC` | C++20 | `host` | `PUBLIC vso::wire_protocol`, `vso::server_transport` | `src/server_test_client/` |
 | `server_test_client` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_test_client`, `CLI11::CLI11`, `fmt::fmt`, `ftxui::component` | `src/server_test_client/` |
-| `vso_client_front_panel_sim_core` | `vso::client_front_panel_sim` | `STATIC` | C++20 | `host` | `PUBLIC vso::client_core`; `PRIVATE Threads::Threads`, `ws2_32` (Win) | `src/client_front_panel_sim/` |
+| `vso_client_front_panel_sim_core` | `vso::client_front_panel_sim` | `STATIC` | C++20 | `host` | `PRIVATE Threads::Threads`, `ws2_32` (Win) | `src/client_front_panel_sim/` |
 | `client_front_panel_sim` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::client_front_panel_sim`, `SDL2::SDL2` / `SDL2::SDL2-static`, `SDL2::SDL2main` | `src/client_front_panel_sim/` |
-| `vso_unit_tests` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_core`, `vso::client_core`, `vso::client_drivers`, `GTest::gtest_main`, `GTest::gmock`, optional `vso::server_test_client` / `vso::client_front_panel_sim` | `tests/` |
+| `vso_unit_tests` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_core`, `vso::server_transport`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `GTest::gtest_main`, `GTest::gmock`, optional `vso::server_test_client` / `vso::client_front_panel_sim` | `tests/` |
 
 ### External `FetchContent` & System Dependencies
 
 | Dependency | Pinned Version / Tag | Resolved By | Encapsulating Target(s) | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **Asio (Standalone)** | `asio-1-36-0` | `src/server_transport/CMakeLists.txt` | `asio_standalone` (`PRIVATE` in `vso_server_transport`) | Asynchronous TCP, serial, and timer I/O (`ASIO_STANDALONE`, `ASIO_NO_DEPRECATED`). |
-| **CLI11** | `v2.7.2` | `src/server/CMakeLists.txt` | `PRIVATE` in `server` and `server_test_client` | Command-line option parsing. |
-| **fmt** | `12.2.1` | `src/server/CMakeLists.txt` | `PRIVATE` in `server` and `server_test_client` | Formatted console logging and TUI output (`FMT_SYSTEM_HEADERS=ON`). |
+| **CLI11** | `v2.7.2` | `cmake/VsoHostDeps.cmake` (called by `src/CMakeLists.txt`) | `PRIVATE` in `server` and `server_test_client` | Command-line option parsing. |
+| **fmt** | `12.2.1` | `cmake/VsoHostDeps.cmake` (called by `src/CMakeLists.txt`) | `PRIVATE` in `server` and `server_test_client` | Formatted console logging and TUI output (`FMT_SYSTEM_HEADERS=ON`). |
 | **vmx** | `v0.2.0` | `src/server/CMakeLists.txt` | `PUBLIC` in `vso_server_core` (`vmx::core`) | Cross-platform CoreAudio (macOS `OBJC`/`OBJCXX`) / WASAPI (Windows) audio session control. |
 | **FTXUI** | `v6.1.9` | `src/server_test_client/CMakeLists.txt` | `PRIVATE` in `server_test_client` (`ftxui::component`) | Interactive terminal UI; cleanly excluded from `vso_server_test_client_core`. |
 | **SDL2** | `2.32.10` *(fallback)* | `src/client_front_panel_sim/CMakeLists.txt` | `PRIVATE` in `client_front_panel_sim` | Reuses system `find_package(SDL2 QUIET)` when installed, or fetches prebuilt VC (Win) / builds static SDL2 (Unix). |

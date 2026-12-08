@@ -51,11 +51,11 @@ if(VSO_TARGET STREQUAL "firmware")
     )
 
     # FreeRTOS kernel headers remain strictly PRIVATE — never leaked to drivers or application code.
+    # Zero HAL dependency: pre-scheduler timing hooks are injected cleanly via vsoOsCreate().
     target_link_libraries(vso_client_os
       PUBLIC
         vso::client_os_if
       PRIVATE
-        vso::client_hal_if
         freertos_kernel
     )
 

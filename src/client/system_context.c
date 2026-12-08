@@ -59,7 +59,11 @@ vsoSystemInitPreScheduler
     }
 
     /* Obtain the configured OS backend via the OS factory (e.g. FreeRTOS). */
-    pSys->os.api = vsoOsCreate();
+    const vsoOsConfig_t osCfg = {
+        .preSchedNowMs   = vsoHalSystemGetTickMs,
+        .preSchedDelayMs = vsoHalSystemDelayMs,
+    };
+    pSys->os.api = vsoOsCreate(&osCfg);
 
     /* 2. Status LED driver (owns its GPIO HAL object internally). */
     const vsoLedConfig_t ledCfg = {

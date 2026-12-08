@@ -3,14 +3,27 @@ name: macOS CI
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'tools/docs/**'
+      - 'Doxyfile'
+      - 'README.md'
+      - '.github/workflows/docs.yml'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'tools/docs/**'
+      - 'Doxyfile'
+      - 'README.md'
+      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 jobs:
   host:
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - preset: host-debug
@@ -39,6 +52,7 @@ jobs:
   firmware:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - preset: firmware-debug

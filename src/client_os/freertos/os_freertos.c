@@ -11,9 +11,6 @@
 /* ==== Application Includes ================================================ */
 #include <vso/client_os/os.h>
 
-/* ==== Library Includes ==================================================== */
-#include <vso/client_hal/system.h>
-
 /* ==== System Includes ===================================================== */
 #include <FreeRTOS.h>
 #include <queue.h>
@@ -99,15 +96,28 @@ static const vsoOsOps_t freeRtosOsOps = {
     .getTaskStackHwm       = s_osGetTaskStackHwm,
 };
 
+/* ==== Static Variables ==================================================== */
+
+static vsoOsConfig_t s_osConfig = {0};
+
 /* ==== Public Function Implementations ===================================== */
 
 vsoOs_t
 vsoOsCreate
 (
-    void
+    const vsoOsConfig_t *pCfg
 )
 {
-    vsoOs_t os = {.pOps = &freeRtosOsOps, .pCtx = NULL};
+    if (pCfg != NULL)
+    {
+        s_osConfig = *pCfg;
+    }
+    else
+    {
+        s_osConfig = (vsoOsConfig_t){0};
+    }
+
+    vsoOs_t os = {.pOps = &freeRtosOsOps, .pCtx = &s_osConfig};
     return os;
 }
 
@@ -181,12 +191,17 @@ s_osNowMs
     void *pCtx
 )
 {
-    (void)pCtx;
     if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
     {
         return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
     }
-    return vsoHalSystemGetTickMs();
+
+    const vsoOsConfig_t *pCfg = (const vsoOsConfig_t *)pCtx;
+    if (pCfg != NULL && pCfg->preSchedNowMs != NULL)
+    {
+        return pCfg->preSchedNowMs();
+    }
+    return 0U;
 }
 
 static void
@@ -196,14 +211,16 @@ s_osDelayMs
     uint32_t ms
 )
 {
-    (void)pCtx;
     if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
     {
         vTaskDelay(pdMS_TO_TICKS(ms));
+        return;
     }
-    else
+
+    const vsoOsConfig_t *pCfg = (const vsoOsConfig_t *)pCtx;
+    if (pCfg != NULL && pCfg->preSchedDelayMs != NULL)
     {
-        vsoHalSystemDelayMs(ms);
+        pCfg->preSchedDelayMs(ms);
     }
 }
 

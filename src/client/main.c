@@ -61,6 +61,14 @@ main
     void
 )
 {
+    const vsoBoardIrqTargets_t irqTargets = {
+        .pTimebase   = &gVsoSystem.timebase,
+        .pSerialUart = &gVsoSystem.devices.serialUart,
+        .pDisplay    = &gVsoSystem.devices.display,
+        .pSerialUsb  = &gVsoSystem.devices.serialUsb,
+    };
+    vsoBoardBindIrqTargets(&irqTargets);
+
     if (!vsoHalSystemInit())
     {
         vsoHalSystemHalt();

@@ -1,0 +1,30 @@
+# Shared external host dependencies (`CLI11` and `fmt`) consumed independently
+# by both `server` and `server_test_client`, hoisted so `server_test_client`
+# has no implicit `add_subdirectory()` ordering dependency on `src/server/`.
+function(vso_fetch_shared_host_deps)
+  include(FetchContent)
+
+  # --- Fetch CLI11 ------------------------------------------------------------
+  set(CLI11_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(CLI11_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(CLI11_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+  set(CLI11_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    cli11
+    GIT_REPOSITORY https://github.com/CLIUtils/CLI11
+    GIT_TAG        v2.7.2
+  )
+  FetchContent_MakeAvailable(cli11)
+
+  # --- Fetch fmt --------------------------------------------------------------
+  set(FMT_DOC OFF CACHE BOOL "" FORCE)
+  set(FMT_TEST OFF CACHE BOOL "" FORCE)
+  set(FMT_INSTALL OFF CACHE BOOL "" FORCE)
+  set(FMT_SYSTEM_HEADERS ON CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    fmt
+    GIT_REPOSITORY https://github.com/fmtlib/fmt
+    GIT_TAG        12.2.1
+  )
+  FetchContent_MakeAvailable(fmt)
+endfunction()

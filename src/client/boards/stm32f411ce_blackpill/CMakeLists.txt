@@ -28,11 +28,9 @@ target_include_directories(vso_board
 )
 
 target_link_libraries(vso_board
-  PUBLIC
-    vso::client_hal_if
-    vso::client_os_if
+  PRIVATE
+    vso::client_hal
     vso::client_drivers
-    vso::client_core
 )
 
 target_compile_features(vso_board PRIVATE c_std_11)

@@ -2,16 +2,27 @@
  * @file board_irqs.c
  * @ingroup vso_client_firmware
  * @brief WeAct STM32F411CEU6 Black Pill ARM Cortex-M vector bridges forwarding
- *        IRQs to device-owned HAL objects in `gVsoSystem`.
+ *        IRQs to bound HAL/driver targets via `vsoBoardBindIrqTargets()`.
  *
- * Contains zero STM32 headers and zero FreeRTOS headers; bridges fixed
- * `void(void)` hardware interrupt vectors and the board timebase hook directly
- * into `vso::client_hal`.
+ * Contains zero STM32 headers, zero FreeRTOS headers, and zero dependencies on
+ * `vso::client_core` or `vso::client_os_if`.
  */
 
 /* ==== Application Includes ================================================ */
+#include "board.h"
 #include "board_pinout.h"
-#include "system_context.h"
+
+/* ==== Library Includes ==================================================== */
+#include <vso/drivers/serial_uart.h>
+#include <vso/drivers/serial_usb.h>
+#include <vso/drivers/st7789.h>
+
+/* ==== Standard Library Includes =========================================== */
+#include <stddef.h>
+
+/* ==== Static Variables ==================================================== */
+
+static vsoBoardIrqTargets_t s_irqTargets = {0};
 
 /* ==== Forward Declarations ================================================ */
 
@@ -35,6 +46,20 @@ void OTG_FS_IRQHandler(void);
 
 /* ==== Public Function Implementations ===================================== */
 
+void
+vsoBoardBindIrqTargets
+(
+    const vsoBoardIrqTargets_t *pTargets
+)
+{
+    if (pTargets == NULL)
+    {
+        s_irqTargets = (vsoBoardIrqTargets_t){0};
+        return;
+    }
+    s_irqTargets = *pTargets;
+}
+
 bool
 vsoBoardGetTimebase
 (
@@ -42,11 +67,11 @@ vsoBoardGetTimebase
     vsoHalTimebaseConfig_t *pOutCfg
 )
 {
-    if (ppOutObj == NULL || pOutCfg == NULL)
+    if (ppOutObj == NULL || pOutCfg == NULL || s_irqTargets.pTimebase == NULL)
     {
         return false;
     }
-    *ppOutObj        = &gVsoSystem.timebase;
+    *ppOutObj        = s_irqTargets.pTimebase;
     pOutCfg->timerId = VSO_TIMEBASE_TIMER;
     pOutCfg->tickHz  = VSO_TIMEBASE_TICK_HZ;
     return true;
@@ -123,7 +148,10 @@ TIM1_TRG_COM_TIM11_IRQHandler
     void
 )
 {
-    vsoHalTimebaseIrqHandler(&gVsoSystem.timebase);
+    if (s_irqTargets.pTimebase != NULL)
+    {
+        vsoHalTimebaseIrqHandler(s_irqTargets.pTimebase);
+    }
 }
 
 void
@@ -132,7 +160,10 @@ USART1_IRQHandler
     void
 )
 {
-    vsoSerialUartIrqHandler(&gVsoSystem.devices.serialUart);
+    if (s_irqTargets.pSerialUart != NULL)
+    {
+        vsoSerialUartIrqHandler(s_irqTargets.pSerialUart);
+    }
 }
 
 void
@@ -141,7 +172,10 @@ DMA2_Stream3_IRQHandler
     void
 )
 {
-    vsoSt7789DmaTxIrqHandler(&gVsoSystem.devices.display);
+    if (s_irqTargets.pDisplay != NULL)
+    {
+        vsoSt7789DmaTxIrqHandler(s_irqTargets.pDisplay);
+    }
 }
 
 void
@@ -150,7 +184,10 @@ SPI1_IRQHandler
     void
 )
 {
-    vsoSt7789SpiIrqHandler(&gVsoSystem.devices.display);
+    if (s_irqTargets.pDisplay != NULL)
+    {
+        vsoSt7789SpiIrqHandler(s_irqTargets.pDisplay);
+    }
 }
 
 void
@@ -159,7 +196,10 @@ OTG_FS_IRQHandler
     void
 )
 {
-    vsoSerialUsbIrqHandler(&gVsoSystem.devices.serialUsb);
+    if (s_irqTargets.pSerialUsb != NULL)
+    {
+        vsoSerialUsbIrqHandler(s_irqTargets.pSerialUsb);
+    }
 }
 
 // NOLINTEND(readability-identifier-naming)

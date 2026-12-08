@@ -60,7 +60,7 @@ target_link_libraries(server_test_client
 )
 
 target_compile_features(server_test_client
-  PUBLIC cxx_std_20
+  PRIVATE cxx_std_20
 )
 
 if (MSVC)

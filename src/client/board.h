@@ -23,6 +23,7 @@
 #include <vso/client_hal/quad_timer.h>
 #include <vso/client_hal/spi.h>
 #include <vso/client_hal/system.h>
+#include <vso/client_hal/timebase.h>
 #include <vso/client_hal/uart.h>
 #include <vso/client_hal/usb_pcd.h>
 
@@ -36,6 +37,27 @@ extern "C"
 #endif
 
 /* ==== Types =============================================================== */
+
+struct vsoSerialUartDev;
+struct vsoSerialUsbDev;
+struct vsoSt7789Dev;
+
+/**
+ * @brief Device/HAL object pointers bound at boot so BSP interrupt handlers can
+ *        dispatch hardware IRQs without coupling `vso::board` to `system_context.h`
+ *        or `vso::client_core`.
+ */
+typedef struct vsoBoardIrqTargets
+{
+    /** @brief System 1 kHz HAL timebase instance. */
+    vsoHalTimebaseObj_t *pTimebase;
+    /** @brief Debug/Renode UART serial driver instance. */
+    struct vsoSerialUartDev *pSerialUart;
+    /** @brief ST7789VW SPI+DMA display driver instance. */
+    struct vsoSt7789Dev *pDisplay;
+    /** @brief USB CDC-ACM virtual COM port driver instance. */
+    struct vsoSerialUsbDev *pSerialUsb;
+} vsoBoardIrqTargets_t;
 
 /**
  * @brief Complete immutable board hardware descriptor supplied by the active
@@ -116,6 +138,14 @@ typedef struct vsoBoardConfig
  * @return Non-NULL pointer to static read-only board configuration.
  */
 const vsoBoardConfig_t *vsoBoardGetConfig(void);
+
+/**
+ * @brief Binds the device/HAL instances dispatched by hardware interrupt
+ *        vectors; must be called before `vsoHalSystemInit()`.
+ * @param pTargets Target object pointers (copied internally; may be NULL to
+ *                 clear).
+ */
+void vsoBoardBindIrqTargets(const vsoBoardIrqTargets_t *pTargets);
 
 #ifdef __cplusplus
 }

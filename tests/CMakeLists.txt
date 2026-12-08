@@ -40,6 +40,8 @@ add_executable(vso_unit_tests
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
+  PRIVATE vso::server_transport
+  PRIVATE vso::wire_protocol
   PRIVATE vso::client_core
   PRIVATE vso::client_drivers
   PRIVATE GTest::gtest_main
@@ -52,9 +54,6 @@ endif()
 
 if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
   target_link_libraries(vso_unit_tests PRIVATE vso::client_front_panel_sim)
-  if (WIN32)
-    target_link_libraries(vso_unit_tests PRIVATE ws2_32)
-  endif()
 endif()
 
 target_compile_features(vso_unit_tests

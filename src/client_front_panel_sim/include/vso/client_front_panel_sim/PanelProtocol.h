@@ -6,9 +6,6 @@
  */
 #pragma once
 
-/* ==== Library Includes ==================================================== */
-#include <vso/client_core/gfx.h>
-
 /* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <cstddef>
@@ -34,10 +31,12 @@ namespace vso::client_front_panel_sim
  */
 
 /// Native ST7789VW LCD width in pixels (landscape orientation).
-inline constexpr uint16_t kLcdWidth = static_cast<uint16_t>(VSO_UI_WIDTH);
+/// Currently defined locally; see `docs/bsp_display_geometry_plan.md` for the
+/// planned BSP-owned geometry contract.
+inline constexpr uint16_t kLcdWidth = 320U;
 
 /// Native ST7789VW LCD height in pixels (landscape orientation).
-inline constexpr uint16_t kLcdHeight = static_cast<uint16_t>(VSO_UI_HEIGHT);
+inline constexpr uint16_t kLcdHeight = 240U;
 
 /// Number of pixels in a full 320x240 RGB565 frame.
 inline constexpr size_t kFramePixelCount =

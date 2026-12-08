@@ -6,6 +6,9 @@ add_subdirectory(client_os)
 add_subdirectory(client_drivers)
 
 if(VSO_TARGET STREQUAL "host")
+  include("${CMAKE_CURRENT_LIST_DIR}/../cmake/VsoHostDeps.cmake")
+  vso_fetch_shared_host_deps()
+
   add_subdirectory(server_transport)
   add_subdirectory(server)
   if(VSO_BUILD_SERVER_TEST_CLIENT)
