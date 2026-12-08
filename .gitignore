@@ -7,3 +7,6 @@ build/
 
 # macOS metadata
 .DS_Store
+
+# Sublime Text per-user workspace state (the .sublime-project is tracked)
+*.sublime-workspace
