@@ -2,6 +2,9 @@
 
 Status: **Draft architectural plan** (follow-up after decoupling `client_front_panel_sim` from `vso::client_core`).
 
+> [!NOTE]
+> Schedule this **after** the `src/client` items in [`review_cleanup_plan.md`](review_cleanup_plan.md). Task C3 there folds `board_pinout.h` into `board_config.c`, so Phase A below extracts `vso::board_spec` from `board_config.c` (and the display constants it then contains) rather than from `board_pinout.h`.
+
 ---
 
 ## Motivation & Goals

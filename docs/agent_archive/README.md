@@ -1,0 +1,10 @@
+# Agent Plan Archive
+
+Long-form plans that AI agents have already **executed** during this project. They're kept for historical context and design rationale only. They are **not** kept up to date with the codebase, so file names, APIs and paths in them may be stale. For current behaviour, see the top-level `docs/` guides and the source.
+
+| Plan | Scope |
+| :-- | :-- |
+| [`host_server_mock_client_plan.md`](host_server_mock_client_plan.md) | Original host `server` + mock client pair, wire protocol and transports |
+| [`firmware_development_plan.md`](firmware_development_plan.md) | STM32F411CE FreeRTOS firmware client and full-ELF Renode emulation |
+
+When a plan in [`../future_work/`](../future_work/) is fully executed, move it here and add a row.

@@ -31,8 +31,9 @@ namespace vso::client_front_panel_sim
  */
 
 /// Native ST7789VW LCD width in pixels (landscape orientation).
-/// Currently defined locally; see `docs/bsp_display_geometry_plan.md` for the
-/// planned BSP-owned geometry contract.
+/// Currently defined locally; see
+/// `docs/future_work/bsp_display_geometry_plan.md` for the planned BSP-owned
+/// geometry contract.
 inline constexpr uint16_t kLcdWidth = 320U;
 
 /// Native ST7789VW LCD height in pixels (landscape orientation).

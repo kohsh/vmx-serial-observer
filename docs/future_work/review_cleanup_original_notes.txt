@@ -1,0 +1,39 @@
+src/client:
+[ ] boards/stm32f411ce_blackpill/board_config.c is using dot intializer syntax for most fields but is not doing it consistently. Make this consistent.
+
+[ ] boards/stm32f411ce_blackpill/board_pinout.h seems largely unnecessary, it doesn't leak outside of board_config.c so the abstraction that it provides is not really usefull. Resolve this in the cleanest way you can.
+
+[ ] VSO_USB_MANUFACTURER, VSO_USB_PRODUCT, and VSO_USB_SERIAL_PREFIX should not be configurable from the BSP layer. They should be common to all board variants. Resolve this.
+
+[ ] initialise_monitor_handles() seems unneeded. Resolve.
+
+src/client_core:
+
+src/client_drivers:
+[ ] src/client_drivers/include/vso/drivers/serial_usb.h/.c should not have default handling for pManufacturer, pProduct, pSerialPrefix. Make the mandatory configurables by the driver caller and keep the driver layer agnostic of the higher level application details.
+
+[ ] src/client_drivers/include/vso/drivers/st7789.h/.c should not have defaults for madctl and colmod, these should be mandatory inputs from the driver caller. Abstract away the things that these registers provide from the actual st7789 register spec so that the configuration interface is a little more display agnostic.
+
+src/client_os:
+[ ] src/client_os/include/vso/client_os/os.h could be simplified. A lot of these inline functions are making re-use of the same pattern. That could be extracted to a macro.
+
+src/server:
+[ ] src/server/main.cpp has just way too much logic in it. I want things to be broken down big time into distrinct classes and interfaces that can reside in their own files. Same goes with command line parsing and signal handling. All of this being in main.cpp is really just not maintainable or testable.
+
+[ ] General note on src/server, we should be starting to extract things into .cpp + .h files as much as possible. I don't see value in having private classes residing entirely within a source file just because they are not needed elsewhere. Start to break this up and split things up into a cleaner architecture.
+
+src/server_test_client:
+[ ] Same notes for this as with src/server. Extract out the key elements into distinct classes and source+header files. Let's try to limit just how many things need to be included in main by breaking things up. This is a general good principle for incremental builds and should be refined and documented in our docs as general guidance for future AI agents.
+
+src/server_transport:
+[ ] I don't fully understand why TcpClientTransport and TcpServerTransport are different things, but I acknowledge that there must be a sound reason. If there is any common code between the two, please extract that as a common class that they either both contain or inherit from.
+
+[ ] in serialDiscovery, eliminate any unrequired references to STM32 specifics. We should be able to bind to a device simply based on the advertized names (product, manufacturer, and serial). Those matching criteria should not be hardcoded but instead come from some common source of truth that is used in the client code and the server code (probably in a small header somewhere in the wire_protocol). Given server and server_test_client already link wire_protocol, they could share these matching criteria based on their one source of truth with server_transport through function arguments.
+
+[ ] SerialDiscovery should be refactored to have three different platform specific implementations of the serial device enumeration and other serial specific logic. platform ifdefs should be eliminated and any platform specific details like that should be handled by cmake by way of determining which source file to compile and link in.
+
+tests:
+[ ] Extract the platform specific elements into abstracted interfaces/utilities that the tools use (windows vs mac vs linux vs posix, etc.). no ifdefs, only cmake handled platform detection and inclusion in build.
+
+cmake files:
+[ ] In general, clean up the cmake files a bit. If some commonalities can be found between all cmake files in terms of structure try and label these commonalities under similarly named sections (like what was done with the FetchContent calls)
