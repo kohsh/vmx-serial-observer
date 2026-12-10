@@ -8,6 +8,7 @@
 #include <vso/drivers/serial_usb.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <stdint.h>
 #include <string.h>
 
 /* ==== Defines ============================================================= */
@@ -44,6 +45,7 @@
 
 /* ==== Forward Declarations ================================================ */
 
+static bool s_isValidUsbString(const char *pStr, size_t maxLen);
 static uint16_t
 s_buildAsciiStringDesc(const char *pAscii, uint8_t *pDst, size_t maxDst);
 static void
@@ -232,7 +234,10 @@ vsoSerialUsbInit
     const vsoSerialUsbConfig_t *pCfg
 )
 {
-    if (pDev == NULL || pCfg == NULL)
+    if (pDev == NULL || pCfg == NULL ||
+        !s_isValidUsbString(pCfg->pManufacturer, SIZE_MAX) ||
+        !s_isValidUsbString(pCfg->pProduct, SIZE_MAX) ||
+        !s_isValidUsbString(pCfg->pSerialPrefix, VSO_USB_SERIAL_PREFIX_MAX_LEN))
     {
         return false;
     }
@@ -267,12 +272,9 @@ vsoSerialUsbInit
     pDev->deviceDesc[9]  = (uint8_t)(((uint32_t)pCfg->vid >> 8U) & 0xFFU);
     pDev->deviceDesc[10] = (uint8_t)(pCfg->pid & 0xFFU);
     pDev->deviceDesc[11] = (uint8_t)(((uint32_t)pCfg->pid >> 8U) & 0xFFU);
-    pDev->pManufacturer = (pCfg->pManufacturer != NULL) ? pCfg->pManufacturer
-                                                        : "VMX Serial Observer";
-    pDev->pProduct =
-        (pCfg->pProduct != NULL) ? pCfg->pProduct : "VSO Audio Controller";
-    pDev->pSerialPrefix =
-        (pCfg->pSerialPrefix != NULL) ? pCfg->pSerialPrefix : "VSO";
+    pDev->pManufacturer  = pCfg->pManufacturer;
+    pDev->pProduct       = pCfg->pProduct;
+    pDev->pSerialPrefix  = pCfg->pSerialPrefix;
     memcpy(pDev->lineCoding, defaultLineCoding, sizeof(defaultLineCoding));
 
     if (pDev->pcd.iface.pOps->isHwPresent == NULL ||
@@ -700,6 +702,28 @@ vsoSerialUsbIrqHandler
 
 /* ==== Static Function Implementations ===================================== */
 
+static bool
+s_isValidUsbString
+(
+    const char *pStr,
+    size_t      maxLen
+)
+{
+    if (pStr == NULL || pStr[0] == '\0')
+    {
+        return false;
+    }
+    size_t len = 0U;
+    while (pStr[len] != '\0')
+    {
+        if (++len > maxLen)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 static uint16_t
 s_buildAsciiStringDesc
 (
@@ -743,10 +767,9 @@ s_formatUidSerial
     uint32_t hi = uid[0] ^ (uid[2] << 16U) ^ (uid[2] >> 16U);
     uint32_t lo = uid[1] ^ uid[2];
 
-    const char *pPrefix =
-        (pDev->pSerialPrefix != NULL) ? pDev->pSerialPrefix : "VSO";
-    size_t prefixLen = strlen(pPrefix);
-    if (outSize < (prefixLen + 14U))
+    const char *pPrefix   = pDev->pSerialPrefix;
+    size_t      prefixLen = strlen(pPrefix);
+    if (outSize < (prefixLen + 13U))
     {
         if (outSize > 0U)
         {
@@ -756,8 +779,7 @@ s_formatUidSerial
     }
 
     memcpy(pOut, pPrefix, prefixLen);
-    size_t pos  = prefixLen;
-    pOut[pos++] = '-';
+    size_t pos = prefixLen;
     for (uint32_t i = 0U; i < 6U; ++i)
     {
         pOut[pos++] = hexDigits[(hi >> ((5U - i) * 4U)) & 0x0FU];
@@ -924,7 +946,7 @@ s_handleGetDescriptor
         }
         if (descIdx == 3U)
         {
-            char uid[32] = {0};
+            char uid[VSO_USB_SERIAL_PREFIX_MAX_LEN + 13U] = {0};
             s_formatUidSerial(pDev, uid, sizeof(uid));
             uint16_t len =
                 s_buildAsciiStringDesc(uid, pDev->ep0Buf, sizeof(pDev->ep0Buf));

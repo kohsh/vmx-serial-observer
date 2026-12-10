@@ -37,6 +37,12 @@ extern "C"
 /** @brief USB CDC TX staging buffer capacity in bytes. */
 #define VSO_USB_TX_BUF_SIZE (320U)
 
+/**
+ * @brief Longest accepted `vsoSerialUsbConfig_t::pSerialPrefix` in characters
+ *        (excluding the NUL terminator).
+ */
+#define VSO_USB_SERIAL_PREFIX_MAX_LEN (19U)
+
 /** @brief USB 2.0 Full-Speed Bulk CDC data packet size. */
 #define VSO_USB_CDC_DATA_MAX_PKT (64U)
 
@@ -88,11 +94,17 @@ typedef struct vsoSerialUsbConfig
     uint16_t vid;
     /** @brief USB Product ID (`idProduct` in device descriptor). */
     uint16_t pid;
-    /** @brief USB iManufacturer string (NULL -> "VMX Serial Observer"). */
+    /** @brief Required USB iManufacturer string (non-NULL, non-empty). */
     const char *pManufacturer;
-    /** @brief USB iProduct string (NULL -> "VSO Audio Controller"). */
+    /** @brief Required USB iProduct string (non-NULL, non-empty). */
     const char *pProduct;
-    /** @brief 3-char UID serial prefix (NULL -> "VSO"). */
+    /**
+     * @brief Required serial-number prefix (non-NULL, 1 to
+     *        `VSO_USB_SERIAL_PREFIX_MAX_LEN` chars).
+     *
+     * Prepended verbatim to the 12-hex-digit device UID to form the
+     * iSerialNumber string, so include any separator here (e.g. `"ABC-"`).
+     */
     const char *pSerialPrefix;
 } vsoSerialUsbConfig_t;
 

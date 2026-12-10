@@ -905,14 +905,77 @@ TEST(
         .pRxNotifyTask = nullptr,
         .vid           = 0x1234U,
         .pid           = 0x5678U,
-        .pManufacturer = nullptr,
-        .pProduct      = nullptr,
-        .pSerialPrefix = nullptr,
+        .pManufacturer = "Acme",
+        .pProduct      = "Widget",
+        .pSerialPrefix = "ACM-",
     };
     EXPECT_FALSE(vsoSerialUsbInit(&dev, &cfg));
     EXPECT_FALSE(vsoSerialUsbIsPresent(&dev));
     EXPECT_FALSE(vsoSerialUsbIsReady(&dev));
     EXPECT_FALSE(pcd.bStarted);
+}
+
+TEST(
+    ClientDriversTest,
+    SerialUsbInitRejectsMissingOrInvalidDescriptorStrings
+)
+{
+    FakeUsbPcd pcd;
+    FakeOs     os;
+
+    const vsoSerialUsbConfig_t validCfg = {
+        .pPcdCfg       = nullptr,
+        .pcd           = pcd.asHal(),
+        .os            = os.asOs(),
+        .pTxDoneSem    = nullptr,
+        .pTxMutex      = nullptr,
+        .pRxNotifyTask = nullptr,
+        .vid           = 0x1234U,
+        .pid           = 0x5678U,
+        .pManufacturer = "Acme",
+        .pProduct      = "Widget",
+        .pSerialPrefix = "ACM-",
+    };
+    const std::string longestPrefix(VSO_USB_SERIAL_PREFIX_MAX_LEN, 'P');
+    const std::string tooLongPrefix(VSO_USB_SERIAL_PREFIX_MAX_LEN + 1U, 'P');
+
+    struct Case
+    {
+        const char *pName;
+        void (*mutate)(vsoSerialUsbConfig_t &cfg, const char *pLong);
+    };
+    const Case cases[] = {
+        {"NULL manufacturer", [](vsoSerialUsbConfig_t &cfg, const char *)
+         { cfg.pManufacturer = nullptr; }},
+        {"empty manufacturer", [](vsoSerialUsbConfig_t &cfg, const char *)
+         { cfg.pManufacturer = ""; }},
+        {"NULL product", [](vsoSerialUsbConfig_t &cfg, const char *)
+         { cfg.pProduct = nullptr; }},
+        {"empty product",
+         [](vsoSerialUsbConfig_t &cfg, const char *) { cfg.pProduct = ""; }},
+        {"NULL serial prefix", [](vsoSerialUsbConfig_t &cfg, const char *)
+         { cfg.pSerialPrefix = nullptr; }},
+        {"empty serial prefix", [](vsoSerialUsbConfig_t &cfg, const char *)
+         { cfg.pSerialPrefix = ""; }},
+        {"too-long serial prefix",
+         [](vsoSerialUsbConfig_t &cfg, const char *pLong)
+         { cfg.pSerialPrefix = pLong; }},
+    };
+
+    for (const Case &tc : cases)
+    {
+        SCOPED_TRACE(tc.pName);
+        vsoSerialUsbConfig_t cfg = validCfg;
+        tc.mutate(cfg, tooLongPrefix.c_str());
+        vsoSerialUsbDev_t dev{};
+        EXPECT_FALSE(vsoSerialUsbInit(&dev, &cfg));
+        EXPECT_FALSE(pcd.bStarted);
+    }
+
+    vsoSerialUsbConfig_t maxCfg = validCfg;
+    maxCfg.pSerialPrefix        = longestPrefix.c_str();
+    vsoSerialUsbDev_t dev{};
+    EXPECT_TRUE(vsoSerialUsbInit(&dev, &maxCfg));
 }
 
 TEST(
@@ -942,7 +1005,7 @@ TEST(
         .pid           = 0x5678U,
         .pManufacturer = "VMX Serial Observer",
         .pProduct      = "VSO Audio Controller",
-        .pSerialPrefix = "VSO",
+        .pSerialPrefix = "VSO-",
     };
 
     ASSERT_TRUE(vsoSerialUsbInit(&dev, &cfg));
@@ -1096,9 +1159,9 @@ TEST(
         .pRxNotifyTask = nullptr,
         .vid           = 0x1234U,
         .pid           = 0x5678U,
-        .pManufacturer = nullptr,
-        .pProduct      = nullptr,
-        .pSerialPrefix = nullptr,
+        .pManufacturer = "Acme",
+        .pProduct      = "Widget",
+        .pSerialPrefix = "ACM-",
     };
     ASSERT_TRUE(vsoSerialUsbInit(&usb, &usbCfg));
     EXPECT_NE(usb.pTxDoneSem, nullptr);
@@ -1239,7 +1302,7 @@ TEST(
         .pid           = 0x5678U,
         .pManufacturer = "VMX Serial Observer",
         .pProduct      = "VSO Audio Controller",
-        .pSerialPrefix = "VSO",
+        .pSerialPrefix = "VSO-",
     };
     ASSERT_TRUE(vsoSerialUsbInit(&dev, &cfg));
     vsoSerialUsbSetRxTask(&dev, pFakeTask);

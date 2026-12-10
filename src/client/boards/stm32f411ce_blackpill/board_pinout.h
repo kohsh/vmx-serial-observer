@@ -99,7 +99,7 @@
 #define VSO_USB_PID           (0x5740U) /* Virtual COM Port */
 #define VSO_USB_MANUFACTURER  "VMX Serial Observer"
 #define VSO_USB_PRODUCT       "VSO Audio Controller"
-#define VSO_USB_SERIAL_PREFIX "VSO"
+#define VSO_USB_SERIAL_PREFIX "VSO-"
 #define VSO_USB_PORT          VSO_GPIO_PORT_A
 #define VSO_USB_DM_PIN        (11U)
 #define VSO_USB_DP_PIN        (12U)
