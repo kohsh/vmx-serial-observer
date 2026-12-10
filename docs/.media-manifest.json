@@ -4,43 +4,43 @@
     "demo": {
       "inputs": {
         "src/server/ServerSession.cpp": "24f674a17025805d5fad8739973f0efee597acea953a2a42addca10276874b51",
-        "src/server/main.cpp": "aff4c10d9d45d0f8f551fb01bdf1b2afd34e91c5bf47b8d8f005a3f4d13f5d4b",
-        "src/server_test_client/InteractiveRunner.cpp": "c22424ecd6c6971677a7ce39521541214edf235bb7294fbe15c36b76ed822608",
-        "src/server_test_client/main.cpp": "a75c26609ccac912249487b00675ef36ffe74a3d7581ef4264f8ccd16480d02f",
+        "src/server/main.cpp": "5a55b834627d86bc290755ab2277df01f7fa9a451037be51e26a39217d32f7ee",
+        "src/server_test_client/InteractiveRunner.cpp": "8e95725429bcffb493bc0f40a45c5b7ffc5e961538b794ddbb9a0921b5a26e10",
+        "src/server_test_client/main.cpp": "6cd2de7f5f5615e05d2bce05f8ddea63e77b4ab57e5e2ac50ba57770f34be027",
         "src/wire_protocol/include/vso/wire_protocol/vmx_serial_if.h": "3f4a688e1be1f713b8ae619501e91b44efba742bbe3a2741a1dfa1ee560aabdf",
         "tools/media/record_demo_gif.py": "706fadbec52fde68127d15e64b623a10b0e08bec1a22531d479e1174e783c2be"
       },
       "output": "docs/demo.gif",
-      "output_bytes": 1033196,
-      "output_sha256": "ca5a453a81d2a83951656492b9320a4059cb31dae1e946dda8e64114ea69e128",
+      "output_bytes": 1048149,
+      "output_sha256": "fe12d72333dcc669b6b126559be1705e1f19d49d4f5e00be07399b558b5b9857",
       "script": "tools/media/record_demo_gif.py"
     },
     "emulator": {
       "inputs": {
         "sim/renode/VsoFrontPanel.cs": "1befcdc1f9625ac595e2645ffc8f772dbe83905c0e5124e6166b8c8f9947f199",
-        "sim/renode/stm32f411ce_vso.repl": "3a7e796cbb454ab6532bf6d74ce5fa2ac6c64a1a51f2a4925bc37e61449ed332",
-        "src/client/boards/stm32f411ce_blackpill/board_config.c": "9d56a2e33c751901fc31088f0eba822ed4c3f2cfde1337f1960a9814afb08048",
-        "src/client/main.c": "d990007d7066cae914c600324228c2de8c4f2e2b6c046d90dab9217654fdaf8a",
+        "sim/renode/stm32f411ce_vso.repl": "3c5cad2b3852b528d012cdd532cb8870320181c3640b648f0fe0ab60432d0a42",
+        "src/client/boards/stm32f411ce_blackpill/board_config.c": "11b3a1e96b19de91c3e93cd9d2c47abf6b4888d8616ee0062e2e740846f33d85",
+        "src/client/main.c": "07eb3b63c7c1c7381d884a4b7bb3b184c15f30de07f1c75863f64ae77b7d26d9",
         "src/client_core/client_app.c": "181f681abf05fd1c68f7c4ccec94b677ac4044e4d242375edd2a2a2cc2e6a9d2",
         "src/client_core/client_ui.c": "c57b1410560e9e60a6fca72280475a13099c948a6eb5e980f6273e7a2f4f4a0a",
         "src/client_core/include/vso/client_core/client_app.h": "b5a218ae4458a3eff7e1b8226fdb0231e08e946d008c53d39195f6538cdeccf8",
         "src/client_core/include/vso/client_core/client_ui.h": "d127a80108950fd48eca04f57a27abc5d111ea6edc80fbdfbe971496d77ca0e3",
         "src/client_front_panel_sim/KnobController.cpp": "93b306af1a5fe7916523efeea5bb62de4226ce96643ec4a7b289ce2511af3631",
-        "tools/media/record_emulator_gif.py": "fbef7c0e073ff7fd47421f4ed4109fc3d9088139695d113b1f0559e37cf18804"
+        "tools/media/record_emulator_gif.py": "16989bb4fbb6c891b47b36df0c38c35bc4562ba44352b1e1f45e67e3f641e2cb"
       },
       "output": "docs/emulator_demo.gif",
-      "output_bytes": 366677,
-      "output_sha256": "10db346744bb9ba32503cd5ee1a6a8ce38fb1f8b1ad637bab6677c7ea7d4620e",
+      "output_bytes": 344037,
+      "output_sha256": "a37fce5948e701c7365591465e6ab92c47009e7cf6d4ffe6f0f36e1e94eeccb6",
       "script": "tools/media/record_emulator_gif.py"
     },
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "0fdbe99d28e75550f314edab73d72807d81396f3a8f91e93b1520a9c8d486bd6",
-        "vso.py": "b6c8c04ba22772a54112878d89800840c53429c3cba66dc2f077fb48bc5d5f53"
+        "vso.py": "c56316ca812b2eae80c63d41e8cc028b8e02ac23a2363aa60ad1d09a337e76e0"
       },
       "output": "docs/workbench_demo.gif",
-      "output_bytes": 930816,
-      "output_sha256": "56e2a12c477d79e3b0af00667a115936eda94823d5c2da4358e5b8d57e80e228",
+      "output_bytes": 971139,
+      "output_sha256": "90cb8b448c6f2421029755be80dc35afc4f94871a782b8c9e408b13053e2c927",
       "script": "tools/media/record_workbench_gif.py"
     }
   }
