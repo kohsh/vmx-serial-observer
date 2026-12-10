@@ -1,9 +1,9 @@
 # Future Plan: BSP-Owned Display Geometry & Late-Bound Client UI
 
-Status: **Draft architectural plan** (follow-up after decoupling `client_front_panel_sim` from `vso::client_core`).
+Status: **Executed (2026-12-09).** Originally a follow-up after decoupling `client_front_panel_sim` from `vso::client_core`.
 
 > [!NOTE]
-> Schedule this **after** the `src/client` items in [`review_cleanup_plan.md`](../agent_archive/review_cleanup_plan.md) (executed). Since task C3 there, the Black Pill pin and display constants live directly in `board_config.c`, so Phase A below extracts `vso::board_spec` from that file.
+> Schedule this **after** the `src/client` items in [`review_cleanup_plan.md`](review_cleanup_plan.md) (executed). Since task C3 there, the Black Pill pin and display constants live directly in `board_config.c`, so Phase A below extracts `vso::board_spec` from that file.
 
 ---
 
@@ -101,7 +101,7 @@ Currently `vso::client_core` embeds `VSO_UI_WIDTH`, `VSO_UI_HEIGHT`, `VSO_UI_STR
 | :--- | :--- | :--- |
 | **Phase A** *(done)* | Extract `vso::board_spec` (`<vso/board/spec.h>`) from `board_config.c` for `stm32f411ce_blackpill`; make `vso::board` and `client_front_panel_sim` consume it. | Host + firmware builds clean; `client_front_panel_sim` still has zero `vso::client_core` dependency. |
 | **Phase B** *(done)* | Add `vsoUiDisplaySpec_t` to `client_ui.h`, widen strip masks to `uint32_t`, and convert `client_ui.c` + `vsoUiPeakDirtyMask()` to responsive geometry helpers (retaining `320x240` defaults initially). | Existing `ClientCoreTest` / `ClientUiTest` pass plus new parameterized tests for non-`320x240` geometries (e.g. `240x240` square and `480x320` larger LCD). |
-| **Phase C** | Parameterize `PanelProtocol` / `main.cpp` SDL2 texture sizing and `VsoFrontPanel.cs` properties against board geometry. | `ClientFrontPanelSimTest` multi-resolution parser cases + `run_e2e.py` Renode HIL suite pass end-to-end. |
+| **Phase C** *(done)* | Parameterize `PanelProtocol` / `main.cpp` SDL2 texture sizing and `VsoFrontPanel.cs` properties against board geometry. | `ClientFrontPanelSimTest` multi-resolution parser cases + `run_e2e.py` Renode HIL suite pass end-to-end. |
 
 ### Phase B as built
 
@@ -109,3 +109,18 @@ Currently `vso::client_core` embeds `VSO_UI_WIDTH`, `VSO_UI_HEIGHT`, `VSO_UI_STR
 - **Supported sizes** are 240x240 up to 1024x1024 with at most 32 strips (`vsoUiDisplaySpecIsValid()`), not the `>= 128` floor sketched above. The Focus VU card alone needs 180 px of body height.
 - **Scrolling follows the layout** through `vsoClientAppSetViewport()`, which the firmware feeds from `vsoUiMixerListRows()` and `vsoUiFaderBankColumns()`.
 - **Peak-only rate limiting** in `task_display.c` now tests "every dirty strip is a peak strip" instead of "not all strips", because coarse strips can make the peak mask cover the whole panel.
+
+### Phase C as built
+
+- **Simulator:** `computePanelLayout()` (`PanelLayout.h`) derives the SDL window, LCD viewport and knob positions from the board panel size, and is unit-tested to reproduce the original 700x692 enclosure at 320x240. `FrameStreamParser(width, height)` and `parseFrameHeader(..., width, height)` take the size at run time, defaulting to the board's. There is no CLI override: the board spec is the single source.
+- **Renode:** `VsoFrontPanel.cs` takes `width` / `height` constructor properties, set on the panel in `stm32f411ce_vso.repl`.
+- **Consistency check instead of code sharing:** the `.repl` cannot include a C header, so `run_e2e.py` reads the board's `spec.h` through `tools/board/board_spec.py` and fails with an explicit message when Renode's frame headers advertise a different size.
+- **Not adapted:** `tools/media/record_emulator_gif.py` draws its own Pillow enclosure for 320x240; it now refuses to run, with a clear message, for any other board panel size.
+
+### Execution Record
+
+| Phase | Commit(s) |
+| :-- | :-- |
+| A | `3a5706a` |
+| B | `616eed5` (golden 320x240 hashes, taken first), `a297175` |
+| C | `02f6489` (simulator), `8fff8ea` (Renode panel size and E2E check) |
