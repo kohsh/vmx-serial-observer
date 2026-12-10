@@ -14,8 +14,9 @@
 
 /* ==== Defines ============================================================= */
 
-#define MIXER_LIST_VISIBLE_ROWS (5U)
-#define FADER_BANK_VISIBLE_COLS (4U)
+/* Viewport of the 320x240 reference layout. */
+#define DEFAULT_LIST_VISIBLE_ROWS  (5U)
+#define DEFAULT_FADER_VISIBLE_COLS (4U)
 
 /* ==== Internal Constants ================================================== */
 
@@ -78,6 +79,30 @@ vsoClientAppInit
     pApp->settings.peakPeriodIdx = 1U;   /* 50 ms (20 Hz) */
     pApp->settings.volStepIdx    = 1U;   /* 2% per detent */
     pApp->settings.backlightPct  = 100U; /* Full brightness */
+    pApp->listVisibleRows        = DEFAULT_LIST_VISIBLE_ROWS;
+    pApp->faderVisibleCols       = DEFAULT_FADER_VISIBLE_COLS;
+}
+
+void
+vsoClientAppSetViewport
+(
+    vsoClientApp_t *pApp,
+    uint8_t         listRows,
+    uint8_t         faderCols
+)
+{
+    if (pApp == NULL)
+    {
+        return;
+    }
+    if (listRows != 0U)
+    {
+        pApp->listVisibleRows = listRows;
+    }
+    if (faderCols != 0U)
+    {
+        pApp->faderVisibleCols = faderCols;
+    }
 }
 
 uint16_t
@@ -233,19 +258,19 @@ vsoClientAppSyncScroll
     {
         pApp->listScrollTop = sel;
     }
-    else if (sel >= (uint8_t)(pApp->listScrollTop + MIXER_LIST_VISIBLE_ROWS))
+    else if (sel >= (uint8_t)(pApp->listScrollTop + pApp->listVisibleRows))
     {
-        pApp->listScrollTop = (uint8_t)(sel - MIXER_LIST_VISIBLE_ROWS + 1U);
+        pApp->listScrollTop = (uint8_t)(sel - pApp->listVisibleRows + 1U);
     }
 
-    /* Keep selection visible inside 4-strip Fader Bank window. */
+    /* Keep selection visible inside Fader Bank window. */
     if (sel < pApp->faderScrollLeft)
     {
         pApp->faderScrollLeft = sel;
     }
-    else if (sel >= (uint8_t)(pApp->faderScrollLeft + FADER_BANK_VISIBLE_COLS))
+    else if (sel >= (uint8_t)(pApp->faderScrollLeft + pApp->faderVisibleCols))
     {
-        pApp->faderScrollLeft = (uint8_t)(sel - FADER_BANK_VISIBLE_COLS + 1U);
+        pApp->faderScrollLeft = (uint8_t)(sel - pApp->faderVisibleCols + 1U);
     }
 }
 

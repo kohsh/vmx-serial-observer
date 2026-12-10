@@ -105,7 +105,10 @@ typedef struct vsoSystemCore
      */
     uint16_t          stripBufA[VSO_BOARD_DISPLAY_STRIP_PIXELS];
     uint16_t          stripBufB[VSO_BOARD_DISPLAY_STRIP_PIXELS];
-    volatile uint16_t dirtyStrips;
+    volatile uint32_t dirtyStrips;
+
+    /** @brief Board panel geometry the UI layout is computed from. */
+    vsoUiDisplaySpec_t display;
 } vsoSystemCore_t;
 
 /** @brief Root global object tree for the entire embedded client firmware. */
@@ -156,16 +159,19 @@ bool vsoSystemInitDisplay(vsoSystem_t *pSys);
 void vsoSystemSetStatusLed(vsoSystem_t *pSys, bool bOn);
 
 /** @brief Atomically sets dirty UI strip bits and wakes `DisplayTask`. */
-void vsoSystemMarkDirtyStrips(vsoSystem_t *pSys, uint16_t mask);
+void vsoSystemMarkDirtyStrips(vsoSystem_t *pSys, uint32_t mask);
 
 /** @brief Atomically reads and clears dirty UI strip bits. */
-uint16_t vsoSystemTakeDirtyStrips(vsoSystem_t *pSys);
+uint32_t vsoSystemTakeDirtyStrips(vsoSystem_t *pSys);
 
 /**
  * @brief Atomically merges strip bits back into `dirtyStrips` without waking
  *        `DisplayTask`.
  */
-void vsoSystemRestoreDirtyStrips(vsoSystem_t *pSys, uint16_t mask);
+void vsoSystemRestoreDirtyStrips(vsoSystem_t *pSys, uint32_t mask);
+
+/** @brief Mask with one bit per strip of the board panel. */
+uint32_t vsoSystemAllStrips(const vsoSystem_t *pSys);
 
 /**
  * @brief Writes a formatted timestamped debug log line over UART (real hardware

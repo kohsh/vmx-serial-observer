@@ -24,11 +24,11 @@ static void s_lcdFlushAdapter(
     void           *pUserData
 );
 static bool
-s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs, uint16_t *pDirty);
+s_drainInputEvents(vsoSystem_t *pSys, uint32_t nowMs, uint32_t *pDirty);
 static void s_renderDirtyStrips(
     vsoSystem_t         *pSys,
     const vsoUiTarget_t *pTarget,
-    uint16_t             dirty
+    uint32_t             dirty
 );
 
 /* ==== Public Function Implementations ===================================== */
@@ -48,6 +48,7 @@ vsoTaskDisplay
     (void)vsoSystemInitDisplay(pSys);
 
     const vsoUiTarget_t uiTarget = {
+        .display    = pSys->core.display,
         .pStripBufA = pSys->core.stripBufA,
         .pStripBufB = pSys->core.stripBufB,
         .pFlushFn   = s_lcdFlushAdapter,
@@ -58,7 +59,8 @@ vsoTaskDisplay
     uint32_t lastDiagMs   = lastTickMs;
     uint32_t lastRenderMs = lastTickMs;
 
-    vsoSystemMarkDirtyStrips(pSys, VSO_UI_ALL_STRIPS_MASK);
+    const uint32_t allStrips = vsoSystemAllStrips(pSys);
+    vsoSystemMarkDirtyStrips(pSys, allStrips);
 
     for (;;)
     {
@@ -68,15 +70,20 @@ vsoTaskDisplay
         uint32_t dtMs  = nowMs - lastTickMs;
         lastTickMs     = nowMs;
 
-        uint16_t dirty        = vsoSystemTakeDirtyStrips(pSys);
+        uint32_t dirty        = vsoSystemTakeDirtyStrips(pSys);
         bool     bUrgentInput = s_drainInputEvents(pSys, nowMs, &dirty);
 
         /*
          * Rate-limit peak-only redraws to ~20 FPS while keeping user inputs
-         * instantaneous.
+         * instantaneous. "Peak-only" means every dirty strip is a peak strip
+         * of the current mode; on panels with coarse strips that can be all
+         * of them, so this must not test against allStrips. Only this task
+         * changes app.mode (via s_drainInputEvents()), so no lock is needed.
          */
-        if (!bUrgentInput && dirty != 0U && dirty != VSO_UI_ALL_STRIPS_MASK &&
-            (nowMs - lastRenderMs) < 50U)
+        const uint32_t peakStrips =
+            vsoUiPeakDirtyMask(pSys->core.app.mode, &pSys->core.display);
+        const bool bPeakOnly = (dirty != 0U) && ((dirty & ~peakStrips) == 0U);
+        if (!bUrgentInput && bPeakOnly && (nowMs - lastRenderMs) < 50U)
         {
             vsoSystemRestoreDirtyStrips(pSys, dirty);
             continue;
@@ -93,13 +100,15 @@ vsoTaskDisplay
             vsoClientAppSyncScroll(&pSys->core.app, &pSys->core.audioState);
             if (vsoClientStateTickPeaks(&pSys->core.audioState, dtMs))
             {
-                dirty |= vsoUiPeakDirtyMask(pSys->core.app.mode);
+                dirty |= vsoUiPeakDirtyMask(
+                    pSys->core.app.mode, &pSys->core.display
+                );
             }
             if (pSys->core.app.mode == VSO_APP_MODE_DIAGNOSTICS &&
                 (nowMs - lastDiagMs) >= 250U)
             {
                 lastDiagMs = nowMs;
-                dirty      = VSO_UI_ALL_STRIPS_MASK;
+                dirty      = allStrips;
             }
 
             if (dirty != 0U)
@@ -146,7 +155,7 @@ s_drainInputEvents
 (
     vsoSystem_t *pSys,
     uint32_t     nowMs,
-    uint16_t    *pDirty
+    uint32_t    *pDirty
 )
 {
     bool            bUrgentInput = false;
@@ -173,7 +182,7 @@ s_drainInputEvents
         }
         if (act.bFullRedraw || act.bUiDirty)
         {
-            *pDirty      = VSO_UI_ALL_STRIPS_MASK;
+            *pDirty      = vsoSystemAllStrips(pSys);
             bUrgentInput = true;
         }
     }
@@ -186,7 +195,7 @@ s_renderDirtyStrips
 (
     vsoSystem_t         *pSys,
     const vsoUiTarget_t *pTarget,
-    uint16_t             dirty
+    uint32_t             dirty
 )
 {
     /*

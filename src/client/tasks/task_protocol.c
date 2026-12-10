@@ -155,11 +155,13 @@ vsoTaskProtocol
 
         if (bLinkChanged || bFullChanged)
         {
-            vsoSystemMarkDirtyStrips(pSys, VSO_UI_ALL_STRIPS_MASK);
+            vsoSystemMarkDirtyStrips(pSys, vsoSystemAllStrips(pSys));
         }
         else if (bPeakOnly)
         {
-            vsoSystemMarkDirtyStrips(pSys, vsoUiPeakDirtyMask(curMode));
+            vsoSystemMarkDirtyStrips(
+                pSys, vsoUiPeakDirtyMask(curMode, &pSys->core.display)
+            );
         }
 
         s_updateStatusLed(pSys, linkState, nowMs, &lastLedMs, &bLedBlink);

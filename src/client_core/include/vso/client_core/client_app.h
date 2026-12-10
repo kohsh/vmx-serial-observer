@@ -107,6 +107,10 @@ typedef struct vsoClientApp
     uint8_t faderScrollLeft;
     /** @brief Page/scroll offset in Diagnostics. */
     uint8_t diagScroll;
+    /** @brief Mixer List rows on screen; see `vsoClientAppSetViewport()`. */
+    uint8_t listVisibleRows;
+    /** @brief Fader Bank columns on screen; see `vsoClientAppSetViewport()`. */
+    uint8_t faderVisibleCols;
     /** @brief True when dimmed/asleep via long-press. */
     bool bDisplaySleeping;
 } vsoClientApp_t;
@@ -129,8 +133,29 @@ typedef struct vsoClientAppActions
 /**
  * @brief Initializes application controller to default Mixer List mode and
  *        settings.
+ *
+ * The scroll viewport defaults to the 320x240 reference layout (5 Mixer List
+ * rows, 4 Fader Bank columns); call @ref vsoClientAppSetViewport() for other
+ * panels.
  */
 void vsoClientAppInit(vsoClientApp_t *pApp);
+
+/**
+ * @brief Sets how many Mixer List rows and Fader Bank columns are on screen.
+ *
+ * @ref vsoClientAppSyncScroll() keeps the selection inside these windows.
+ * Take the values from the UI layout (`vsoUiMixerListRows()`,
+ * `vsoUiFaderBankColumns()`). Zero values are ignored.
+ *
+ * @param pApp      Application state to update.
+ * @param listRows  Visible Mixer List rows.
+ * @param faderCols Visible Fader Bank columns.
+ */
+void vsoClientAppSetViewport(
+    vsoClientApp_t *pApp,
+    uint8_t         listRows,
+    uint8_t         faderCols
+);
 
 /** @brief Returns the configured peak period in milliseconds (0 = Off). */
 uint16_t vsoClientAppPeakPeriodMs(const vsoClientApp_t *pApp);

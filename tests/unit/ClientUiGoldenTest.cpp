@@ -31,6 +31,12 @@ constexpr uint16_t kWidth  = 320U;
 constexpr uint16_t kHeight = 240U;
 constexpr uint16_t kStripH = 24U;
 
+constexpr vsoUiDisplaySpec_t kSpec = {
+    .width       = kWidth,
+    .height      = kHeight,
+    .stripHeight = kStripH,
+};
+
 constexpr size_t kFramePixels =
     static_cast<size_t>(kWidth) * static_cast<size_t>(kHeight);
 constexpr size_t kStripPixels =
@@ -235,13 +241,14 @@ renderHash
     std::array<uint16_t, kStripPixels> bufB{};
     FrameCapture                       capture;
     const vsoUiTarget_t                target{
+        .display    = kSpec,
         .pStripBufA = bufA.data(),
         .pStripBufB = bufB.data(),
         .pFlushFn   = &FrameCapture::flushFn,
         .pUserData  = &capture,
     };
     (void)vsoUiRender(
-        &target, &tc.app, tc.pState, &tc.diag, VSO_UI_ALL_STRIPS_MASK
+        &target, &tc.app, tc.pState, &tc.diag, vsoUiAllStripsMask(&kSpec)
     );
     return capture.hash();
 }
@@ -367,9 +374,9 @@ TEST(
     }
 
     // Peak-only redraw masks of the reference layout.
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_MIXER_LIST), 0x01FEU);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_FOCUS_VU), 0x00C0U);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_FADER_BANK), 0x00FCU);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_SETTINGS), 0U);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_DIAGNOSTICS), 0U);
+    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_MIXER_LIST, &kSpec), 0x01FEU);
+    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_FOCUS_VU, &kSpec), 0x00C0U);
+    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_FADER_BANK, &kSpec), 0x00FCU);
+    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_SETTINGS, &kSpec), 0U);
+    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_DIAGNOSTICS, &kSpec), 0U);
 }

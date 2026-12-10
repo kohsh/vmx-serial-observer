@@ -34,12 +34,14 @@ _Static_assert(
     (VSO_BOARD_DISPLAY_HEIGHT % VSO_BOARD_DISPLAY_STRIP_H) == 0U,
     "Board display height must be a whole number of strips"
 );
-/* vso::client_core still renders a fixed 320x240 layout. */
 _Static_assert(
-    (VSO_BOARD_DISPLAY_WIDTH == VSO_UI_WIDTH) &&
-        (VSO_BOARD_DISPLAY_HEIGHT == VSO_UI_HEIGHT) &&
-        (VSO_BOARD_DISPLAY_STRIP_H == VSO_UI_STRIP_H),
-    "Board display geometry must match the client_core UI layout"
+    VSO_BOARD_DISPLAY_STRIP_COUNT <= VSO_UI_MAX_STRIPS,
+    "Board display must fit one dirty bit per strip in a uint32_t"
+);
+_Static_assert(
+    (VSO_BOARD_DISPLAY_WIDTH >= VSO_UI_MIN_WIDTH) &&
+        (VSO_BOARD_DISPLAY_HEIGHT >= VSO_UI_MIN_HEIGHT),
+    "Board display is smaller than the client_core UI layout supports"
 );
 
 /* ==== Forward Declarations ================================================ */
@@ -94,12 +96,25 @@ vsoSystemInitPreScheduler
     }
 
     /* 3. Portable client core models (state, app, protocol engine). */
+    pSys->core.display = (vsoUiDisplaySpec_t){
+        .width       = VSO_BOARD_DISPLAY_WIDTH,
+        .height      = VSO_BOARD_DISPLAY_HEIGHT,
+        .stripHeight = VSO_BOARD_DISPLAY_STRIP_H,
+    };
+    if (!vsoUiDisplaySpecIsValid(&pSys->core.display))
+    {
+        return false;
+    }
     vsoClientStateInit(&pSys->core.audioState);
     vsoClientAppInit(&pSys->core.app);
+    vsoClientAppSetViewport(
+        &pSys->core.app, vsoUiMixerListRows(&pSys->core.display),
+        vsoUiFaderBankColumns(&pSys->core.display)
+    );
     vsoClientProtoInit(
         &pSys->core.proto, &pSys->core.audioState, s_linkTxAdapter, pSys
     );
-    pSys->core.dirtyStrips = VSO_UI_ALL_STRIPS_MASK;
+    pSys->core.dirtyStrips = vsoUiAllStripsMask(&pSys->core.display);
 
     /*
      * 4. System-wide OS synchronization primitives (device-private handles are
@@ -252,7 +267,7 @@ void
 vsoSystemMarkDirtyStrips
 (
     vsoSystem_t *pSys,
-    uint16_t     mask
+    uint32_t     mask
 )
 {
     if (pSys == NULL || mask == 0U)
@@ -265,7 +280,7 @@ vsoSystemMarkDirtyStrips
     vsoOsTaskNotifyGive(&pSys->os.api, pSys->os.pDisplayTask);
 }
 
-uint16_t
+uint32_t
 vsoSystemTakeDirtyStrips
 (
     vsoSystem_t *pSys
@@ -276,7 +291,7 @@ vsoSystemTakeDirtyStrips
         return 0U;
     }
     vsoOsEnterCritical(&pSys->os.api);
-    uint16_t mask          = pSys->core.dirtyStrips;
+    uint32_t mask          = pSys->core.dirtyStrips;
     pSys->core.dirtyStrips = 0U;
     vsoOsExitCritical(&pSys->os.api);
     return mask;
@@ -286,7 +301,7 @@ void
 vsoSystemRestoreDirtyStrips
 (
     vsoSystem_t *pSys,
-    uint16_t     mask
+    uint32_t     mask
 )
 {
     if (pSys == NULL || mask == 0U)
@@ -296,6 +311,15 @@ vsoSystemRestoreDirtyStrips
     vsoOsEnterCritical(&pSys->os.api);
     pSys->core.dirtyStrips |= mask;
     vsoOsExitCritical(&pSys->os.api);
+}
+
+uint32_t
+vsoSystemAllStrips
+(
+    const vsoSystem_t *pSys
+)
+{
+    return (pSys != NULL) ? vsoUiAllStripsMask(&pSys->core.display) : 0U;
 }
 
 void

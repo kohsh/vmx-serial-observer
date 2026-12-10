@@ -5,9 +5,9 @@
  *
  * @defgroup vso_client_ui Client Strip-Buffered Graphics & UI
  * @ingroup vso_client_core
- * @brief 320x240 landscape RGB565 strip renderer (10 x 24 px bands), ping-pong
- *        DMA flush abstraction (LVGL-compatible), 5x7 ASCII bitmap font, and
- *        multi-mode mixer views.
+ * @brief RGB565 strip renderer for any panel size, ping-pong DMA flush
+ *        abstraction (LVGL-compatible), 5x7 ASCII bitmap font, and
+ *        multi-mode mixer views laid out from a @ref vsoUiDisplaySpec_t.
  * @{
  */
 #pragma once
@@ -28,13 +28,6 @@ extern "C"
 #endif
 
 /* ==== Defines ============================================================= */
-
-/** @brief Horizontal landscape display resolution in pixels. */
-#define VSO_UI_WIDTH        (320U)
-#define VSO_UI_HEIGHT       (240U)
-#define VSO_UI_STRIP_H      (24U)
-#define VSO_UI_STRIP_COUNT  (VSO_UI_HEIGHT / VSO_UI_STRIP_H)
-#define VSO_UI_STRIP_PIXELS (VSO_UI_WIDTH * VSO_UI_STRIP_H)
 
 /**
  * @name Dark Studio Mixer Palette (RGB565)
@@ -76,11 +69,11 @@ typedef struct vsoGfx
 {
     /** @brief Pointer to `width * stripH` RGB565 pixels. */
     uint16_t *pBuf;
-    /** @brief Full logical display width (`VSO_UI_WIDTH`). */
+    /** @brief Full logical display width in pixels. */
     uint16_t width;
     /** @brief Top Y coordinate of this strip in screen space. */
     uint16_t stripY;
-    /** @brief Height of this strip in pixels (`VSO_UI_STRIP_H`). */
+    /** @brief Height of this strip in pixels. */
     uint16_t stripH;
 } vsoGfx_t;
 
