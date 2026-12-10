@@ -542,7 +542,7 @@ SerialTransport::Impl::tryOpen()
                 const auto cb = copyCallbacks();
                 if (cb.onDisconnected)
                 {
-                    cb.onDisconnected("no VSO serial device found");
+                    cb.onDisconnected("no matching serial device found");
                 }
             }
             return;

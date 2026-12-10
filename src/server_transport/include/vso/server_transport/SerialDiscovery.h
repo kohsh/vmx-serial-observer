@@ -1,8 +1,8 @@
 /**
  * @file SerialDiscovery.h
  * @ingroup vso_server_transport
- * @brief Cross-platform USB CDC / serial port enumeration and VSO device
- * auto-detection.
+ * @brief Cross-platform USB CDC / serial port enumeration and name-based
+ * device auto-detection.
  */
 #pragma once
 
@@ -15,14 +15,6 @@
 namespace vso::server_transport
 {
 
-/** @brief Default USB Vendor ID advertised by the STM32F411CE VSO USB-C CDC
- * firmware (STMicroelectronics). */
-inline constexpr uint16_t kVsoUsbVendorId = 0x0483U;
-
-/** @brief Default USB Product ID advertised by the STM32F411CE VSO USB-C CDC
- * firmware (STM32 VCP). */
-inline constexpr uint16_t kVsoUsbProductId = 0x5740U;
-
 /** @brief Metadata describing a single host serial / USB CDC port. */
 struct SerialPortInfo
 {
@@ -30,12 +22,23 @@ struct SerialPortInfo
                                 `/dev/ttyACM0`). */
     uint16_t    vid = 0U; /**< USB Vendor ID (`0` if unavailable or non-USB). */
     uint16_t pid = 0U; /**< USB Product ID (`0` if unavailable or non-USB). */
-    std::string manufacturer; /**< USB Manufacturer string (e.g. `"VMX Serial
-                                   Observer"`). */
-    std::string product;      /**< USB Product or friendly name (e.g. `"VSO
-                                   Audio Controller"`). */
-    std::string serialNumber; /**< USB Serial Number string (e.g.
-                                   `"VSO-3A1F..."`). */
+    std::string manufacturer; /**< USB Manufacturer string. */
+    std::string product;      /**< USB Product or friendly name. */
+    std::string serialNumber; /**< USB Serial Number string. */
+};
+
+/**
+ * @brief Advertised USB identity a caller wants to auto-detect.
+ *
+ * Supplied by the caller (e.g. built from `<vso/wire_protocol/usb_identity.h>`)
+ * so this library stays free of any device- or vendor-specific knowledge.
+ * Matching is case-insensitive. An empty field never matches.
+ */
+struct SerialMatchCriteria
+{
+    std::string manufacturer; /**< Substring of the USB Manufacturer string. */
+    std::string product;      /**< Substring of the USB Product string. */
+    std::string serialPrefix; /**< Prefix of the USB Serial Number string. */
 };
 
 /**
@@ -53,41 +56,57 @@ struct SerialPortInfo
 std::vector<SerialPortInfo> enumerateSerialPorts();
 
 /**
- * @brief Computes a deterministic VSO auto-detection priority score for a
- * serial port.
+ * @brief Scores how well a port's advertised names match @p criteria.
  *
- * Scoring tiers (higher is preferred; `0` means not a VSO candidate):
- * - `100`: Exact VSO USB-C CDC match (`0483:5740` + `"VSO"`
- * product/manufacturer/serial).
- * - `80`:  VSO product/serial match regardless of VID/PID.
- * - `50`:  Generic STM32 Virtual COM Port (`0483:5740`).
- * - `0`:   Unrelated port or debugger UART (ST-Link, CMSIS-DAP, Bluetooth,
- * debug console) — debugger serial ports are reserved exclusively for firmware
- * debug logs.
+ * Each matching field adds a fixed weight, and the weights are chosen so
+ * every combination ranks distinctly (higher is preferred):
  *
- * @param info Port metadata to evaluate.
+ * | Matches                                | Score |
+ * | :------------------------------------- | ----: |
+ * | serial prefix + product + manufacturer | `100` |
+ * | serial prefix + product                |  `80` |
+ * | serial prefix + manufacturer           |  `65` |
+ * | product + manufacturer                 |  `55` |
+ * | serial prefix only                     |  `45` |
+ * | product only                           |  `35` |
+ * | manufacturer only                      |  `20` |
+ * | nothing (or empty `port`)              |   `0` |
+ *
+ * VID/PID are deliberately ignored, so unrelated ports and debugger UARTs
+ * (ST-Link, CMSIS-DAP, Bluetooth) score `0` unless they advertise the
+ * requested names.
+ *
+ * @param info     Port metadata to evaluate.
+ * @param criteria Names to look for.
  * @return Priority score (`0` = ignore).
  */
-int scoreVsoSerialPort(const SerialPortInfo &info);
+int scoreSerialPort(
+    const SerialPortInfo      &info,
+    const SerialMatchCriteria &criteria
+);
 
 /**
- * @brief Selects the highest-priority VSO candidate from @p ports.
+ * @brief Selects the highest-scoring port in @p ports for @p criteria.
  *
  * Ties are broken lexicographically by `SerialPortInfo::port` for deterministic
  * behavior.
  *
- * @param ports Candidate list (e.g. from @ref enumerateSerialPorts).
+ * @param ports    Candidate list (e.g. from @ref enumerateSerialPorts).
+ * @param criteria Names to look for.
  * @return Best matching port, or `std::nullopt` if no candidate has a non-zero
  * score.
  */
-std::optional<SerialPortInfo>
-findBestVsoSerialPort(const std::vector<SerialPortInfo> &ports);
+std::optional<SerialPortInfo> findBestSerialPort(
+    const std::vector<SerialPortInfo> &ports,
+    const SerialMatchCriteria         &criteria
+);
 
 /**
- * @brief Convenience wrapper that enumerates live host ports and returns the
- * best VSO match.
+ * @brief Enumerates live host ports and returns the best match for
+ * @p criteria.
  */
-std::optional<SerialPortInfo> detectVsoSerialPort();
+std::optional<SerialPortInfo>
+detectSerialPort(const SerialMatchCriteria &criteria);
 
 /**
  * @brief Formats a human-readable one-line summary of a discovered serial port.

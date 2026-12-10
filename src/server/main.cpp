@@ -18,6 +18,7 @@
 #include <vso/server_transport/SerialDiscovery.h>
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpServerTransport.h>
+#include <vso/wire_protocol/usb_identity.h>
 
 /* ==== System Includes ===================================================== */
 #ifdef _WIN32
@@ -282,7 +283,8 @@ BOOL WINAPI handleWindowsConsoleCtrl(DWORD ctrlType);
 #endif
 std::string currentTimestamp();
 const char *logLevelToString(vmx::LogLevel level);
-void        listSerialPorts();
+vso::server_transport::SerialMatchCriteria vsoDeviceCriteria();
+void                                       listSerialPorts();
 std::shared_ptr<vso::server_transport::ITransport>
 createAutoSerialTransport(uint32_t baudRate, std::mutex &logMutex, bool bQuiet);
 int throwableMain(int argc, char *const *ppArgv);
@@ -397,11 +399,23 @@ logLevelToString
     }
 }
 
+vso::server_transport::SerialMatchCriteria
+vsoDeviceCriteria()
+{
+    return {
+        .manufacturer = VSO_USB_MANUFACTURER_STR,
+        .product      = VSO_USB_PRODUCT_STR,
+        .serialPrefix = VSO_USB_SERIAL_PREFIX_STR,
+    };
+}
+
 void
 listSerialPorts()
 {
-    const auto ports = vso::server_transport::enumerateSerialPorts();
-    const auto best  = vso::server_transport::findBestVsoSerialPort(ports);
+    const auto ports    = vso::server_transport::enumerateSerialPorts();
+    const auto criteria = vsoDeviceCriteria();
+    const auto best =
+        vso::server_transport::findBestSerialPort(ports, criteria);
     if (ports.empty())
     {
         fmt::print("No serial ports detected.\n");
@@ -409,7 +423,8 @@ listSerialPorts()
     }
     for (const auto &port : ports)
     {
-        const int  score   = vso::server_transport::scoreVsoSerialPort(port);
+        const int score =
+            vso::server_transport::scoreSerialPort(port, criteria);
         const bool bIsBest = best.has_value() && (best->port == port.port);
         fmt::print(
             "{}  score={:<3}{}\n",
@@ -437,7 +452,8 @@ createAutoSerialTransport
     cfg.portResolver   = [&logMutex, bQuiet, pLastLoggedPort,
                           pWarnedWaiting]() -> std::optional<std::string>
     {
-        const auto detected = vso::server_transport::detectVsoSerialPort();
+        const auto detected =
+            vso::server_transport::detectSerialPort(vsoDeviceCriteria());
         if (!detected.has_value())
         {
             if (!bQuiet && !(*pWarnedWaiting))

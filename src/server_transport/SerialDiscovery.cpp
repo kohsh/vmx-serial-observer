@@ -105,9 +105,10 @@ enumerateSerialPorts()
 }
 
 int
-scoreVsoSerialPort
+scoreSerialPort
 (
-    const SerialPortInfo &info
+    const SerialPortInfo      &info,
+    const SerialMatchCriteria &criteria
 )
 {
     if (info.port.empty())
@@ -115,40 +116,34 @@ scoreVsoSerialPort
         return 0;
     }
 
-    const bool bHasVsoIdentity =
-        containsCaseInsensitive(info.product, "VSO Audio Controller") ||
-        containsCaseInsensitive(info.manufacturer, "VMX Serial Observer") ||
-        startsWithCaseInsensitive(info.serialNumber, "VSO-");
+    constexpr int kSerialPrefixWeight = 45;
+    constexpr int kProductWeight      = 35;
+    constexpr int kManufacturerWeight = 20;
 
-    // Tier 1: Exact STM32F411CE VSO USB-C CDC match
-    if (info.vid == kVsoUsbVendorId && info.pid == kVsoUsbProductId &&
-        bHasVsoIdentity)
+    int score = 0;
+    if (!criteria.serialPrefix.empty() &&
+        startsWithCaseInsensitive(info.serialNumber, criteria.serialPrefix))
     {
-        return 100;
+        score += kSerialPrefixWeight;
     }
-
-    // Tier 2: VSO string/serial match on any VID/PID
-    if (bHasVsoIdentity)
+    if (!criteria.product.empty() &&
+        containsCaseInsensitive(info.product, criteria.product))
     {
-        return 80;
+        score += kProductWeight;
     }
-
-    // Tier 3: Generic STM32 Virtual COM Port (0483:5740)
-    if (info.vid == kVsoUsbVendorId && info.pid == kVsoUsbProductId)
+    if (!criteria.manufacturer.empty() &&
+        containsCaseInsensitive(info.manufacturer, criteria.manufacturer))
     {
-        return 50;
+        score += kManufacturerWeight;
     }
-
-    // Debugger serial ports (ST-Link / CMSIS-DAP) are reserved exclusively for
-    // firmware debug console logs and must never be auto-selected for
-    // production VSO traffic.
-    return 0;
+    return score;
 }
 
 std::optional<SerialPortInfo>
-findBestVsoSerialPort
+findBestSerialPort
 (
-    const std::vector<SerialPortInfo> &ports
+    const std::vector<SerialPortInfo> &ports,
+    const SerialMatchCriteria         &criteria
 )
 {
     int                           bestScore = 0;
@@ -156,7 +151,7 @@ findBestVsoSerialPort
 
     for (const auto &info : ports)
     {
-        const int score = scoreVsoSerialPort(info);
+        const int score = scoreSerialPort(info, criteria);
         if (score <= 0)
         {
             continue;
@@ -173,9 +168,12 @@ findBestVsoSerialPort
 }
 
 std::optional<SerialPortInfo>
-detectVsoSerialPort()
+detectSerialPort
+(
+    const SerialMatchCriteria &criteria
+)
 {
-    return findBestVsoSerialPort(enumerateSerialPorts());
+    return findBestSerialPort(enumerateSerialPorts(), criteria);
 }
 
 std::string
@@ -469,7 +467,7 @@ enumerateSerialPortsWin32
         }
 
         // Parse VID, PID, and USB serial number from PnP Device Instance ID
-        // (e.g. USB\VID_0483&PID_5740\VSO-...)
+        // (e.g. USB\VID_1234&PID_5678\<serial>)
         wchar_t instBuf[512]{};
         if (::SetupDiGetDeviceInstanceIdW(
                 devInfo, &devData, instBuf,

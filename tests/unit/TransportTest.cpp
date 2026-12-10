@@ -441,71 +441,121 @@ TEST(
 {
     using namespace vso::server_transport;
 
+    const SerialMatchCriteria criteria{
+        .manufacturer = "Acme Instruments",
+        .product      = "Widget Controller",
+        .serialPrefix = "ACM-",
+    };
+
     SerialPortInfo bt{};
     bt.port    = "/dev/cu.Bluetooth-Incoming-Port";
     bt.product = "Bluetooth";
-    EXPECT_EQ(scoreVsoSerialPort(bt), 0);
+    EXPECT_EQ(scoreSerialPort(bt, criteria), 0);
 
+    // Debugger UARTs never advertise the requested names, so they are never
+    // auto-selected, whatever their VID/PID.
     SerialPortInfo stlink{};
     stlink.port    = "COM4";
     stlink.vid     = 0x0483U;
     stlink.pid     = 0x3752U;
     stlink.product = "STM32 STLink";
-    // Debugger serial ports (ST-Link / CMSIS-DAP) are debug-only and must
-    // never be auto-selected.
-    EXPECT_EQ(scoreVsoSerialPort(stlink), 0);
+    EXPECT_EQ(scoreSerialPort(stlink, criteria), 0);
 
     SerialPortInfo cmsisDap{};
     cmsisDap.port    = "COM8";
     cmsisDap.vid     = 0x0D28U;
     cmsisDap.pid     = 0x0204U;
     cmsisDap.product = "CMSIS-DAP";
-    EXPECT_EQ(scoreVsoSerialPort(cmsisDap), 0);
+    EXPECT_EQ(scoreSerialPort(cmsisDap, criteria), 0);
 
+    // VID/PID alone carry no weight.
     SerialPortInfo genericVcp{};
     genericVcp.port    = "COM6";
     genericVcp.vid     = 0x0483U;
     genericVcp.pid     = 0x5740U;
     genericVcp.product = "USB Serial Device";
-    EXPECT_EQ(scoreVsoSerialPort(genericVcp), 50);
+    EXPECT_EQ(scoreSerialPort(genericVcp, criteria), 0);
 
-    SerialPortInfo vsoBySerial{};
-    vsoBySerial.port         = "COM7";
-    vsoBySerial.vid          = 0x1209U;
-    vsoBySerial.pid          = 0x0001U;
-    vsoBySerial.serialNumber = "VSO-AABBCCDDEEFF";
-    EXPECT_EQ(scoreVsoSerialPort(vsoBySerial), 80);
+    // Every combination of matching names ranks distinctly. Matching is
+    // case-insensitive; product/manufacturer are substrings, serial a prefix.
+    SerialPortInfo all{};
+    all.port         = "COM5";
+    all.manufacturer = "ACME INSTRUMENTS Ltd";
+    all.product      = "acme widget controller";
+    all.serialNumber = "acm-112233445566";
+    EXPECT_EQ(scoreSerialPort(all, criteria), 100);
 
-    SerialPortInfo vsoExact{};
-    vsoExact.port         = "COM5";
-    vsoExact.vid          = kVsoUsbVendorId;
-    vsoExact.pid          = kVsoUsbProductId;
-    vsoExact.manufacturer = "VMX Serial Observer";
-    vsoExact.product      = "VSO Audio Controller";
-    vsoExact.serialNumber = "VSO-112233445566";
-    EXPECT_EQ(scoreVsoSerialPort(vsoExact), 100);
+    SerialPortInfo serialProduct = all;
+    serialProduct.manufacturer.clear();
+    EXPECT_EQ(scoreSerialPort(serialProduct, criteria), 80);
 
-    // Exact VSO USB-C firmware beats generic VCP, debugger ports, and
-    // unrelated ports.
-    const auto best1 = findBestVsoSerialPort(
-        {bt, stlink, cmsisDap, genericVcp, vsoBySerial, vsoExact}
+    SerialPortInfo serialManufacturer = all;
+    serialManufacturer.product.clear();
+    EXPECT_EQ(scoreSerialPort(serialManufacturer, criteria), 65);
+
+    SerialPortInfo productManufacturer = all;
+    productManufacturer.serialNumber.clear();
+    EXPECT_EQ(scoreSerialPort(productManufacturer, criteria), 55);
+
+    SerialPortInfo serialOnly{};
+    serialOnly.port         = "COM7";
+    serialOnly.serialNumber = "ACM-AABBCCDDEEFF";
+    EXPECT_EQ(scoreSerialPort(serialOnly, criteria), 45);
+
+    SerialPortInfo productOnly{};
+    productOnly.port    = "COM9";
+    productOnly.product = "Widget Controller";
+    EXPECT_EQ(scoreSerialPort(productOnly, criteria), 35);
+
+    SerialPortInfo manufacturerOnly{};
+    manufacturerOnly.port         = "COM10";
+    manufacturerOnly.manufacturer = "Acme Instruments";
+    EXPECT_EQ(scoreSerialPort(manufacturerOnly, criteria), 20);
+
+    // The prefix must lead the serial number; elsewhere doesn't count.
+    SerialPortInfo prefixInMiddle{};
+    prefixInMiddle.port         = "COM11";
+    prefixInMiddle.serialNumber = "XYZ-ACM-1234";
+    EXPECT_EQ(scoreSerialPort(prefixInMiddle, criteria), 0);
+
+    // Empty criteria fields never match, and an empty port is never scored.
+    EXPECT_EQ(scoreSerialPort(all, SerialMatchCriteria{}), 0);
+    SerialPortInfo noPort = all;
+    noPort.port.clear();
+    EXPECT_EQ(scoreSerialPort(noPort, criteria), 0);
+
+    // The full match beats partial matches, debugger ports and unrelated
+    // ports.
+    const auto best1 = findBestSerialPort(
+        {bt, stlink, cmsisDap, genericVcp, serialOnly, all}, criteria
     );
     ASSERT_TRUE(best1.has_value());
     EXPECT_EQ(best1->port, "COM5");
 
-    // Never falls back to ST-Link or CMSIS-DAP debugger UART when native USB-C
-    // isn't plugged in.
-    EXPECT_FALSE(findBestVsoSerialPort({bt, stlink, cmsisDap}).has_value());
+    // Ties resolve to the lexicographically smallest port.
+    SerialPortInfo allTwin = all;
+    allTwin.port           = "COM12";
+    const auto best2       = findBestSerialPort({all, allTwin}, criteria);
+    ASSERT_TRUE(best2.has_value());
+    EXPECT_EQ(best2->port, "COM12");
 
-    // Returns empty when only unrelated ports exist.
-    EXPECT_FALSE(findBestVsoSerialPort({bt}).has_value());
+    // Never falls back to a debugger UART or unrelated port.
+    EXPECT_FALSE(
+        findBestSerialPort({bt, stlink, cmsisDap, genericVcp}, criteria)
+            .has_value()
+    );
+    EXPECT_FALSE(findBestSerialPort({bt}, criteria).has_value());
 
-    // Human-readable formatting includes port, VID:PID, product, and serial.
-    const std::string desc = formatSerialPortInfo(vsoExact);
+    // Human-readable formatting includes port, VID:PID (diagnostic only),
+    // product, and serial.
+    SerialPortInfo described = all;
+    described.vid            = 0x1234U;
+    described.pid            = 0xABCDU;
+    const std::string desc   = formatSerialPortInfo(described);
     EXPECT_NE(desc.find("COM5"), std::string::npos);
-    EXPECT_NE(desc.find("0483:5740"), std::string::npos);
-    EXPECT_NE(desc.find("VSO Audio Controller"), std::string::npos);
-    EXPECT_NE(desc.find("VSO-112233445566"), std::string::npos);
+    EXPECT_NE(desc.find("1234:ABCD"), std::string::npos);
+    EXPECT_NE(desc.find("acme widget controller"), std::string::npos);
+    EXPECT_NE(desc.find("acm-112233445566"), std::string::npos);
 }
 
 #ifdef __APPLE__
