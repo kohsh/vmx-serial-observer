@@ -12,6 +12,9 @@
 /* ==== Application Includes ================================================ */
 #include "system_context.h"
 
+/* ==== Library Includes ==================================================== */
+#include <vso/wire_protocol/usb_identity.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <stdarg.h>
 #include <stdio.h>
@@ -171,9 +174,9 @@ vsoSystemStartUsb
         .pRxNotifyTask = pRxTask,
         .vid           = pSys->pBoard->usbVid,
         .pid           = pSys->pBoard->usbPid,
-        .pManufacturer = pSys->pBoard->pUsbManufacturer,
-        .pProduct      = pSys->pBoard->pUsbProduct,
-        .pSerialPrefix = pSys->pBoard->pUsbSerialPrefix,
+        .pManufacturer = VSO_USB_MANUFACTURER_STR,
+        .pProduct      = VSO_USB_PRODUCT_STR,
+        .pSerialPrefix = VSO_USB_SERIAL_PREFIX_STR,
     };
     return vsoSerialUsbInit(&pSys->devices.serialUsb, &usbDrvCfg);
 }

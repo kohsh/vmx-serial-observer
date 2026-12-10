@@ -107,12 +107,6 @@ typedef struct vsoBoardConfig
     uint16_t usbVid;
     /** @brief USB Product ID (`idProduct`). */
     uint16_t usbPid;
-    /** @brief USB iManufacturer descriptor string. */
-    const char *pUsbManufacturer;
-    /** @brief USB iProduct descriptor string. */
-    const char *pUsbProduct;
-    /** @brief Prefix prepended to MCU UID serial string. */
-    const char *pUsbSerialPrefix;
 
     /** @brief Backlight PWM timer & pin config. */
     vsoHalPwmConfig_t backlightPwm;

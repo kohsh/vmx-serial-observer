@@ -94,16 +94,13 @@
 #define VSO_ENC2_SW_PIN   (3U) /* Active-low, internal pull-up */
 
 /* Host Serial Links: USB-C OTG FS CDC (PA11/PA12) + USART1 Debug */
-#define VSO_USB_INSTANCE      VSO_USB_OTG_FS
-#define VSO_USB_VID           (0x0483U) /* STMicroelectronics */
-#define VSO_USB_PID           (0x5740U) /* Virtual COM Port */
-#define VSO_USB_MANUFACTURER  "VMX Serial Observer"
-#define VSO_USB_PRODUCT       "VSO Audio Controller"
-#define VSO_USB_SERIAL_PREFIX "VSO-"
-#define VSO_USB_PORT          VSO_GPIO_PORT_A
-#define VSO_USB_DM_PIN        (11U)
-#define VSO_USB_DP_PIN        (12U)
-#define VSO_USB_AF            (10U)
+#define VSO_USB_INSTANCE VSO_USB_OTG_FS
+#define VSO_USB_VID      (0x0483U) /* STMicroelectronics */
+#define VSO_USB_PID      (0x5740U) /* Virtual COM Port */
+#define VSO_USB_PORT     VSO_GPIO_PORT_A
+#define VSO_USB_DM_PIN   (11U)
+#define VSO_USB_DP_PIN   (12U)
+#define VSO_USB_AF       (10U)
 
 #define VSO_UART_INSTANCE VSO_UART_1
 #define VSO_UART_BAUDRATE (115200U)

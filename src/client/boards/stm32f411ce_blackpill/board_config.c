@@ -164,11 +164,8 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .pCallbacks = NULL,
             .pCbCtx     = NULL,
         },
-    .usbVid           = VSO_USB_VID,
-    .usbPid           = VSO_USB_PID,
-    .pUsbManufacturer = VSO_USB_MANUFACTURER,
-    .pUsbProduct      = VSO_USB_PRODUCT,
-    .pUsbSerialPrefix = VSO_USB_SERIAL_PREFIX,
+    .usbVid = VSO_USB_VID,
+    .usbPid = VSO_USB_PID,
 
     .backlightPwm =
         {
