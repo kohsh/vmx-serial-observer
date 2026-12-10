@@ -56,6 +56,7 @@ vso_configure_driver_target(vso_driver_encoder)
 # 4. ST7789VW SPI+DMA Display Driver (standalone static library)
 add_library(vso_driver_st7789 STATIC
   st7789.c
+  include/vso/drivers/display_types.h
   include/vso/drivers/st7789.h
 )
 add_library(vso::driver_st7789 ALIAS vso_driver_st7789)

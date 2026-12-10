@@ -17,6 +17,7 @@
 #include <vso/client_hal/gpio.h>
 #include <vso/client_hal/spi.h>
 #include <vso/client_os/os.h>
+#include <vso/drivers/display_types.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -26,17 +27,6 @@
 extern "C"
 {
 #endif
-
-/* ==== Defines ============================================================= */
-
-/**
- * @brief Default ST7789VW MADCTL for horizontal 320x240 landscape
- *        (MY | MV, RGB).
- */
-#define VSO_ST7789_MADCTL_LANDSCAPE (0xA0U)
-
-/** @brief Default ST7789VW COLMOD for 16-bit RGB565 pixels. */
-#define VSO_ST7789_COLMOD_RGB565 (0x55U)
 
 /* ==== Types =============================================================== */
 
@@ -65,10 +55,10 @@ typedef struct vsoSt7789Config
      * @brief Optional pre-created binary semaphore (NULL -> created via OS).
      */
     vsoOsSem_t *pDmaDoneSem;
-    /** @brief MADCTL register value (0 -> VSO_ST7789_MADCTL_LANDSCAPE). */
-    uint8_t madctl;
-    /** @brief COLMOD register value (0 -> VSO_ST7789_COLMOD_RGB565). */
-    uint8_t colmod;
+    /** @brief Required panel orientation (no default; 0 is rejected). */
+    vsoDisplayOrientation_t orientation;
+    /** @brief Required pixel format (no default; 0 is rejected). */
+    vsoDisplayPixelFormat_t pixelFormat;
 } vsoSt7789Config_t;
 
 /**
@@ -87,10 +77,12 @@ typedef struct vsoSt7789Dev
     vsoHalGpioObj_t rst;
     vsoOs_t         os;
     vsoOsSem_t     *pDmaDoneSem;
-    uint8_t         madctl;
-    uint8_t         colmod;
-    volatile bool   bDmaBusy;
-    bool            bInitialized;
+    /** @brief MADCTL byte derived from the configured orientation. */
+    uint8_t madctl;
+    /** @brief COLMOD byte derived from the configured pixel format. */
+    uint8_t       colmod;
+    volatile bool bDmaBusy;
+    bool          bInitialized;
 } vsoSt7789Dev_t;
 
 /* ==== Public Function Declarations ======================================== */
@@ -99,9 +91,10 @@ typedef struct vsoSt7789Dev
  * @brief Initializes an ST7789VW display instance and executes the panel
  *        startup sequence.
  * @param pDev Display device instance pointer.
- * @param pCfg Hardware/OS bindings and panel orientation/color-mode
+ * @param pCfg Hardware/OS bindings and panel orientation/pixel-format
  *             configuration.
- * @return true on success.
+ * @return true on success; false if @p pCfg is NULL, a binding fails, or
+ *         `orientation` / `pixelFormat` is not a supported enum value.
  */
 bool vsoSt7789Init(vsoSt7789Dev_t *pDev, const vsoSt7789Config_t *pCfg);
 

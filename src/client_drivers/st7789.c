@@ -23,11 +23,24 @@
 #define ST7789_CMD_MADCTL  (0x36U)
 #define ST7789_CMD_COLMOD  (0x3AU)
 
+/* MADCTL bits: MY (0x80) row order, MX (0x40) column order, MV (0x20)
+ * row/column exchange. RGB order (bit 3 clear) for every orientation. */
+#define ST7789_MADCTL_PORTRAIT           (0x00U)
+#define ST7789_MADCTL_LANDSCAPE          (0x60U) /* MX | MV */
+#define ST7789_MADCTL_PORTRAIT_INVERTED  (0xC0U) /* MY | MX */
+#define ST7789_MADCTL_LANDSCAPE_INVERTED (0xA0U) /* MY | MV */
+
+#define ST7789_COLMOD_RGB565 (0x55U)
+
 #define ST7789_TX_TIMEOUT_MS  (100U)
 #define ST7789_DMA_TIMEOUT_MS (500U)
 
 /* ==== Forward Declarations ================================================ */
 
+static bool
+s_orientationToMadctl(vsoDisplayOrientation_t orientation, uint8_t *pOut);
+static bool
+s_pixelFormatToColmod(vsoDisplayPixelFormat_t pixelFormat, uint8_t *pOut);
 static inline uint32_t s_rev16Pair(uint32_t val);
 static void            s_spiTxCpltCb(void *pCtx);
 static inline void     s_csLow(const vsoSt7789Dev_t *pDev);
@@ -63,7 +76,11 @@ vsoSt7789Init
     const vsoSt7789Config_t *pCfg
 )
 {
-    if (pDev == NULL || pCfg == NULL)
+    uint8_t madctl = 0U;
+    uint8_t colmod = 0U;
+    if (pDev == NULL || pCfg == NULL ||
+        !s_orientationToMadctl(pCfg->orientation, &madctl) ||
+        !s_pixelFormatToColmod(pCfg->pixelFormat, &colmod))
     {
         return false;
     }
@@ -107,10 +124,8 @@ vsoSt7789Init
             return false;
         }
     }
-    pDev->madctl =
-        (pCfg->madctl != 0U) ? pCfg->madctl : VSO_ST7789_MADCTL_LANDSCAPE;
-    pDev->colmod =
-        (pCfg->colmod != 0U) ? pCfg->colmod : VSO_ST7789_COLMOD_RGB565;
+    pDev->madctl   = madctl;
+    pDev->colmod   = colmod;
     pDev->bDmaBusy = false;
 
     if (pDev->pDmaDoneSem != NULL)
@@ -439,4 +454,45 @@ s_bindGpio
         return vsoHalGpioCreate(pDst, pHwCfg);
     }
     return true; /* Optional control pin */
+}
+
+static bool
+s_orientationToMadctl
+(
+    vsoDisplayOrientation_t orientation,
+    uint8_t                *pOut
+)
+{
+    switch (orientation)
+    {
+        case VSO_DISPLAY_ORIENTATION_PORTRAIT:
+            *pOut = ST7789_MADCTL_PORTRAIT;
+            return true;
+        case VSO_DISPLAY_ORIENTATION_LANDSCAPE:
+            *pOut = ST7789_MADCTL_LANDSCAPE;
+            return true;
+        case VSO_DISPLAY_ORIENTATION_PORTRAIT_INVERTED:
+            *pOut = ST7789_MADCTL_PORTRAIT_INVERTED;
+            return true;
+        case VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED:
+            *pOut = ST7789_MADCTL_LANDSCAPE_INVERTED;
+            return true;
+        default: return false;
+    }
+}
+
+static bool
+s_pixelFormatToColmod
+(
+    vsoDisplayPixelFormat_t pixelFormat,
+    uint8_t                *pOut
+)
+{
+    switch (pixelFormat)
+    {
+        case VSO_DISPLAY_PIXEL_FORMAT_RGB565:
+            *pOut = ST7789_COLMOD_RGB565;
+            return true;
+        default: return false;
+    }
 }

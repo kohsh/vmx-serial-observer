@@ -784,8 +784,8 @@ TEST(
         .rst         = rst.asHal(),
         .os          = os.asOs(),
         .pDmaDoneSem = pFakeSem,
-        .madctl      = VSO_ST7789_MADCTL_LANDSCAPE,
-        .colmod      = VSO_ST7789_COLMOD_RGB565,
+        .orientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
+        .pixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
     };
 
     ASSERT_TRUE(vsoSt7789Init(&lcd, &cfg));
@@ -822,6 +822,102 @@ TEST(
     EXPECT_TRUE(cs.bLevel);
     EXPECT_FALSE(lcd.bDmaBusy);
     EXPECT_EQ(os.semCount, 1);
+}
+
+TEST(
+    ClientDriversTest,
+    St7789OrientationAndPixelFormatMapToRegisterBytes
+)
+{
+    struct Case
+    {
+        vsoDisplayOrientation_t orientation;
+        uint8_t                 madctl;
+    };
+    const Case cases[] = {
+        {VSO_DISPLAY_ORIENTATION_PORTRAIT, 0x00U},
+        {VSO_DISPLAY_ORIENTATION_LANDSCAPE, 0x60U},
+        {VSO_DISPLAY_ORIENTATION_PORTRAIT_INVERTED, 0xC0U},
+        {VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED, 0xA0U},
+    };
+
+    for (const Case &tc : cases)
+    {
+        SCOPED_TRACE(static_cast<int>(tc.orientation));
+        FakeGpio cs;
+        FakeGpio dc;
+        FakeGpio rst;
+        FakeSpi  spi{.pCs = &cs, .pDc = &dc, .bDmaOk = true, .transfers = {}};
+        FakeOs   os;
+        int      fakeSemToken = 1;
+
+        vsoSt7789Dev_t          lcd{};
+        const vsoSt7789Config_t cfg = {
+            .pSpiCfg     = nullptr,
+            .pCsCfg      = nullptr,
+            .pDcCfg      = nullptr,
+            .pRstCfg     = nullptr,
+            .spi         = spi.asHal(),
+            .cs          = cs.asHal(),
+            .dc          = dc.asHal(),
+            .rst         = rst.asHal(),
+            .os          = os.asOs(),
+            .pDmaDoneSem = reinterpret_cast<vsoOsSem_t *>(&fakeSemToken),
+            .orientation = tc.orientation,
+            .pixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
+        };
+        ASSERT_TRUE(vsoSt7789Init(&lcd, &cfg));
+        ASSERT_GE(spi.transfers.size(), 6U);
+        EXPECT_EQ(spi.transfers[2].bytes, std::vector<uint8_t>({0x3AU}));
+        EXPECT_EQ(spi.transfers[3].bytes, std::vector<uint8_t>({0x55U}));
+        EXPECT_EQ(spi.transfers[4].bytes, std::vector<uint8_t>({0x36U}));
+        EXPECT_EQ(spi.transfers[5].bytes, std::vector<uint8_t>({tc.madctl}));
+    }
+}
+
+TEST(
+    ClientDriversTest,
+    St7789InitRejectsMissingOrUnknownOrientationAndPixelFormat
+)
+{
+    FakeGpio cs;
+    FakeGpio dc;
+    FakeGpio rst;
+    FakeSpi  spi{.pCs = &cs, .pDc = &dc, .bDmaOk = true, .transfers = {}};
+    FakeOs   os;
+
+    const vsoSt7789Config_t validCfg = {
+        .pSpiCfg     = nullptr,
+        .pCsCfg      = nullptr,
+        .pDcCfg      = nullptr,
+        .pRstCfg     = nullptr,
+        .spi         = spi.asHal(),
+        .cs          = cs.asHal(),
+        .dc          = dc.asHal(),
+        .rst         = rst.asHal(),
+        .os          = os.asOs(),
+        .pDmaDoneSem = nullptr,
+        .orientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE,
+        .pixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
+    };
+
+    vsoSt7789Config_t cfg = validCfg;
+    cfg.orientation       = static_cast<vsoDisplayOrientation_t>(0);
+    vsoSt7789Dev_t lcd{};
+    EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
+
+    cfg.orientation = static_cast<vsoDisplayOrientation_t>(99);
+    EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
+
+    cfg             = validCfg;
+    cfg.pixelFormat = static_cast<vsoDisplayPixelFormat_t>(0);
+    EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
+
+    cfg.pixelFormat = static_cast<vsoDisplayPixelFormat_t>(99);
+    EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
+
+    EXPECT_TRUE(spi.transfers.empty());
+    EXPECT_EQ(os.semsCreated, 0);
 }
 
 TEST(
@@ -1126,8 +1222,8 @@ TEST(
         .rst         = rst.asHal(),
         .os          = os.asOs(),
         .pDmaDoneSem = nullptr,
-        .madctl      = 0U,
-        .colmod      = 0U,
+        .orientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE,
+        .pixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
     };
     ASSERT_TRUE(vsoSt7789Init(&lcd, &lcdCfg));
     EXPECT_NE(lcd.pDmaDoneSem, nullptr);
@@ -1196,8 +1292,8 @@ TEST(
         .rst         = rst.asHal(),
         .os          = os.asOs(),
         .pDmaDoneSem = pFakeSem,
-        .madctl      = VSO_ST7789_MADCTL_LANDSCAPE,
-        .colmod      = VSO_ST7789_COLMOD_RGB565,
+        .orientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
+        .pixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
     };
     ASSERT_TRUE(vsoSt7789Init(&lcd, &lcdCfg));
 

@@ -10,7 +10,7 @@
 #include "board_pinout.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vso/drivers/st7789.h>
+#include <vso/drivers/display_types.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
@@ -246,8 +246,9 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .txCpltCb   = NULL,
             .pTxCpltCtx = NULL,
         },
-    .lcdMadctl = VSO_ST7789_MADCTL_LANDSCAPE,
-    .lcdColmod = VSO_ST7789_COLMOD_RGB565,
+    /* GMT020-02 is mounted rotated 180 degrees from its natural landscape. */
+    .lcdOrientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
+    .lcdPixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
 };
 
 /* ==== Public Function Implementations ===================================== */

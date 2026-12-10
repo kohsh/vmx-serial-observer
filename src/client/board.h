@@ -27,6 +27,7 @@
 #include <vso/client_hal/timebase.h>
 #include <vso/client_hal/uart.h>
 #include <vso/client_hal/usb_pcd.h>
+#include <vso/drivers/display_types.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -128,10 +129,10 @@ typedef struct vsoBoardConfig
     vsoHalGpioConfig_t lcdRst;
     /** @brief LCD SPI + TX DMA config (callback bound at init). */
     vsoHalSpiConfig_t lcdSpi;
-    /** @brief Panel MADCTL orientation register value. */
-    uint8_t lcdMadctl;
-    /** @brief Panel COLMOD pixel-format register value. */
-    uint8_t lcdColmod;
+    /** @brief Panel orientation as mounted on this board. */
+    vsoDisplayOrientation_t lcdOrientation;
+    /** @brief Pixel format of the frames flushed to the panel. */
+    vsoDisplayPixelFormat_t lcdPixelFormat;
 } vsoBoardConfig_t;
 
 /* ==== Public Function Declarations ======================================== */

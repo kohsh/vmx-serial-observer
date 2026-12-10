@@ -214,8 +214,8 @@ vsoSystemInitDisplay
         .pRstCfg     = &pBoard->lcdRst,
         .os          = pSys->os.api,
         .pDmaDoneSem = NULL,
-        .madctl      = pBoard->lcdMadctl,
-        .colmod      = pBoard->lcdColmod,
+        .orientation = pBoard->lcdOrientation,
+        .pixelFormat = pBoard->lcdPixelFormat,
     };
     return vsoSt7789Init(&pSys->devices.display, &lcdDrvCfg);
 }
