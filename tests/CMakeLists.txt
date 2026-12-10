@@ -28,7 +28,10 @@ set(vso_unit_test_sources
 )
 
 if (VSO_BUILD_SERVER_TEST_CLIENT)
-  list(APPEND vso_unit_test_sources unit/ClientModelTest.cpp)
+  list(APPEND vso_unit_test_sources
+    unit/ClientModelTest.cpp
+    unit/TestClientOptionsTest.cpp
+  )
 endif()
 
 if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
@@ -51,7 +54,14 @@ target_link_libraries(vso_unit_tests
 )
 
 if (VSO_BUILD_SERVER_TEST_CLIENT)
-  target_link_libraries(vso_unit_tests PRIVATE vso::server_test_client)
+  target_link_libraries(vso_unit_tests
+    PRIVATE vso::server_test_client
+    PRIVATE vso_server_test_client_app
+  )
+  # Private headers of vso_server_test_client_app (see the src/server note).
+  target_include_directories(vso_unit_tests
+    PRIVATE ${PROJECT_SOURCE_DIR}/src/server_test_client
+  )
 endif()
 
 if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)

@@ -7,6 +7,8 @@
 /* ==== Application Includes ================================================ */
 #include <vso/server_test_client/ClientModel.h>
 
+#include "LocalTime.h"
+
 /* ==== Library Includes ==================================================== */
 #include <vso/wire_protocol/codec.h>
 
@@ -1083,14 +1085,8 @@ formatTimestamp()
     using namespace std::chrono;
     const auto now = system_clock::now();
     const auto ms  = duration_cast<milliseconds>(now.time_since_epoch()) % 1000;
-    const std::time_t tt = system_clock::to_time_t(now);
-    std::tm           tmBuf{};
-#ifdef _WIN32
-    localtime_s(&tmBuf, &tt);
-#else
-    localtime_r(&tt, &tmBuf);
-#endif
-    char buf[32]{};
+    const std::tm tmBuf = toLocalTime(system_clock::to_time_t(now));
+    char          buf[32]{};
     (void)std::snprintf(
         buf, sizeof(buf), "%02d:%02d:%02d.%03d", tmBuf.tm_hour, tmBuf.tm_min,
         tmBuf.tm_sec, static_cast<int>(ms.count())

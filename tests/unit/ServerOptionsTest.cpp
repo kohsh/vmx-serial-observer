@@ -75,8 +75,19 @@ TEST(
 )
 {
     const auto outcome = parse(
-        {"--tcp", "0", "--bind", "0.0.0.0", "-p", "50", "--heartbeatTimeout",
-         "0", "--mock-mixer", "-v", "-q"}
+        {
+            "--tcp",
+            "0",
+            "--bind",
+            "0.0.0.0",
+            "-p",
+            "50",
+            "--heartbeatTimeout",
+            "0",
+            "--mock-mixer",
+            "-v",
+            "-q",
+        }
     );
     ASSERT_TRUE(outcome.result.options.has_value());
     const auto &opts = *outcome.result.options;
