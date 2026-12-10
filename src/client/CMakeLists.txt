@@ -1,7 +1,6 @@
 # ==== Options & Cache Variables ===============================================
 
-set(VSO_BOARD "stm32f411ce_blackpill" CACHE STRING "Target firmware board package under src/client/boards/")
-
+# VSO_BOARD is declared in the root CMakeLists.txt.
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${VSO_BOARD}/CMakeLists.txt")
   message(FATAL_ERROR "Unsupported VSO_BOARD '${VSO_BOARD}' (missing src/client/boards/${VSO_BOARD}/CMakeLists.txt)")
 endif()
@@ -47,6 +46,7 @@ target_include_directories(client
 target_link_libraries(client
   PRIVATE
     vso::board
+    vso::board_spec
     vso::wire_protocol
     vso::client_core
     vso::client_drivers

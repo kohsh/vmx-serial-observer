@@ -99,6 +99,6 @@ Currently `vso::client_core` embeds `VSO_UI_WIDTH`, `VSO_UI_HEIGHT`, `VSO_UI_STR
 
 | Phase | Scope | Verification Gate |
 | :--- | :--- | :--- |
-| **Phase A** | Extract `vso::board_spec` (`<vso/board/spec.h>`) from `board_config.c` for `stm32f411ce_blackpill`; make `vso::board` and `client_front_panel_sim` consume it. | Host + firmware builds clean; `client_front_panel_sim` still has zero `vso::client_core` dependency. |
+| **Phase A** *(done)* | Extract `vso::board_spec` (`<vso/board/spec.h>`) from `board_config.c` for `stm32f411ce_blackpill`; make `vso::board` and `client_front_panel_sim` consume it. | Host + firmware builds clean; `client_front_panel_sim` still has zero `vso::client_core` dependency. |
 | **Phase B** | Add `vsoUiDisplaySpec_t` to `client_ui.h`, widen strip masks to `uint32_t`, and convert `client_ui.c` + `vsoUiPeakDirtyMask()` to responsive geometry helpers (retaining `320x240` defaults initially). | Existing `ClientCoreTest` / `ClientUiTest` pass plus new parameterized tests for non-`320x240` geometries (e.g. `240x240` square and `480x320` larger LCD). |
 | **Phase C** | Parameterize `PanelProtocol` / `main.cpp` SDL2 texture sizing and `VsoFrontPanel.cs` properties against board geometry. | `ClientFrontPanelSimTest` multi-resolution parser cases + `run_e2e.py` Renode HIL suite pass end-to-end. |

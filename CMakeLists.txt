@@ -9,8 +9,11 @@ if(NOT VSO_TARGET STREQUAL "host" AND NOT VSO_TARGET STREQUAL "firmware")
   message(FATAL_ERROR "VSO_TARGET must be either 'host' or 'firmware' (got '${VSO_TARGET}').")
 endif()
 
+# Board package (src/client/boards/<VSO_BOARD>). Host builds read only its
+# toolchain-agnostic display spec (`vso::board_spec`).
+set(VSO_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/boards/<VSO_BOARD>)")
+
 if(VSO_TARGET STREQUAL "firmware")
-  set(VSO_BOARD       "stm32f411ce_blackpill" CACHE STRING "Target firmware board package (src/client/boards/<VSO_BOARD>)")
   set(VSO_HAL_BACKEND "stm32f4"               CACHE STRING "Firmware HAL backend implementation (stm32f4)")
   set(VSO_OS_BACKEND  "freertos"              CACHE STRING "Firmware OS backend implementation (freertos)")
 else()

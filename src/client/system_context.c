@@ -30,6 +30,17 @@ _Static_assert(
     "USB driver TX staging buffer must fit a full encoded VSO "
     "frame"
 );
+_Static_assert(
+    (VSO_BOARD_DISPLAY_HEIGHT % VSO_BOARD_DISPLAY_STRIP_H) == 0U,
+    "Board display height must be a whole number of strips"
+);
+/* vso::client_core still renders a fixed 320x240 layout. */
+_Static_assert(
+    (VSO_BOARD_DISPLAY_WIDTH == VSO_UI_WIDTH) &&
+        (VSO_BOARD_DISPLAY_HEIGHT == VSO_UI_HEIGHT) &&
+        (VSO_BOARD_DISPLAY_STRIP_H == VSO_UI_STRIP_H),
+    "Board display geometry must match the client_core UI layout"
+);
 
 /* ==== Forward Declarations ================================================ */
 

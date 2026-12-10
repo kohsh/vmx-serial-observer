@@ -13,7 +13,7 @@ A single top-level [`CMakeLists.txt`](https://github.com/kohsh/vmx-serial-observ
 | `VSO_TARGET` | `host` | Root | Selects native host toolchain (`host`) vs. cross-compiled bare-metal firmware (`firmware`). |
 | `VSO_HAL_BACKEND` | `stm32f4` | `firmware` | Selects the concrete `vso::client_hal` implementation and target CPU/FPU ABI (`VsoFirmwareTarget.cmake`). |
 | `VSO_OS_BACKEND` | `freertos` | `firmware` | Selects the concrete `vso::client_os` kernel wrapper (`src/client_os/CMakeLists.txt`). |
-| `VSO_BOARD` | `stm32f411ce_blackpill` | `firmware` | Selects the Board Support Package under `src/client/boards/<VSO_BOARD>/`. |
+| `VSO_BOARD` | `stm32f411ce_blackpill` | `host` / `firmware` | Selects the Board Support Package under `src/client/boards/<VSO_BOARD>/`. Host builds read only its display spec (`vso::board_spec`). |
 | `VSO_BUILD_SERVER_TEST_CLIENT` | `ON` | `host` | Enables `vso::server_test_client`, `server_test_client`, `ClientModelTest`, and Tier 4 Python integration tests. |
 | `VSO_BUILD_CLIENT_FRONT_PANEL_SIM` | `ON` | `host` | Enables `vso::client_front_panel_sim`, `client_front_panel_sim` (SDL2), and `ClientFrontPanelSimTest`. |
 | `VSO_BUILD_TESTS` | `ON` | `host` | Enables `tests/CMakeLists.txt` (`vso_unit_tests` + two-process CTest drivers). |
@@ -102,10 +102,11 @@ How to read the bottom-up tiers and the **four** connecting line types (with exp
 - **Dashed pink lines (`PRIVATE`):** Implementation-only libraries, third-party SDKs (`STM32CubeF4`, `FreeRTOS-Kernel`, `Standalone Asio`, `SDL2`, `FTXUI`, `CLI11 & fmt`), `vso::client_hal` inside `vso::client_drivers` / `vso::board`, direct executable composition (`client.elf` linking `vso::board`, `vso::client_os`, `vso::client_drivers`, `vso::client_core`, `vso::client_hal_startup`), and external runtime test runners (`Renode v1.17.1`, `Python 3 & CTest`). They terminate strictly inside their consuming target and never leak upward.
 - **Muted dashed violet lines (`PRIVATE (unit test)`):** Explicit `PRIVATE` test links from `vso_unit_tests` (plus `GoogleTest v1.17.0`) into the seven testable Tiers 1–3 UI-free core targets (`vso::wire_protocol`, `vso::server_transport`, `vso::client_drivers`, `vso::client_core`, `vso::client_front_panel_sim`, `vso::server_core`, `vso::server_test_client`), dimmed and routed outside production corridors so production dependencies remain prominent.
 
-Notice three deliberate boundary separations enforced in CMake:
+Notice four deliberate boundary separations enforced in CMake:
 1. **`vso::client_core` feeds `client.elf` directly (`PRIVATE`), not through `vso::board`:** `vso::board` binds interrupt targets at boot via `vsoBoardBindIrqTargets()` (`board.h`) without touching `system_context.h` or `vso::client_core`, and `vso::client_os` receives pre-scheduler tick/delay hooks via `vsoOsCreate()` with zero HAL dependency.
 2. **`vso::client_drivers` umbrella (`vso_client_drivers`):** Exposes `PUBLIC` header interfaces (`vso::client_hal_if` and, for `st7789`/`serial_uart`/`serial_usb`, `vso::client_os_if`) while keeping concrete `vso::client_hal` (`stm32f4/` on firmware or `host_hal_stub.c` on host) `PRIVATE`.
-3. **`vso::client_front_panel_sim` (`vso_client_front_panel_sim_core`):** Builds as a completely standalone host utility library (`320 x 240` panel constants local to `PanelProtocol.h`, zero firmware or `vso::client_core` dependencies). For the planned BSP-owned geometry contract so firmware UI and the simulator share a single `VSO_BOARD` display spec, see [`docs/future_work/bsp_display_geometry_plan.md`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/future_work/bsp_display_geometry_plan.md).
+3. **`vso::client_front_panel_sim` (`vso_client_front_panel_sim_core`):** Builds as a standalone host utility library with zero firmware, `vso::client_core` or `vso::wire_protocol` dependencies. Its panel size (`kLcdWidth` / `kLcdHeight` in `PanelProtocol.h`) comes from the active board's `vso::board_spec`, the same header the firmware sizes its strip buffers from.
+4. **`vso::board_spec`:** Header-only `INTERFACE` library registered for both toolchains. It exposes only `src/client/boards/<VSO_BOARD>/include/vso/board/spec.h`: plain display-geometry constants (`VSO_BOARD_DISPLAY_WIDTH`, `_HEIGHT`, `_STRIP_H`, ...) with no HAL, OS or driver types. `VSO_BOARD` is therefore a cache variable on host builds too, where only this spec is read.
 
 ---
 
@@ -196,7 +197,7 @@ Every component below can only `#include` headers from its own private paths plu
 | **`vso::server_test_client`** (`*_core`) | `src/server_test_client/include` | `src/server_test_client/ClientModel.cpp`, private `LocalTime_*` | `wire_protocol/include`, `server_transport/include` | `FTXUI`, `CLI11`, `fmt`, `asio_standalone`, `vmx`, `vso::server_core` |
 | **`vso_server_test_client_app`** *(internal)* | — *(private headers next to sources)* | `src/server_test_client/` (`TestClientOptions`, `HeadlessRunner`, `InteractiveRunner`, `InteractiveView`, `InteractiveInput`, `InteractiveState.h`, `MixerRows`), `FTXUI`, `CLI11` (only in `TestClientOptions.cpp`), `fmt` | `src/server_test_client/include`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `vmx`, `vso::server_core`, `SDL2` |
 | **`server_test_client`** *(exe)* | — | `src/server_test_client/main.cpp`, `fmt` | `vso_server_test_client_app` (private headers by relative include), `src/server_test_client/include`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `vmx`, `vso::server_core`, `SDL2` |
-| **`vso::client_front_panel_sim`** (`*_core`) | `src/client_front_panel_sim/include` | `src/client_front_panel_sim/`, `Threads`, `ws2_32` | C++20 stdlib only | `client_core`, `wire_protocol`, `SDL2`, `asio_standalone`, `vmx`, `server*` |
+| **`vso::client_front_panel_sim`** (`*_core`) | `src/client_front_panel_sim/include` | `src/client_front_panel_sim/`, `Threads`, `ws2_32` | C++20 stdlib, `<vso/board/spec.h>` (`vso::board_spec`) | `client_core`, `wire_protocol`, `SDL2`, `asio_standalone`, `vmx`, `server*` |
 | **`client_front_panel_sim`** *(exe)* | — | `src/client_front_panel_sim/main.cpp`, `SDL2` | `src/client_front_panel_sim/include` | `client_core`, `wire_protocol`, `asio_standalone`, `FTXUI`, `server*` |
 | **`vso_unit_tests`** *(exe)* | — | `tests/`, `GTest::gtest_main`, `GTest::gmock` | `src/server/` and `src/server_test_client/` private headers of `vso_server_app` / `vso_server_test_client_app` (explicit `PRIVATE` include paths), public include trees of `server_core`, `server_transport`, `wire_protocol`, `client_core`, `client_drivers`, `client_hal_if`, `client_os_if`, `server_test_client`, `client_front_panel_sim` | `asio_standalone`, `FTXUI`, `SDL2`, `CLI11`, `fmt`, private `.cpp`/internal `src/client/` firmware files |
 
@@ -222,8 +223,9 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_driver_serial_uart` | `vso::driver_serial_uart` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`, `vso::client_os_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
 | `vso_driver_serial_usb` | `vso::driver_serial_usb` | `STATIC` | C11 | `host` & `firmware` | `PUBLIC vso::client_hal_if`, `vso::client_os_if`; `PRIVATE vso::client_hal` | `src/client_drivers/` |
 | `vso_client_drivers` | `vso::client_drivers` | `INTERFACE` | C11 | `host` & `firmware` | `INTERFACE` all 6 `vso::driver_*` targets | `src/client_drivers/` |
+| `vso_board_spec` | `vso::board_spec` | `INTERFACE` | C11 header | `host` / `firmware` | — | `src/board_spec/` → `src/client/boards/<VSO_BOARD>/include/` |
 | `vso_board` | `vso::board` | `OBJECT` | C11 | `firmware` | `PRIVATE vso::client_hal`, `vso::client_drivers` | `src/client/boards/<VSO_BOARD>/` |
-| `client` (`client.elf`) | — | `EXECUTABLE` | C11 + ASM | `firmware` | `PRIVATE vso::board`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `vso::client_hal`, `vso::client_os`, `vso::client_hal_startup` | `src/client/` |
+| `client` (`client.elf`) | — | `EXECUTABLE` | C11 + ASM | `firmware` | `PRIVATE vso::board`, `vso::board_spec`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `vso::client_hal`, `vso::client_os`, `vso::client_hal_startup` | `src/client/` |
 | `asio_standalone` | — | `INTERFACE` | C++ | `host` | `INTERFACE ws2_32`, `mswsock` (on `WIN32`) | `src/server_transport/` |
 | `vso_server_transport` | `vso::server_transport` | `STATIC` | C++20 | `host` | `PRIVATE asio_standalone`, `Threads::Threads`, `setupapi` (Win) / `IOKit`+`CoreFoundation` (macOS) | `src/server_transport/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |
@@ -232,7 +234,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_server_test_client_core` | `vso::server_test_client` | `STATIC` | C++20 | `host` | `PUBLIC vso::wire_protocol`, `vso::server_transport` | `src/server_test_client/` |
 | `vso_server_test_client_app` | — | `STATIC` | C++20 | `host` | `PUBLIC vso::server_test_client`; `PRIVATE CLI11::CLI11`, `fmt::fmt`, `ftxui::component` | `src/server_test_client/` |
 | `server_test_client` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso_server_test_client_app`, `fmt::fmt` | `src/server_test_client/` |
-| `vso_client_front_panel_sim_core` | `vso::client_front_panel_sim` | `STATIC` | C++20 | `host` | `PRIVATE Threads::Threads`, `ws2_32` (Win) | `src/client_front_panel_sim/` |
+| `vso_client_front_panel_sim_core` | `vso::client_front_panel_sim` | `STATIC` | C++20 | `host` | `PUBLIC vso::board_spec`; `PRIVATE Threads::Threads`, `ws2_32` (Win) | `src/client_front_panel_sim/` |
 | `client_front_panel_sim` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::client_front_panel_sim`, `SDL2::SDL2` / `SDL2::SDL2-static`, `SDL2::SDL2main` | `src/client_front_panel_sim/` |
 | `vso_unit_tests` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_core`, `vso_server_app`, `vso::server_transport`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `GTest::gtest_main`, `GTest::gmock`, optional `vso::server_test_client` + `vso_server_test_client_app` / `vso::client_front_panel_sim` | `tests/` |
 

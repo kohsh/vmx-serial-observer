@@ -6,6 +6,9 @@
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
+#include <vso/board/spec.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <cstddef>
@@ -30,16 +33,14 @@ namespace vso::client_front_panel_sim
  * @{
  */
 
-/// Native ST7789VW LCD width in pixels (landscape orientation).
-/// Currently defined locally; see
-/// `docs/future_work/bsp_display_geometry_plan.md` for the planned BSP-owned
-/// geometry contract.
-inline constexpr uint16_t kLcdWidth = 320U;
+/// LCD width in pixels, from the active board's @ref VSO_BOARD_DISPLAY_WIDTH.
+inline constexpr uint16_t kLcdWidth = VSO_BOARD_DISPLAY_WIDTH;
 
-/// Native ST7789VW LCD height in pixels (landscape orientation).
-inline constexpr uint16_t kLcdHeight = 240U;
+/// LCD height in pixels, from the active board's
+/// @ref VSO_BOARD_DISPLAY_HEIGHT.
+inline constexpr uint16_t kLcdHeight = VSO_BOARD_DISPLAY_HEIGHT;
 
-/// Number of pixels in a full 320x240 RGB565 frame.
+/// Number of pixels in one full RGB565 frame.
 inline constexpr size_t kFramePixelCount =
     static_cast<size_t>(kLcdWidth) * static_cast<size_t>(kLcdHeight);
 

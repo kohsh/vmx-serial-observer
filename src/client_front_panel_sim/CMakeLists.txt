@@ -123,6 +123,8 @@ target_include_directories(vso_client_front_panel_sim_core
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vso_client_front_panel_sim_core
+  PUBLIC
+    vso::board_spec
   PRIVATE
     Threads::Threads
 )

@@ -8,6 +8,7 @@ endif()
 # ==== Subdirectories ==========================================================
 
 # Toolchain-agnostic C11 libraries (compiled for both host and firmware)
+add_subdirectory(board_spec)
 add_subdirectory(wire_protocol)
 add_subdirectory(client_core)
 add_subdirectory(client_hal)

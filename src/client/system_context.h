@@ -15,6 +15,7 @@
 #include "board.h"
 
 /* ==== Library Includes ==================================================== */
+#include <vso/board/spec.h>
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
@@ -98,9 +99,12 @@ typedef struct vsoSystemCore
     vsoClientState_t renderState;
     vsoClientDiag_t  renderDiag;
 
-    /* 2 x 320 x 24 x 2 B = 30 KB ping-pong RGB565 DMA strip buffers. */
-    uint16_t          stripBufA[VSO_UI_STRIP_PIXELS];
-    uint16_t          stripBufB[VSO_UI_STRIP_PIXELS];
+    /*
+     * Ping-pong RGB565 DMA strip buffers sized by the board spec
+     * (2 x 320 x 24 x 2 B = 30 KB on the Black Pill).
+     */
+    uint16_t          stripBufA[VSO_BOARD_DISPLAY_STRIP_PIXELS];
+    uint16_t          stripBufB[VSO_BOARD_DISPLAY_STRIP_PIXELS];
     volatile uint16_t dirtyStrips;
 } vsoSystemCore_t;
 
