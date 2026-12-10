@@ -33,6 +33,8 @@ add_library(vso_server_transport STATIC
   TcpStreamSession.cpp
   TcpStreamSession.h
   SerialDiscovery.cpp
+  SerialEnumerator.h
+  SerialPortControl.h
   SerialTransport.cpp
   include/vso/server_transport/ITransport.h
   include/vso/server_transport/InMemoryTransport.h
@@ -54,10 +56,28 @@ target_link_libraries(vso_server_transport
   PRIVATE Threads::Threads
 )
 
+# Platform-specific serial enumeration and port control: CMake picks one source
+# per concern instead of #ifdefs in shared code, and each platform's system
+# libraries are linked right next to the sources that need them.
 if (WIN32)
+  target_sources(vso_server_transport PRIVATE
+    SerialEnumerator_windows.cpp
+    SerialPortControl_windows.cpp
+  )
   target_link_libraries(vso_server_transport PRIVATE setupapi)
 elseif (APPLE)
+  target_sources(vso_server_transport PRIVATE
+    SerialEnumerator_macos.cpp
+    SerialPortControl_posix.cpp
+  )
   target_link_libraries(vso_server_transport PRIVATE "-framework IOKit" "-framework CoreFoundation")
+elseif (UNIX)
+  target_sources(vso_server_transport PRIVATE
+    SerialEnumerator_linux.cpp
+    SerialPortControl_posix.cpp
+  )
+else()
+  message(FATAL_ERROR "vso::server_transport: no serial port backend for ${CMAKE_SYSTEM_NAME}")
 endif()
 
 target_compile_features(vso_server_transport

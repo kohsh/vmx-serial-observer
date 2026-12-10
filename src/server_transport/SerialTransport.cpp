@@ -1,31 +1,20 @@
 /**
  * @file SerialTransport.cpp
- * @brief Cross-platform Standalone Asio serial/UART and POSIX PTY transport
- * implementation.
+ * @brief Standalone Asio serial/UART and POSIX PTY transport. Platform port
+ * control lives in `SerialPortControl_*.cpp`.
  */
 
 /* ==== Application Includes ================================================ */
 #include <vso/server_transport/SerialTransport.h>
 
+#include "SerialPortControl.h"
+
 /* ==== Library Includes ==================================================== */
 #include <asio.hpp>
-
-/* ==== System Includes ===================================================== */
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#else
-#include <sys/ioctl.h>
-#include <termios.h>
-#endif
 
 /* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <atomic>
-#include <cctype>
-#include <cerrno>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -86,7 +75,6 @@ struct SerialTransport::Impl
     [[nodiscard]] TransportCallbacks copyCallbacks() const;
     void                             clearPendingWritesAndNotify();
     void                             decrementPendingWrite();
-    void                             deassertModemLines();
     void                             closeAllOnIoThread();
     void                             scheduleReconnect();
     void        handleDisconnect(const std::string &reason);
@@ -96,16 +84,6 @@ struct SerialTransport::Impl
     void        doWrite();
     static void kickWrite(Impl *pSelf);
 };
-
-/* ==== Forward Declarations ================================================ */
-
-namespace
-{
-
-std::string normalizeSerialPortPath(const std::string &port);
-bool        isIgnorableSerialOptionError(const asio::error_code &ec);
-
-} // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
@@ -355,31 +333,13 @@ SerialTransport::Impl::decrementPendingWrite()
 }
 
 void
-SerialTransport::Impl::deassertModemLines()
-{
-    if (!serial.is_open())
-    {
-        return;
-    }
-#ifdef _WIN32
-    HANDLE handle = serial.native_handle();
-    (void)::EscapeCommFunction(handle, CLRDTR);
-    (void)::EscapeCommFunction(handle, CLRRTS);
-#else
-    const int fd        = serial.native_handle();
-    int       modemBits = TIOCM_DTR | TIOCM_RTS;
-    (void)::ioctl(fd, TIOCMBIC, &modemBits);
-#endif
-}
-
-void
 SerialTransport::Impl::closeAllOnIoThread()
 {
     asio::error_code ec;
     reconnectTimer.cancel();
     if (serial.is_open())
     {
-        deassertModemLines();
+        deassertModemLines(serial);
         serial.cancel(ec);
         serial.close(ec);
     }
@@ -490,29 +450,7 @@ SerialTransport::Impl::configurePort()
         return false;
     }
 
-#ifdef _WIN32
-    // Assert DTR + RTS for USB CDC Virtual COM Ports (usbser.sys) and clear
-    // stale RX bytes.
-    HANDLE handle = serial.native_handle();
-    (void)::EscapeCommFunction(handle, SETDTR);
-    (void)::EscapeCommFunction(handle, SETRTS);
-    (void)::PurgeComm(handle, PURGE_RXCLEAR);
-#else
-    // Ensure raw binary mode on POSIX TTYs/PTYs, enable HUPCL so OS drops DTR
-    // even on SIGKILL/crash, assert DTR/RTS for USB CDC, and flush stale RX
-    // bytes.
-    const int      fd = serial.native_handle();
-    struct termios tio{};
-    if (::tcgetattr(fd, &tio) == 0)
-    {
-        ::cfmakeraw(&tio);
-        tio.c_cflag |= HUPCL;
-        (void)::tcsetattr(fd, TCSANOW, &tio);
-    }
-    int modemBits = TIOCM_DTR | TIOCM_RTS;
-    (void)::ioctl(fd, TIOCMBIS, &modemBits);
-    (void)::tcflush(fd, TCIFLUSH);
-#endif
+    applyPlatformLineSettings(serial);
 
     return true;
 }
@@ -689,57 +627,5 @@ SerialTransport::Impl::kickWrite
 {
     pSelf->doWrite();
 }
-
-/* ==== Static Function Implementations ===================================== */
-
-namespace
-{
-
-/**
- * @brief Prefixes Windows COM port names (including COM10+) with `\\.\` for
- * Win32 CreateFile.
- */
-std::string
-normalizeSerialPortPath
-(
-    const std::string &port
-)
-{
-#ifdef _WIN32
-    if (port.size() >= 4U &&
-        std::toupper(static_cast<unsigned char>(port[0])) == 'C' &&
-        std::toupper(static_cast<unsigned char>(port[1])) == 'O' &&
-        std::toupper(static_cast<unsigned char>(port[2])) == 'M' &&
-        port.rfind("\\\\.\\", 0) != 0)
-    {
-        return "\\\\.\\" + port;
-    }
-#endif
-    return port;
-}
-
-/**
- * @brief Returns true when a serial option error is expected on virtual PTYs
- * (ENOTTY/EINVAL/ENOTSUP).
- */
-bool
-isIgnorableSerialOptionError
-(
-    const asio::error_code &ec
-)
-{
-    if (!ec)
-    {
-        return true;
-    }
-#ifndef _WIN32
-    const int val = ec.value();
-    return (val == ENOTTY) || (val == EINVAL) || (val == ENOTSUP);
-#else
-    return false;
-#endif
-}
-
-} // namespace
 
 } // namespace vso::server_transport
