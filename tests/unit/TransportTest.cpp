@@ -4,6 +4,9 @@
  *        auto-detection.
  */
 
+/* ==== Application Includes ================================================ */
+#include "PseudoTerminal.h"
+
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/server_transport/InMemoryTransport.h>
@@ -11,14 +14,6 @@
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpClientTransport.h>
 #include <vso/server_transport/TcpServerTransport.h>
-
-/* ==== System Includes ===================================================== */
-#ifdef __APPLE__
-#include <fcntl.h>
-#include <termios.h>
-#include <unistd.h>
-#include <util.h>
-#endif
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -138,73 +133,6 @@ struct EndpointRecorder
         receiveChunks = 0U;
     }
 };
-
-#ifdef __APPLE__
-
-/* ==== Forward Declarations ================================================ */
-
-bool openRawPty(int &masterFd, int &slaveFd, char *pSlaveName);
-std::vector<uint8_t>
-readFdUntilSize(int fd, size_t targetSize, std::chrono::milliseconds timeout);
-
-/* ==== Static Function Implementations ===================================== */
-
-bool
-openRawPty
-(
-    int  &masterFd,
-    int  &slaveFd,
-    char *pSlaveName
-)
-{
-    if (::openpty(&masterFd, &slaveFd, pSlaveName, nullptr, nullptr) != 0)
-    {
-        return false;
-    }
-
-    struct termios tio{};
-    if (::tcgetattr(masterFd, &tio) != 0)
-    {
-        return false;
-    }
-    ::cfmakeraw(&tio);
-    return ::tcsetattr(masterFd, TCSANOW, &tio) == 0;
-}
-
-std::vector<uint8_t>
-readFdUntilSize
-(
-    int                       fd,
-    size_t                    targetSize,
-    std::chrono::milliseconds timeout
-)
-{
-    std::vector<uint8_t> result;
-    const auto           deadline = std::chrono::steady_clock::now() + timeout;
-    const int            flags    = ::fcntl(fd, F_GETFL, 0);
-    const int            nonBlock = static_cast<int>(
-        static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK)
-    );
-    ::fcntl(fd, F_SETFL, nonBlock);
-
-    while (result.size() < targetSize &&
-           std::chrono::steady_clock::now() < deadline)
-    {
-        uint8_t       tmp[64]{};
-        const ssize_t n = ::read(fd, tmp, sizeof(tmp));
-        if (n > 0)
-        {
-            result.insert(result.end(), tmp, tmp + n);
-        }
-        else
-        {
-            std::this_thread::sleep_for(5ms);
-        }
-    }
-    return result;
-}
-
-#endif
 
 } // namespace
 
@@ -382,20 +310,21 @@ TEST(
     server.stop();
 }
 
-#ifdef __APPLE__
 TEST(
     TransportTest,
     SerialTransportOverMacOSPty
 )
 {
-    int  masterFd = -1;
-    int  slaveFd  = -1;
-    char slaveName[128]{};
-    ASSERT_TRUE(openRawPty(masterFd, slaveFd, slaveName));
+    if (!vso::test_support::PseudoTerminal::isSupported())
+    {
+        GTEST_SKIP() << "No pseudo-terminal support on this platform";
+    }
+    vso::test_support::PseudoTerminal pty;
+    ASSERT_TRUE(pty.open());
 
     // Close our extra slave fd after SerialTransport opens it.
     SerialConfig cfg;
-    cfg.port              = slaveName;
+    cfg.port              = pty.slavePath();
     cfg.baudRate          = 115200U;
     cfg.bAutoReconnect    = false;
     cfg.reconnectInterval = 50ms;
@@ -406,33 +335,29 @@ TEST(
 
     ASSERT_TRUE(serial.start());
     ASSERT_TRUE(rec.waitConnects(1));
-    ::close(slaveFd);
+    pty.closeSlave();
 
     // Master -> SerialTransport (raw binary including NUL, ETX, CR, LF)
     const std::vector<uint8_t> m2s = {
         0x00U, 0x03U, 0x0AU, 0x0DU, 0x11U, 0x13U, 0xFEU, 0xFFU, 0x00U,
     };
-    ASSERT_EQ(
-        ::write(masterFd, m2s.data(), m2s.size()),
-        static_cast<ssize_t>(m2s.size())
-    );
+    ASSERT_TRUE(pty.writeMaster(m2s));
     ASSERT_TRUE(rec.waitBytes(m2s.size()));
     EXPECT_EQ(rec.copyReceived(), m2s);
 
     // SerialTransport -> Master
     const std::vector<uint8_t> s2m = {0x5AU, 0x00U, 0xA5U, 0x03U, 0x00U};
     ASSERT_TRUE(serial.send(s2m));
-    EXPECT_EQ(readFdUntilSize(masterFd, s2m.size(), 2s), s2m);
+    EXPECT_EQ(pty.readMaster(s2m.size(), 2s), s2m);
 
     // Closing master simulates cable unplug / peer termination.
-    ::close(masterFd);
+    pty.closeMaster();
 
     ASSERT_TRUE(rec.waitDisconnects(1));
     EXPECT_FALSE(serial.isConnected());
 
     serial.stop();
 }
-#endif
 
 TEST(
     TransportTest,
@@ -558,16 +483,17 @@ TEST(
     EXPECT_NE(desc.find("acm-112233445566"), std::string::npos);
 }
 
-#ifdef __APPLE__
 TEST(
     TransportTest,
     SerialTransportDynamicPortResolverHotplug
 )
 {
-    int  masterFd = -1;
-    int  slaveFd  = -1;
-    char slaveName[128]{};
-    ASSERT_TRUE(openRawPty(masterFd, slaveFd, slaveName));
+    if (!vso::test_support::PseudoTerminal::isSupported())
+    {
+        GTEST_SKIP() << "No pseudo-terminal support on this platform";
+    }
+    vso::test_support::PseudoTerminal pty;
+    ASSERT_TRUE(pty.open());
 
     // Simulate device absent on first 2 probes, then hot-plugged on probe 3.
     std::atomic<int> probes{0};
@@ -576,8 +502,8 @@ TEST(
     cfg.baudRate          = 115200U;
     cfg.bAutoReconnect    = true;
     cfg.reconnectInterval = 30ms;
-    cfg.portResolver =
-        [&probes, path = std::string(slaveName)]() -> std::optional<std::string>
+    cfg.portResolver = [&probes,
+                        path = pty.slavePath()]() -> std::optional<std::string>
     {
         if (probes.fetch_add(1) < 2)
         {
@@ -593,10 +519,11 @@ TEST(
     ASSERT_TRUE(serial.start());
     ASSERT_TRUE(rec.waitConnects(1, 3s));
     EXPECT_GE(probes.load(), 3);
-    EXPECT_NE(serial.endpointDescription().find(slaveName), std::string::npos);
+    EXPECT_NE(
+        serial.endpointDescription().find(pty.slavePath()), std::string::npos
+    );
 
-    ::close(slaveFd);
-    ::close(masterFd);
+    pty.closeSlave();
+    pty.closeMaster();
     serial.stop();
 }
-#endif

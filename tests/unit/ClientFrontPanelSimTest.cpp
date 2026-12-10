@@ -4,25 +4,14 @@
  *        and Renode bridge client.
  */
 
+/* ==== Application Includes ================================================ */
+#include "TestSocket.h"
+
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/client_front_panel_sim/KnobController.h>
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 #include <vso/client_front_panel_sim/RenodeBridgeClient.h>
-
-/* ==== System Includes ===================================================== */
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -33,6 +22,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -43,13 +33,7 @@ using namespace vso::client_front_panel_sim;
 
 /* ==== Internal Types ====================================================== */
 
-#ifdef _WIN32
-using TestSocket                        = SOCKET;
-constexpr TestSocket kInvalidTestSocket = INVALID_SOCKET;
-#else
-using TestSocket                        = int;
-constexpr TestSocket kInvalidTestSocket = -1;
-#endif
+using vso::test_support::TestSocket;
 
 struct CapturedFrame
 {
@@ -67,11 +51,7 @@ std::vector<uint8_t> buildWireFrame(
     uint16_t height,
     uint16_t fillPixel
 );
-void closeTestSocket(TestSocket s);
-bool sendAllTest(TestSocket s, const uint8_t *pData, size_t len);
-bool recvExactTest(TestSocket s, uint8_t *pBuf, size_t len);
 bool waitUntil(const std::function<bool()> &pred, int timeoutMs = 3000);
-bool bindLoopbackListener(TestSocket &listenSock, uint16_t &port);
 void verifyCapturedFrames(
     const FrameStreamParser          &parser,
     const std::vector<CapturedFrame> &captured
@@ -117,78 +97,6 @@ buildWireFrame
     return out;
 }
 
-void
-closeTestSocket
-(
-    TestSocket s
-)
-{
-    if (s != kInvalidTestSocket)
-    {
-#ifdef _WIN32
-        ::closesocket(s);
-#else
-        ::close(s);
-#endif
-    }
-}
-
-bool
-sendAllTest
-(
-    TestSocket     s,
-    const uint8_t *pData,
-    size_t         len
-)
-{
-    size_t sent = 0U;
-    while (sent < len)
-    {
-#ifdef _WIN32
-        const int n = ::send(
-            s, reinterpret_cast<const char *>(pData + sent),
-            static_cast<int>(len - sent), 0
-        );
-#else
-        const ssize_t n = ::send(s, pData + sent, len - sent, 0);
-#endif
-        if (n <= 0)
-        {
-            return false;
-        }
-        sent += static_cast<size_t>(n);
-    }
-    return true;
-}
-
-bool
-recvExactTest
-(
-    TestSocket s,
-    uint8_t   *pBuf,
-    size_t     len
-)
-{
-    size_t got = 0U;
-    while (got < len)
-    {
-#ifdef _WIN32
-        const int n = ::recv(
-            s, reinterpret_cast<char *>(pBuf + got),
-            static_cast<int>(len - got), 0
-        );
-#else
-        const ssize_t n = ::recv(s, pBuf + got, len - got, 0);
-#endif
-        if (n <= 0)
-        {
-            return false;
-        }
-        got += static_cast<size_t>(n);
-    }
-    return true;
-}
-
 bool
 waitUntil
 (
@@ -207,53 +115,6 @@ waitUntil
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return pred();
-}
-
-bool
-bindLoopbackListener
-(
-    TestSocket &listenSock,
-    uint16_t   &port
-)
-{
-    listenSock = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (listenSock == kInvalidTestSocket)
-    {
-        return false;
-    }
-
-    sockaddr_in bindAddr{};
-    bindAddr.sin_family      = AF_INET;
-    bindAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    bindAddr.sin_port        = 0U;
-    if (::bind(
-            listenSock, reinterpret_cast<sockaddr *>(&bindAddr),
-            sizeof(bindAddr)
-        ) != 0 ||
-        ::listen(listenSock, 1) != 0)
-    {
-        closeTestSocket(listenSock);
-        listenSock = kInvalidTestSocket;
-        return false;
-    }
-
-    sockaddr_in boundAddr{};
-#ifdef _WIN32
-    int boundLen = sizeof(boundAddr);
-#else
-    socklen_t boundLen = sizeof(boundAddr);
-#endif
-    if (::getsockname(
-            listenSock, reinterpret_cast<sockaddr *>(&boundAddr), &boundLen
-        ) != 0)
-    {
-        closeTestSocket(listenSock);
-        listenSock = kInvalidTestSocket;
-        return false;
-    }
-
-    port = ntohs(boundAddr.sin_port);
-    return port != 0U;
 }
 
 void
@@ -501,14 +362,10 @@ TEST(
     RenodeBridgeClientLoopbackRoundTrip
 )
 {
-    // Construct client early (also ensures Winsock initialization on Windows).
-    // First bind an ephemeral loopback TCP server mimicking VsoFrontPanel.cs.
-    const RenodeBridgeClient bootstrap("127.0.0.1", 0U);
-    (void)bootstrap;
-
-    TestSocket listenSock = kInvalidTestSocket;
-    uint16_t   port       = 0U;
-    ASSERT_TRUE(bindLoopbackListener(listenSock, port));
+    // Bind an ephemeral loopback TCP server mimicking VsoFrontPanel.cs.
+    uint16_t         port     = 0U;
+    const TestSocket listener = TestSocket::listenLoopback(port);
+    ASSERT_TRUE(listener.isValid());
 
     std::atomic<bool>          bServerOk{false};
     std::array<uint8_t, 4>     rxCmd1{};
@@ -519,31 +376,24 @@ TEST(
         buildWireFrame(true, 65U, kLcdWidth, kLcdHeight, 0x5A5AU);
 
     std::thread mockRenode(
-        [listenSock, &txFrame, &rxCmd1, &rxCmd2, &rxCmd3, &rxCmd4, &bServerOk]
+        [&listener, &txFrame, &rxCmd1, &rxCmd2, &rxCmd3, &rxCmd4, &bServerOk]
         {
-            const TestSocket peer = ::accept(listenSock, nullptr, nullptr);
-            if (peer == kInvalidTestSocket)
+            const TestSocket peer = listener.accept();
+            if (!peer.isValid())
             {
                 return;
             }
             // Push one complete RGB565 frame in two splits to test streaming
             // over TCP.
-            const size_t split = 4096U;
-            const bool   bOk1  = sendAllTest(peer, txFrame.data(), split);
-            const bool   bOk2 =
-                bOk1 && sendAllTest(
-                            peer, txFrame.data() + split, txFrame.size() - split
-                        );
-            const bool bOk3 =
-                bOk2 && recvExactTest(peer, rxCmd1.data(), rxCmd1.size());
-            const bool bOk4 =
-                bOk3 && recvExactTest(peer, rxCmd2.data(), rxCmd2.size());
-            const bool bOk5 =
-                bOk4 && recvExactTest(peer, rxCmd3.data(), rxCmd3.size());
-            const bool bOk6 =
-                bOk5 && recvExactTest(peer, rxCmd4.data(), rxCmd4.size());
+            const size_t                   split = 4096U;
+            const std::span<const uint8_t> frame(txFrame);
+            const bool bOk1 = peer.sendAll(frame.first(split));
+            const bool bOk2 = bOk1 && peer.sendAll(frame.subspan(split));
+            const bool bOk3 = bOk2 && peer.recvExact(rxCmd1);
+            const bool bOk4 = bOk3 && peer.recvExact(rxCmd2);
+            const bool bOk5 = bOk4 && peer.recvExact(rxCmd3);
+            const bool bOk6 = bOk5 && peer.recvExact(rxCmd4);
             bServerOk.store(bOk6);
-            closeTestSocket(peer);
         }
     );
 
@@ -580,5 +430,4 @@ TEST(
     EXPECT_EQ(rxCmd4, (std::array<uint8_t, 4>{'B', 2U, 0U, 0U}));
 
     client.stop();
-    closeTestSocket(listenSock);
 }
