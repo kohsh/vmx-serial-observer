@@ -25,7 +25,7 @@
         "src/client_core/client_ui.c": "7763763e1831832af0621df0cdca612fb877fa7c2f7e13ad23304f03ea9835f6",
         "src/client_core/include/vso/client_core/client_app.h": "4e6b4fdb2a8565d612f40430cd6547e788aa70885c27e616042168a4f4f1baf6",
         "src/client_core/include/vso/client_core/client_ui.h": "deea495ed38ad8688782a50ff9f56c2df763d8c15d56376312cf11afaef601a7",
-        "src/client_front_panel_sim/KnobController.cpp": "93b306af1a5fe7916523efeea5bb62de4226ce96643ec4a7b289ce2511af3631",
+        "src/client_front_panel_sim/KnobController.cpp": "e6c6084044645e07870355bf6b3151cb9f04927e39d7959cbdaceb897129f3b4",
         "tools/media/record_emulator_gif.py": "16989bb4fbb6c891b47b36df0c38c35bc4562ba44352b1e1f45e67e3f641e2cb"
       },
       "output": "docs/emulator_demo.gif",

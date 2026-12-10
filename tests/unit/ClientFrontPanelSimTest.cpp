@@ -10,6 +10,7 @@
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vso/client_front_panel_sim/KnobController.h>
+#include <vso/client_front_panel_sim/PanelLayout.h>
 #include <vso/client_front_panel_sim/PanelProtocol.h>
 #include <vso/client_front_panel_sim/RenodeBridgeClient.h>
 
@@ -266,6 +267,113 @@ TEST(
     }
 
     verifyCapturedFrames(parser, captured);
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    FrameStreamParserFollowsTheConfiguredPanelSize
+)
+{
+    // A 480x320 panel: a parser built for it decodes the frame...
+    const std::vector<uint8_t> wide =
+        buildWireFrame(true, 70U, 480U, 320U, 0xBEEFU);
+    FrameStreamParser wideParser(480U, 320U);
+    EXPECT_EQ(wideParser.width(), 480U);
+    EXPECT_EQ(wideParser.height(), 320U);
+
+    std::vector<PanelFrame> frames;
+    EXPECT_EQ(
+        wideParser.feed(
+            wide.data(), wide.size(),
+            [&frames](const PanelFrame &f) { frames.push_back(f); }
+        ),
+        1U
+    );
+    ASSERT_EQ(frames.size(), 1U);
+    EXPECT_EQ(frames[0].header.width, 480U);
+    EXPECT_EQ(frames[0].header.height, 320U);
+    ASSERT_EQ(frames[0].pixels.size(), 480U * 320U);
+    EXPECT_EQ(frames[0].pixels.front(), 0xBEEFU);
+    EXPECT_EQ(frames[0].pixels.back(), 0xBEEFU);
+
+    // ...the board-sized default parser rejects it as a size mismatch...
+    FrameStreamParser boardParser;
+    EXPECT_EQ(boardParser.width(), kLcdWidth);
+    EXPECT_EQ(boardParser.height(), kLcdHeight);
+    EXPECT_EQ(boardParser.feed(wide.data(), wide.size(), nullptr), 0U);
+    EXPECT_GT(boardParser.resyncDrops(), 0U);
+
+    // ...and parseFrameHeader() checks against the size it is given.
+    EXPECT_FALSE(parseFrameHeader(wide.data(), wide.size()).has_value());
+    EXPECT_TRUE(
+        parseFrameHeader(wide.data(), wide.size(), 480U, 320U).has_value()
+    );
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    PanelLayoutMatchesTheReferenceEnclosure
+)
+{
+    // 320x240 at 2x is the original 700x692 enclosure.
+    const PanelLayout ref = computePanelLayout(320U, 240U);
+    EXPECT_EQ(ref.scale, 2);
+    EXPECT_EQ(ref.windowW, 700);
+    EXPECT_EQ(ref.windowH, 692);
+    EXPECT_EQ(ref.lcd.x, 30);
+    EXPECT_EQ(ref.lcd.y, 36);
+    EXPECT_EQ(ref.lcd.w, 640);
+    EXPECT_EQ(ref.lcd.h, 480);
+    EXPECT_EQ(ref.knobY, 586);
+    EXPECT_EQ(ref.knob1X, 185);
+    EXPECT_EQ(ref.knob2X, 515);
+
+    // The default controller places its knobs for the board's panel.
+    const PanelLayout board = computePanelLayout(kLcdWidth, kLcdHeight);
+    const FrontPanelInputController ctrl;
+    EXPECT_EQ(ctrl.knob1().cx, board.knob1X);
+    EXPECT_EQ(ctrl.knob2().cx, board.knob2X);
+    EXPECT_EQ(ctrl.knob1().cy, board.knobY);
+    EXPECT_EQ(ctrl.knob2().cy, board.knobY);
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    PanelLayoutGrowsWithTheLcd
+)
+{
+    struct Case
+    {
+        uint16_t w;
+        uint16_t h;
+        int      scale;
+    };
+    for (const Case &c : {
+             Case{.w = 240U, .h = 240U, .scale = 2},
+             Case{.w = 400U, .h = 300U, .scale = 2},
+             Case{.w = 480U, .h = 320U, .scale = 1},
+             Case{.w = 800U, .h = 480U, .scale = 1},
+         })
+    {
+        const PanelLayout lay = computePanelLayout(c.w, c.h);
+        SCOPED_TRACE(testing::Message() << c.w << "x" << c.h);
+        EXPECT_EQ(lay.scale, c.scale);
+        EXPECT_EQ(lay.lcd.w, c.w * c.scale);
+        EXPECT_EQ(lay.lcd.h, c.h * c.scale);
+
+        // LCD centred with at least 30 px either side, inside the window.
+        EXPECT_GE(lay.lcd.x, 30);
+        EXPECT_EQ(lay.lcd.x, lay.windowW - (lay.lcd.x + lay.lcd.w));
+        EXPECT_GE(lay.windowW, 700);
+
+        // Knobs below the LCD, apart, and fully inside the window.
+        const int r = 42 + kKnobHitPadding;
+        EXPECT_GT(lay.knobY - r, lay.lcd.y + lay.lcd.h);
+        EXPECT_LT(lay.knobY + r, lay.windowH);
+        EXPECT_LT(lay.knob1X + r, lay.knob2X - r);
+        EXPECT_GE(lay.knob1X - r, 0);
+        EXPECT_LE(lay.knob2X + r, lay.windowW);
+    }
 }
 
 TEST(

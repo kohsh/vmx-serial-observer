@@ -51,7 +51,9 @@ std::optional<FrameHeader>
 parseFrameHeader
 (
     const uint8_t *pHdr,
-    size_t         len
+    size_t         len,
+    uint16_t       expectedWidth,
+    uint16_t       expectedHeight
 )
 {
     if (pHdr == nullptr || len < kFrameHeaderSize)
@@ -72,7 +74,7 @@ parseFrameHeader
         static_cast<uint16_t>(pHdr[6]) |
         static_cast<uint16_t>(static_cast<uint16_t>(pHdr[7]) << 8U)
     );
-    if (width != kLcdWidth || height != kLcdHeight)
+    if (width != expectedWidth || height != expectedHeight)
     {
         return std::nullopt;
     }
@@ -97,9 +99,16 @@ backlightOverlayAlpha
     );
 }
 
-FrameStreamParser::FrameStreamParser() : m_payloadBuf(kFramePayloadSize, 0U)
+FrameStreamParser::FrameStreamParser
+(
+    uint16_t width,
+    uint16_t height
+)
+: m_width(width), m_height(height),
+  m_pixelCount(static_cast<size_t>(width) * static_cast<size_t>(height)),
+  m_payloadBuf(m_pixelCount * sizeof(uint16_t), 0U)
 {
-    m_scratchFrame.pixels.resize(kFramePixelCount, 0U);
+    m_scratchFrame.pixels.resize(m_pixelCount, 0U);
 }
 
 void
@@ -184,8 +193,9 @@ FrameStreamParser::feed
 
                 if (m_hdrPos == kFrameHeaderSize)
                 {
-                    const auto parsed =
-                        parseFrameHeader(m_hdrBuf, kFrameHeaderSize);
+                    const auto parsed = parseFrameHeader(
+                        m_hdrBuf, kFrameHeaderSize, m_width, m_height
+                    );
                     if (parsed.has_value())
                     {
                         m_curHeader  = *parsed;
@@ -210,7 +220,7 @@ FrameStreamParser::feed
 
             case State::ReadPayload:
             {
-                const size_t need = kFramePayloadSize - m_payloadPos;
+                const size_t need = m_payloadBuf.size() - m_payloadPos;
                 const size_t take = std::min(need, len - idx);
                 std::memcpy(
                     m_payloadBuf.data() + m_payloadPos, pData + idx, take
@@ -218,10 +228,10 @@ FrameStreamParser::feed
                 m_payloadPos += take;
                 idx          += take;
 
-                if (m_payloadPos == kFramePayloadSize)
+                if (m_payloadPos == m_payloadBuf.size())
                 {
                     m_scratchFrame.header = m_curHeader;
-                    for (size_t px = 0U; px < kFramePixelCount; ++px)
+                    for (size_t px = 0U; px < m_pixelCount; ++px)
                     {
                         const uint16_t lo = m_payloadBuf[px * 2U];
                         const uint16_t hi = m_payloadBuf[(px * 2U) + 1U];

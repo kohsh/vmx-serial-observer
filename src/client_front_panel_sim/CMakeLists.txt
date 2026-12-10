@@ -87,10 +87,12 @@ endif()
 
 set(vso_client_front_panel_sim_core_sources
   PanelProtocol.cpp
+  PanelLayout.cpp
   KnobController.cpp
   RenodeBridgeClient.cpp
   include/vso/client_front_panel_sim/PanelProtocol.h
   include/vso/client_front_panel_sim/KnobController.h
+  include/vso/client_front_panel_sim/PanelLayout.h
   include/vso/client_front_panel_sim/RenodeBridgeClient.h
   BridgeSocket.h
 )

@@ -6,6 +6,9 @@
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
+#include <vso/client_front_panel_sim/PanelLayout.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
 #include <vector>
@@ -97,9 +100,12 @@ bool hitKnob(const KnobWidget &knob, int mx, int my);
 class FrontPanelInputController
 {
   public:
-    /// Construct the default K1 (NAV) and K2 (VOL) layout matching the 700x692
-    /// enclosure window.
+    /// Construct K1 (NAV) and K2 (VOL) placed for the board's panel size
+    /// (@ref computePanelLayout() of @ref kLcdWidth x @ref kLcdHeight).
     FrontPanelInputController();
+
+    /// Construct K1 (NAV) and K2 (VOL) at the knob positions of @p layout.
+    explicit FrontPanelInputController(const PanelLayout &layout);
 
     /// Construct with custom knob geometries (useful for layout overrides and
     /// unit tests).

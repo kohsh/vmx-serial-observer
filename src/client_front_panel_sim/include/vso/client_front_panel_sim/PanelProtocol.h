@@ -65,9 +65,8 @@ struct FrameHeader
         false; ///< Active-low PC13 onboard LED state (`true` = illuminated).
     uint8_t backlightPct =
         100U; ///< Simulated TIM2_CH2 PWM backlight brightness `[0..100]`.
-    uint16_t width = 0U; ///< Frame width in pixels (must match @ref kLcdWidth).
-    uint16_t height =
-        0U; ///< Frame height in pixels (must match @ref kLcdHeight).
+    uint16_t width  = 0U; ///< Frame width in pixels.
+    uint16_t height = 0U; ///< Frame height in pixels.
 };
 
 /**
@@ -77,7 +76,7 @@ struct PanelFrame
 {
     FrameHeader header{}; ///< Decoded LED, backlight, and dimension metadata.
     std::vector<uint16_t>
-        pixels; ///< Row-major little-endian RGB565 framebuffer (`kFramePixelCount`).
+        pixels; ///< Row-major RGB565 framebuffer (`width * height` pixels).
 };
 
 /**
@@ -107,15 +106,26 @@ encodeButtonCmd(uint8_t btnId, bool bPressed);
 /**
  * @brief Validate and parse an 8-byte `VsoFrontPanel` frame header.
  *
- * Verifies the `'V'`, `'F'` magic bytes and enforces exact `kLcdWidth` x
- * `kLcdHeight` dimensions. Backlight percentages above 100 are clamped to 100.
+ * Verifies the `'V'`, `'F'` magic bytes and that the advertised dimensions
+ * are exactly @p expectedWidth x @p expectedHeight. Backlight percentages
+ * above 100 are clamped to 100.
  *
- * @param pHdr Pointer to header bytes.
- * @param len  Available bytes (must be at least @ref kFrameHeaderSize).
+ * @param pHdr           Pointer to header bytes.
+ * @param len            Available bytes (must be at least
+ *                       @ref kFrameHeaderSize).
+ * @param expectedWidth  Panel width the caller renders (default: the board's
+ *                       @ref kLcdWidth).
+ * @param expectedHeight Panel height the caller renders (default: the
+ *                       board's @ref kLcdHeight).
  * @return Decoded @ref FrameHeader on success, or `std::nullopt` on invalid
  * magic/dimensions.
  */
-std::optional<FrameHeader> parseFrameHeader(const uint8_t *pHdr, size_t len);
+std::optional<FrameHeader> parseFrameHeader(
+    const uint8_t *pHdr,
+    size_t         len,
+    uint16_t       expectedWidth  = kLcdWidth,
+    uint16_t       expectedHeight = kLcdHeight
+);
 
 /**
  * @brief Compute the alpha opacity `[0..255]` of a black overlay simulating PWM
@@ -134,12 +144,30 @@ uint8_t backlightOverlayAlpha(uint8_t backlightPct);
  *
  * Accepts arbitrary chunk sizes (including 1-byte reads or coalesced
  * multi-frame bursts) and resynchronizes automatically if stray bytes or
- * invalid headers appear on the stream.
+ * invalid headers appear on the stream. Frames whose header advertises a size
+ * other than the one the parser was built for are dropped as invalid.
  */
 class FrameStreamParser
 {
   public:
-    FrameStreamParser();
+    /// Build a parser for @p width x @p height frames (default: the board's
+    /// panel, @ref kLcdWidth x @ref kLcdHeight).
+    explicit FrameStreamParser(
+        uint16_t width  = kLcdWidth,
+        uint16_t height = kLcdHeight
+    );
+
+    /// Frame width this parser accepts.
+    [[nodiscard]] uint16_t width() const
+    {
+        return m_width;
+    }
+
+    /// Frame height this parser accepts.
+    [[nodiscard]] uint16_t height() const
+    {
+        return m_height;
+    }
 
     /// Clear buffered partial state while preserving cumulative diagnostic
     /// counters.
@@ -185,6 +213,9 @@ class FrameStreamParser
 
     void rescanHeaderBytes(const uint8_t *pBytes, size_t len);
 
+    uint16_t             m_width;
+    uint16_t             m_height;
+    size_t               m_pixelCount;
     State                m_state = State::SyncMagic0;
     uint8_t              m_hdrBuf[kFrameHeaderSize]{};
     size_t               m_hdrPos     = 0U;

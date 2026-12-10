@@ -7,7 +7,8 @@
  * Thin SDL2 presentation shell backed by @ref
  * vso::client_front_panel_sim::RenodeBridgeClient and @ref
  * vso::client_front_panel_sim::FrontPanelInputController. Displays the live
- * 320x240 RGB565 ST7789VW LCD framebuffer (scaled 2x) with simulated TIM2 PWM
+ * board-sized RGB565 ST7789VW LCD framebuffer (see @ref
+ * vso::client_front_panel_sim::computePanelLayout) with simulated TIM2 PWM
  * backlight dimming and PC13 LED state, and injects interactive rotary encoder
  * detents and pushbutton press/release events back into the emulated STM32.
  */
@@ -35,21 +36,18 @@ namespace
 {
 
 using vso::client_front_panel_sim::backlightOverlayAlpha;
+using vso::client_front_panel_sim::computePanelLayout;
 using vso::client_front_panel_sim::FrontPanelInputController;
 using vso::client_front_panel_sim::kLcdHeight;
 using vso::client_front_panel_sim::kLcdWidth;
 using vso::client_front_panel_sim::KnobWidget;
 using vso::client_front_panel_sim::PanelCommand;
+using vso::client_front_panel_sim::PanelLayout;
 using vso::client_front_panel_sim::PanelSnapshot;
 using vso::client_front_panel_sim::RenodeBridgeClient;
 
-constexpr int kLcdW  = static_cast<int>(kLcdWidth);
-constexpr int kLcdH  = static_cast<int>(kLcdHeight);
-constexpr int kScale = 2;
-constexpr int kWinW  = 700;
-constexpr int kWinH  = 692;
-constexpr int kLcdX  = (kWinW - (kLcdW * kScale)) / 2;
-constexpr int kLcdY  = 36;
+constexpr int kLcdW = static_cast<int>(kLcdWidth);
+constexpr int kLcdH = static_cast<int>(kLcdHeight);
 
 } // namespace
 
@@ -58,8 +56,9 @@ constexpr int kLcdY  = 36;
 namespace
 {
 
-uint16_t parsePortArg(const char *pArg, uint16_t fallback);
-void     dispatchCommands(
+const PanelLayout &layout();
+uint16_t           parsePortArg(const char *pArg, uint16_t fallback);
+void               dispatchCommands(
     RenodeBridgeClient              &client,
     const std::vector<PanelCommand> &cmds
 );
@@ -141,6 +140,15 @@ main
 
 namespace
 {
+
+/// Enclosure geometry for the board's panel size.
+const PanelLayout &
+layout()
+{
+    static const PanelLayout kLayout =
+        computePanelLayout(kLcdWidth, kLcdHeight);
+    return kLayout;
+}
 
 uint16_t
 parsePortArg
@@ -436,7 +444,7 @@ saveScreenshotBmp
     {
         if (SDL_SaveBMP(pSurface, pPath) == 0)
         {
-            std::printf("Saved 320x240 screenshot to %s\n", pPath);
+            std::printf("Saved %dx%d screenshot to %s\n", kLcdW, kLcdH, pPath);
         }
         SDL_FreeSurface(pSurface);
     }
@@ -592,12 +600,12 @@ renderFrame
 
     /* PC13 LED indicator. */
     drawFilledCircle(
-        pRenderer, 455, 16, 5,
+        pRenderer, layout().windowW - 245, 16, 5,
         snap.bLedOn ? SDL_Color{.r = 56, .g = 189, .b = 248, .a = 255}
                     : SDL_Color{.r = 30, .g = 41, .b = 59, .a = 255}
     );
     drawTextSdl(
-        pRenderer, 466, 12, "PC13", 1,
+        pRenderer, layout().windowW - 234, 12, "PC13", 1,
         SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
     );
 
@@ -607,31 +615,33 @@ renderFrame
         static_cast<unsigned>(snap.backlightPct)
     );
     drawTextSdl(
-        pRenderer, 512, 12, blBuf, 1,
+        pRenderer, layout().windowW - 188, 12, blBuf, 1,
         SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255}
     );
 
     drawTextSdl(
-        pRenderer, 584, 12, snap.bConnected ? "EMU:LIVE" : "EMU:WAIT", 1,
+        pRenderer, layout().windowW - 116, 12,
+        snap.bConnected ? "EMU:LIVE" : "EMU:WAIT", 1,
         snap.bConnected ? SDL_Color{.r = 52, .g = 211, .b = 153, .a = 255}
                         : SDL_Color{.r = 239, .g = 68, .b = 68, .a = 255}
     );
 
-    /* LCD Bezel & 2x scaled RGB565 viewport. */
-    const SDL_Rect bezel{
-        .x = kLcdX - 4,
-        .y = kLcdY - 4,
-        .w = (kLcdW * kScale) + 8,
-        .h = (kLcdH * kScale) + 8,
+    /* LCD Bezel & scaled RGB565 viewport. */
+    const PanelLayout &lay = layout();
+    const SDL_Rect     bezel{
+        .x = lay.lcd.x - 4,
+        .y = lay.lcd.y - 4,
+        .w = lay.lcd.w + 8,
+        .h = lay.lcd.h + 8,
     };
     SDL_SetRenderDrawColor(pRenderer, 48, 54, 61, 255);
     SDL_RenderDrawRect(pRenderer, &bezel);
 
     const SDL_Rect lcdDst{
-        .x = kLcdX,
-        .y = kLcdY,
-        .w = kLcdW * kScale,
-        .h = kLcdH * kScale,
+        .x = lay.lcd.x,
+        .y = lay.lcd.y,
+        .w = lay.lcd.w,
+        .h = lay.lcd.h,
     };
     SDL_RenderCopy(pRenderer, pLcdTex, nullptr, &lcdDst);
 
@@ -655,7 +665,7 @@ renderFrame
 
     /* Bottom hint bar. */
     drawTextSdl(
-        pRenderer, 175, kWinH - 18,
+        pRenderer, (lay.windowW / 2) - 175, lay.windowH - 18,
         "WHEEL/DRAG: ROTATE   CLICK: PUSH   F12: SCREENSHOT", 1,
         SDL_Color{.r = 100, .g = 116, .b = 139, .a = 255}
     );
@@ -695,8 +705,8 @@ runApp
 
     SDL_Window *pWindow = SDL_CreateWindow(
         "VMX Serial Observer — STM32F411CE Virtual Front Panel (Renode)",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, kWinW, kWinH,
-        SDL_WINDOW_SHOWN
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, layout().windowW,
+        layout().windowH, SDL_WINDOW_SHOWN
     );
     if (pWindow == nullptr)
     {
@@ -720,7 +730,7 @@ runApp
     );
 
     RenodeBridgeClient        client(host, port);
-    FrontPanelInputController controls;
+    FrontPanelInputController controls(layout());
     PanelSnapshot             snap;
 
     client.start();

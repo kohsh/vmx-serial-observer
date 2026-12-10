@@ -6,6 +6,7 @@
 
 /* ==== Application Includes ================================================ */
 #include <vso/client_front_panel_sim/KnobController.h>
+#include <vso/client_front_panel_sim/PanelProtocol.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -31,18 +32,26 @@ hitKnob
 }
 
 FrontPanelInputController::FrontPanelInputController()
+: FrontPanelInputController(computePanelLayout(kLcdWidth, kLcdHeight))
+{
+}
+
+FrontPanelInputController::FrontPanelInputController
+(
+    const PanelLayout &layout
+)
 : m_knob1{
       .id        = 1U,
-      .cx        = 185,
-      .cy        = 586,
+      .cx        = layout.knob1X,
+      .cy        = layout.knobY,
       .radius    = 42,
       .pTitle    = "K1: NAV",
       .pSubtitle = "W/S TURN  TAB: MODE  L: SLEEP",
   },
   m_knob2{
       .id        = 2U,
-      .cx        = 515,
-      .cy        = 586,
+      .cx        = layout.knob2X,
+      .cy        = layout.knobY,
       .radius    = 42,
       .pTitle    = "K2: VOL",
       .pSubtitle = "A/D TURN  M/CLICK: MUTE",
