@@ -43,13 +43,64 @@ else()
   )
 endif()
 
+# Internal building blocks of the `server` executable (options, logging,
+# shutdown signals, transport factory, mock mixer). A separate static library so
+# vso_unit_tests can exercise them; its headers stay private next to the sources.
+add_library(vso_server_app STATIC
+  Logging.cpp
+  Logging.h
+  LocalTime.h
+  MockAudioDevice.cpp
+  MockAudioDevice.h
+  MockAudioSession.cpp
+  MockAudioSession.h
+  MockVolumeMixer.cpp
+  MockVolumeMixer.h
+  ServerOptions.cpp
+  ServerOptions.h
+  ShutdownSignal.h
+  TransportFactory.cpp
+  TransportFactory.h
+)
+
+if (WIN32)
+  target_sources(vso_server_app PRIVATE
+    LocalTime_windows.cpp
+    ShutdownSignal_windows.cpp
+  )
+else()
+  target_sources(vso_server_app PRIVATE
+    LocalTime_posix.cpp
+    ShutdownSignal_posix.cpp
+  )
+endif()
+
+target_link_libraries(vso_server_app
+  PUBLIC vso::server_core
+  PRIVATE CLI11::CLI11
+  PRIVATE fmt::fmt
+)
+
+target_compile_features(vso_server_app
+  PUBLIC cxx_std_20
+)
+
+if (MSVC)
+  target_compile_options(vso_server_app
+    PRIVATE /W4 /WX
+  )
+else()
+  target_compile_options(vso_server_app
+    PRIVATE -Wall -Wextra -Wpedantic -Werror -Wmissing-declarations -Wdeprecated -Wshadow
+  )
+endif()
+
 add_executable(server
   main.cpp
 )
 
 target_link_libraries(server
-  PRIVATE vso::server_core
-  PRIVATE CLI11::CLI11
+  PRIVATE vso_server_app
   PRIVATE fmt::fmt
 )
 

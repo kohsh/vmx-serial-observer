@@ -21,6 +21,7 @@ set(vso_unit_test_sources
   unit/TransportTest.cpp
   unit/FakeVmx.h
   unit/ServerSessionTest.cpp
+  unit/ServerOptionsTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiTest.cpp
   unit/ClientDriversTest.cpp
@@ -40,6 +41,7 @@ add_executable(vso_unit_tests
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
+  PRIVATE vso_server_app
   PRIVATE vso::server_transport
   PRIVATE vso::wire_protocol
   PRIVATE vso::client_core
@@ -55,6 +57,12 @@ endif()
 if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
   target_link_libraries(vso_unit_tests PRIVATE vso::client_front_panel_sim)
 endif()
+
+# vso_server_app keeps its headers private next to its sources (see
+# docs/coding_style.md, "Public vs private headers"); tests reach them here.
+target_include_directories(vso_unit_tests
+  PRIVATE ${PROJECT_SOURCE_DIR}/src/server
+)
 
 target_compile_features(vso_unit_tests
   PRIVATE cxx_std_20
