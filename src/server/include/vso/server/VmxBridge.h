@@ -17,6 +17,8 @@
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
+#include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -69,6 +71,12 @@ class VmxBridge
     /**
      * @brief Registers a callback invoked whenever live device/session deltas
      *        occur.
+     *
+     * Blocks until every invocation of the previous callback that is already
+     * running on other threads has returned, so after this call the caller
+     * may safely destroy anything the previous callback captured. When called
+     * from inside a callback it does not wait for that callback itself.
+     *
      * @param callback Delta listener (pass empty `EventCallback` to clear).
      */
     void setEventCallback(EventCallback callback);
@@ -173,6 +181,7 @@ class VmxBridge
 
     uint16_t allocateHandleLocked();
     void     emitEvent(const vsoMessage_t &msg);
+    void     finishEmit();
 
     void onDeviceAdded(
         const std::string              &deviceId,
@@ -219,6 +228,9 @@ class VmxBridge
 
     mutable std::mutex m_cbMutex;
     EventCallback      m_eventCallback;
+    std::condition_variable
+           m_cbIdleCv;        /**< Signalled when m_cbInFlight drops. */
+    size_t m_cbInFlight = 0U; /**< emitEvent() calls running a callback copy. */
 
     mutable std::mutex                                   m_mutex;
     bool                                                 m_bStarted   = false;

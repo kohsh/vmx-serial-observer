@@ -20,6 +20,16 @@
 namespace vso::server
 {
 
+/* ==== Internal Types ====================================================== */
+
+namespace
+{
+
+/** @brief How many VmxBridge::emitEvent() callbacks this thread is inside. */
+thread_local size_t emitDepthOnThread = 0U;
+
+} // namespace
+
 /* ==== Public Function Implementations ===================================== */
 
 VmxBridge::VmxBridge
@@ -48,8 +58,15 @@ VmxBridge::setEventCallback
     EventCallback callback
 )
 {
-    const std::scoped_lock lock(m_cbMutex);
+    std::unique_lock<std::mutex> lock(m_cbMutex);
     m_eventCallback = std::move(callback);
+
+    // Wait for in-flight callbacks on other threads (the one this thread may
+    // be running, if any, is excluded to avoid waiting on itself).
+    const size_t ownInFlight = emitDepthOnThread;
+    m_cbIdleCv.wait(
+        lock, [this, ownInFlight] { return m_cbInFlight <= ownInFlight; }
+    );
 }
 
 void
@@ -361,6 +378,17 @@ VmxBridge::executeCommand
 
 /* ==== Private Function Implementations ==================================== */
 
+void
+VmxBridge::finishEmit()
+{
+    --emitDepthOnThread;
+    {
+        const std::scoped_lock lock(m_cbMutex);
+        --m_cbInFlight;
+    }
+    m_cbIdleCv.notify_all();
+}
+
 uint16_t
 VmxBridge::allocateHandleLocked()
 {
@@ -390,12 +418,27 @@ VmxBridge::emitEvent
     EventCallback cb;
     {
         const std::scoped_lock lock(m_cbMutex);
+        if (!m_eventCallback)
+        {
+            return;
+        }
         cb = m_eventCallback;
+        ++m_cbInFlight;
     }
-    if (cb)
+
+    // Run the callback without holding m_cbMutex, but keep it counted so
+    // setEventCallback() can wait for it to finish.
+    ++emitDepthOnThread;
+    try
     {
         cb(msg);
     }
+    catch (...)
+    {
+        finishEmit();
+        throw;
+    }
+    finishEmit();
 }
 
 void

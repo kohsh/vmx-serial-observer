@@ -18,6 +18,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -27,6 +28,7 @@
 #include <mutex>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -438,6 +440,75 @@ verifyPeakBatchMessages
 } // namespace
 
 /* ==== Tests =============================================================== */
+
+TEST(
+    ServerSessionTest,
+    ClearingBridgeCallbackWaitsForInFlightEvent
+)
+{
+    // Regression: ServerSession::stop() clears the bridge callback and may then
+    // be destroyed. setEventCallback() must not return while a vmx
+    // notification thread is still inside the previous callback, or that
+    // thread runs on a destroyed ServerSession (TSan heap-use-after-free).
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev =
+        std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
+    pMixer->addFakeDevice("d1", pDev);
+
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
+    pBridge->start();
+
+    std::mutex              gateMutex;
+    std::condition_variable gateCv;
+    bool                    bEntered = false;
+    bool                    bRelease = false;
+    std::atomic<bool>       bCallbackDone{false};
+    pBridge->setEventCallback(
+        [&](const vsoMessage_t &)
+        {
+            std::unique_lock<std::mutex> lock(gateMutex);
+            if (bEntered)
+            {
+                return; // Only the first event is held open.
+            }
+            bEntered = true;
+            gateCv.notify_all();
+            gateCv.wait(lock, [&] { return bRelease; });
+            bCallbackDone.store(true);
+        }
+    );
+
+    std::thread emitter([&] { pDev->emitVolume(0.25F); });
+    {
+        std::unique_lock<std::mutex> lock(gateMutex);
+        ASSERT_TRUE(gateCv.wait_for(lock, 2s, [&] { return bEntered; }));
+    }
+
+    std::atomic<bool> bCleared{false};
+    std::thread       clearer(
+        [&]
+        {
+            pBridge->setEventCallback(nullptr);
+            bCleared.store(true);
+        }
+    );
+
+    std::this_thread::sleep_for(100ms);
+    EXPECT_FALSE(bCleared.load())
+        << "setEventCallback(nullptr) returned while a callback was running";
+
+    {
+        const std::scoped_lock lock(gateMutex);
+        bRelease = true;
+    }
+    gateCv.notify_all();
+    clearer.join();
+    emitter.join();
+
+    EXPECT_TRUE(bCallbackDone.load());
+    EXPECT_TRUE(bCleared.load());
+    pBridge->stop();
+}
 
 TEST(
     ServerSessionTest,
