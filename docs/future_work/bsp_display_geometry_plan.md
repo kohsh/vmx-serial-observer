@@ -3,7 +3,7 @@
 Status: **Draft architectural plan** (follow-up after decoupling `client_front_panel_sim` from `vso::client_core`).
 
 > [!NOTE]
-> Schedule this **after** the `src/client` items in [`review_cleanup_plan.md`](review_cleanup_plan.md). Task C3 there folds `board_pinout.h` into `board_config.c`, so Phase A below extracts `vso::board_spec` from `board_config.c` (and the display constants it then contains) rather than from `board_pinout.h`.
+> Schedule this **after** the `src/client` items in [`review_cleanup_plan.md`](review_cleanup_plan.md). Since task C3 there, the Black Pill pin and display constants live directly in `board_config.c`, so Phase A below extracts `vso::board_spec` from that file.
 
 ---
 
@@ -27,7 +27,7 @@ To keep `vso::board_spec` consumable by **both** `arm-none-eabi-gcc` firmware ta
   src/client/boards/<VSO_BOARD>/
   ├── include/vso/board/spec.h   <-- Pure C11 INTERFACE library (`vso::board_spec`)
   │                                    Zero HAL, zero RTOS, zero driver deps!
-  └── board_pinout.h / board_*.c <-- Firmware-only `vso::board` OBJECT library
+  └── board_*.c                  <-- Firmware-only `vso::board` OBJECT library
                                        Links PRIVATE vso::board_spec
 
   Downstream consumers of `vso::board_spec`:
@@ -99,6 +99,6 @@ Currently `vso::client_core` embeds `VSO_UI_WIDTH`, `VSO_UI_HEIGHT`, `VSO_UI_STR
 
 | Phase | Scope | Verification Gate |
 | :--- | :--- | :--- |
-| **Phase A** | Extract `vso::board_spec` (`<vso/board/spec.h>`) from `board_pinout.h` for `stm32f411ce_blackpill`; make `vso::board` and `client_front_panel_sim` consume it. | Host + firmware builds clean; `client_front_panel_sim` still has zero `vso::client_core` dependency. |
+| **Phase A** | Extract `vso::board_spec` (`<vso/board/spec.h>`) from `board_config.c` for `stm32f411ce_blackpill`; make `vso::board` and `client_front_panel_sim` consume it. | Host + firmware builds clean; `client_front_panel_sim` still has zero `vso::client_core` dependency. |
 | **Phase B** | Add `vsoUiDisplaySpec_t` to `client_ui.h`, widen strip masks to `uint32_t`, and convert `client_ui.c` + `vsoUiPeakDirtyMask()` to responsive geometry helpers (retaining `320x240` defaults initially). | Existing `ClientCoreTest` / `ClientUiTest` pass plus new parameterized tests for non-`320x240` geometries (e.g. `240x240` square and `480x320` larger LCD). |
 | **Phase C** | Parameterize `PanelProtocol` / `main.cpp` SDL2 texture sizing and `VsoFrontPanel.cs` properties against board geometry. | `ClientFrontPanelSimTest` multi-resolution parser cases + `run_e2e.py` Renode HIL suite pass end-to-end. |

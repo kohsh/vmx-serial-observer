@@ -140,7 +140,7 @@ python3 sim/renode/run_e2e.py
 
 ## STM32F411CE Hardware Wiring & UI Modes
 
-The firmware targets a **WeAct STM32F411CEU6 Black Pill** (`board_pinout.h`) paired with a **GMT020-02 2.0-inch 320×240 IPS TFT LCD (ST7789VW)** and **two 5-pin rotary encoder switches**. All 6 LCD signals sit consecutively along the Black Pill right header (`PA7`/`PA5`/`PA4`/`PA3`/`PA2`/`PA1` with `TIM2_CH2` PWM) in direct alignment with the GMT020-02 header, all 6 encoder signals sit consecutively along the left header (`PB3`–`PB8`), and SWD (`PA13`/`PA14`), `USART1` (`PA9`/`PA10`), USB-C (`PA11`/`PA12`), `PC13`, and `PA0` remain completely conflict-free:
+The firmware targets a **WeAct STM32F411CEU6 Black Pill** (`board_config.c`) paired with a **GMT020-02 2.0-inch 320×240 IPS TFT LCD (ST7789VW)** and **two 5-pin rotary encoder switches**. All 6 LCD signals sit consecutively along the Black Pill right header (`PA7`/`PA5`/`PA4`/`PA3`/`PA2`/`PA1` with `TIM2_CH2` PWM) in direct alignment with the GMT020-02 header, all 6 encoder signals sit consecutively along the left header (`PB3`–`PB8`), and SWD (`PA13`/`PA14`), `USART1` (`PA9`/`PA10`), USB-C (`PA11`/`PA12`), `PC13`, and `PA0` remain completely conflict-free:
 
 ![STM32F411CE Wiring Schematic](docs/wiring_diagram.svg)
 

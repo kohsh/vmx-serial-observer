@@ -3,11 +3,28 @@
  * @ingroup vso_client_firmware
  * @brief Immutable WeAct STM32F411CEU6 Black Pill board configuration
  *        descriptor.
+ *
+ * Pin assignments are conflict-free: SWD (PA13/PA14), USB-C OTG FS
+ * (PA11/PA12), onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2) and
+ * the HSE/LSE crystals are all left untouched. See `docs/wiring_diagram.svg`
+ * for the full visual schematic.
+ *
+ * | Function                 | Pin(s)                  | Peripheral          |
+ * | :----------------------- | :---------------------- | :------------------ |
+ * | LCD MOSI / SCK           | PA7 / PA5 (AF5)         | SPI1, TX on DMA2 S3 |
+ * | LCD RST / DC / CS        | PA4 / PA3 / PA2         | GPIO                |
+ * | LCD backlight            | PA1 (AF1)               | TIM2_CH2 PWM        |
+ * | Encoder 1 (nav/mode) A/B | PB6 / PB7 (AF2)         | TIM4 quadrature     |
+ * | Encoder 1 switch         | PB8 (active-low)        | GPIO                |
+ * | Encoder 2 (vol/mute) A/B | PB4 / PB5 (AF2)         | TIM3 quadrature     |
+ * | Encoder 2 switch         | PB3 (active-low)        | GPIO                |
+ * | USB-C CDC DM / DP        | PA11 / PA12 (AF10)      | OTG FS              |
+ * | Debug UART TX / RX       | PA9 / PA10 (AF7)        | USART1 115200 8N1   |
+ * | Status LED               | PC13 (active-low)       | GPIO                |
  */
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
-#include "board_pinout.h"
 
 /* ==== Library Includes ==================================================== */
 #include <vso/drivers/display_types.h>
@@ -18,32 +35,33 @@
 /* ==== Static Constants ==================================================== */
 
 static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
-    .pName           = VSO_BOARD_NAME,
-    .pBootBanner     = VSO_BOARD_BOOT_BANNER,
-    .pDebugUartLabel = VSO_BOARD_DEBUG_UART_LABEL,
+    .pName           = "STM32F411CE",
+    .pBootBanner     = "STM32F411CE boot (96 MHz, RTOS)",
+    .pDebugUartLabel = "USART1 115200",
 
+    /* 25 MHz HSE -> PLL -> 96 MHz SYSCLK; 48 MHz APB1 and USB (PLLQ). */
     .clock =
         {
-            .pllM            = VSO_CLK_PLL_M,
-            .pllN            = VSO_CLK_PLL_N,
-            .pllP            = VSO_CLK_PLL_P,
-            .pllQ            = VSO_CLK_PLL_Q,
-            .ahbDiv          = VSO_CLK_AHB_DIV,
-            .apb1Div         = VSO_CLK_APB1_DIV,
-            .apb2Div         = VSO_CLK_APB2_DIV,
-            .flashWaitStates = VSO_CLK_FLASH_WAIT_STATES,
-            .voltageScale    = VSO_CLK_VOLTAGE_SCALE,
+            .pllM            = 25U,
+            .pllN            = 192U,
+            .pllP            = 2U,
+            .pllQ            = 4U,
+            .ahbDiv          = 1U,
+            .apb1Div         = 2U,
+            .apb2Div         = 1U,
+            .flashWaitStates = 3U,
+            .voltageScale    = 1U,
         },
     .timebase =
         {
-            .timerId = VSO_TIMEBASE_TIMER,
-            .tickHz  = VSO_TIMEBASE_TICK_HZ,
+            .timerId = 11U, /* TIM11 dedicated HAL tick */
+            .tickHz  = 1000U,
         },
 
     .ledGpio =
         {
-            .port         = VSO_LED_PORT,
-            .pin          = VSO_LED_PIN,
+            .port         = VSO_GPIO_PORT_C,
+            .pin          = 13U, /* PC13 onboard LED */
             .mode         = VSO_GPIO_MODE_OUTPUT_PP,
             .pull         = VSO_GPIO_PULL_NONE,
             .speed        = VSO_GPIO_SPEED_LOW,
@@ -53,25 +71,25 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
     .uart =
         {
-            .uart     = VSO_UART_INSTANCE,
-            .baudrate = VSO_UART_BAUDRATE,
+            .uart     = VSO_UART_1,
+            .baudrate = 115200U,
             .pinTx =
                 {
-                    VSO_UART_TX_PORT,
-                    VSO_UART_TX_PIN,
+                    VSO_GPIO_PORT_A,
+                    9U, /* PA9: USART1_TX */
                     VSO_GPIO_PULL_UP,
                     VSO_GPIO_SPEED_VERY_HIGH,
-                    VSO_UART_AF,
+                    7U,
                 },
             .pinRx =
                 {
-                    VSO_UART_RX_PORT,
-                    VSO_UART_RX_PIN,
+                    VSO_GPIO_PORT_A,
+                    10U, /* PA10: USART1_RX */
                     VSO_GPIO_PULL_UP,
                     VSO_GPIO_SPEED_VERY_HIGH,
-                    VSO_UART_AF,
+                    7U,
                 },
-            .irqPrio   = VSO_IRQ_PRIO_UART,
+            .irqPrio   = 6U, /* >= OS max syscall priority (5) */
             .rxByteCb  = NULL,
             .txEmptyCb = NULL,
             .pCbCtx    = NULL,
@@ -79,29 +97,29 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
     .encNavTimer =
         {
-            .timerId  = VSO_ENC1_TIMER,
+            .timerId  = 4U, /* TIM4: Encoder 1 (nav / mode) */
             .icFilter = 6U,
             .pinA =
                 {
-                    VSO_ENC1_A_PORT,
-                    VSO_ENC1_A_PIN,
+                    VSO_GPIO_PORT_B,
+                    6U, /* PB6: TIM4_CH1 */
                     VSO_GPIO_PULL_UP,
                     VSO_GPIO_SPEED_LOW,
-                    VSO_ENC1_TIMER_AF,
+                    2U,
                 },
             .pinB =
                 {
-                    VSO_ENC1_B_PORT,
-                    VSO_ENC1_B_PIN,
+                    VSO_GPIO_PORT_B,
+                    7U, /* PB7: TIM4_CH2 */
                     VSO_GPIO_PULL_UP,
                     VSO_GPIO_SPEED_LOW,
-                    VSO_ENC1_TIMER_AF,
+                    2U,
                 },
         },
     .encNavButton =
         {
-            .port         = VSO_ENC1_SW_PORT,
-            .pin          = VSO_ENC1_SW_PIN,
+            .port         = VSO_GPIO_PORT_B,
+            .pin          = 8U, /* PB8: Encoder 1 switch, internal pull-up */
             .mode         = VSO_GPIO_MODE_INPUT,
             .pull         = VSO_GPIO_PULL_UP,
             .speed        = VSO_GPIO_SPEED_LOW,
@@ -111,29 +129,29 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
     .encVolTimer =
         {
-            .timerId  = VSO_ENC2_TIMER,
+            .timerId  = 3U, /* TIM3: Encoder 2 (volume / mute) */
             .icFilter = 6U,
             .pinA =
                 {
-                    VSO_ENC2_A_PORT,
-                    VSO_ENC2_A_PIN,
+                    VSO_GPIO_PORT_B,
+                    4U, /* PB4: TIM3_CH1 */
                     VSO_GPIO_PULL_UP,
                     VSO_GPIO_SPEED_LOW,
-                    VSO_ENC2_TIMER_AF,
+                    2U,
                 },
             .pinB =
                 {
-                    VSO_ENC2_B_PORT,
-                    VSO_ENC2_B_PIN,
+                    VSO_GPIO_PORT_B,
+                    5U, /* PB5: TIM3_CH2 */
                     VSO_GPIO_PULL_UP,
                     VSO_GPIO_SPEED_LOW,
-                    VSO_ENC2_TIMER_AF,
+                    2U,
                 },
         },
     .encVolButton =
         {
-            .port         = VSO_ENC2_SW_PORT,
-            .pin          = VSO_ENC2_SW_PIN,
+            .port         = VSO_GPIO_PORT_B,
+            .pin          = 3U, /* PB3: Encoder 2 switch, internal pull-up */
             .mode         = VSO_GPIO_MODE_INPUT,
             .pull         = VSO_GPIO_PULL_UP,
             .speed        = VSO_GPIO_SPEED_LOW,
@@ -143,52 +161,52 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
     .usbPcd =
         {
-            .usb = VSO_USB_INSTANCE,
+            .usb = VSO_USB_OTG_FS,
             .pinDm =
                 {
-                    VSO_USB_PORT,
-                    VSO_USB_DM_PIN,
+                    VSO_GPIO_PORT_A,
+                    11U, /* PA11: OTG_FS_DM */
                     VSO_GPIO_PULL_NONE,
                     VSO_GPIO_SPEED_VERY_HIGH,
-                    VSO_USB_AF,
+                    10U,
                 },
             .pinDp =
                 {
-                    VSO_USB_PORT,
-                    VSO_USB_DP_PIN,
+                    VSO_GPIO_PORT_A,
+                    12U, /* PA12: OTG_FS_DP */
                     VSO_GPIO_PULL_NONE,
                     VSO_GPIO_SPEED_VERY_HIGH,
-                    VSO_USB_AF,
+                    10U,
                 },
-            .irqPrio    = VSO_IRQ_PRIO_USB,
+            .irqPrio    = 6U,
             .pCallbacks = NULL,
             .pCbCtx     = NULL,
         },
-    .usbVid = VSO_USB_VID,
-    .usbPid = VSO_USB_PID,
+    .usbVid = 0x0483U, /* STMicroelectronics */
+    .usbPid = 0x5740U, /* ST Virtual COM Port */
 
     .backlightPwm =
         {
-            .timerId   = VSO_LCD_BL_TIMER,
-            .channel   = VSO_LCD_BL_CHANNEL,
-            .prescaler = VSO_LCD_BL_PRESCALER,
-            .period    = VSO_LCD_BL_PERIOD,
+            .timerId   = 2U, /* TIM2_CH2: LCD backlight */
+            .channel   = VSO_PWM_CH_2,
+            .prescaler = 47U, /* 96 MHz / (47 + 1) = 2 MHz */
+            .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
             .pin =
                 {
-                    VSO_LCD_BL_PORT,
-                    VSO_LCD_BL_PIN,
+                    VSO_GPIO_PORT_A,
+                    1U, /* PA1: TIM2_CH2 */
                     VSO_GPIO_PULL_NONE,
                     VSO_GPIO_SPEED_LOW,
-                    VSO_LCD_BL_AF,
+                    1U,
                 },
         },
-    .backlightMaxCmp     = VSO_LCD_BL_MAX_COMPARE,
+    .backlightMaxCmp     = 100U,
     .bBacklightActiveLow = false,
 
     .lcdCs =
         {
-            .port         = VSO_LCD_CS_PORT,
-            .pin          = VSO_LCD_CS_PIN,
+            .port         = VSO_GPIO_PORT_A,
+            .pin          = 2U, /* PA2: LCD CS */
             .mode         = VSO_GPIO_MODE_OUTPUT_PP,
             .pull         = VSO_GPIO_PULL_NONE,
             .speed        = VSO_GPIO_SPEED_HIGH,
@@ -196,8 +214,8 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
         },
     .lcdDc =
         {
-            .port         = VSO_LCD_DC_PORT,
-            .pin          = VSO_LCD_DC_PIN,
+            .port         = VSO_GPIO_PORT_A,
+            .pin          = 3U, /* PA3: LCD DC */
             .mode         = VSO_GPIO_MODE_OUTPUT_PP,
             .pull         = VSO_GPIO_PULL_NONE,
             .speed        = VSO_GPIO_SPEED_HIGH,
@@ -205,8 +223,8 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
         },
     .lcdRst =
         {
-            .port         = VSO_LCD_RST_PORT,
-            .pin          = VSO_LCD_RST_PIN,
+            .port         = VSO_GPIO_PORT_A,
+            .pin          = 4U, /* PA4: LCD RST */
             .mode         = VSO_GPIO_MODE_OUTPUT_PP,
             .pull         = VSO_GPIO_PULL_NONE,
             .speed        = VSO_GPIO_SPEED_HIGH,
@@ -214,31 +232,31 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
         },
     .lcdSpi =
         {
-            .spi       = VSO_LCD_SPI,
-            .prescaler = VSO_LCD_SPI_PRESCALER,
+            .spi       = VSO_SPI_1,
+            .prescaler = VSO_SPI_PRESCALER_4,
             .pinSck =
                 {
-                    VSO_LCD_SCK_PORT,
-                    VSO_LCD_SCK_PIN,
+                    VSO_GPIO_PORT_A,
+                    5U, /* PA5: SPI1_SCK */
                     VSO_GPIO_PULL_NONE,
                     VSO_GPIO_SPEED_VERY_HIGH,
-                    VSO_LCD_SPI_AF,
+                    5U,
                 },
             .pinMosi =
                 {
-                    VSO_LCD_MOSI_PORT,
-                    VSO_LCD_MOSI_PIN,
+                    VSO_GPIO_PORT_A,
+                    7U, /* PA7: SPI1_MOSI */
                     VSO_GPIO_PULL_NONE,
                     VSO_GPIO_SPEED_VERY_HIGH,
-                    VSO_LCD_SPI_AF,
+                    5U,
                 },
             .dmaTx =
                 {
                     .bEnabled   = true,
-                    .controller = VSO_SPI_TX_DMA_CONTROLLER,
-                    .stream     = VSO_SPI_TX_DMA_STREAM,
-                    .channel    = VSO_SPI_TX_DMA_CHANNEL,
-                    .irqPrio    = VSO_IRQ_PRIO_SPI_DMA,
+                    .controller = 2U, /* DMA2 Stream 3 Channel 3 = SPI1_TX */
+                    .stream     = 3U,
+                    .channel    = 3U,
+                    .irqPrio    = 7U,
                 },
             .txCpltCb   = NULL,
             .pTxCpltCtx = NULL,

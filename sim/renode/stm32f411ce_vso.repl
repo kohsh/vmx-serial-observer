@@ -30,7 +30,7 @@ timer4:
 timer11:
     frequency: 96000000
 
-// Wire SPI1 TX DMA request to DMA2 Stream 3 (matching board_pinout.h)
+// Wire SPI1 TX DMA request to DMA2 Stream 3 (matching board_config.c)
 spi1:
     DMASend -> dma2@3
 

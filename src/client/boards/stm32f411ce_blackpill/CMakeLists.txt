@@ -10,7 +10,6 @@ set(vso_board_strict_sources
 
 add_library(vso_board OBJECT
   ${vso_board_strict_sources}
-  board_pinout.h
   syscalls.c
   sysmem.c
 )

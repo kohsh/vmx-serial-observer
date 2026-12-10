@@ -4,7 +4,7 @@ Record a pixel-accurate, palette-optimized animated GIF (`docs/emulator_demo.gif
 directly from the live STM32F411CE `client.elf` running real FreeRTOS in Renode
 connected to `server --mock-mixer`.
 
-Hardware control mapping (matching `src/client/include/board_pinout.h` and `KnobController.cpp`):
+Hardware control mapping (matching `src/client/boards/stm32f411ce_blackpill/board_config.c` and `KnobController.cpp`):
   - K1 (NAV, TIM4 + PB8):  Turn = Select / Page   |  Push = Cycle 5 Modes  |  Hold (>=700 ms) = Sleep
   - K2 (VOL, TIM3 + PB3):  Turn = Volume / Adjust |  Push = Mute / Apply
 """
