@@ -8,6 +8,7 @@ add_library(vso_wire_protocol STATIC
   include/vso/wire_protocol/crc16.h
   include/vso/wire_protocol/frame.h
   include/vso/wire_protocol/codec.h
+  include/vso/wire_protocol/usb_identity.h
 )
 
 add_library(vso::wire_protocol ALIAS vso_wire_protocol)

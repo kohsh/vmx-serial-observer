@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <vso/wire_protocol/codec.h>
 #include <vso/wire_protocol/frame.h>
+#include <vso/wire_protocol/usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <array>
@@ -595,4 +596,15 @@ TEST(
         vsoDecodePacket(trailingByte.data(), trailingByte.size(), &out),
         VSO_STATUS_ERR_BAD_PAYLOAD
     );
+}
+
+TEST(
+    CodecTest,
+    UsbIdentityStringsAreNonEmpty
+)
+{
+    static_assert(sizeof(VSO_USB_MANUFACTURER_STR) > 1U);
+    static_assert(sizeof(VSO_USB_PRODUCT_STR) > 1U);
+    static_assert(sizeof(VSO_USB_SERIAL_PREFIX_STR) > 1U);
+    EXPECT_STREQ(VSO_USB_SERIAL_PREFIX_STR, "VSO-");
 }
