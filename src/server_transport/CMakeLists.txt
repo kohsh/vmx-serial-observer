@@ -30,6 +30,8 @@ add_library(vso_server_transport STATIC
   InMemoryTransport.cpp
   TcpServerTransport.cpp
   TcpClientTransport.cpp
+  TcpStreamSession.cpp
+  TcpStreamSession.h
   SerialDiscovery.cpp
   SerialTransport.cpp
   include/vso/server_transport/ITransport.h

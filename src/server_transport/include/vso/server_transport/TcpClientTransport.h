@@ -24,6 +24,12 @@ namespace vso::server_transport
  *
  * Supports optional automatic reconnection and explicit
  * disconnect()/reconnect() controls for interactive testing.
+ *
+ * This is the *dialing* side of a TCP link (e.g. `server_test_client`, or
+ * connecting to a Renode socket bridge). `TcpServerTransport` is the
+ * *listening* side. Once connected, both share the same internal stream
+ * engine, so data flow, disconnect reporting and shutdown behave
+ * identically.
  */
 class TcpClientTransport final : public ITransport
 {

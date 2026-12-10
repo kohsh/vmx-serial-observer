@@ -25,6 +25,12 @@ namespace vso::server_transport
  * ephemeral port). When the active client disconnects, notifies
  * `TransportCallbacks::onDisconnected` and continues listening for subsequent
  * client connections.
+ *
+ * This is the *listening* side of a TCP link (e.g. `server` waiting for a
+ * TCP-connected client). `TcpClientTransport` is the *dialing* side. The two
+ * differ only in how the socket gets connected; once it is, both share the
+ * same internal stream engine (I/O thread, read loop, serialized write queue,
+ * connect/disconnect notifications and shutdown).
  */
 class TcpServerTransport final : public ITransport
 {
