@@ -1,45 +1,14 @@
+# Targets:
+# - vso_client_front_panel_sim_core (`vso::client_front_panel_sim`): SDL2-free
+#   core library, always built on host so protocol, knob logic, and the
+#   loopback Renode bridge client are unit-tested on every OS/sanitizer preset.
+# - client_front_panel_sim: interactive SDL2 desktop application wrapping it.
+
+# ==== Dependencies (FetchContent / find_package) ==============================
+
 find_package(Threads REQUIRED)
 
-# SDL2-free core library (always built on host so protocol, knob logic, and
-# loopback Renode bridge client are unit-tested on every OS/sanitizer CI preset).
-add_library(vso_client_front_panel_sim_core STATIC
-  PanelProtocol.cpp
-  KnobController.cpp
-  RenodeBridgeClient.cpp
-  include/vso/client_front_panel_sim/PanelProtocol.h
-  include/vso/client_front_panel_sim/KnobController.h
-  include/vso/client_front_panel_sim/RenodeBridgeClient.h
-)
-
-add_library(vso::client_front_panel_sim ALIAS vso_client_front_panel_sim_core)
-
-target_include_directories(vso_client_front_panel_sim_core
-  PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-target_link_libraries(vso_client_front_panel_sim_core
-  PRIVATE
-    Threads::Threads
-)
-
-if(WIN32)
-  target_link_libraries(vso_client_front_panel_sim_core PRIVATE ws2_32)
-endif()
-
-target_compile_features(vso_client_front_panel_sim_core
-  PUBLIC cxx_std_20
-)
-
-if(MSVC)
-  target_compile_options(vso_client_front_panel_sim_core PRIVATE /W4 /WX)
-else()
-  target_compile_options(vso_client_front_panel_sim_core
-    PRIVATE -Wall -Wextra -Wpedantic -Werror -Wmissing-declarations -Wdeprecated -Wshadow
-  )
-endif()
-
-# Interactive SDL2 desktop application wrapping the core library.
+# SDL2 for the interactive desktop application (the core library needs none).
 # Reuse an existing system SDL2 installation when available; otherwise fetch
 # SDL2 automatically via CMake FetchContent so client_front_panel_sim always
 # builds on Linux, macOS, and Windows without manual dependency installation.
@@ -114,9 +83,45 @@ else()
   message(FATAL_ERROR "SDL2 target (SDL2::SDL2 or SDL2::SDL2-static) not available.")
 endif()
 
+# ==== Sources =================================================================
+
+set(vso_client_front_panel_sim_core_sources
+  PanelProtocol.cpp
+  KnobController.cpp
+  RenodeBridgeClient.cpp
+  include/vso/client_front_panel_sim/PanelProtocol.h
+  include/vso/client_front_panel_sim/KnobController.h
+  include/vso/client_front_panel_sim/RenodeBridgeClient.h
+)
+
+# ==== Target Definition =======================================================
+
+add_library(vso_client_front_panel_sim_core STATIC
+  ${vso_client_front_panel_sim_core_sources}
+)
+add_library(vso::client_front_panel_sim ALIAS vso_client_front_panel_sim_core)
+
 add_executable(client_front_panel_sim
   main.cpp
 )
+
+# ==== Include Directories =====================================================
+
+target_include_directories(vso_client_front_panel_sim_core
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# ==== Link Libraries ==========================================================
+
+target_link_libraries(vso_client_front_panel_sim_core
+  PRIVATE
+    Threads::Threads
+)
+
+if(WIN32)
+  target_link_libraries(vso_client_front_panel_sim_core PRIVATE ws2_32)
+endif()
 
 target_link_libraries(client_front_panel_sim
   PRIVATE
@@ -128,6 +133,18 @@ if(TARGET SDL2::SDL2main)
   target_link_libraries(client_front_panel_sim PRIVATE SDL2::SDL2main)
 endif()
 
+# ==== Compile Features & Options ==============================================
+
+target_compile_features(vso_client_front_panel_sim_core PUBLIC cxx_std_20)
+vso_enable_strict_cxx_warnings(vso_client_front_panel_sim_core)
+
+# BASIC: SDL's main() redefinition is a free function without a prior
+# declaration.
+target_compile_features(client_front_panel_sim PRIVATE cxx_std_20)
+vso_enable_strict_cxx_warnings(client_front_panel_sim BASIC)
+
+# ==== Tests / Install / Custom Commands =======================================
+
 if(WIN32)
   add_custom_command(TARGET client_front_panel_sim POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E
@@ -137,14 +154,4 @@ if(WIN32)
     COMMAND_EXPAND_LISTS
     COMMENT "Copying runtime DLLs (SDL2.dll) next to client_front_panel_sim"
   )
-endif()
-
-target_compile_features(client_front_panel_sim
-  PRIVATE cxx_std_20
-)
-
-if(MSVC)
-  target_compile_options(client_front_panel_sim PRIVATE /W4 /WX)
-else()
-  target_compile_options(client_front_panel_sim PRIVATE -Wall -Wextra -Wpedantic -Werror -Wshadow)
 endif()

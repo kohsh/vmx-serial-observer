@@ -1,6 +1,7 @@
+# ==== Dependencies (FetchContent / find_package) ==============================
+
 include(FetchContent)
 
-# --- Fetch Standalone Asio ----------------------------------------------------
 FetchContent_Declare(
   asio
   GIT_REPOSITORY https://github.com/chriskohlhoff/asio.git
@@ -8,8 +9,9 @@ FetchContent_Declare(
   GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(asio)
-# ------------------------------------------------------------------------------
 
+# Header-only Standalone Asio, exposed as an interface target for
+# vso_server_transport's implementation only.
 add_library(asio_standalone INTERFACE)
 target_include_directories(asio_standalone
   SYSTEM INTERFACE ${asio_SOURCE_DIR}/asio/include
@@ -26,7 +28,9 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(vso_server_transport STATIC
+# ==== Sources =================================================================
+
+set(vso_server_transport_sources
   InMemoryTransport.cpp
   TcpServerTransport.cpp
   TcpClientTransport.cpp
@@ -44,57 +48,58 @@ add_library(vso_server_transport STATIC
   include/vso/server_transport/SerialTransport.h
 )
 
+# Platform-specific serial enumeration and port control: CMake picks one source
+# per concern instead of #ifdefs in shared code. The matching system libraries
+# are collected here and linked below.
+if (WIN32)
+  list(APPEND vso_server_transport_sources
+    SerialEnumerator_windows.cpp
+    SerialPortControl_windows.cpp
+  )
+  set(vso_server_transport_platform_libs setupapi)
+elseif (APPLE)
+  list(APPEND vso_server_transport_sources
+    SerialEnumerator_macos.cpp
+    SerialPortControl_posix.cpp
+  )
+  set(vso_server_transport_platform_libs "-framework IOKit" "-framework CoreFoundation")
+elseif (UNIX)
+  list(APPEND vso_server_transport_sources
+    SerialEnumerator_linux.cpp
+    SerialPortControl_posix.cpp
+  )
+  set(vso_server_transport_platform_libs "")
+else()
+  message(FATAL_ERROR "vso::server_transport: no serial port backend for ${CMAKE_SYSTEM_NAME}")
+endif()
+
+# ==== Target Definition =======================================================
+
+add_library(vso_server_transport STATIC ${vso_server_transport_sources})
 add_library(vso::server_transport ALIAS vso_server_transport)
+
+# ==== Include Directories =====================================================
 
 target_include_directories(vso_server_transport
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+# ==== Link Libraries ==========================================================
+
 target_link_libraries(vso_server_transport
   PRIVATE asio_standalone
   PRIVATE Threads::Threads
+  PRIVATE ${vso_server_transport_platform_libs}
 )
 
-# Platform-specific serial enumeration and port control: CMake picks one source
-# per concern instead of #ifdefs in shared code, and each platform's system
-# libraries are linked right next to the sources that need them.
-if (WIN32)
-  target_sources(vso_server_transport PRIVATE
-    SerialEnumerator_windows.cpp
-    SerialPortControl_windows.cpp
-  )
-  target_link_libraries(vso_server_transport PRIVATE setupapi)
-elseif (APPLE)
-  target_sources(vso_server_transport PRIVATE
-    SerialEnumerator_macos.cpp
-    SerialPortControl_posix.cpp
-  )
-  target_link_libraries(vso_server_transport PRIVATE "-framework IOKit" "-framework CoreFoundation")
-elseif (UNIX)
-  target_sources(vso_server_transport PRIVATE
-    SerialEnumerator_linux.cpp
-    SerialPortControl_posix.cpp
-  )
-else()
-  message(FATAL_ERROR "vso::server_transport: no serial port backend for ${CMAKE_SYSTEM_NAME}")
-endif()
+# ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_server_transport
-  PUBLIC cxx_std_20
-)
+target_compile_features(vso_server_transport PUBLIC cxx_std_20)
+vso_enable_strict_cxx_warnings(vso_server_transport)
 
-if (MSVC)
-  target_compile_options(vso_server_transport
-    PRIVATE /W4 /WX
-  )
-else()
-  target_compile_options(vso_server_transport
-    PRIVATE -Wall -Wextra -Wpedantic -Werror -Wmissing-declarations -Wdeprecated -Wshadow
-  )
-  if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    # Standalone Asio's internal std_fenced_block uses std::atomic_thread_fence,
-    # which triggers GCC's -Wtsan under -fsanitize=thread -Werror.
-    target_compile_options(vso_server_transport PRIVATE -Wno-tsan)
-  endif()
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  # Standalone Asio's internal std_fenced_block uses std::atomic_thread_fence,
+  # which triggers GCC's -Wtsan under -fsanitize=thread -Werror.
+  target_compile_options(vso_server_transport PRIVATE -Wno-tsan)
 endif()

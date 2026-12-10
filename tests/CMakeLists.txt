@@ -1,7 +1,8 @@
+# ==== Dependencies (FetchContent / find_package) ==============================
+
 include(FetchContent)
 include(GoogleTest)
 
-# --- Fetch GoogleTest ---------------------------------------------------------
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 set(BUILD_GMOCK ON CACHE BOOL "" FORCE)
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
@@ -11,7 +12,8 @@ FetchContent_Declare(
   GIT_TAG        v1.17.0
 )
 FetchContent_MakeAvailable(googletest)
-# ------------------------------------------------------------------------------
+
+# ==== Sources =================================================================
 
 set(vso_unit_test_sources
   unit/CobsTest.cpp
@@ -54,9 +56,29 @@ if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
   list(APPEND vso_unit_test_sources unit/ClientFrontPanelSimTest.cpp)
 endif()
 
+# ==== Target Definition =======================================================
+
 add_executable(vso_unit_tests
   ${vso_unit_test_sources}
 )
+
+# ==== Include Directories =====================================================
+
+# The app libraries keep their headers private next to their sources (see
+# docs/coding_style.md, "Public vs private headers"); tests reach them through
+# these explicit paths. Order matters: both directories contain a LocalTime.h.
+if (VSO_BUILD_SERVER_TEST_CLIENT)
+  target_include_directories(vso_unit_tests
+    PRIVATE ${PROJECT_SOURCE_DIR}/src/server_test_client
+  )
+endif()
+
+target_include_directories(vso_unit_tests
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support
+  PRIVATE ${PROJECT_SOURCE_DIR}/src/server
+)
+
+# ==== Link Libraries ==========================================================
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
@@ -74,10 +96,6 @@ if (VSO_BUILD_SERVER_TEST_CLIENT)
     PRIVATE vso::server_test_client
     PRIVATE vso_server_test_client_app
   )
-  # Private headers of vso_server_test_client_app (see the src/server note).
-  target_include_directories(vso_unit_tests
-    PRIVATE ${PROJECT_SOURCE_DIR}/src/server_test_client
-  )
 endif()
 
 if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
@@ -88,25 +106,14 @@ if (WIN32)
   target_link_libraries(vso_unit_tests PRIVATE ws2_32)
 endif()
 
-target_include_directories(vso_unit_tests
-  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support
-)
+# ==== Compile Features & Options ==============================================
 
-# vso_server_app keeps its headers private next to its sources (see
-# docs/coding_style.md, "Public vs private headers"); tests reach them here.
-target_include_directories(vso_unit_tests
-  PRIVATE ${PROJECT_SOURCE_DIR}/src/server
-)
+# BASIC: GoogleTest TEST() bodies are free functions without prior
+# declarations.
+target_compile_features(vso_unit_tests PRIVATE cxx_std_20)
+vso_enable_strict_cxx_warnings(vso_unit_tests BASIC)
 
-target_compile_features(vso_unit_tests
-  PRIVATE cxx_std_20
-)
-
-if (MSVC)
-  target_compile_options(vso_unit_tests PRIVATE /W4 /WX)
-else()
-  target_compile_options(vso_unit_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -Wshadow)
-endif()
+# ==== Tests / Install / Custom Commands =======================================
 
 gtest_discover_tests(vso_unit_tests
   PROPERTIES
@@ -114,7 +121,7 @@ gtest_discover_tests(vso_unit_tests
     TIMEOUT 30
 )
 
-# --- Two-Process Integration Tests --------------------------------------------
+# Two-process integration tests (server + server_test_client over TCP / PTY).
 if (VSO_BUILD_SERVER_TEST_CLIENT)
   find_package(Python3 COMPONENTS Interpreter)
   if (Python3_FOUND)

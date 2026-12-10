@@ -1,4 +1,6 @@
-add_library(vso_client_core STATIC
+# ==== Sources =================================================================
+
+set(vso_client_core_sources
   client_state.c
   client_proto.c
   client_app.c
@@ -12,28 +14,26 @@ add_library(vso_client_core STATIC
   include/vso/client_core/client_ui.h
 )
 
+# ==== Target Definition =======================================================
+
+add_library(vso_client_core STATIC ${vso_client_core_sources})
 add_library(vso::client_core ALIAS vso_client_core)
+
+# ==== Include Directories =====================================================
 
 target_include_directories(vso_client_core
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+# ==== Link Libraries ==========================================================
+
 target_link_libraries(vso_client_core
   PUBLIC
     vso::wire_protocol
 )
 
-target_compile_features(vso_client_core
-  PUBLIC c_std_11
-)
+# ==== Compile Features & Options ==============================================
 
-if (MSVC)
-  target_compile_options(vso_client_core
-    PRIVATE /W4 /WX
-  )
-else()
-  target_compile_options(vso_client_core
-    PRIVATE -Wall -Wextra -Wpedantic -Werror -Wshadow -Wmissing-prototypes -Wstrict-prototypes
-  )
-endif()
+target_compile_features(vso_client_core PUBLIC c_std_11)
+vso_enable_strict_c_warnings(vso_client_core)

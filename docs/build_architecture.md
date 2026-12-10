@@ -69,6 +69,22 @@ Key mechanics in the `cmake/` bootstrap scripts:
 - **`cmake/VsoFirmwareTarget.cmake`:** Keeps every portable C11 `CMakeLists.txt` completely free of MCU flags by setting `CMAKE_TOOLCHAIN_FILE` to `stm32-cmake` before `project(...)`, then propagating Cortex-M4F hard-float ABI flags (`-mthumb -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard`) and `VSO_FREERTOS_PORT=GCC_ARM_CM4F` across all firmware targets.
 - **`cmake/VsoArmToolchain.cmake`:** Resolves `arm-none-eabi-gcc` automatically across `STM32_TOOLCHAIN_PATH`, `PATH`, standard Windows/macOS/Linux installation paths, or a prebuilt Arm GNU Toolchain `13.2.rel1` download via `FetchContent`.
 - **`cmake/VsoFirmwareVsBridge.cmake`:** Because MSBuild cannot invoke `arm-none-eabi-gcc` directly, configuring a firmware preset with the Visual Studio generator creates a lightweight solution whose `client` target drives an inner Ninja build in `${CMAKE_BINARY_DIR}/ninja` and copies `client.elf` back to `${CMAKE_BINARY_DIR}/src/client/client.elf`.
+- **`cmake/VsoWarnings.cmake`:** Single source of the project warning policy, loaded right after `project()`. First-party targets call `vso_enable_strict_c_warnings(<target>)` or `vso_enable_strict_cxx_warnings(<target> [BASIC])`; targets that also compile vendor or runtime-stub files (`vso_client_hal` on firmware, `vso_board`, `client`) use `vso_enable_strict_c_warnings_on_sources(<sources>)` so STM32CubeF4 and newlib stubs stay unflagged. `BASIC` drops `-Wmissing-declarations` / `-Wdeprecated` for GoogleTest `TEST()` bodies and SDL's `main()`. MSVC always gets `/W4 /WX`.
+
+### CMake File Layout
+
+Every target-defining `CMakeLists.txt` uses the same labelled sections, in this order, omitting any it does not need:
+
+1. `# ==== Options & Cache Variables ====`
+2. `# ==== Dependencies (FetchContent / find_package) ====`
+3. `# ==== Sources ====`: named source lists, with platform-selected files appended here via `if(WIN32)` / `elseif(APPLE)` / `else()` (never `#ifdef`s in shared sources; see [Host C++ File Organization & Platform Selection](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/coding_style.md#4-host-c-file-organization--platform-selection))
+4. `# ==== Target Definition ====`
+5. `# ==== Include Directories ====`
+6. `# ==== Link Libraries ====`
+7. `# ==== Compile Features & Options ====`: `target_compile_features()` plus one `vso_enable_strict_*_warnings()` call per target
+8. `# ==== Tests / Install / Custom Commands ====`
+
+Files that choose between host and firmware backends (`src/client_hal`, `src/client_os`) keep this order and branch inside each section. The root `CMakeLists.txt` adds `Toolchain (must precede project())`, `Project`, and `Subdirectories` sections, and the `cmake/*.cmake` modules hold only functions and macros, so the layout does not apply to them.
 
 ---
 
