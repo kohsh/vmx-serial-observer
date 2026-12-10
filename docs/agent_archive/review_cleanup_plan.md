@@ -1,6 +1,42 @@
 # Review Cleanup Plan (Agent Hand-off Queue)
 
-Status: **Ready for execution.** Source: the review notes in `todo_list.txt`, reorganized and expanded.
+Status: **Executed (2026-12-09).** Source: the review notes in [`review_cleanup_original_notes.txt`](review_cleanup_original_notes.txt), reorganized and expanded.
+
+## Execution Record
+
+All 17 tasks were done in order, one commit each, and pushed with CI green on Docs, Ubuntu, Windows and macOS. The one exception was K1's Ubuntu `host-tsan` job: it exposed a pre-existing race unrelated to K1, which `a218655` fixes. The open decisions were resolved as follows:
+- O1: a null-check helper macro.
+- D1: reject both NULL and empty serial prefixes (this overrides the table's recommendation below).
+- T1: composition.
+- S1/Q1: duplicate the small shutdown-signal and local-time files.
+- G1: pImpl `Impl` structs stay in the `.cpp`.
+
+| Task | Commit | Notes |
+| :-- | :-- | :-- |
+| W1 | `df8c858` | |
+| O1 | `1abeb1d` | |
+| D1 | `c44b59b` | |
+| D2 | `1fabe73` | Board uses `LANDSCAPE_INVERTED` (MADCTL `0xA0`), unchanged on the wire |
+| C1 | `211fc47` | |
+| C2 | `5a60c14` | |
+| C3 | `fe7ab90` | Firmware images byte-identical |
+| C4 | `59885df` | Firmware images byte-identical |
+| G1 | `c5adc74` | |
+| T1 | `76437e9` | Duplication removed, but the "net line count down" target was not met: the two transports went 1115 → 549 lines, 1141 including the new `TcpStreamSession` |
+| T2 | `b2b3241` | **Behaviour change:** a port that only reports the STM32 VID/PID (`0483:5740`) is no longer auto-selected. Matching uses the USB name strings only |
+| T3 | `30804a3` | |
+| S1 | `0d562b8` | `--help`, usage errors, exit codes and `--list-ports` output byte-identical to before |
+| S2 | `c47e272` | |
+| Q1 | `6ee1d5b` | CLI output byte-identical to before. Interactive mode checked in a pty against a mock server |
+| X1 | `bc36656` | The PTY tests now report *Skipped* on Linux/Windows (CI totals 76 → 78) instead of being compiled out. Linux could run them via `openpty`; not enabled, to keep the same tests running |
+| K1 | `69b7ed4` | Generated compile/link commands and firmware images identical before and after. Ubuntu `host-tsan` failed on the pre-existing race fixed in `a218655` |
+
+Follow-ups found while checking the result against the original notes, each done as its own commit:
+- `a218655` fixes a pre-existing `VmxBridge` callback shutdown race (TSan heap-use-after-free) that surfaced on K1's CI.
+- `d938dde` removes the remaining platform `#ifdef`s from `client_front_panel_sim`'s `RenodeBridgeClient`, which was not in the notes.
+- `30d8240` adds [`AGENTS.md`](../../AGENTS.md) as the entry point for AI agents, as the notes asked.
+
+Not done: the README demo GIFs were already stale before this work and were not re-captured (ground rule 5).
 
 This is an ordered queue of self-contained tasks. **Each task is exactly one commit.** Do the tasks top to bottom, one after another. Tasks are grouped library by library, starting at the bottom of the dependency graph, so later tasks build on earlier ones and no library is revisited. The main exception is where an interface change forces its callers to update in the same commit; those cases are called out per task.
 
