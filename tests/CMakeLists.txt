@@ -25,6 +25,7 @@ set(vso_unit_test_sources
   unit/ServerSessionTest.cpp
   unit/ServerOptionsTest.cpp
   unit/ClientCoreTest.cpp
+  unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
   unit/ClientDriversTest.cpp
   support/PseudoTerminal.h

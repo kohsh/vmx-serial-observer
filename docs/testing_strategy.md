@@ -60,12 +60,14 @@ digraph testing_pyramid {
         codec_test [label="CodecTest\nUQ1.15 clamping, UTF-8 names,\nall message round-trips", fillcolor="#fef3c7", color="#d97706", URL="\ref codec.h"];
         ccore_test [label="ClientCoreTest\nFixed-cap mirror, peak hold,\nvolume coalescing, 5-mode app", fillcolor="#ffedd5", color="#ea580c", URL="\ref vso_client_core"];
         cui_test   [label="ClientUiTest\n320x240 strip clip, ping-pong,\ndirty bands, all 5 mode renders", fillcolor="#ffedd5", color="#ea580c", URL="\ref client_ui.h"];
+        cuig_test  [label="ClientUiGoldenTest\nPixel-exact 320x240 hashes,\n18 screens + peak masks", fillcolor="#ffedd5", color="#ea580c", URL="\ref client_ui.h"];
     }
 
     renode_e2e -> int_tcp   [style=dotted, arrowhead=none];
     renode_e2e -> fp_test   [style=dotted, arrowhead=none];
     renode_e2e -> ccore_test [style=dotted, arrowhead=none];
     renode_e2e -> cui_test   [style=dotted, arrowhead=none];
+    cui_test -> cuig_test    [style=dotted, arrowhead=none];
     int_tcp -> srv_test     [style=dotted, arrowhead=none];
     int_pty -> tr_test      [style=dotted, arrowhead=none];
     cli_test -> srv_test    [style=dotted, arrowhead=none];
@@ -134,6 +136,12 @@ Key fault-injection capabilities exercised by Tiers 1–3:
   ping-pong strip buffers (`VSO_UI_STRIP_PIXELS`), asserting zero out-of-bounds writes, distinct
   renders across all 5 `vso_app_mode_t` screens, `vso_ui_peak_dirty_mask()` strip culling, and
   all-black sleep blackout.
+- **Pixel-exact 320×240 golden frames:** `ClientUiGoldenTest` renders 18 screens with `vsoUiRender()`
+  (every mode, both Diagnostics pages, every Settings row, scrolled lists, mute / read-only rows,
+  waiting overlays, sleep) and compares a 64-bit FNV-1a hash of each framebuffer with values
+  recorded from the reference layout. It also pins `vsoUiPeakDirtyMask()` per mode. Any change to
+  what the Black Pill panel shows fails it; a deliberate visual change updates the table, and the
+  failure message prints the new hash.
 
 ---
 
@@ -242,6 +250,7 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 | **1** | **FrameTest** ([`tests/unit/FrameTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/FrameTest.cpp)) | `vso_wire_protocol` (`frame.h`) | Exercises `vso_frame_encode()`, `vso_frame_decoder_init()`, and `vso_frame_decoder_feed()` on single-byte streaming round-trips, back-to-back frames with idle `VSO_FRAME_DELIMITER` bytes, CRC corruption rejection + next-frame recovery, oversize garbage burst recovery, and short-packet rejection. |
 | **1** | **CodecTest** ([`tests/unit/CodecTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/CodecTest.cpp)) | `vso_wire_protocol` (`codec.h`, `vmx_serial_if.h`) | Exercises `vso_uq1_15_from_float()`, `vso_uq1_15_to_float()`, `vso_uq1_15_clamp()`, `vso_copy_name()`, `vso_encode_packet()`, and `vso_decode_packet()` for UTF-8-safe truncation, round-trip encode/decode of every `vso_msg_type_t` (including `VSO_MAX_PEAK_BATCH_ENTRIES`), and strict rejection of invalid versions, trailing bytes, invalid enums, and bad bitmasks. |
 | **1** | **ClientCoreTest** ([`tests/unit/ClientCoreTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientCoreTest.cpp)) | `vso_client_core` (`client_state.h`, `client_proto.h`, `client_app.h`) | Exercises `vso_client_state_apply_message()` default-first ordering and selection cursor persistence, `vso_client_state_tick_peaks()` dwell & decay, `vso_client_proto_request_volume()` 25 Hz coalescing, link timeout reconnect, read-only session guards, Settings actions, and long-press sleep/wake. |
+| **1** | **ClientUiGoldenTest** ([`tests/unit/ClientUiGoldenTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientUiGoldenTest.cpp)) | `vso_client_core` (`client_ui.h`) | Pins the reference 320×240 output: FNV-1a hashes of 18 full `vsoUiRender()` framebuffers (all modes, pages, Settings rows, scroll offsets, mute / read-only rows, waiting overlays, sleep) and the per-mode `vsoUiPeakDirtyMask()` values, so layout refactors must stay pixel-identical. |
 | **1** | **ClientUiTest** ([`tests/unit/ClientUiTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientUiTest.cpp)) | `vso_client_core` (`gfx.h`, `client_ui.h`) | Exercises `vso_ui_render()` with ping-pong strip buffers (`VSO_UI_STRIP_PIXELS`), verifying bounds safety, distinct 320×240 RGB565 frames across all 5 `vso_app_mode_t` modes, `vso_ui_peak_dirty_mask()` partial-strip culling, and all-black sleep blackout. |
 | **2** | **TransportTest** ([`tests/unit/TransportTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/TransportTest.cpp)) | `vso_server_transport` (`vso::server_transport`) | Exercises `vso::server_transport::InMemoryTransport` bidirectional delivery and 1-byte chunking; `vso::server_transport::TcpServerTransport` / `vso::server_transport::TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect; and `vso::server_transport::SerialTransport` bidirectional streaming and hot-plug port resolution over a raw PTY from [`tests/support/PseudoTerminal.h`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/support/PseudoTerminal.h) (macOS today; the PTY tests `GTEST_SKIP()` where `PseudoTerminal::isSupported()` is false). |
 | **2** | **ClientFrontPanelSimTest** ([`tests/unit/ClientFrontPanelSimTest.cpp`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/unit/ClientFrontPanelSimTest.cpp)) | `vso_client_front_panel_sim_core` (`vso::client_front_panel_sim`) | Exercises `vso::client_front_panel_sim::encodeEncoderCmd()`, `vso::client_front_panel_sim::encodeButtonCmd()`, `vso::client_front_panel_sim::parseFrameHeader()`, `vso::client_front_panel_sim::FrameStreamParser` chunked streaming & garbage resync, `vso::client_front_panel_sim::FrontPanelInputController` wheel/drag/click/long-press state machine, and `vso::client_front_panel_sim::RenodeBridgeClient` loopback TCP round-trip against a mock Renode peer built on [`tests/support/TestSocket.h`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/support/TestSocket.h). |
