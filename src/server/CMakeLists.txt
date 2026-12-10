@@ -11,6 +11,12 @@ FetchContent_MakeAvailable(vmx)
 
 add_library(vso_server_core STATIC
   VmxBridge.cpp
+  VmxBridgeDeviceObserver.cpp
+  VmxBridgeDeviceObserver.h
+  VmxBridgeMixerObserver.cpp
+  VmxBridgeMixerObserver.h
+  VmxBridgeSessionObserver.cpp
+  VmxBridgeSessionObserver.h
   ServerSession.cpp
   include/vso/server/VmxBridge.h
   include/vso/server/ServerSession.h

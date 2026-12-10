@@ -1,11 +1,15 @@
 /**
  * @file VmxBridge.cpp
- * @brief `vso::server::VmxBridge` observer adapters, handle registry, delta
- *        generation, and command dispatch.
+ * @brief `vso::server::VmxBridge` handle registry, delta generation, and
+ *        command dispatch. Observer adapters live in `VmxBridge*Observer.cpp`.
  */
 
 /* ==== Application Includes ================================================ */
 #include <vso/server/VmxBridge.h>
+
+#include "VmxBridgeDeviceObserver.h"
+#include "VmxBridgeMixerObserver.h"
+#include "VmxBridgeSessionObserver.h"
 
 /* ==== Library Includes ==================================================== */
 #include <vso/wire_protocol/codec.h>
@@ -15,187 +19,6 @@
 
 namespace vso::server
 {
-
-/* ==== Internal Types ====================================================== */
-
-class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
-{
-  public:
-    explicit MixerObserver(
-        VmxBridge *pOwner
-    )
-    : m_pOwner(pOwner)
-    {
-    }
-
-    void onAudioDeviceAdded(
-        const std::string              &audioDeviceId,
-        std::weak_ptr<vmx::AudioDevice> pAudioDevice
-    ) override
-    {
-        m_pOwner->onDeviceAdded(audioDeviceId, std::move(pAudioDevice));
-    }
-
-    void onAudioDeviceRemoved(
-        const std::string &audioDeviceId
-    ) override
-    {
-        m_pOwner->onDeviceRemoved(audioDeviceId);
-    }
-
-  private:
-    VmxBridge *m_pOwner;
-};
-
-class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
-{
-  public:
-    DeviceObserver(
-        VmxBridge  *pOwner,
-        uint16_t    deviceHandle,
-        std::string deviceId
-    )
-    : m_pOwner(pOwner), m_deviceHandle(deviceHandle),
-      m_deviceId(std::move(deviceId))
-    {
-    }
-
-    void onNameChange(
-        std::string name
-    ) override
-    {
-        m_pOwner->onDeviceNameChanged(m_deviceHandle, name);
-    }
-
-    void onIconPathChange(
-        std::string /*iconPath*/
-    ) override
-    {
-    }
-
-    void onStateChange(
-        vmx::AudioDevice::State state
-    ) override
-    {
-        m_pOwner->onDeviceStateChanged(m_deviceHandle, state);
-    }
-
-    void onDefaultChange(
-        bool bIsDefaultDevice
-    ) override
-    {
-        m_pOwner->onDeviceDefaultChanged(m_deviceHandle, bIsDefaultDevice);
-    }
-
-    void onVolumeChange(
-        float volume
-    ) override
-    {
-        m_pOwner->onDeviceVolumeChanged(m_deviceHandle, volume);
-    }
-
-    void onMuteChange(
-        bool bMuted
-    ) override
-    {
-        m_pOwner->onDeviceMuteChanged(m_deviceHandle, bMuted);
-    }
-
-    void onPeakSample(
-        float peak
-    ) override
-    {
-        m_pOwner->onDevicePeakSample(m_deviceHandle, peak);
-    }
-
-    void onAudioSessionAdded(
-        const std::string               &audioSessionId,
-        std::weak_ptr<vmx::AudioSession> pAudioSession
-    ) override
-    {
-        m_pOwner->onSessionAdded(
-            m_deviceHandle, m_deviceId, audioSessionId, std::move(pAudioSession)
-        );
-    }
-
-    void onAudioSessionRemoved(
-        const std::string &audioSessionId
-    ) override
-    {
-        m_pOwner->onSessionRemoved(m_deviceHandle, audioSessionId);
-    }
-
-  private:
-    VmxBridge  *m_pOwner;
-    uint16_t    m_deviceHandle;
-    std::string m_deviceId;
-};
-
-class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
-{
-  public:
-    SessionObserver(
-        VmxBridge *pOwner,
-        uint16_t   sessionHandle
-    )
-    : m_pOwner(pOwner), m_sessionHandle(sessionHandle)
-    {
-    }
-
-    void onNameChange(
-        std::string name
-    ) override
-    {
-        m_pOwner->onSessionNameChanged(m_sessionHandle, name);
-    }
-
-    void onIconPathChange(
-        std::string /*iconPath*/
-    ) override
-    {
-    }
-
-    void onStateChange(
-        vmx::AudioSession::State state
-    ) override
-    {
-        m_pOwner->onSessionStateChanged(m_sessionHandle, state);
-    }
-
-    void onVolumeChange(
-        float volume
-    ) override
-    {
-        m_pOwner->onSessionVolumeChanged(m_sessionHandle, volume);
-    }
-
-    void onMuteChange(
-        bool bMuted
-    ) override
-    {
-        m_pOwner->onSessionMuteChanged(m_sessionHandle, bMuted);
-    }
-
-    void onPeakSample(
-        float peak
-    ) override
-    {
-        m_pOwner->onSessionPeakSample(m_sessionHandle, peak);
-    }
-
-    void onControlCapabilityChange(
-        vmx::AudioSession::ControlCapability capability
-    ) override
-    {
-        m_pOwner->onSessionControlCapabilityChanged(
-            m_sessionHandle, capability
-        );
-    }
-
-  private:
-    VmxBridge *m_pOwner;
-    uint16_t   m_sessionHandle;
-};
 
 /* ==== Public Function Implementations ===================================== */
 
