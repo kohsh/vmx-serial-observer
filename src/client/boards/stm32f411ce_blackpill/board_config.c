@@ -75,19 +75,19 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .baudrate = 115200U,
             .pinTx =
                 {
-                    VSO_GPIO_PORT_A,
-                    9U, /* PA9: USART1_TX */
-                    VSO_GPIO_PULL_UP,
-                    VSO_GPIO_SPEED_VERY_HIGH,
-                    7U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 9U, /* PA9: USART1_TX */
+                    .pull      = VSO_GPIO_PULL_UP,
+                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .alternate = 7U,
                 },
             .pinRx =
                 {
-                    VSO_GPIO_PORT_A,
-                    10U, /* PA10: USART1_RX */
-                    VSO_GPIO_PULL_UP,
-                    VSO_GPIO_SPEED_VERY_HIGH,
-                    7U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 10U, /* PA10: USART1_RX */
+                    .pull      = VSO_GPIO_PULL_UP,
+                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .alternate = 7U,
                 },
             .irqPrio   = 6U, /* >= OS max syscall priority (5) */
             .rxByteCb  = NULL,
@@ -101,19 +101,19 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .icFilter = 6U,
             .pinA =
                 {
-                    VSO_GPIO_PORT_B,
-                    6U, /* PB6: TIM4_CH1 */
-                    VSO_GPIO_PULL_UP,
-                    VSO_GPIO_SPEED_LOW,
-                    2U,
+                    .port      = VSO_GPIO_PORT_B,
+                    .pin       = 6U, /* PB6: TIM4_CH1 */
+                    .pull      = VSO_GPIO_PULL_UP,
+                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .alternate = 2U,
                 },
             .pinB =
                 {
-                    VSO_GPIO_PORT_B,
-                    7U, /* PB7: TIM4_CH2 */
-                    VSO_GPIO_PULL_UP,
-                    VSO_GPIO_SPEED_LOW,
-                    2U,
+                    .port      = VSO_GPIO_PORT_B,
+                    .pin       = 7U, /* PB7: TIM4_CH2 */
+                    .pull      = VSO_GPIO_PULL_UP,
+                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .alternate = 2U,
                 },
         },
     .encNavButton =
@@ -133,19 +133,19 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .icFilter = 6U,
             .pinA =
                 {
-                    VSO_GPIO_PORT_B,
-                    4U, /* PB4: TIM3_CH1 */
-                    VSO_GPIO_PULL_UP,
-                    VSO_GPIO_SPEED_LOW,
-                    2U,
+                    .port      = VSO_GPIO_PORT_B,
+                    .pin       = 4U, /* PB4: TIM3_CH1 */
+                    .pull      = VSO_GPIO_PULL_UP,
+                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .alternate = 2U,
                 },
             .pinB =
                 {
-                    VSO_GPIO_PORT_B,
-                    5U, /* PB5: TIM3_CH2 */
-                    VSO_GPIO_PULL_UP,
-                    VSO_GPIO_SPEED_LOW,
-                    2U,
+                    .port      = VSO_GPIO_PORT_B,
+                    .pin       = 5U, /* PB5: TIM3_CH2 */
+                    .pull      = VSO_GPIO_PULL_UP,
+                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .alternate = 2U,
                 },
         },
     .encVolButton =
@@ -164,19 +164,19 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .usb = VSO_USB_OTG_FS,
             .pinDm =
                 {
-                    VSO_GPIO_PORT_A,
-                    11U, /* PA11: OTG_FS_DM */
-                    VSO_GPIO_PULL_NONE,
-                    VSO_GPIO_SPEED_VERY_HIGH,
-                    10U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 11U, /* PA11: OTG_FS_DM */
+                    .pull      = VSO_GPIO_PULL_NONE,
+                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .alternate = 10U,
                 },
             .pinDp =
                 {
-                    VSO_GPIO_PORT_A,
-                    12U, /* PA12: OTG_FS_DP */
-                    VSO_GPIO_PULL_NONE,
-                    VSO_GPIO_SPEED_VERY_HIGH,
-                    10U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 12U, /* PA12: OTG_FS_DP */
+                    .pull      = VSO_GPIO_PULL_NONE,
+                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .alternate = 10U,
                 },
             .irqPrio    = 6U,
             .pCallbacks = NULL,
@@ -193,11 +193,11 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
             .pin =
                 {
-                    VSO_GPIO_PORT_A,
-                    1U, /* PA1: TIM2_CH2 */
-                    VSO_GPIO_PULL_NONE,
-                    VSO_GPIO_SPEED_LOW,
-                    1U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 1U, /* PA1: TIM2_CH2 */
+                    .pull      = VSO_GPIO_PULL_NONE,
+                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .alternate = 1U,
                 },
         },
     .backlightMaxCmp     = 100U,
@@ -236,19 +236,19 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .prescaler = VSO_SPI_PRESCALER_4,
             .pinSck =
                 {
-                    VSO_GPIO_PORT_A,
-                    5U, /* PA5: SPI1_SCK */
-                    VSO_GPIO_PULL_NONE,
-                    VSO_GPIO_SPEED_VERY_HIGH,
-                    5U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 5U, /* PA5: SPI1_SCK */
+                    .pull      = VSO_GPIO_PULL_NONE,
+                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .alternate = 5U,
                 },
             .pinMosi =
                 {
-                    VSO_GPIO_PORT_A,
-                    7U, /* PA7: SPI1_MOSI */
-                    VSO_GPIO_PULL_NONE,
-                    VSO_GPIO_SPEED_VERY_HIGH,
-                    5U,
+                    .port      = VSO_GPIO_PORT_A,
+                    .pin       = 7U, /* PA7: SPI1_MOSI */
+                    .pull      = VSO_GPIO_PULL_NONE,
+                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .alternate = 5U,
                 },
             .dmaTx =
                 {
