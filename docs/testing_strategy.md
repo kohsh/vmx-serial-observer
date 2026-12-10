@@ -235,7 +235,7 @@ digraph renode_hil {
 @enddot
 
 The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py) verifies 7 full-system assertions against `client.elf`:
-1. **FreeRTOS Boot & Initial Display Flush:** Confirms `client.elf` boots `vTaskStartScheduler()`, runs `vso_st7789_init()`, flushes all 10 ping-pong strips over `SPI1`+`DMA2_Stream3`, and powers `TIM2_CH2` backlight to `100%`.
+1. **FreeRTOS Boot & Initial Display Flush:** Confirms `client.elf` boots `vTaskStartScheduler()`, runs `vso_st7789_init()`, flushes all 10 ping-pong strips over `SPI1`+`DMA2_Stream3`, and powers `TIM2_CH2` backlight to `100%`. The panel size comes from the board's `spec.h` (read by `tools/board/board_spec.py`), and the suite fails with an explicit message if `VsoFrontPanel.cs` frames advertise a different size, i.e. if the `.repl` panel `width:` / `height:` drift from the board package.
 2. **Handshake & Snapshot Sync:** Connects the `USART1` relay to `server --mock-mixer`, confirms `VSO_MSG_CLIENT_HELLO` → `VSO_MSG_SERVER_HELLO` → `VSO_MSG_SNAPSHOT_BEGIN`/`END`, asserts `PC13` LED turns solid ON, and confirms the LCD transitions from Waiting to synced Mixer List.
 3. **Hardware Encoder Volume Control:** Injects `+5` detents into `TIM3` (Encoder 2) and asserts the real `server` logs `RX SET_DEVICE_VOLUME -> ACK(OK)`.
 4. **Hardware Pushbutton Mute Toggle:** Drives `PB3` low/high across the `20 ms` debouncer (`vso_encoder_poll()`) and asserts the real `server` logs `RX SET_DEVICE_MUTE -> ACK(OK)`.

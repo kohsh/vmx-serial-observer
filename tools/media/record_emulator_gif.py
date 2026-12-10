@@ -40,8 +40,21 @@ except ModuleNotFoundError:
     )
     raise SystemExit(1)
 
+sys.path.insert(0, str(REPO_ROOT / "tools/board"))
+from board_spec import read_display_spec  # noqa: E402
+
+# This recorder draws its enclosure (window, knobs, captions) for a 320x240
+# panel; the board's spec.h must agree.
 LCD_W = 320
 LCD_H = 240
+_BOARD_SPEC = read_display_spec(REPO_ROOT)
+if (_BOARD_SPEC.width, _BOARD_SPEC.height) != (LCD_W, LCD_H):
+    print(
+        f"record_emulator_gif.py: the board panel is {_BOARD_SPEC.width}x{_BOARD_SPEC.height}, "
+        f"but this recorder's enclosure is laid out for {LCD_W}x{LCD_H}.",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
 SCALE = 2
 FRAME_BYTES = LCD_W * LCD_H * 2
 

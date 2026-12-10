@@ -19,8 +19,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
     public class VsoFrontPanel : ISPIPeripheral, IGPIOReceiver, INumberedGPIOOutput, IDisposable
     {
-        public const int LcdWidth  = 320;
-        public const int LcdHeight = 240;
+        // Panel size in pixels, set per board in the platform description
+        // (`width:` / `height:` on the panel) to match the board package's
+        // VSO_BOARD_DISPLAY_WIDTH / VSO_BOARD_DISPLAY_HEIGHT.
+        public int LcdWidth { get; }
+        public int LcdHeight { get; }
 
         // Input GPIO indices (wired from STM32 GPIOA/C -> panel@N)
         private const int PinCs  = 0; // PA2  (active-low)
@@ -47,7 +50,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private readonly IMachine machine;
         private readonly object fbLock = new object();
-        private readonly ushort[] framebuffer = new ushort[LcdWidth * LcdHeight];
+        private readonly ushort[] framebuffer;
 
         private bool csLow = false;
         private bool dcData = true;
@@ -60,9 +63,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private int cmdParamIdx = 0;
 
         private int colStart = 0;
-        private int colEnd = LcdWidth - 1;
+        private int colEnd;
         private int rowStart = 0;
-        private int rowEnd = LcdHeight - 1;
+        private int rowEnd;
         private int curX = 0;
         private int curY = 0;
         private bool hasHighByte = false;
@@ -85,9 +88,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public IReadOnlyDictionary<int, IGPIO> Connections { get; }
 
-        public VsoFrontPanel(IMachine machine, int port = 9100)
+        public VsoFrontPanel(IMachine machine, int port = 9100, int width = 320, int height = 240)
         {
+            if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
+            {
+                throw new ArgumentException($"Invalid panel size {width}x{height}");
+            }
             this.machine = machine;
+            LcdWidth = width;
+            LcdHeight = height;
+            framebuffer = new ushort[width * height];
+            colEnd = width - 1;
+            rowEnd = height - 1;
 
             var conns = new Dictionary<int, IGPIO>();
             for (int i = 0; i < 6; ++i)

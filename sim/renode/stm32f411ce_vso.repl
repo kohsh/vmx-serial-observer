@@ -37,6 +37,11 @@ spi1:
 // Attach our custom ST7789VW + Front-Panel Bridge onto SPI1
 panel: Miscellaneous.VsoFrontPanel @ spi1
     port: 9100
+    // Must match VSO_BOARD_DISPLAY_WIDTH / _HEIGHT in
+    // src/client/boards/stm32f411ce_blackpill/include/vso/board/spec.h
+    // (run_e2e.py checks the frames Renode sends against that header).
+    width: 320
+    height: 240
     2 -> gpioPortB@8   // Encoder 1 SW -> PB8 (active-low)
     5 -> gpioPortB@3   // Encoder 2 SW -> PB3 (active-low)
 

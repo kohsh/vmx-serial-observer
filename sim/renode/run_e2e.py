@@ -5,11 +5,12 @@ Headless Full-ELF End-to-End Integration Test (Renode + real server --mock-mixer
 Boots the exact STM32F411CE FreeRTOS binary (`client.elf`) inside Renode, bridges its
 emulated USART1 to `server --mock-mixer`, drives real encoder detents and pushbutton
 presses over `VsoFrontPanel.cs`, and verifies:
-  1. FreeRTOS boot + ST7789VW SPI1/DMA2 initial render
+  1. FreeRTOS boot + ST7789VW SPI1/DMA2 initial render, at the panel size the
+     board's spec.h declares (Renode's frame headers must advertise it too)
   2. Handshake (`CLIENT_HELLO` -> `SERVER_HELLO` -> Snapshot) + PC13 LED solid ON
   3. Knob 2 turn -> `SET_DEVICE_VOLUME` received by server
   4. Knob 1 push -> `SET_DEVICE_MUTE` received by server
-  5. Mode cycling across all 5 modes with distinct 320x240 RGB565 framebuffers
+  5. Mode cycling across all 5 modes with distinct RGB565 framebuffers
   6. Settings mode Backlight adjustment -> real TIM2_CH2 PWM duty drops 100% -> 70%
   7. Long-press Knob 2 -> Display Sleep (0% PWM + all-black screen) & Wake (70% PWM)
 """
@@ -25,11 +26,23 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/board"))
+from board_spec import DEFAULT_BOARD, read_display_spec  # noqa: E402
 
-LCD_W = 320
-LCD_H = 240
-FRAME_BYTES = LCD_W * LCD_H * 2
-HEADER_STRIP_BYTES = LCD_W * 24 * 2
+# Panel geometry; set from the board's spec.h by configure_geometry().
+LCD_W = 0
+LCD_H = 0
+FRAME_BYTES = 0
+HEADER_STRIP_BYTES = 0
+
+
+def configure_geometry(repo: Path, board: str) -> None:
+    """Take the panel size from src/client/boards/<board>/include/vso/board/spec.h."""
+    global LCD_W, LCD_H, FRAME_BYTES, HEADER_STRIP_BYTES
+    spec = read_display_spec(repo, board)
+    LCD_W, LCD_H = spec.width, spec.height
+    FRAME_BYTES = spec.frame_bytes
+    HEADER_STRIP_BYTES = LCD_W * spec.strip_height * 2
 
 
 def header_hash(fb: bytes) -> str:
@@ -95,6 +108,7 @@ class HeadlessPanelClient:
         self.led_on = False
         self.backlight_pct = 0
         self.frames_rx = 0
+        self.size_mismatch = None  # (width, height) of a wrong-sized frame
         self.stop_ev = threading.Event()
         self.rx_thread = threading.Thread(target=self._rx_loop, daemon=True)
         self.rx_thread.start()
@@ -107,6 +121,11 @@ class HeadlessPanelClient:
                     break
                 led = hdr[2] != 0
                 bl = hdr[3]
+                width, height = struct.unpack_from("<HH", hdr, 4)
+                if (width, height) != (LCD_W, LCD_H):
+                    # Renode's panel size (the .repl) disagrees with spec.h.
+                    self.size_mismatch = (width, height)
+                    break
                 data = recv_exact(self.sock, FRAME_BYTES)
                 with self.lock:
                     self.led_on = led
@@ -214,7 +233,9 @@ def main() -> int:
     parser.add_argument("--elf", default=str(repo / "build/firmware-debug/src/client/client.elf"))
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     parser.add_argument("--capture-dir", default="", help="Optional directory to dump PPM frames of all 5 modes")
+    parser.add_argument("--board", default=DEFAULT_BOARD, help="Board package whose spec.h sets the panel size")
     args = parser.parse_args()
+    configure_geometry(repo, args.board)
 
     capture_dir = Path(args.capture_dir) if args.capture_dir else None
     if capture_dir:
@@ -299,10 +320,15 @@ def main() -> int:
         panel = HeadlessPanelClient("127.0.0.1", panel_port)
 
         # Wait for first frame from ST7789VW
-        assert panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
+        frame_ok = panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
+        assert panel.size_mismatch is None, (
+            f"Renode panel sends {panel.size_mismatch[0]}x{panel.size_mismatch[1]} frames but "
+            f"{args.board}/include/vso/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
+        )
+        assert frame_ok, "no initial frame"
         _, _, _, fb_wait = panel.snapshot()
         h_wait = hashlib.sha256(fb_wait).hexdigest()
-        print("[e2e] PASS 1/7: client.elf booted FreeRTOS and rendered initial frame (BL=100%)", flush=True)
+        print(f"[e2e] PASS 1/7: client.elf booted FreeRTOS and rendered initial {LCD_W}x{LCD_H} frame (BL=100%)", flush=True)
 
         # 3. Connect USART1 relay -> server handshake & snapshot
         relay.start()
@@ -423,7 +449,7 @@ def main() -> int:
         mode_full_hashes.add(h5)
         if capture_dir:
             save_rgb565_ppm(fb_mode5, capture_dir / "mode5_diag.ppm")
-        print("[e2e] PASS 6/7: All 5 application modes rendered distinct 320x240 RGB565 frames", flush=True)
+        print(f"[e2e] PASS 6/7: All 5 application modes rendered distinct {LCD_W}x{LCD_H} RGB565 frames", flush=True)
 
         # 7. Long-press Encoder 1 (>= 700ms virtual time) -> Display Sleep (0% BL + all black), then wake
         panel.press_button(1, virtual_ms=900)
