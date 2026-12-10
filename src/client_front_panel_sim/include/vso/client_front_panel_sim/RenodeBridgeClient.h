@@ -129,12 +129,6 @@ class RenodeBridgeClient
     [[nodiscard]] uint64_t frameCount() const;
 
   private:
-#ifdef _WIN32
-    using SocketHandle = uintptr_t;
-#else
-    using SocketHandle = int;
-#endif
-
     bool sendRaw(const std::array<uint8_t, kCommandPacketSize> &cmd);
     void rxLoop();
     void sleepInterruptibleMs(int totalMs) const;
@@ -145,7 +139,8 @@ class RenodeBridgeClient
     std::thread       m_rxThread;
 
     mutable std::mutex m_txMutex;
-    SocketHandle       m_sock;
+    /** Platform socket widened to `intptr_t` (-1 when disconnected). */
+    std::intptr_t m_sock;
 
     mutable std::mutex m_stateMutex;
     PanelSnapshot      m_state;

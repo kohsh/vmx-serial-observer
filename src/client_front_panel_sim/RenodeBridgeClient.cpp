@@ -8,25 +8,11 @@
 /* ==== Application Includes ================================================ */
 #include <vso/client_front_panel_sim/RenodeBridgeClient.h>
 
-/* ==== System Includes ===================================================== */
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
+#include "BridgeSocket.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
-#include <cstring>
+#include <cstddef>
 
 namespace vso::client_front_panel_sim
 {
@@ -36,25 +22,7 @@ namespace vso::client_front_panel_sim
 namespace
 {
 
-#ifdef _WIN32
-using NativeSocket                          = SOCKET;
-constexpr NativeSocket kInvalidNativeSocket = INVALID_SOCKET;
-#else
-using NativeSocket                          = int;
-constexpr NativeSocket kInvalidNativeSocket = -1;
-#endif
-
-} // namespace
-
-/* ==== Forward Declarations ================================================ */
-
-namespace
-{
-
-void ensureWinsock();
-void shutdownNativeSocket(NativeSocket sock);
-void closeNativeSocket(NativeSocket sock);
-bool sendAll(NativeSocket sock, const uint8_t *pBuf, size_t len);
+namespace sock = bridge_socket;
 
 } // namespace
 
@@ -65,10 +33,9 @@ RenodeBridgeClient::RenodeBridgeClient
     std::string host,
     uint16_t    port
 )
-: m_host(std::move(host)), m_port(port),
-  m_sock(static_cast<SocketHandle>(kInvalidNativeSocket))
+: m_host(std::move(host)), m_port(port), m_sock(sock::kInvalidSocket)
 {
-    ensureWinsock();
+    sock::initSocketLibrary();
 }
 
 RenodeBridgeClient::~RenodeBridgeClient()
@@ -107,7 +74,7 @@ RenodeBridgeClient::stop()
 
     {
         const std::scoped_lock lock(m_txMutex);
-        shutdownNativeSocket(static_cast<NativeSocket>(m_sock));
+        sock::shutdownSocket(m_sock);
     }
 
     if (m_rxThread.joinable())
@@ -203,12 +170,11 @@ RenodeBridgeClient::sendRaw
 )
 {
     const std::scoped_lock lock(m_txMutex);
-    const auto             sock = static_cast<NativeSocket>(m_sock);
-    if (sock == kInvalidNativeSocket)
+    if (m_sock == sock::kInvalidSocket)
     {
         return false;
     }
-    return sendAll(sock, cmd.data(), cmd.size());
+    return sock::sendAll(m_sock, cmd.data(), cmd.size());
 }
 
 void
@@ -236,22 +202,16 @@ RenodeBridgeClient::rxLoop()
 
     while (m_bRunning.load())
     {
-        const NativeSocket sock = ::socket(AF_INET, SOCK_STREAM, 0);
-        if (sock == kInvalidNativeSocket)
+        const sock::SocketHandle conn = sock::openTcpSocket();
+        if (conn == sock::kInvalidSocket)
         {
             sleepInterruptibleMs(200);
             continue;
         }
 
-        sockaddr_in addr{};
-        addr.sin_family = AF_INET;
-        addr.sin_port   = htons(m_port);
-        if (::inet_pton(AF_INET, m_host.c_str(), &addr.sin_addr) != 1 ||
-            ::connect(
-                sock, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)
-            ) != 0)
+        if (!sock::connectTcp(conn, m_host, m_port))
         {
-            closeNativeSocket(sock);
+            sock::closeSocket(conn);
             {
                 const std::scoped_lock lock(m_stateMutex);
                 m_state.bConnected = false;
@@ -260,17 +220,13 @@ RenodeBridgeClient::rxLoop()
             continue;
         }
 
-        const int one = 1;
-        (void)::setsockopt(
-            sock, IPPROTO_TCP, TCP_NODELAY,
-            reinterpret_cast<const char *>(&one), sizeof(one)
-        );
+        sock::setNoDelay(conn);
 
         parser.reset();
 
         {
             const std::scoped_lock lock(m_txMutex);
-            m_sock = static_cast<SocketHandle>(sock);
+            m_sock = conn;
         }
         {
             const std::scoped_lock lock(m_stateMutex);
@@ -279,23 +235,8 @@ RenodeBridgeClient::rxLoop()
 
         while (m_bRunning.load())
         {
-#ifdef _WIN32
-            fd_set readfds;
-            FD_ZERO(&readfds);
-            FD_SET(sock, &readfds);
-
-            timeval tv{};
-            tv.tv_sec     = 0;
-            tv.tv_usec    = 50000; // 50 ms poll keeps stop() responsive.
-            const int sel = ::select(0, &readfds, nullptr, nullptr, &tv);
-#else
-            pollfd pfd{
-                .fd      = sock,
-                .events  = POLLIN,
-                .revents = 0,
-            };
-            const int sel = ::poll(&pfd, 1, 50);
-#endif
+            // 50 ms poll keeps stop() responsive.
+            const int sel = sock::waitReadable(conn, 50);
             if (sel < 0)
             {
                 break;
@@ -305,14 +246,8 @@ RenodeBridgeClient::rxLoop()
                 continue;
             }
 
-#ifdef _WIN32
-            const int n = ::recv(
-                sock, reinterpret_cast<char *>(chunk.data()),
-                static_cast<int>(chunk.size()), 0
-            );
-#else
-            const ssize_t n = ::recv(sock, chunk.data(), chunk.size(), 0);
-#endif
+            const std::ptrdiff_t n =
+                sock::receiveSome(conn, chunk.data(), chunk.size());
             if (n <= 0)
             {
                 break;
@@ -334,9 +269,9 @@ RenodeBridgeClient::rxLoop()
 
         {
             const std::scoped_lock lock(m_txMutex);
-            m_sock = static_cast<SocketHandle>(kInvalidNativeSocket);
+            m_sock = sock::kInvalidSocket;
         }
-        closeNativeSocket(sock);
+        sock::closeSocket(conn);
 
         {
             const std::scoped_lock lock(m_stateMutex);
@@ -344,109 +279,5 @@ RenodeBridgeClient::rxLoop()
         }
     }
 }
-
-/* ==== Static Function Implementations ===================================== */
-
-namespace
-{
-
-#ifdef _WIN32
-void
-ensureWinsock()
-{
-    static std::once_flag once;
-    std::call_once(
-        once,
-        []
-        {
-            WSADATA wsa{};
-            (void)WSAStartup(MAKEWORD(2, 2), &wsa);
-        }
-    );
-}
-
-void
-shutdownNativeSocket
-(
-    NativeSocket sock
-)
-{
-    if (sock != kInvalidNativeSocket)
-    {
-        (void)::shutdown(sock, SD_BOTH);
-    }
-}
-
-void
-closeNativeSocket
-(
-    NativeSocket sock
-)
-{
-    if (sock != kInvalidNativeSocket)
-    {
-        (void)::closesocket(sock);
-    }
-}
-#else
-void
-ensureWinsock()
-{
-}
-
-void
-shutdownNativeSocket
-(
-    NativeSocket sock
-)
-{
-    if (sock != kInvalidNativeSocket)
-    {
-        (void)::shutdown(sock, SHUT_RDWR);
-    }
-}
-
-void
-closeNativeSocket
-(
-    NativeSocket sock
-)
-{
-    if (sock != kInvalidNativeSocket)
-    {
-        (void)::close(sock);
-    }
-}
-#endif
-
-bool
-sendAll
-(
-    NativeSocket   sock,
-    const uint8_t *pBuf,
-    size_t         len
-)
-{
-    size_t sent = 0U;
-    while (sent < len)
-    {
-#ifdef _WIN32
-        const int n = ::send(
-            sock, reinterpret_cast<const char *>(pBuf + sent),
-            static_cast<int>(len - sent), 0
-        );
-#else
-        const ssize_t n = ::send(sock, pBuf + sent, len - sent, 0);
-#endif
-        if (n <= 0)
-        {
-            return false;
-        }
-        sent += static_cast<size_t>(n);
-    }
-    return true;
-}
-
-} // namespace
 
 } // namespace vso::client_front_panel_sim

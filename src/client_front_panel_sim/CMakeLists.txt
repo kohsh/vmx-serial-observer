@@ -92,7 +92,15 @@ set(vso_client_front_panel_sim_core_sources
   include/vso/client_front_panel_sim/PanelProtocol.h
   include/vso/client_front_panel_sim/KnobController.h
   include/vso/client_front_panel_sim/RenodeBridgeClient.h
+  BridgeSocket.h
 )
+
+# Platform socket operations for RenodeBridgeClient (no #ifdefs in shared code).
+if(WIN32)
+  list(APPEND vso_client_front_panel_sim_core_sources BridgeSocket_windows.cpp)
+else()
+  list(APPEND vso_client_front_panel_sim_core_sources BridgeSocket_posix.cpp)
+endif()
 
 # ==== Target Definition =======================================================
 
