@@ -32,6 +32,22 @@ extern "C"
 /** @brief Sentinel timeout indicating an indefinite blocking wait. */
 #define VSO_OS_WAIT_FOREVER (0xFFFFFFFFU)
 
+/* ==== Macros ============================================================== */
+
+/**
+ * @brief Evaluates to true when @p pOs is bound and its vtable implements
+ *        operation @p op.
+ *
+ * Shared null-check used by every `vsoOs*()` dispatch wrapper below so an
+ * unbound handle or a backend lacking an operation degrades to the wrapper's
+ * documented default instead of faulting.
+ *
+ * @param pOs Pointer to a `vsoOs_t` (may be NULL).
+ * @param op  Name of the `vsoOsOps_t` member to check.
+ */
+#define VSO_OS_HAS_OP(pOs, op)                                                 \
+    (((pOs) != NULL) && ((pOs)->pOps != NULL) && ((pOs)->pOps->op != NULL))
+
 /* ==== Types =============================================================== */
 
 /** @name Strongly-Typed Opaque OS Handle Types
@@ -166,8 +182,7 @@ vsoOsIsSchedulerRunning(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL &&
-        pOs->pOps->isSchedulerRunning != NULL)
+    if (VSO_OS_HAS_OP(pOs, isSchedulerRunning))
     {
         return pOs->pOps->isSchedulerRunning(pOs->pCtx);
     }
@@ -179,7 +194,7 @@ vsoOsStartScheduler(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->startScheduler != NULL)
+    if (VSO_OS_HAS_OP(pOs, startScheduler))
     {
         pOs->pOps->startScheduler(pOs->pCtx);
     }
@@ -190,7 +205,7 @@ vsoOsNowMs(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->nowMs != NULL)
+    if (VSO_OS_HAS_OP(pOs, nowMs))
     {
         return pOs->pOps->nowMs(pOs->pCtx);
     }
@@ -203,7 +218,7 @@ vsoOsDelayMs(
     uint32_t       ms
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->delayMs != NULL)
+    if (VSO_OS_HAS_OP(pOs, delayMs))
     {
         pOs->pOps->delayMs(pOs->pCtx, ms);
     }
@@ -216,8 +231,7 @@ vsoOsDelayUntilMs(
     uint32_t       periodMs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->delayUntilMs != NULL &&
-        pLastWakeMs != NULL)
+    if (VSO_OS_HAS_OP(pOs, delayUntilMs) && pLastWakeMs != NULL)
     {
         pOs->pOps->delayUntilMs(pOs->pCtx, pLastWakeMs, periodMs);
     }
@@ -228,7 +242,7 @@ vsoOsEnterCritical(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->enterCritical != NULL)
+    if (VSO_OS_HAS_OP(pOs, enterCritical))
     {
         pOs->pOps->enterCritical(pOs->pCtx);
     }
@@ -239,7 +253,7 @@ vsoOsExitCritical(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->exitCritical != NULL)
+    if (VSO_OS_HAS_OP(pOs, exitCritical))
     {
         pOs->pOps->exitCritical(pOs->pCtx);
     }
@@ -250,7 +264,7 @@ vsoOsSemCreateBinary(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semCreateBinary != NULL)
+    if (VSO_OS_HAS_OP(pOs, semCreateBinary))
     {
         return pOs->pOps->semCreateBinary(pOs->pCtx);
     }
@@ -264,8 +278,7 @@ vsoOsSemTake(
     uint32_t       timeoutMs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semTake != NULL &&
-        pSem != NULL)
+    if (VSO_OS_HAS_OP(pOs, semTake) && pSem != NULL)
     {
         return pOs->pOps->semTake(pOs->pCtx, pSem, timeoutMs);
     }
@@ -278,8 +291,7 @@ vsoOsSemGive(
     vsoOsSem_t    *pSem
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semGive != NULL &&
-        pSem != NULL)
+    if (VSO_OS_HAS_OP(pOs, semGive) && pSem != NULL)
     {
         pOs->pOps->semGive(pOs->pCtx, pSem);
     }
@@ -291,8 +303,7 @@ vsoOsSemGiveFromIsr(
     vsoOsSem_t    *pSem
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->semGiveFromIsr != NULL &&
-        pSem != NULL)
+    if (VSO_OS_HAS_OP(pOs, semGiveFromIsr) && pSem != NULL)
     {
         pOs->pOps->semGiveFromIsr(pOs->pCtx, pSem);
     }
@@ -303,7 +314,7 @@ vsoOsMutexCreate(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->mutexCreate != NULL)
+    if (VSO_OS_HAS_OP(pOs, mutexCreate))
     {
         return pOs->pOps->mutexCreate(pOs->pCtx);
     }
@@ -317,8 +328,7 @@ vsoOsMutexLock(
     uint32_t       timeoutMs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->mutexLock != NULL &&
-        pMutex != NULL)
+    if (VSO_OS_HAS_OP(pOs, mutexLock) && pMutex != NULL)
     {
         return pOs->pOps->mutexLock(pOs->pCtx, pMutex, timeoutMs);
     }
@@ -331,8 +341,7 @@ vsoOsMutexUnlock(
     vsoOsMutex_t  *pMutex
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->mutexUnlock != NULL &&
-        pMutex != NULL)
+    if (VSO_OS_HAS_OP(pOs, mutexUnlock) && pMutex != NULL)
     {
         pOs->pOps->mutexUnlock(pOs->pCtx, pMutex);
     }
@@ -345,7 +354,7 @@ vsoOsQueueCreate(
     size_t         itemSize
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->queueCreate != NULL)
+    if (VSO_OS_HAS_OP(pOs, queueCreate))
     {
         return pOs->pOps->queueCreate(pOs->pCtx, capacity, itemSize);
     }
@@ -360,8 +369,7 @@ vsoOsQueueSend(
     uint32_t       timeoutMs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->queueSend != NULL &&
-        pQueue != NULL)
+    if (VSO_OS_HAS_OP(pOs, queueSend) && pQueue != NULL)
     {
         return pOs->pOps->queueSend(pOs->pCtx, pQueue, pItem, timeoutMs);
     }
@@ -376,8 +384,7 @@ vsoOsQueueReceive(
     uint32_t       timeoutMs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->queueReceive != NULL &&
-        pQueue != NULL)
+    if (VSO_OS_HAS_OP(pOs, queueReceive) && pQueue != NULL)
     {
         return pOs->pOps->queueReceive(pOs->pCtx, pQueue, pItemOut, timeoutMs);
     }
@@ -394,7 +401,7 @@ vsoOsTaskCreate(
     uint32_t       priority
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskCreate != NULL)
+    if (VSO_OS_HAS_OP(pOs, taskCreate))
     {
         return pOs->pOps->taskCreate(
             pOs->pCtx, entry, pName, stackWords, pArg, priority
@@ -408,7 +415,7 @@ vsoOsTaskCurrent(
     const vsoOs_t *pOs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskCurrent != NULL)
+    if (VSO_OS_HAS_OP(pOs, taskCurrent))
     {
         return pOs->pOps->taskCurrent(pOs->pCtx);
     }
@@ -421,7 +428,7 @@ vsoOsTaskNotifyTake(
     uint32_t       timeoutMs
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskNotifyTake != NULL)
+    if (VSO_OS_HAS_OP(pOs, taskNotifyTake))
     {
         return pOs->pOps->taskNotifyTake(pOs->pCtx, timeoutMs);
     }
@@ -434,8 +441,7 @@ vsoOsTaskNotifyGive(
     vsoOsTask_t   *pTask
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->taskNotifyGive != NULL &&
-        pTask != NULL)
+    if (VSO_OS_HAS_OP(pOs, taskNotifyGive) && pTask != NULL)
     {
         pOs->pOps->taskNotifyGive(pOs->pCtx, pTask);
     }
@@ -447,8 +453,7 @@ vsoOsTaskNotifyGiveFromIsr(
     vsoOsTask_t   *pTask
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL &&
-        pOs->pOps->taskNotifyGiveFromIsr != NULL && pTask != NULL)
+    if (VSO_OS_HAS_OP(pOs, taskNotifyGiveFromIsr) && pTask != NULL)
     {
         pOs->pOps->taskNotifyGiveFromIsr(pOs->pCtx, pTask);
     }
@@ -465,8 +470,7 @@ vsoOsGetHeapStats(
         pOutStats->freeBytes        = 0U;
         pOutStats->minEverFreeBytes = 0U;
     }
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->getHeapStats != NULL &&
-        pOutStats != NULL)
+    if (VSO_OS_HAS_OP(pOs, getHeapStats) && pOutStats != NULL)
     {
         pOs->pOps->getHeapStats(pOs->pCtx, pOutStats);
     }
@@ -478,7 +482,7 @@ vsoOsGetTaskStackHwm(
     vsoOsTask_t   *pTask
 )
 {
-    if (pOs != NULL && pOs->pOps != NULL && pOs->pOps->getTaskStackHwm != NULL)
+    if (VSO_OS_HAS_OP(pOs, getTaskStackHwm))
     {
         return pOs->pOps->getTaskStackHwm(pOs->pCtx, pTask);
     }
