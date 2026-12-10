@@ -50,7 +50,25 @@ Order file sections consistently with single-line 80-column section banners (`/*
 7. **Private Function Implementations** (C++ `.cpp` files)
 8. **Static Function Implementations**
 
-## 4. Local Commands
+## 4. Host C++ File Organization & Platform Selection
+
+These rules apply to the C++20 host libraries and executables (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`). They keep units reviewable and unit-testable on their own, and keep incremental rebuilds cheap.
+
+1. **One primary class per `.h` / `.cpp` pair**, named after the class (`ServerOptions.h` / `ServerOptions.cpp`). Don't define a non-trivial class or struct privately inside a `.cpp` just because only that file uses it. Give it its own pair, even if it's private to the library.
+   - **Exception — pImpl:** a `struct Foo::Impl` whose purpose is to hide heavy third-party or platform headers (asio, IOKit, Win32) from `Foo.h` stays in `Foo.cpp`. Keeping it there is exactly what keeps the public header cheap to include.
+   - **Exception — trivial aggregates:** a small local struct (2–3 fields, no behaviour) used by a single function may stay in the `.cpp`.
+2. **`main.cpp` is thin.** It parses options, constructs objects, runs them and maps the result to an exit code. Option parsing, signal / console-control handling, logging setup and object factories each get their own unit.
+3. **Minimize includes.** A header includes only what its own declarations need. Prefer forward declarations in headers. Keep heavy includes (asio, FTXUI, CLI11, platform SDKs) in `.cpp` files, and use pImpl when a public header would otherwise pull them in. Each third-party library should be included by as few translation units as possible (e.g. CLI11 only in the options unit).
+4. **No platform `#if`s in shared sources.** Put platform-specific code behind a small interface or free-function header (e.g. `SerialEnumerator.h`) with one implementation file per platform, named with a platform suffix:
+   - `_windows.cpp`, `_macos.cpp`, `_linux.cpp`, or `_posix.cpp` for code shared by macOS and Linux.
+
+   CMake picks the file (`if(WIN32)` / `elseif(APPLE)` / `elseif(UNIX)`), and platform system headers and link libraries (`ws2_32`, `setupapi`, IOKit) are only used by those files. Tiny unavoidable cases inside a platform file (e.g. `WIN32_LEAN_AND_MEAN` before `<windows.h>`) are fine.
+5. **Public vs private headers.**
+   - Public headers live in `include/vso/<lib>/` and are what other targets (and tests) include as `<vso/<lib>/Foo.h>`.
+   - Private headers live next to their `.cpp` in the library's source directory and are included with quotes (`"SerialEnumerator.h"`). They are never added to a `PUBLIC` include path.
+   - Tests include public headers. If a private unit needs direct unit tests, prefer making it part of the library's public interface. If that would leak heavy dependencies, `tests/CMakeLists.txt` may add the library's source directory as an explicit, commented `PRIVATE` include path.
+
+## 5. Local Commands
 
 Use `python3 vso.py --run format` / `python3 tools/format/format_code.py` as the canonical formatter (running stock editor `clang-format` on save would collapse `funcName\n(` back onto one line, so either configure your editor's format command to pipe through `python3 tools/format/format_code.py --stdin --assume-filename <file>` or disable stock `clang-format` on save).
 
