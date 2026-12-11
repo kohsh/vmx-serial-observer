@@ -60,7 +60,7 @@ See the [Build Architecture](https://kohsh.github.io/vmx-serial-observer/group__
 
 Run [`vso.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/vso.py) from the repository root to open the unified **keyboard-driven TUI workbench** (with automatic platform prerequisite checks/installation for macOS, Linux, and Windows):
 
-- **Unified Build & Launch View:** Build actions, independent Doxygen docs (no C/C++ build required), Renode emulation, paired TCP/Serial PTY sessions, standalone tools, and CTests live in one arrow-key workbench.
+- **Unified Build & Launch View:** Build actions, independent Doxygen docs (no C/C++ build required), Renode emulation, the desktop apps and the web mixer, paired TCP/Serial PTY sessions, standalone tools, and CTests live in one arrow-key workbench.
 - **Live Availability Gating:** Launch items whose required CMake targets or tools aren't ready yet appear **grayed out** with exact `[needs: ...]` badges — pressing `Enter` on any grayed-out item offers one-keystroke build-or-install on demand.
 - **Interactive TUI Controls:** `↑`/`↓` (`k↑`/`j↓`) navigate, `Enter` run/build-on-demand, `Tab` switch Debug ↔ Release presets live, `b` open the multi-select CMake preset checklist, `p` open the prerequisite auto-installer, and interactive forms configure paired TCP/Serial PTY, standalone, and CTest runs.
 
@@ -80,6 +80,10 @@ python3 vso.py --run flash             # Flash client.elf via WeAct Mini Debugge
 python3 vso.py --run debug-uart        # Stream live STM32 debug logs from Mini Debugger USART1
 python3 vso.py --run paired-tcp-mock   # Launch paired server + FTXUI TUI over TCP
 python3 vso.py --run paired-serial-mock # Launch paired server + FTXUI TUI over bridged PTY
+python3 vso.py --build apps            # Build the web .wasm and this platform's app SDK preset
+python3 vso.py --run web-mixer         # Serve the phone/tablet web mixer on port 8080 (mock mixer)
+python3 vso.py --run macos-app-open    # Build, sign and open the macOS menu bar app
+python3 vso.py --run windows-app-open  # Build and start the Windows tray app (windows-test runs its C# tests)
 python3 vso.py --plain                 # Force plain numbered-menu fallback (non-TUI)
 python3 vso.py --list-recipes          # List all direct --run recipes
 ```
@@ -266,6 +270,8 @@ dotnet publish apps/windows/VsoMixer -c Release -p:Platform=x64 -o build/windows
 :: The C# tests (bridge and model, on the mock mixer)
 dotnet test apps/windows/VsoBridge.Tests -c Release
 dotnet test apps/windows/VsoKit.Tests -c Release
+
+:: or: python vso.py --run windows-app (build), windows-app-open (and start it), windows-test
 ```
 
 `VsoMixer.exe --mock` runs it on the mock mixer; `--snapshot <png>` renders the flyout to an image (how CI checks it and how the picture above was made). The Windows App CI workflow builds, tests and uploads the app on every push to `main`.
@@ -280,6 +286,7 @@ dotnet test apps/windows/VsoKit.Tests -c Release
 # Once, and after changing the C client code: build the .wasm (needs Emscripten and Node)
 cmake --preset web && cmake --build --preset web
 # or: python3 vso.py --run web-test (also runs the C tests under Node)
+# or, all in one (builds what is missing, then serves the mock mixer): python3 vso.py --run web-mixer
 
 # Then build the host, which embeds the page and the .wasm
 cmake --build --preset host-debug --parallel

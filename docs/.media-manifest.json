@@ -36,11 +36,11 @@
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "0fdbe99d28e75550f314edab73d72807d81396f3a8f91e93b1520a9c8d486bd6",
-        "vso.py": "9c7091b2d3256f6db4285e012e56bc18ac9d37df9b15b7058ca99dde8f083b72"
+        "vso.py": "da8d464dc672fd7289cd7e31a41f455eeb35273245f76f7f07b969571178f919"
       },
       "output": "docs/workbench_demo.gif",
-      "output_bytes": 971139,
-      "output_sha256": "90cb8b448c6f2421029755be80dc35afc4f94871a782b8c9e408b13053e2c927",
+      "output_bytes": 1171894,
+      "output_sha256": "efed4f7b16f0004edbe825f28e2c309e46642c21f65f07b8c7ec189e6a9a157a",
       "script": "tools/media/record_workbench_gif.py"
     }
   }

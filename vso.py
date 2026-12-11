@@ -8,6 +8,8 @@ Features:
   - Unavailable launch options clearly grayed out with exact missing build/tool badges
     (pressing Enter on a grayed-out item offers one-keystroke build-or-install on demand)
   - Independent Doxygen HTML generation & viewing (zero dependency on C/C++ builds)
+  - Desktop & web mixer apps: the macOS menu bar app, the Windows tray app,
+    and the phone/tablet web mixer (WebAssembly client served by `server --web`)
   - TUI multi-select checklists (presets & prereqs) and interactive keyboard forms
     (CTest filters, paired TCP/Serial PTY configurator, standalone server/client)
   - Automatic graceful fallback to plain numbered prompts when not attached to a TTY
@@ -51,6 +53,16 @@ ARCH = platform.machine().lower()
 
 HOST_PRESETS = ["host-debug", "host-release", "host-asan", "host-tsan"]
 FIRMWARE_PRESETS = ["firmware-debug", "firmware-release"]
+
+# The desktop app SDK preset of this platform (none on Linux), and the
+# artifacts that show the app and web builds are done.
+APP_PRESET = "macos-app" if IS_MACOS else ("windows-app" if IS_WINDOWS else "")
+WEB_WASM = REPO_ROOT / "build" / "web" / "src" / "web_client" / "vso_web_client.wasm"
+MACOS_APP_BUNDLE = REPO_ROOT / "build" / "macos-app" / "VSO Mixer.app"
+MACOS_APP_SDK_LIB = REPO_ROOT / "build" / "macos-app" / "app_sdk" / "lib" / "libvso_app_core.dylib"
+WINDOWS_BRIDGE_DLL = REPO_ROOT / "build" / "windows-app" / "app_sdk" / "bin" / "VsoBridge.dll"
+WINDOWS_APP_DIR = REPO_ROOT / "build" / "windows-app" / "VsoMixer"
+WINDOWS_APP_EXE = WINDOWS_APP_DIR / "VsoMixer.exe"
 
 
 # ==============================================================================
@@ -897,6 +909,19 @@ def find_cxx_compiler() -> tuple[Optional[str], str]:
     return None, ""
 
 
+def find_emscripten(search_path: Optional[str] = None) -> Optional[str]:
+    """Locate emcc: on PATH (Homebrew, distro packages) or in an emsdk install ($EMSDK)."""
+    emcc = shutil.which("emcc", path=search_path)
+    if emcc:
+        return emcc
+    emsdk = os.environ.get("EMSDK")
+    if emsdk:
+        cand = Path(emsdk) / "upstream" / "emscripten" / ("emcc.bat" if IS_WINDOWS else "emcc")
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
 def detect_linux_pkg_manager() -> Optional[str]:
     if not IS_LINUX:
         return None
@@ -981,6 +1006,36 @@ def check_all_prereqs() -> list[PrereqStatus]:
                 + (", clang-tidy OK" if ct_p else ", missing clang-tidy"),
         note="" if (cf_p and ct_p) else "Optional (install LLVM for `vso.py --run format` / `--run lint`)",
     ))
+
+    emcc_p = find_emscripten(search_path)
+    node_p = shutil.which("node", path=search_path)
+    results.append(PrereqStatus(
+        "web", "Emscripten + Node (web mixer .wasm)", "optional", bool(emcc_p and node_p),
+        path=emcc_p or node_p or "",
+        version=(cmd_version([emcc_p, "--version"]) if emcc_p else "missing emcc")
+                + (f", node {cmd_version([node_p, '--version'])}" if node_p else ", missing node"),
+        note="" if (emcc_p and node_p) else "Optional (the `web` preset, `--run web-test` and `--run web-mixer`)",
+    ))
+
+    if IS_MACOS:
+        swift_p = shutil.which("swift", path=search_path)
+        results.append(PrereqStatus(
+            "swift", "Swift 6 (macOS menu bar app)", "optional", bool(swift_p),
+            path=swift_p or "",
+            version=cmd_version([swift_p, "--version"]) if swift_p else "",
+            note="" if swift_p else "Optional (comes with the Xcode Command Line Tools; `--run macos-app`)",
+        ))
+
+    if IS_WINDOWS:
+        dotnet_p = shutil.which("dotnet", path=search_path)
+        sdks = cmd_version([dotnet_p, "--list-sdks"]) if dotnet_p else ""
+        has_net10 = bool(re.search(r"^1[0-9]\.", sdks, re.MULTILINE))
+        results.append(PrereqStatus(
+            "dotnet", ".NET 10 SDK (Windows tray app)", "optional", has_net10,
+            path=dotnet_p or "",
+            version=cmd_version([dotnet_p, "--version"]) if dotnet_p else "",
+            note="" if has_net10 else "Optional (`--run windows-app`; the bridge also needs VS's C++/CLI component)",
+        ))
     return results
 
 
@@ -1192,7 +1247,7 @@ def install_prereq_keys(keys: set[str]) -> None:
     print(c_bold(f"\nInstalling prerequisites for {platform.system()} ({ARCH}): {', '.join(sorted(keys))}"))
 
     if IS_MACOS:
-        if "cxx" in keys:
+        if "cxx" in keys or "swift" in keys:
             print(c_yellow("  Triggering Xcode Command Line Tools installer..."))
             run_cmd_live(["xcode-select", "--install"])
         brew = shutil.which("brew")
@@ -1209,6 +1264,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "docs" in keys:    formulae += ["doxygen", "graphviz"]
             if "flash" in keys:   formulae.append("open-ocd")
             if "llvm" in keys:    formulae.append("llvm")
+            if "web" in keys:     formulae += ["emscripten", "node"]
             if "arm_gcc" in keys: casks.append("gcc-arm-embedded")
             if formulae:
                 run_cmd_live([brew, "install", *formulae])
@@ -1230,6 +1286,7 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "docs" in keys:    pkgs += ["doxygen", "graphviz"]
             if "flash" in keys:   pkgs.append("openocd")
             if "llvm" in keys:    pkgs += ["clang-format", "clang-tidy"]
+            if "web" in keys:     pkgs.append("nodejs")
             if pkgs:
                 run_cmd_live(["sudo", "apt-get", "update"])
                 run_cmd_live(["sudo", "apt-get", "install", "-y", *pkgs])
@@ -1255,6 +1312,9 @@ def install_prereq_keys(keys: set[str]) -> None:
                 run_cmd_live(["sudo", "pacman", "-S", "--needed", "--noconfirm", *pkgs])
         else:
             print(c_yellow("  Unrecognized Linux package manager; install system packages manually."))
+        if "web" in keys:
+            print(c_yellow("  Emscripten: install emsdk (https://emscripten.org/docs/getting_started/downloads.html),"))
+            print(c_yellow("  then `./emsdk install 7.0.5 && ./emsdk activate 7.0.5` and export EMSDK (CI uses 7.0.5)."))
         if "renode" in keys:
             install_renode_portable()
 
@@ -1268,6 +1328,8 @@ def install_prereq_keys(keys: set[str]) -> None:
                 "arm_gcc": "Arm.GnuArmEmbeddedToolchain",
                 "cxx": "Microsoft.VisualStudio.2022.BuildTools",
                 "llvm": "LLVM.LLVM",
+                "dotnet": "Microsoft.DotNet.SDK.10",
+                "web": "OpenJS.NodeJS.LTS",
             }
             for k, pkg_id in wg_map.items():
                 if k in keys:
@@ -1296,6 +1358,9 @@ def install_prereq_keys(keys: set[str]) -> None:
             print(c_yellow("  Neither winget nor choco found; install CMake / Arm GNU Toolchain manually."))
             if "flash" in keys:
                 install_openocd_portable_windows()
+        if "web" in keys:
+            print(c_yellow("  Emscripten: install emsdk (https://emscripten.org/docs/getting_started/downloads.html),"))
+            print(c_yellow("  then `emsdk install 7.0.5`, `emsdk activate 7.0.5` and set EMSDK (CI uses 7.0.5)."))
         if "renode" in keys:
             install_renode_portable()
 
@@ -1377,6 +1442,18 @@ class WorkspaceState:
     def has_flash_tool(self) -> bool: return self.prereqs["flash"].found
     @property
     def has_llvm_tools(self) -> bool: return self.prereqs["llvm"].found
+    @property
+    def has_web_tools(self) -> bool: return self._found("web")
+    @property
+    def has_swift(self) -> bool:    return self._found("swift")
+    @property
+    def has_dotnet(self) -> bool:   return self._found("dotnet")
+    @property
+    def web_wasm_built(self) -> bool: return WEB_WASM.is_file()
+
+    def _found(self, key: str) -> bool:
+        status = self.prereqs.get(key)
+        return bool(status and status.found)
 
 
 def inspect_workspace(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]) -> WorkspaceState:
@@ -1434,6 +1511,9 @@ def resolve_build_bundle(bundle: str) -> list[str]:
         return ["host-debug"]
     if bundle == "firmware":
         return ["firmware-debug"]
+    if bundle == "apps":
+        # The web client first: the host build embeds its .wasm.
+        return ["web"] + ([APP_PRESET] if APP_PRESET else [])
     return [p.strip() for p in bundle.split(",") if p.strip()]
 
 
@@ -1449,6 +1529,17 @@ def interactive_build_checklist(ws: WorkspaceState) -> bool:
             ("host-asan", "Host ASan + UBSan (memory & undefined-behavior sanitizer build)", bool(find_built_binary("host-asan", "tests", "vso_unit_tests")), ws.has_cmake and ws.has_cxx),
             ("host-tsan", "Host TSan (thread/data-race sanitizer build)",                    bool(find_built_binary("host-tsan", "tests", "vso_unit_tests")), ws.has_cmake and ws.has_cxx),
         ]
+    preset_meta.append(
+        ("web", "Web client .wasm + wasm unit tests (Emscripten; build before a host preset to embed it)", ws.web_wasm_built, ws.has_cmake and ws.has_web_tools),
+    )
+    if IS_MACOS:
+        preset_meta.append(
+            ("macos-app", "macOS app SDK (libvso_app_core.dylib for the menu bar app)", MACOS_APP_SDK_LIB.is_file(), ws.has_cmake and ws.has_cxx),
+        )
+    if IS_WINDOWS:
+        preset_meta.append(
+            ("windows-app", "Windows app bridge (VsoBridge.dll, C++/CLI, for the tray app)", WINDOWS_BRIDGE_DLL.is_file(), ws.has_cmake and ws.has_cxx),
+        )
 
     items: list[CheckItem] = []
     for preset, desc, built, can_build in preset_meta:
@@ -1713,12 +1804,107 @@ def recipe_web_test() -> int:
     return 0
 
 
-def recipe_macos_app() -> int:
-    """Build, bundle and sign build/macos-app/VSO Mixer.app."""
+def recipe_web_mixer(host_preset: str, mock_mixer: bool = True, port: str = "8080", bind: str = "0.0.0.0") -> int:
+    """Serve the web mixer page from `server --web`, building the .wasm and the host first if needed."""
+    if not WEB_WASM.is_file():
+        print(c_yellow("  The web client's .wasm is not built yet; building the `web` preset first."))
+        if not configure_and_build_preset("web"):
+            return 1
+    # Always rebuild the host: it embeds the .wasm at build time.
+    if not configure_and_build_preset(host_preset):
+        return 1
+    srv = find_built_binary(host_preset, "src/server", "server")
+    if not srv:
+        print(c_red(f"  server not found in build/{host_preset}."))
+        return 1
+    cmd = [str(srv), "--web", port, "--web-bind", bind]
+    if mock_mixer:
+        cmd.append("--mock-mixer")
+    print(c_cyan(f"\n  Web mixer on port {port} ({'this host only' if bind.startswith('127.') else 'the local network'}):"))
+    print(f"    http://127.0.0.1:{port}/")
+    if not bind.startswith("127."):
+        for addr in local_ipv4_addresses():
+            print(f"    http://{addr}:{port}/")
+    print(c_dim("  Ctrl-C to stop."))
+    try:
+        return run_cmd_live(cmd)
+    except KeyboardInterrupt:
+        return 0
+
+
+def local_ipv4_addresses() -> list[str]:
+    """This host's non-loopback IPv4 addresses (for the URLs a phone opens)."""
+    addrs: set[str] = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            addrs.add(str(info[4][0]))
+    except OSError:
+        pass
+    try:
+        # The address of the default route, without sending anything.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("192.0.2.1", 9))
+            addrs.add(sock.getsockname()[0])
+    except OSError:
+        pass
+    return sorted(a for a in addrs if not a.startswith("127."))
+
+
+def recipe_macos_app(open_app: bool = False) -> int:
+    """Build, bundle and sign build/macos-app/VSO Mixer.app (and open it)."""
     if sys.platform != "darwin":
         print(c_red("  The macOS app builds only on macOS."))
         return 1
-    return run_cmd_live([str(REPO_ROOT / "tools" / "macos" / "build_app.sh")], env=build_child_env())
+    cmd = [str(REPO_ROOT / "tools" / "macos" / "build_app.sh")]
+    if open_app:
+        cmd.append("--open")
+    return run_cmd_live(cmd, env=build_child_env())
+
+
+def windows_app_check() -> bool:
+    if not IS_WINDOWS:
+        print(c_red("  The Windows app builds only on Windows (CI builds it: ci-windows-app.yml)."))
+        return False
+    if not shutil.which("dotnet"):
+        print(c_red("  `dotnet` not found: install the .NET 10 SDK (Prerequisites [p])."))
+        return False
+    return True
+
+
+def recipe_windows_app(open_app: bool = False, mock_mixer: bool = False) -> int:
+    """Build the C++/CLI bridge (windows-app preset), publish VsoMixer into build/windows-app/VsoMixer, and optionally run it."""
+    if not windows_app_check():
+        return 1
+    if not open_app or not WINDOWS_APP_EXE.is_file():
+        if not configure_and_build_preset("windows-app"):
+            return 1
+        rc = run_cmd_live(
+            ["dotnet", "publish", str(REPO_ROOT / "apps" / "windows" / "VsoMixer"), "-c", "Release",
+             "-p:Platform=x64", "-o", str(WINDOWS_APP_DIR)],
+            env=build_child_env(),
+        )
+        if rc != 0:
+            return rc
+        print(c_green(f"  Built {WINDOWS_APP_EXE}"))
+    if open_app:
+        args = [str(WINDOWS_APP_EXE)] + (["--mock"] if mock_mixer else [])
+        subprocess.Popen(args, cwd=WINDOWS_APP_DIR)
+        print(c_green("  VSO Mixer started: look for its icon in the notification area."))
+    return 0
+
+
+def recipe_windows_test() -> int:
+    """Build the C++/CLI bridge, then run the C# suites (VsoBridge.Tests, VsoKit.Tests)."""
+    if not windows_app_check():
+        return 1
+    if not configure_and_build_preset("windows-app"):
+        return 1
+    env = build_child_env()
+    for project in ("VsoBridge.Tests", "VsoKit.Tests"):
+        rc = run_cmd_live(["dotnet", "test", str(REPO_ROOT / "apps" / "windows" / project), "-c", "Release"], env=env)
+        if rc != 0:
+            return rc
+    return 0
 
 
 def recipe_macos_test() -> int:
@@ -2173,6 +2359,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         need_docs_tools: bool = False,
         need_docs_html: bool = False,
         need_llvm_tools: bool = False,
+        need_web_tools: bool = False,
+        need_swift: bool = False,
+        need_dotnet: bool = False,
     ) -> tuple[bool, list[str], list[str], str]:
         m_presets: list[str] = []
         m_tools: list[str] = []
@@ -2190,6 +2379,15 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         if need_llvm_tools and not ws.has_llvm_tools:
             m_tools.append("llvm")
             reasons.append("LLVM (clang-format + clang-tidy)")
+        if need_web_tools and not ws.has_web_tools:
+            m_tools.append("web")
+            reasons.append("Emscripten + Node")
+        if need_swift and not ws.has_swift:
+            m_tools.append("swift")
+            reasons.append("Swift")
+        if need_dotnet and not ws.has_dotnet:
+            m_tools.append("dotnet")
+            reasons.append(".NET 10 SDK")
 
         need_host_build = (
             (need_server and not ws.server_bin)
@@ -2229,7 +2427,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
             key="build_checklist",
             section="BUILD & SETUP",
             label="Build CMake Presets Checklist...  [b]",
-            description="Interactive checkbox picker for host-debug, host-release, ASan, TSan, firmware-debug, firmware-release.",
+            description="Interactive checkbox picker for host, sanitizer, firmware, web (.wasm) and desktop app SDK presets.",
             enabled=ws.has_cmake,
             missing_tools=[] if ws.has_cmake else ["cmake"],
             badge="multi-select",
@@ -2338,6 +2536,67 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         enabled=True,
         badge="ready",
     ))
+
+    # --- Desktop & Web Mixer Apps ---
+    app_section = "DESKTOP & WEB MIXER APPS"
+    ok, mp, mt, bdg = gate(need_web_tools=True)
+    items.append(WorkbenchItem(
+        key="web_mixer_mock",
+        section=app_section,
+        label="Web Mixer for a Phone or Tablet  (Mock Mixer, port 8080)",
+        description="Builds the .wasm and the host if needed, then serves the touch mixer page on the local network with server --web.",
+        enabled=ok and ws.has_cmake and ws.has_cxx, missing_presets=mp, missing_tools=mt,
+        badge=("ready (.wasm built)" if ws.web_wasm_built else "builds .wasm") if ok else bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="web_mixer_custom",
+        section=app_section,
+        label="Web Mixer...  (Mixer, Port & Reach)",
+        description="Interactive form: mock or live OS audio, port, and local network vs this host only.",
+        enabled=ok and ws.has_cmake and ws.has_cxx, missing_presets=mp, missing_tools=mt,
+        badge="options" if ok else bdg,
+    ))
+    items.append(WorkbenchItem(
+        key="web_test",
+        section=app_section,
+        label="WebAssembly Unit Tests  (web preset under Node)",
+        description="Builds wire_protocol and client_core with Emscripten and runs their tests and the web client smoke test in Node.",
+        enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt, badge=bdg,
+    ))
+    if IS_MACOS:
+        ok, mp, mt, bdg = gate(need_swift=True)
+        items.append(WorkbenchItem(
+            key="macos_app_open",
+            section=app_section,
+            label="Build & Open the macOS Menu Bar App  (VSO Mixer.app)",
+            description="Builds the app SDK and the Swift package, bundles and signs build/macos-app/VSO Mixer.app, then opens it.",
+            enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt,
+            badge=("rebuild" if MACOS_APP_BUNDLE.is_dir() else "ready") if ok else bdg,
+        ))
+        items.append(WorkbenchItem(
+            key="macos_test",
+            section=app_section,
+            label="Run the macOS App's Swift Tests",
+            description="Builds the macos-app preset, then runs the VsoKit swift-testing suites on the mock mixer.",
+            enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt, badge=bdg,
+        ))
+    if IS_WINDOWS:
+        ok, mp, mt, bdg = gate(need_dotnet=True)
+        items.append(WorkbenchItem(
+            key="windows_app_open",
+            section=app_section,
+            label="Build & Run the Windows Tray App  (VsoMixer.exe)",
+            description="Builds the C++/CLI bridge, publishes the WinUI 3 app into build/windows-app/VsoMixer, then starts it in the tray.",
+            enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt,
+            badge=("rebuild" if WINDOWS_APP_EXE.is_file() else "ready") if ok else bdg,
+        ))
+        items.append(WorkbenchItem(
+            key="windows_test",
+            section=app_section,
+            label="Run the Windows App's C# Tests",
+            description="Builds the bridge, then runs VsoBridge.Tests and VsoKit.Tests (xUnit) on the mock mixer.",
+            enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt, badge=bdg,
+        ))
 
     # --- Paired Server + Test Client ---
     ok, mp, mt, bdg = gate(need_server=True, need_test_client=True)
@@ -2577,6 +2836,39 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
     elif k == "paired_tcp_mock":
         recipe_paired_tcp(hp, mock_mixer=True, headless=False)
         pause_after_command()
+    elif k == "web_mixer_mock":
+        recipe_web_mixer(hp, mock_mixer=True)
+        pause_after_command()
+    elif k == "web_mixer_custom":
+        form = tui_form(
+            "Web Mixer (server --web)",
+            "Serves the touch mixer page and its WebSocket clients. Anyone who can reach the port can change volumes.",
+            [
+                FormField("mixer", "Audio Backend", "Synthetic --mock-mixer", choices=["Synthetic --mock-mixer", "Live OS Audio"], help_text="Synthetic animated audio or real macOS CoreAudio / Windows WASAPI."),
+                FormField("port", "HTTP Port", "8080", help_text="Port the page is served on (0 picks a free one)."),
+                FormField("reach", "Reachable From", "Local network (0.0.0.0)", choices=["Local network (0.0.0.0)", "This host only (127.0.0.1)"], help_text="Local network lets a phone on the same Wi-Fi open it."),
+            ],
+            submit_label="Start Web Mixer",
+        )
+        if form:
+            bind = "127.0.0.1" if form["reach"].startswith("This host") else "0.0.0.0"
+            recipe_web_mixer(hp, mock_mixer=form["mixer"].startswith("Synthetic"), port=form["port"], bind=bind)
+            pause_after_command()
+    elif k == "web_test":
+        recipe_web_test()
+        pause_after_command()
+    elif k == "macos_app_open":
+        recipe_macos_app(open_app=True)
+        pause_after_command()
+    elif k == "macos_test":
+        recipe_macos_test()
+        pause_after_command()
+    elif k == "windows_app_open":
+        recipe_windows_app(open_app=True)
+        pause_after_command()
+    elif k == "windows_test":
+        recipe_windows_test()
+        pause_after_command()
     elif k == "paired_tcp_live":
         recipe_paired_tcp(hp, mock_mixer=False, headless=False)
         pause_after_command()
@@ -2607,10 +2899,12 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
             "Standalone Host Server",
             "Run `server` directly for physical STM32 USB-C / serial hardware or TCP clients (Ctrl-C to stop).",
             [
-                FormField("transport", "Transport", "Auto-Detect USB-C / Serial", choices=["Auto-Detect USB-C / Serial", "Serial (Manual Port)", "TCP"], help_text="Auto-detect Black Pill USB-C CDC, open an explicit serial port, or listen on TCP."),
+                FormField("transport", "Transport", "Auto-Detect USB-C / Serial", choices=["Auto-Detect USB-C / Serial", "Serial (Manual Port)", "TCP", "Auto-Detect Serial + TCP"], help_text="Auto-detect Black Pill USB-C CDC, open an explicit serial port, listen on TCP, or serve serial and TCP together."),
                 FormField("tcp_port", "TCP Port (TCP mode)", "9000", help_text="TCP listen port on 127.0.0.1."),
                 FormField("serial", "Serial Device (Manual Serial)", ports[0], choices=ports if len(ports) > 1 else [], help_text="Use 'auto' or pick a specific serial device path."),
                 FormField("baud", "Baud Rate (Serial mode)", "115200", choices=["115200", "230400", "460800", "921600"]),
+                FormField("max_clients", "Max TCP Clients", "8", choices=["8", "1", "2", "4", "16"], help_text="Most TCP clients served at once (--max-clients)."),
+                FormField("web", "Web Mixer (--web)", "Off", choices=["Off", "Local network :8080", "This host only :8080"], help_text="Also serve the phone/tablet mixer page (needs the web preset built before the host)."),
                 FormField("mixer", "Audio Backend", "Synthetic --mock-mixer" if IS_LINUX else "Live OS Audio", choices=["Live OS Audio", "Synthetic --mock-mixer"]),
                 FormField("log", "Log Verbosity", "Normal", choices=["Normal", "Verbose (-v)", "Quiet (-q)"]),
             ],
@@ -2620,12 +2914,15 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
             srv = find_built_binary(hp, "src/server", "server")
             if srv:
                 cmd = [str(srv)]
-                if form["transport"].startswith("Auto-Detect"):
+                transport = form["transport"]
+                if transport.startswith("Auto-Detect"):
                     cmd += ["--serial", "auto", "--baud", form["baud"]]
-                elif form["transport"].startswith("Serial"):
+                elif transport.startswith("Serial"):
                     cmd += ["--serial", form["serial"], "--baud", form["baud"]]
-                else:
-                    cmd += ["--tcp", form["tcp_port"], "--bind", "127.0.0.1"]
+                if transport == "TCP" or transport.endswith("+ TCP"):
+                    cmd += ["--tcp", form["tcp_port"], "--bind", "127.0.0.1", "--max-clients", form["max_clients"]]
+                if not form["web"].startswith("Off"):
+                    cmd += ["--web", "8080", "--web-bind", "127.0.0.1" if form["web"].startswith("This host") else "0.0.0.0"]
                 if form["mixer"].startswith("Synthetic"):
                     cmd.append("--mock-mixer")
                 if form["log"].startswith("Verbose"):
@@ -2935,8 +3232,15 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "format":             ("Auto-format all C/C++ sources & headers in-place",              lambda hp, fp: recipe_format(check_only=False)),
     "lint":               ("Run strict clang-tidy linter on C++20 and portable C11 libs",   lambda hp, fp: recipe_lint(hp)),
     "web-test":           ("Build the C libraries to WebAssembly and run their tests in Node", lambda hp, fp: recipe_web_test()),
+    "web-mixer":          ("Serve the web mixer page on the local network, port 8080 (Mock Mixer)", lambda hp, fp: recipe_web_mixer(hp, mock_mixer=True)),
+    "web-mixer-live":     ("Serve the web mixer page on the local network, port 8080 (Live OS Audio)", lambda hp, fp: recipe_web_mixer(hp, mock_mixer=False)),
     "macos-app":          ("Build, bundle and sign the macOS menu bar app (VSO Mixer.app)", lambda hp, fp: recipe_macos_app()),
+    "macos-app-open":     ("Build, bundle and sign VSO Mixer.app, then open it",            lambda hp, fp: recipe_macos_app(open_app=True)),
     "macos-test":         ("Build the app SDK and run the macOS app's Swift tests",         lambda hp, fp: recipe_macos_test()),
+    "windows-app":        ("Build the C++/CLI bridge and publish the Windows tray app (VsoMixer.exe)", lambda hp, fp: recipe_windows_app()),
+    "windows-app-open":   ("Build the Windows tray app if needed, then start it",           lambda hp, fp: recipe_windows_app(open_app=True)),
+    "windows-app-mock":   ("Build the Windows tray app if needed, then start it on the mock mixer", lambda hp, fp: recipe_windows_app(open_app=True, mock_mixer=True)),
+    "windows-test":       ("Build the bridge and run the Windows app's C# tests (xUnit)",   lambda hp, fp: recipe_windows_test()),
     "check-media":        ("Check README demo GIF freshness against docs/.media-manifest.json", lambda hp, fp: recipe_media_check()),
     "refresh-media":      ("Re-capture all README demo GIFs from live top-of-tree binaries",    lambda hp, fp: recipe_media_refresh()),
 }
@@ -2954,12 +3258,16 @@ def parse_args() -> argparse.Namespace:
             "  python3 vso.py --run docs              # Build Doxygen HTML directly (independent of C++ builds)\n"
             "  python3 vso.py --run e2e               # Run headless 7-check full-ELF Renode E2E suite\n"
             "  python3 vso.py --run emu-mock          # Launch Renode + SDL2 front panel directly\n"
+            "  python3 vso.py --build apps            # Build the web .wasm and this platform's app SDK preset\n"
+            "  python3 vso.py --run web-mixer         # Serve the phone/tablet web mixer on port 8080 (mock mixer)\n"
+            "  python3 vso.py --run macos-app-open    # Build, sign and open the macOS menu bar app\n"
+            "  python3 vso.py --run windows-app-open  # Build and start the Windows tray app\n"
             "  python3 vso.py --plain                 # Force plain numbered-menu mode (no alternate-screen TUI)\n"
         ),
     )
     p.add_argument("--check", action="store_true", help="Check prerequisites and exit")
     p.add_argument("--build", nargs="?", const="standard", metavar="BUNDLE",
-                   help="Build preset bundle (standard, all, everything, host, firmware, or comma list) and exit")
+                   help="Build preset bundle (standard, all, everything, host, firmware, apps, or comma list) and exit")
     p.add_argument("--menu", action="store_true", help="Open unified workbench directly (skip startup missing-prereq screen)")
     p.add_argument("--run", metavar="RECIPE", help="Run a named recipe directly (see --list-recipes)")
     p.add_argument("--list-recipes", action="store_true", help="List all named recipes for --run")
