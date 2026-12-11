@@ -19,12 +19,22 @@
 #include <exception>
 #include <future>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <utility>
 #include <vector>
 
 namespace vso::web_service
 {
+
+/* ==== Constants =========================================================== */
+
+namespace
+{
+/** @brief How often Crow's thread checks for a stop request; `stop()` waits
+ *         up to this long. */
+constexpr std::chrono::milliseconds kStopPollInterval{20};
+} // namespace
 
 /* ==== Internal Types ====================================================== */
 
@@ -53,8 +63,11 @@ struct WebListener::Impl
 
     std::unique_ptr<crow::SimpleApp> pApp;
     std::future<void>                runResult;
-    std::atomic<bool>                bListening{false};
-    std::atomic<uint16_t>            boundPort{0U};
+    /** Set to stop the running app; its tick, on Crow's own thread, sees
+     *  it and calls `stop()` there (Crow's `stop()` is not thread-safe). */
+    std::shared_ptr<std::atomic<bool>> pStopRequested;
+    std::atomic<bool>                  bListening{false};
+    std::atomic<uint16_t>              boundPort{0U};
 
     /** Guards connections and lastError. */
     mutable std::mutex mutex;
@@ -127,7 +140,20 @@ WebListener::start()
         .timeout(30U);
     m_pImpl->buildRoutes(*pApp);
 
-    auto       *pRaw   = pApp.get();
+    auto *pRaw = pApp.get();
+    // Crow's stop() writes state its acceptor thread reads and closes the
+    // acceptor under it, so it must run on that thread: the tick timer's.
+    auto pStopRequested = std::make_shared<std::atomic<bool>>(false);
+    pApp->tick(
+        kStopPollInterval,
+        [pRaw, pStopRequested]
+        {
+            if (pStopRequested->load())
+            {
+                pRaw->stop();
+            }
+        }
+    );
     auto        result = pRaw->run_async();
     std::string error;
     // Crow reports a failed bind only through run()'s result, so watch it
@@ -164,7 +190,13 @@ WebListener::start()
         if (error.empty())
         {
             error = "timed out starting the web server";
-            pRaw->stop();
+            pStopRequested->store(true);
+            if (result.wait_for(std::chrono::seconds(1)) !=
+                std::future_status::ready)
+            {
+                // No tick is running yet; nothing else touches the acceptor.
+                pRaw->stop();
+            }
             result.wait();
         }
         const std::scoped_lock lock(m_pImpl->mutex);
@@ -175,8 +207,9 @@ WebListener::start()
     }
 
     m_pImpl->boundPort.store(pRaw->port());
-    m_pImpl->pApp      = std::move(pApp);
-    m_pImpl->runResult = std::move(result);
+    m_pImpl->pApp           = std::move(pApp);
+    m_pImpl->runResult      = std::move(result);
+    m_pImpl->pStopRequested = std::move(pStopRequested);
     {
         const std::scoped_lock lock(m_pImpl->mutex);
         m_pImpl->lastError.clear();
@@ -204,7 +237,7 @@ WebListener::stop()
     {
         pTransport->disconnect("server stopped listening");
     }
-    m_pImpl->pApp->stop();
+    m_pImpl->pStopRequested->store(true);
     m_pImpl->runResult.wait();
     m_pImpl->pApp.reset();
     {
