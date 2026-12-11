@@ -25,4 +25,17 @@ internal static class CrashLog
             // Nowhere else to report it.
         }
     }
+
+    /// <summary>Appends a line with a timestamp.</summary>
+    public static void WriteLine(string message)
+    {
+        try
+        {
+            File.AppendAllText(FilePath, $"{DateTime.Now:O} {message}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // Nowhere else to report it.
+        }
+    }
 }
