@@ -4,4 +4,4 @@ Plans that haven't been executed yet, ready to hand off to an agent. Once a plan
 
 | Plan | Status | Scope |
 | :-- | :-- | :-- |
-| [`host_tray_app_plan.md`](host_tray_app_plan.md) | Draft | Menu bar / tray apps for macOS (Swift) and Windows (C#): native mixer UI, multiple serial and TCP clients with per-client status, launch at login, later a host-served web client running the C client code as WebAssembly. Phase 1 refactors the server into reusable libraries |
+| — | — | No plans queued. Phase 4's optional device view (`client_ui` in a browser `<canvas>`) and authentication for network clients are recorded in [`../agent_archive/host_tray_app_plan.md`](../agent_archive/host_tray_app_plan.md) |

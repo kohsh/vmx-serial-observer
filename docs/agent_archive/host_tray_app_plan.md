@@ -1,6 +1,6 @@
 # Host Tray App Plan
 
-Status: **Phases 1 and 2 done (2026-12-11);** Phases 3 and 4 are outlines, each to get its own task list when started.
+Status: **all four phases done (2026-12-11),** except Phase 4's optional device view. Each phase below lists where it differs from its outline.
 
 Phase 1 differs from this plan in these places:
 - `TcpServerTransport` is kept for its existing users. The CLI serves TCP through `TcpListener`.
@@ -156,7 +156,7 @@ Done in `a081eb3`..`bd1682d`. It differs from the outline below in these places:
 - The apps bind to one facade, `vso::app_core::AppCore` (M1), not to the three libraries. It owns the mixer, the observer and the `ClientHost`, takes plain-value settings, never throws, and wakes the app through a C function pointer. The Windows app will bind to it too.
 - Swift links `libvso_app_core.dylib` (the `macos-app` preset), not the static libraries, so CMake resolves vmx's frameworks.
 - The Command Line Tools for macOS 27 lack Swift's `CxxStdlib` overlay and the SwiftUI and swift-testing macro plugins' search paths. So VsoKit reads `std::string` and `std::vector` through small helpers, the test target adds the testing plugin path, and `tools/macos/swift.sh` builds against the macOS 26 SDK.
-- CI is still to come: it is added when the apps are done.
+- CI: `ci-macos.yml`'s `macos-app` job (on `macos-26`) runs the Swift tests and builds the bundle, signed ad hoc.
 
 
 - `apps/macos/`: SwiftUI with `MenuBarExtra` (window style) for the popover: device section; per-app rows with icon, name, slider, mute and peak meter; and a connections section listing the serial and TCP sources and each connected client with its status.
@@ -168,7 +168,17 @@ Done in `a081eb3`..`bd1682d`. It differs from the outline below in these places:
 - The app bundle carries the `NSAudioCaptureUsageDescription` Info.plist and is signed, since the app (not the CLI) now needs the System Audio Recording permission. The UI shows when per-app control is unavailable because permission is missing.
 - **CI:** added as the last task, once the app is done and ready for automation.
 
-## Phase 3: Windows Tray App (outline)
+## Phase 3: Windows Tray App (done 2026-12-11)
+
+Done in `9a08376`..`c8c0d23`, written on a Mac and verified only by GitHub Actions on the `windows-app-ci` branch. It differs from the outline below in these places:
+- **WinUI 3 over a C++/CLI bridge to `AppCore`**, as with the macOS app, not to the three libraries. `vso_bridge` (`apps/windows/VsoBridge/`, `/clr:netcore`, .NET 10) is a `VsoCore` handle with managed copies of the settings, snapshots and statuses; `AppCore`'s C wake callback reaches .NET through a weak `GCHandle`. To keep the bridge buildable, `AppCore.h` had to stop reaching `<mutex>` and `<thread>`, which C++/CLI rejects: the status types moved to `ClientHostStatus.h` and `ServerSessionStats.h`.
+- **Three projects** in `apps/windows/`: `VsoBridge`; `VsoKit`, the UI-free model (settings store, launch at login, local URLs, status wording, the flyout's view model), unit-tested with xUnit; and `VsoMixer`, the WinUI 3 app (Windows App SDK 2.7, unpackaged and self-contained, so nothing is installed besides the folder).
+- **The tray icon** is H.NotifyIcon.WinUI, drawn from the system icon font. **Launch at login** is the `HKCU` Run key, starting the app with `--startup` (tray only). Settings are JSON in `%LOCALAPPDATA%\VSO Mixer\`.
+- **Windows 10:** the backdrop falls back from Mica to acrylic to a solid colour, the rounded-corner request is ignored there, and the icon glyphs exist in both Segoe Fluent Icons and Segoe MDL2 Assets. No Windows 11-only API is used without a fallback.
+- **Testing:** `VsoBridge.Tests` and `VsoKit.Tests` (xUnit, on the mock mixer), and `VsoMixer --snapshot` / `--snapshot-settings`, which render the flyout and the settings window to PNGs in CI as a smoke test of the WinUI layer. Neither real WASAPI audio nor the tray interaction (clicks, focus) is exercised in CI; those need a run on a Windows desktop.
+- **Findings on the way:** an unpackaged WinUI app needs `EnableMsixTooling` or it gets no `.pri` and cannot load its XAML; Windows CI also exposed a race in a `ClientHost` test and, on Ubuntu, a data race in stopping Crow from another thread (now stopped from its own loop) and GCC warnings that Clang now reports too (`-Wmissing-designated-field-initializers`).
+- **CI for everything:** `ci-windows-app.yml` (bridge, C# tests, app, snapshots), plus the `web` job in `ci-ubuntu.yml` (Emscripten 7.0.5, the wasm tests, `Integration.WebMixer`) and the `macos-app` job in `ci-macos.yml`.
+
 
 - `apps/windows/`: C# tray app with a flyout that matches the Windows 11 volume flyout style, plus the same connections section and settings as macOS. WinUI 3 or WPF is to decide when starting.
 - Binds to the same libraries through a thin C++/CLI or C++/WinRT layer owned by the app.
@@ -214,4 +224,4 @@ The page and the `.wasm` file are embedded into the host binary at build time, s
 ## Open Decisions
 
 1. **Authentication for network clients** (deferred). Network clients stay switchable, and off by default, until this is designed.
-2. **Emscripten in CI** (Phase 4): like the apps, added once the web client is ready for automation.
+2. ~~**Emscripten in CI**~~ (Phase 4): done, as the `web` job in `ci-ubuntu.yml`.
