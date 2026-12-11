@@ -327,7 +327,7 @@ ClientHost::Impl::startSerial()
     const auto &cfg = config.serial;
     if (!cfg.bEnabled)
     {
-        model.setSerial({.state = SerialSourceState::Off});
+        model.setSerial({.state = SerialSourceState::Off, .endpoint = {}});
         return;
     }
     const auto endpoint = serialEndpoint();
@@ -400,7 +400,7 @@ ClientHost::Impl::stopSerial
     removeClients(ClientKind::Serial);
     if (bReportOff)
     {
-        model.setSerial({.state = SerialSourceState::Off});
+        model.setSerial({.state = SerialSourceState::Off, .endpoint = {}});
     }
 }
 
@@ -410,7 +410,9 @@ ClientHost::Impl::startTcp()
     const auto &cfg = config.tcp;
     if (!cfg.bEnabled)
     {
-        model.setTcp({.state = TcpSourceState::Off});
+        model.setTcp(
+            {.state = TcpSourceState::Off, .endpoint = {}, .error = {}}
+        );
         return true;
     }
     pListener = std::make_unique<vso::server_transport::TcpListener>(
@@ -443,15 +445,22 @@ ClientHost::Impl::startTcp()
         pListener.reset();
         model.setTcp(
             {
-                .state = TcpSourceState::Error,
-                .error = "could not listen on " + endpoint,
+                .state    = TcpSourceState::Error,
+                .endpoint = {},
+                .error    = "could not listen on " + endpoint,
             }
         );
         return false;
     }
     const auto endpoint = pListener->endpointDescription();
     log("ServerSession started on " + endpoint);
-    model.setTcp({.state = TcpSourceState::Listening, .endpoint = endpoint});
+    model.setTcp(
+        {
+            .state    = TcpSourceState::Listening,
+            .endpoint = endpoint,
+            .error    = {},
+        }
+    );
     return true;
 }
 
@@ -470,7 +479,9 @@ ClientHost::Impl::stopTcp
     removeClients(ClientKind::Tcp);
     if (bReportOff)
     {
-        model.setTcp({.state = TcpSourceState::Off});
+        model.setTcp(
+            {.state = TcpSourceState::Off, .endpoint = {}, .error = {}}
+        );
     }
 }
 
@@ -480,7 +491,9 @@ ClientHost::Impl::startWeb()
     const auto &cfg = config.web;
     if (!cfg.bEnabled)
     {
-        model.setWeb({.state = WebSourceState::Off});
+        model.setWeb(
+            {.state = WebSourceState::Off, .endpoint = {}, .error = {}}
+        );
         return true;
     }
     pWebListener = std::make_unique<vso::web_service::WebListener>(
@@ -516,12 +529,24 @@ ClientHost::Impl::startWeb()
     {
         const auto error = pWebListener->lastError();
         pWebListener.reset();
-        model.setWeb({.state = WebSourceState::Error, .error = error});
+        model.setWeb(
+            {
+                .state    = WebSourceState::Error,
+                .endpoint = {},
+                .error    = error,
+            }
+        );
         return false;
     }
     const auto endpoint = pWebListener->endpointDescription();
     log("Web mixer served on " + endpoint);
-    model.setWeb({.state = WebSourceState::Listening, .endpoint = endpoint});
+    model.setWeb(
+        {
+            .state    = WebSourceState::Listening,
+            .endpoint = endpoint,
+            .error    = {},
+        }
+    );
     return true;
 }
 
@@ -540,7 +565,9 @@ ClientHost::Impl::stopWeb
     removeClients(ClientKind::Web);
     if (bReportOff)
     {
-        model.setWeb({.state = WebSourceState::Off});
+        model.setWeb(
+            {.state = WebSourceState::Off, .endpoint = {}, .error = {}}
+        );
     }
 }
 
@@ -707,7 +734,11 @@ ClientHost::Impl::addClient
     {
         const std::scoped_lock lock(clientsMutex);
         clients.emplace(
-            id, ClientEntry{.kind = kind, .portPath = std::move(portPath)}
+            id, ClientEntry{
+                    .kind     = kind,
+                    .portPath = std::move(portPath),
+                    .pSession = nullptr,
+                }
         );
     }
     if (!pSession->start())

@@ -26,6 +26,27 @@ set(VSO_BASIC_CXX_WARNING_FLAGS
 # MSVC equivalent used for every level above.
 set(VSO_MSVC_WARNING_FLAGS /W4 /WX)
 
+# GCC's -Wextra flags a designated initializer that leaves out a member with
+# no default member initializer; Clang 19 and later moved that check to its
+# own flag, outside -Wextra. Turn it on where the compiler has it, so a Clang
+# build (macOS, Emscripten) fails where the Linux GCC build would. Firmware
+# builds have no C++ enabled and skip the check.
+get_property(_vso_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+if(CXX IN_LIST _vso_languages)
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag(-Wmissing-designated-field-initializers
+    VSO_HAVE_WMISSING_DESIGNATED_FIELD_INITIALIZERS
+  )
+  if(VSO_HAVE_WMISSING_DESIGNATED_FIELD_INITIALIZERS)
+    list(APPEND VSO_STRICT_CXX_WARNING_FLAGS
+      -Wmissing-designated-field-initializers
+    )
+    list(APPEND VSO_BASIC_CXX_WARNING_FLAGS
+      -Wmissing-designated-field-initializers
+    )
+  endif()
+endif()
+
 # ==== Helper Functions ========================================================
 
 # vso_enable_strict_c_warnings(<target>)

@@ -152,7 +152,12 @@ SerialPortWatcher::Impl::scan() const
     if (!config.fixedPort.empty())
     {
         found.emplace(
-            config.fixedPort, SerialPortInfo{.port = config.fixedPort}
+            config.fixedPort, SerialPortInfo{
+                                  .port         = config.fixedPort,
+                                  .manufacturer = {},
+                                  .product      = {},
+                                  .serialNumber = {},
+                              }
         );
         return found;
     }

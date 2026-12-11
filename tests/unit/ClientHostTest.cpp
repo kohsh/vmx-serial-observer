@@ -714,7 +714,13 @@ TEST(
     EXPECT_EQ(events[0].tcp.state, TcpSourceState::Error);
     EXPECT_EQ(events[1].tcp.state, TcpSourceState::Listening);
 
-    host.setSerialSource({.bEnabled = true, .port = "/nonexistent/fixed"});
+    host.setSerialSource(
+        {
+            .bEnabled   = true,
+            .port       = "/nonexistent/fixed",
+            .enumerator = {},
+        }
+    );
     ASSERT_TRUE(
         waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
     );
@@ -839,7 +845,9 @@ TEST(
     EXPECT_NEAR(pDevice->getVolume(), 0.25F, 0.01F);
 
     // Turning the source off drops the browser and reports Off.
-    EXPECT_TRUE(host.setWebSource(WebSourceConfig{.bEnabled = false}));
+    EXPECT_TRUE(
+        host.setWebSource(WebSourceConfig{.bEnabled = false, .assets = {}})
+    );
     EXPECT_TRUE(browser.waitClosed());
     EXPECT_TRUE(host.snapshot().clients.empty());
     EXPECT_EQ(host.snapshot().web.state, WebSourceState::Off);
@@ -861,7 +869,11 @@ TEST(
     std::shared_ptr<FakeAudioDevice> pDevice;
     ClientHostConfig                 cfg;
     cfg.tcp.bEnabled = true;
-    cfg.web          = {.bEnabled = true, .bindHost = "not-an-address"};
+    cfg.web          = {
+        .bEnabled = true,
+        .bindHost = "not-an-address",
+        .assets   = {},
+    };
     ClientHost host(makeMixerHost(pDevice), cfg);
     EXPECT_FALSE(host.start()) << "the web source could not listen";
     auto snap = host.snapshot();
@@ -870,7 +882,9 @@ TEST(
     EXPECT_NE(snap.web.error.find("not-an-address"), std::string::npos)
         << snap.web.error;
 
-    ASSERT_TRUE(host.setWebSource({.bEnabled = true, .bindHost = "127.0.0.1"}));
+    ASSERT_TRUE(host.setWebSource(
+        {.bEnabled = true, .bindHost = "127.0.0.1", .assets = {}}
+    ));
     snap = host.snapshot();
     ASSERT_EQ(snap.web.state, WebSourceState::Listening);
     {

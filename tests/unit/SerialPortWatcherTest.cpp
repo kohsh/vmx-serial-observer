@@ -125,7 +125,12 @@ otherPort
     const std::string &path
 )
 {
-    return {.port = path, .product = "Bluetooth-Incoming-Port"};
+    return {
+        .port         = path,
+        .manufacturer = {},
+        .product      = "Bluetooth-Incoming-Port",
+        .serialNumber = {},
+    };
 }
 
 SerialMatchCriteria
@@ -152,6 +157,7 @@ TEST(
     SerialPortWatcher watcher(
         {
             .criteria     = vsoCriteria(),
+            .fixedPort    = {},
             .pollInterval = 5ms,
             .enumerator   = [&fake] { return fake.list(); },
         }
@@ -194,6 +200,7 @@ TEST(
     SerialPortWatcher watcher(
         {
             .criteria     = vsoCriteria(),
+            .fixedPort    = {},
             .pollInterval = 5ms,
             .enumerator   = [&fake] { return fake.list(); },
         }
@@ -217,8 +224,14 @@ TEST(
     AFixedPortIsPresentWhileRunning
 )
 {
-    SerialPortWatcher watcher({.fixedPort = "/dev/ttys042"});
-    ReportLog         log;
+    SerialPortWatcher watcher(
+        {
+            .criteria   = {},
+            .fixedPort  = "/dev/ttys042",
+            .enumerator = {},
+        }
+    );
+    ReportLog log;
     watcher.setCallbacks(log.callbacks());
     watcher.start();
     EXPECT_EQ(
@@ -238,6 +251,7 @@ TEST(
     SerialPortWatcher watcher(
         {
             .criteria     = vsoCriteria(),
+            .fixedPort    = {},
             .pollInterval = 5ms,
             .enumerator   = []
             { return std::vector<SerialPortInfo>{otherPort("/dev/bt")}; },

@@ -46,7 +46,13 @@ HostStatusModel::setSerial
         }
         m_serial = status;
         bWake    = pushLocked(
-            {.kind = ClientHostEventKind::SerialSourceChanged, .serial = status}
+            {
+                .kind   = ClientHostEventKind::SerialSourceChanged,
+                .serial = status,
+                .tcp    = {},
+                .web    = {},
+                .client = {},
+            }
         );
     }
     if (bWake)
@@ -70,7 +76,13 @@ HostStatusModel::setTcp
         }
         m_tcp = status;
         bWake = pushLocked(
-            {.kind = ClientHostEventKind::TcpSourceChanged, .tcp = status}
+            {
+                .kind   = ClientHostEventKind::TcpSourceChanged,
+                .serial = {},
+                .tcp    = status,
+                .web    = {},
+                .client = {},
+            }
         );
     }
     if (bWake)
@@ -94,7 +106,13 @@ HostStatusModel::setWeb
         }
         m_web = status;
         bWake = pushLocked(
-            {.kind = ClientHostEventKind::WebSourceChanged, .web = status}
+            {
+                .kind   = ClientHostEventKind::WebSourceChanged,
+                .serial = {},
+                .tcp    = {},
+                .web    = status,
+                .client = {},
+            }
         );
     }
     if (bWake)
@@ -121,7 +139,13 @@ HostStatusModel::addClient
         const std::scoped_lock lock(m_mutex);
         m_clients[client.id] = client;
         bWake                = pushLocked(
-            {.kind = ClientHostEventKind::ClientAdded, .client = client}
+            {
+                .kind   = ClientHostEventKind::ClientAdded,
+                .serial = {},
+                .tcp    = {},
+                .web    = {},
+                .client = client,
+            }
         );
     }
     if (bWake)
@@ -147,7 +171,13 @@ HostStatusModel::updateClient
         }
         edit(it->second);
         bWake = pushLocked(
-            {.kind = ClientHostEventKind::ClientUpdated, .client = it->second}
+            {
+                .kind   = ClientHostEventKind::ClientUpdated,
+                .serial = {},
+                .tcp    = {},
+                .web    = {},
+                .client = it->second,
+            }
         );
     }
     if (bWake)
@@ -176,6 +206,9 @@ HostStatusModel::removeClient
         bWake = pushLocked(
             {
                 .kind   = ClientHostEventKind::ClientRemoved,
+                .serial = {},
+                .tcp    = {},
+                .web    = {},
                 .client = std::move(removed),
             }
         );
@@ -260,7 +293,15 @@ HostStatusModel::pushLocked
         if (m_events.size() >= m_maxQueuedEvents)
         {
             m_events.clear();
-            m_events.push_back({.kind = ClientHostEventKind::Resync});
+            m_events.push_back(
+                {
+                    .kind   = ClientHostEventKind::Resync,
+                    .serial = {},
+                    .tcp    = {},
+                    .web    = {},
+                    .client = {},
+                }
+            );
             m_bOverflowed = true;
         }
         else

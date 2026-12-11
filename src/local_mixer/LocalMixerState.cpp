@@ -271,8 +271,9 @@ LocalMixerState::onDeviceAdded
             it->second.bAnnounced = true;
             bWake                 = pushEventLocked(
                 {
-                    .kind   = LocalMixerEventKind::DeviceAdded,
-                    .device = record,
+                    .kind    = LocalMixerEventKind::DeviceAdded,
+                    .device  = record,
+                    .session = {},
                 }
             );
         }
@@ -318,7 +319,9 @@ LocalMixerState::onDeviceRemoved
             if (sit->second.bAnnounced)
             {
                 LocalMixerEvent event{
-                    .kind = LocalMixerEventKind::SessionRemoved,
+                    .kind    = LocalMixerEventKind::SessionRemoved,
+                    .device  = {},
+                    .session = {},
                 };
                 event.session.deviceId  = deviceId;
                 event.session.id        = sit->first.second;
@@ -331,7 +334,9 @@ LocalMixerState::onDeviceRemoved
         if (it->second.bAnnounced)
         {
             LocalMixerEvent event{
-                .kind = LocalMixerEventKind::DeviceRemoved,
+                .kind    = LocalMixerEventKind::DeviceRemoved,
+                .device  = {},
+                .session = {},
             };
             event.device.id  = deviceId;
             bWake           |= pushEventLocked(std::move(event));
@@ -377,8 +382,9 @@ LocalMixerState::updateDevice
         {
             bWake = pushEventLocked(
                 {
-                    .kind   = LocalMixerEventKind::DeviceUpdated,
-                    .device = it->second.record,
+                    .kind    = LocalMixerEventKind::DeviceUpdated,
+                    .device  = it->second.record,
+                    .session = {},
                 }
             );
         }
@@ -404,9 +410,10 @@ LocalMixerState::onDevicePeak
             return;
         }
         m_peaks[{deviceId, std::string()}] = LocalPeak{
-            .target   = LocalPeakTarget::Device,
-            .deviceId = deviceId,
-            .level    = peak,
+            .target    = LocalPeakTarget::Device,
+            .deviceId  = deviceId,
+            .sessionId = {},
+            .level     = peak,
         };
         bWake = armWakeLocked();
     }
@@ -475,6 +482,7 @@ LocalMixerState::onSessionAdded
             bWake                 = pushEventLocked(
                 {
                     .kind    = LocalMixerEventKind::SessionAdded,
+                    .device  = {},
                     .session = record,
                 }
             );
@@ -509,7 +517,9 @@ LocalMixerState::onSessionRemoved
         if (it->second.bAnnounced)
         {
             LocalMixerEvent event{
-                .kind = LocalMixerEventKind::SessionRemoved,
+                .kind    = LocalMixerEventKind::SessionRemoved,
+                .device  = {},
+                .session = {},
             };
             event.session.deviceId = key.first;
             event.session.id       = key.second;
@@ -550,6 +560,7 @@ LocalMixerState::updateSession
             bWake = pushEventLocked(
                 {
                     .kind    = LocalMixerEventKind::SessionUpdated,
+                    .device  = {},
                     .session = it->second.record,
                 }
             );
@@ -606,7 +617,9 @@ LocalMixerState::pushEventLocked
         m_events.clear();
         m_events.push_back(
             {
-                .kind = LocalMixerEventKind::Resync,
+                .kind    = LocalMixerEventKind::Resync,
+                .device  = {},
+                .session = {},
             }
         );
         m_bResyncPending = true;
