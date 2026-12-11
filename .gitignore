@@ -15,3 +15,7 @@ build/
 .build/
 .swiftpm/
 Package.resolved
+
+# .NET build state (apps/windows)
+apps/windows/**/bin/
+apps/windows/**/obj/

@@ -1,0 +1,20 @@
+<!--
+  Imported by the C# projects that call the bridge: references
+  VsoBridge.dll and copies Ijwhost.dll (the C++/CLI host shim it needs)
+  next to the output.
+-->
+<Project>
+  <ItemGroup>
+    <Reference Include="VsoBridge">
+      <HintPath>$(VsoBridgeDir)VsoBridge.dll</HintPath>
+    </Reference>
+    <None Include="$(VsoBridgeDir)Ijwhost.dll"
+          Link="Ijwhost.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Visible="false" />
+  </ItemGroup>
+  <Target Name="VsoCheckBridge" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(VsoBridgeDir)VsoBridge.dll')"
+           Text="VsoBridge.dll is missing from $(VsoBridgeDir): run `cmake --preset windows-app` and `cmake --build --preset windows-app` first." />
+  </Target>
+</Project>

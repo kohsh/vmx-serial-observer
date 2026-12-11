@@ -1,0 +1,49 @@
+name: Windows App CI
+
+# The Windows tray app: the C++/CLI bridge (VsoBridge.dll), the C# libraries
+# and app, and their tests. Runs on main and on the windows-app-ci branch,
+# where the app is developed (it cannot be built on macOS).
+
+on:
+  push:
+    branches: [ main, windows-app-ci ]
+    paths-ignore:
+      - 'docs/**'
+      - 'tools/docs/**'
+      - 'Doxyfile'
+      - 'README.md'
+      - 'apps/macos/**'
+  pull_request:
+    branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'tools/docs/**'
+      - 'Doxyfile'
+      - 'README.md'
+      - 'apps/macos/**'
+  workflow_dispatch:
+
+jobs:
+  windows-app:
+    name: windows-app
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Configure (windows-app)
+        run: cmake --preset windows-app
+
+      - name: Build VsoBridge.dll
+        run: cmake --build --preset windows-app --parallel
+
+      - name: List the bridge output
+        shell: bash
+        run: ls -l build/windows-app/app_sdk/bin
+
+      - name: Test the bridge
+        run: dotnet test apps/windows/VsoBridge.Tests -c Release --logger "console;verbosity=normal"

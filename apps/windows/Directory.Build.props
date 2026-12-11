@@ -1,0 +1,19 @@
+<!--
+  Settings every C# project in apps/windows shares. The C++/CLI bridge
+  (VsoBridge.dll) is x64 only, so everything that loads it is too.
+-->
+<Project>
+  <PropertyGroup>
+    <VsoRepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</VsoRepoRoot>
+    <!-- Built by `cmake --build --preset windows-app`. -->
+    <VsoBridgeDir Condition="'$(VsoBridgeDir)' == ''">$(VsoRepoRoot)build\windows-app\app_sdk\bin\</VsoBridgeDir>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

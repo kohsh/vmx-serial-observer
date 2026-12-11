@@ -22,7 +22,7 @@ else()
   option(VSO_BUILD_SERVER_TEST_CLIENT "Build host server_test_client application" ON)
   option(VSO_BUILD_CLIENT_FRONT_PANEL_SIM "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
   option(VSO_BUILD_TESTS       "Build host unit and integration tests" ON)
-  option(VSO_BUILD_APP_SDK     "Build the app SDK (libvso_app_core and its headers) that the macOS app links" OFF)
+  option(VSO_BUILD_APP_SDK     "Build the app SDK the native apps link: libvso_app_core and its headers (macOS), VsoBridge.dll (Windows)" OFF)
 endif()
 
 # ==== Toolchain (must precede project()) ======================================
@@ -65,6 +65,15 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoWarnings.cmake")
 # ==== Subdirectories ==========================================================
 
 add_subdirectory(src)
+
+# The Windows app's C++/CLI bridge needs the Visual Studio generator (Ninja
+# cannot build /clr:netcore assemblies).
+if(WIN32 AND VSO_TARGET STREQUAL "host" AND VSO_BUILD_APP_SDK)
+  if(NOT CMAKE_GENERATOR MATCHES "Visual Studio")
+    message(FATAL_ERROR "VSO_BUILD_APP_SDK on Windows needs a Visual Studio generator")
+  endif()
+  add_subdirectory(apps/windows/VsoBridge)
+endif()
 
 if(VSO_TARGET STREQUAL "host" AND VSO_BUILD_TESTS)
   enable_testing()
