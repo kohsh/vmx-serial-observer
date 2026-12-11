@@ -21,6 +21,7 @@ set(vso_unit_test_sources
   unit/FrameTest.cpp
   unit/CodecTest.cpp
   unit/TransportTest.cpp
+  unit/EndpointRecorder.h
   unit/FakeVmx.h
   unit/MockWireClient.h
   unit/LocalMixerObserverTest.cpp
