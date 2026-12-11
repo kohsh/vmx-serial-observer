@@ -141,6 +141,13 @@ runServer
     }
 
     // Machine-readable startup line (used by scripts and `--tcp 0` tests).
+    if (!opts.bQuiet)
+    {
+        logServerLine(
+            logMutex,
+            "ServerSession started on " + pTransport->endpointDescription()
+        );
+    }
     fmt::print("LISTENING {}\n", pTransport->endpointDescription());
     (void)std::fflush(stdout);
 

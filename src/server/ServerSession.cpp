@@ -102,7 +102,6 @@ ServerSession::start()
     }
 
     m_housekeepingThread = std::thread([this] { housekeepingLoop(); });
-    log("ServerSession started on " + m_pTransport->endpointDescription());
     return true;
 }
 
