@@ -70,6 +70,7 @@ target_include_directories(vso_server_core
 
 target_link_libraries(vso_server_core
   PUBLIC vmx::core
+  PUBLIC vso::mixer_host
   PUBLIC vso::wire_protocol
   PUBLIC vso::server_transport
 )

@@ -13,6 +13,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <vmx/VolumeMixer.h>
+#include <vso/mixer_host/MixerHost.h>
+#include <vso/mixer_host/PeakRateRequest.h>
 #include <vso/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -56,13 +58,17 @@ class VmxBridge
     using EventCallback = std::function<void(const vsoMessage_t &msg)>;
 
     /**
-     * @brief Constructs a bridge bound to @p pMixer (does not attach observers
-     *        until start()).
-     * @param pMixer Underlying
-     *               [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
-     *               implementation (OS or mock).
+     * @brief Constructs a bridge on @p pHost's shared mixer (does not attach
+     *        observers until start()).
+     *
+     * Several bridges (one per client) and other observers may share one
+     * host. The bridge registers its own `vso::mixer_host::PeakRateRequest`
+     * (initially 0 ms) and never sets the mixer's peak period directly.
+     * @param pHost Host owning the
+     *              [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
+     *              (OS or mock).
      */
-    explicit VmxBridge(std::shared_ptr<vmx::VolumeMixer> pMixer);
+    explicit VmxBridge(std::shared_ptr<vso::mixer_host::MixerHost> pHost);
     ~VmxBridge();
 
     VmxBridge(const VmxBridge &)            = delete;
@@ -89,16 +95,17 @@ class VmxBridge
     void start();
 
     /**
-     * @brief Detaches all observers and pauses peak sampling on
-     *        [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html).
+     * @brief Detaches all observers and withdraws this bridge's demand for
+     *        peaks (its request drops to 0 ms; other consumers keep theirs).
      */
     void stop();
 
     /**
-     * @brief Enables or disables peak sampling on the underlying
-     *        [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html).
-     * @param period Peak sampling interval; passing `0ms` pauses peak sampling
-     *               (e.g. while no client is connected).
+     * @brief Sets this bridge's peak rate request on the shared
+     *        `vso::mixer_host::MixerHost`.
+     * @param period Wanted peak sampling interval; `0ms` withdraws this
+     *               bridge's demand (e.g. while no client is connected). The
+     *               mixer runs at the shortest period any consumer requests.
      */
     void setActivePeakSamplingPeriod(std::chrono::milliseconds period);
 
@@ -223,8 +230,12 @@ class VmxBridge
     static vsoMessage_t makeDeviceAddedMsg(const DeviceRecord &rec);
     static vsoMessage_t makeSessionAddedMsg(const SessionRecord &rec);
 
-    std::shared_ptr<vmx::VolumeMixer> m_pMixer;
-    std::shared_ptr<MixerObserver>    m_pMixerObserver;
+    std::shared_ptr<vso::mixer_host::MixerHost> m_pHost;
+    std::shared_ptr<vmx::VolumeMixer>           m_pMixer;
+
+    std::mutex m_peakMutex; /**< Guards m_peakRequest across threads. */
+    vso::mixer_host::PeakRateRequest m_peakRequest;
+    std::shared_ptr<MixerObserver>   m_pMixerObserver;
 
     mutable std::mutex m_cbMutex;
     EventCallback      m_eventCallback;

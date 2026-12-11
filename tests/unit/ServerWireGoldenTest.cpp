@@ -21,6 +21,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vso/mixer_host/MixerHost.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 #include <vso/server_transport/InMemoryTransport.h>
@@ -318,7 +319,11 @@ TEST(
     cfg.defaultPeakPeriod = 40ms;
     cfg.heartbeatTimeout  = 0ms;
     ServerSession session(
-        pServerTransport, std::make_shared<VmxBridge>(pMixer), cfg
+        pServerTransport,
+        std::make_shared<VmxBridge>(
+            std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+        ),
+        cfg
     );
     MockWireClient client(pClientTransport);
     ASSERT_TRUE(session.start());

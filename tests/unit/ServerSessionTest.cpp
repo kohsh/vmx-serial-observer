@@ -10,6 +10,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vso/mixer_host/MixerHost.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 #include <vso/server_transport/InMemoryTransport.h>
@@ -325,7 +326,9 @@ TEST(
         std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
     pMixer->addFakeDevice("d1", pDev);
 
-    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
     pBridge->start();
 
     std::mutex              gateMutex;
@@ -404,7 +407,9 @@ TEST(
         1U
     ); // Stress streaming COBS RX on server
 
-    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 80ms;
     cfg.heartbeatTimeout  = 0ms;
@@ -475,7 +480,9 @@ TEST(
     pMixer->addFakeDevice("spk", pDev);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge                        = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
     cfg.heartbeatTimeout  = 0ms;
@@ -532,7 +539,9 @@ TEST(
     pMixer->addFakeDevice("d1", pDev);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge                        = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 30ms;
@@ -579,7 +588,9 @@ TEST(
     pMixer->addFakeDevice("dac", pDev);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge                        = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 60ms;
@@ -677,7 +688,9 @@ TEST(
     pMixer->addFakeDevice("spk", pDev1);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge                        = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
     cfg.heartbeatTimeout  = 0ms;

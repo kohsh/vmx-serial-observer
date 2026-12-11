@@ -8,6 +8,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vso/mixer_host/MixerHost.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 #include <vso/server_test_client/ClientModel.h>
@@ -265,7 +266,9 @@ TEST(
     pServerTransport->setMaxReceiveChunkSize(1U);
     pClientTransport->setMaxReceiveChunkSize(1U);
 
-    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
 
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 30ms;

@@ -12,6 +12,7 @@
 #include <vso/client_core/client_app.h>
 #include <vso/client_core/client_proto.h>
 #include <vso/client_core/client_state.h>
+#include <vso/mixer_host/MixerHost.h>
 #include <vso/server/ServerSession.h>
 #include <vso/server/VmxBridge.h>
 #include <vso/server_transport/InMemoryTransport.h>
@@ -609,7 +610,9 @@ TEST(
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     pClientTransport->setMaxReceiveChunkSize(1U);
 
-    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+    const auto pBridge = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 0ms;
     srvCfg.heartbeatTimeout  = 0ms;

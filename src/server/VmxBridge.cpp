@@ -34,10 +34,16 @@ thread_local size_t emitDepthOnThread = 0U;
 
 VmxBridge::VmxBridge
 (
-    std::shared_ptr<vmx::VolumeMixer> pMixer
+    std::shared_ptr<vso::mixer_host::MixerHost> pHost
 )
-: m_pMixer(std::move(pMixer))
+: m_pHost(std::move(pHost))
 {
+    if (m_pHost)
+    {
+        m_pMixer = m_pHost->mixer();
+        m_peakRequest =
+            m_pHost->requestPeakPeriod(std::chrono::milliseconds(0));
+    }
 }
 
 VmxBridge::~VmxBridge()
@@ -141,13 +147,10 @@ VmxBridge::stop()
         m_dirtyPeaks.clear();
     }
 
-    if (m_pMixer)
+    setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
+    if (m_pMixer && pMixerObs)
     {
-        m_pMixer->setPeakSamplingPeriod(std::chrono::milliseconds(0));
-        if (pMixerObs)
-        {
-            m_pMixer->removeObserver(pMixerObs);
-        }
+        m_pMixer->removeObserver(pMixerObs);
     }
 
     for (auto &[pWeakDev, pObs] : devObservers)
@@ -173,10 +176,8 @@ VmxBridge::setActivePeakSamplingPeriod
     std::chrono::milliseconds period
 )
 {
-    if (m_pMixer)
-    {
-        m_pMixer->setPeakSamplingPeriod(period);
-    }
+    const std::scoped_lock lock(m_peakMutex);
+    m_peakRequest.update(period);
 }
 
 std::vector<vsoMessage_t>
@@ -362,11 +363,11 @@ VmxBridge::executeCommand
 
         case VSO_MSG_SET_PEAK_PERIOD:
         {
-            if (!m_pMixer)
+            if (!m_pHost)
             {
                 return VSO_STATUS_ERR_BACKEND_FAILED;
             }
-            m_pMixer->setPeakSamplingPeriod(
+            setActivePeakSamplingPeriod(
                 std::chrono::milliseconds(cmd.body.setPeakPeriod.periodMs)
             );
             return VSO_STATUS_OK;

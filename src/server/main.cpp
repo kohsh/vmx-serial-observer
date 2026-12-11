@@ -17,7 +17,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
-#include <vmx/VolumeMixer.h>
+#include <vso/mixer_host/MixerHost.h>
 #include <vso/mixer_mock/MockVolumeMixer.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -103,10 +103,13 @@ runServer
     }
 
     const auto pTransport = createTransport(opts, logMutex);
-    const std::shared_ptr<vmx::VolumeMixer> pMixer =
+    // The one mixer this process observes; every consumer shares it.
+    const auto pMixerHost =
         opts.bMockMixer
-            ? std::make_shared<vso::mixer_mock::MockVolumeMixer>()
-            : std::shared_ptr<vmx::VolumeMixer>(vmx::createVolumeMixer());
+            ? std::make_shared<vso::mixer_host::MixerHost>(
+                  std::make_shared<vso::mixer_mock::MockVolumeMixer>()
+              )
+            : vso::mixer_host::MixerHost::createSystem();
 
     ServerSessionConfig sessionCfg;
     sessionCfg.defaultPeakPeriod =
@@ -122,7 +125,8 @@ runServer
     }
 
     ServerSession session(
-        pTransport, std::make_shared<VmxBridge>(pMixer), std::move(sessionCfg)
+        pTransport, std::make_shared<VmxBridge>(pMixerHost),
+        std::move(sessionCfg)
     );
 
     installShutdownHandlers();
