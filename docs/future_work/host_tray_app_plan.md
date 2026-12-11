@@ -134,6 +134,22 @@ New library in `src/local_mixer/`.
 | H9 | **CLI on the new pieces.** `main.cpp` composes `MixerHost` + `ClientHost`; `--tcp` and `--serial` together; multiple clients. H1's captured output must still match, and the Renode E2E must pass. |
 | H10 | **Docs.** `build_architecture.md` (target table, dependency graph, header walls), `testing_strategy.md`, README components and server usage; Doxygen 0 warnings. |
 
+## Decisions for Phases 2–4 (2026-12-11)
+
+- **macOS app:**
+  - SwiftPM with Swift's C++ interop, built from the command line (no Xcode needed).
+  - CMake builds the C++ libraries, and a script assembles the `.app` bundle.
+  - Signed with a local self-signed code-signing certificate, so the audio permission survives rebuilds.
+  - Needs **macOS 26 or later**.
+- **Windows app:**
+  - **WinUI 3** (Windows App SDK) in C#, with a C++/CLI (`/clr:netcore`) bridge to the C++ libraries.
+  - It must also work well on **Windows 10**: Mica falls back to Acrylic or a solid backdrop, and no Windows 11-only APIs are used without a fallback.
+  - Built on this Mac without a compiler. It is verified by a GitHub Actions Windows job on a separate pushed branch (not `main`).
+- **Web client:**
+  - Emscripten and Node come from Homebrew.
+  - The page is a native HTML touch mixer (sliders, mutes, peak meters). The wasm build of `wire_protocol` and `client_core` speaks the protocol and keeps the state.
+  - **Off by default.** It is turned on by an app setting or a CLI option, and then listens on the host's local network (`0.0.0.0` and a port), so a phone on the same Wi-Fi can reach it.
+
 ## Phase 2: macOS Menu Bar App (outline)
 
 - `apps/macos/`: SwiftUI with `MenuBarExtra` (window style) for the popover: device section; per-app rows with icon, name, slider, mute and peak meter; and a connections section listing the serial and TCP sources and each connected client with its status.
