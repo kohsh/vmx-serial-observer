@@ -3,8 +3,8 @@
   "targets": {
     "demo": {
       "inputs": {
-        "src/server/ServerSession.cpp": "24f674a17025805d5fad8739973f0efee597acea953a2a42addca10276874b51",
-        "src/server/main.cpp": "5a55b834627d86bc290755ab2277df01f7fa9a451037be51e26a39217d32f7ee",
+        "src/server/ServerSession.cpp": "4e28b08a701426e82cd4956f24532cafad911cc3c79f2a930c7b6d72d3dbdaae",
+        "src/server/main.cpp": "bebb87cc4f213028bd056a442d449e23fbc9a5692ffefa5307721156456d872c",
         "src/server_test_client/InteractiveRunner.cpp": "8e95725429bcffb493bc0f40a45c5b7ffc5e961538b794ddbb9a0921b5a26e10",
         "src/server_test_client/main.cpp": "6cd2de7f5f5615e05d2bce05f8ddea63e77b4ab57e5e2ac50ba57770f34be027",
         "src/wire_protocol/include/vso/wire_protocol/vmx_serial_if.h": "3f4a688e1be1f713b8ae619501e91b44efba742bbe3a2741a1dfa1ee560aabdf",
@@ -36,7 +36,7 @@
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "0fdbe99d28e75550f314edab73d72807d81396f3a8f91e93b1520a9c8d486bd6",
-        "vso.py": "c56316ca812b2eae80c63d41e8cc028b8e02ac23a2363aa60ad1d09a337e76e0"
+        "vso.py": "84f651cb923390a186ec347b5ecae0dcad6a21ff16b7deb1bf778e5d24d58df9"
       },
       "output": "docs/workbench_demo.gif",
       "output_bytes": 971139,
