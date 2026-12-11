@@ -22,6 +22,7 @@ set(vso_unit_test_sources
   unit/CodecTest.cpp
   unit/TransportTest.cpp
   unit/FakeVmx.h
+  unit/MockWireClient.h
   unit/ServerSessionTest.cpp
   unit/ServerOptionsTest.cpp
   unit/ClientCoreTest.cpp
