@@ -99,7 +99,7 @@ public sealed class VsoModel : INotifyPropertyChanged, IDisposable
         }
         Settings = settings;
         var ok = _core.Start(settings.ToBridge());
-        Refresh(force: true);
+        RefreshCore(force: true);
         return ok;
     }
 
@@ -112,7 +112,7 @@ public sealed class VsoModel : INotifyPropertyChanged, IDisposable
         }
         SetPeaksActive(false);
         _core.Stop();
-        Refresh(force: true);
+        RefreshCore(force: true);
     }
 
     /// <summary>Applies new settings, restarting only the sources that changed.</summary>
@@ -124,7 +124,7 @@ public sealed class VsoModel : INotifyPropertyChanged, IDisposable
         }
         Settings = settings;
         var ok = _core.ApplySettings(settings.ToBridge());
-        Refresh(force: true);
+        RefreshCore(force: true);
         return ok;
     }
 
@@ -209,9 +209,9 @@ public sealed class VsoModel : INotifyPropertyChanged, IDisposable
     // ---- Refresh ----
 
     /// <summary>Re-reads whatever changed. Runs after each wake; public for tests.</summary>
-    public void Refresh() => Refresh(force: false);
+    public void Refresh() => RefreshCore(force: false);
 
-    private void Refresh(bool force)
+    private void RefreshCore(bool force)
     {
         if (_core is null)
         {
