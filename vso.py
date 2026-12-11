@@ -1699,6 +1699,14 @@ def recipe_ctest(preset: str, label: str = "") -> int:
     return run_cmd_live(cmd, env=build_child_env())
 
 
+def recipe_macos_app() -> int:
+    """Build, bundle and sign build/macos-app/VSO Mixer.app."""
+    if sys.platform != "darwin":
+        print(c_red("  The macOS app builds only on macOS."))
+        return 1
+    return run_cmd_live([str(REPO_ROOT / "tools" / "macos" / "build_app.sh")], env=build_child_env())
+
+
 def recipe_macos_test() -> int:
     """Build the app SDK (macos-app preset), then run the Swift package's tests."""
     if sys.platform != "darwin":
@@ -2912,6 +2920,7 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "format-check":       ("Check C/C++ formatting against .clang-format (dry-run)",        lambda hp, fp: recipe_format(check_only=True)),
     "format":             ("Auto-format all C/C++ sources & headers in-place",              lambda hp, fp: recipe_format(check_only=False)),
     "lint":               ("Run strict clang-tidy linter on C++20 and portable C11 libs",   lambda hp, fp: recipe_lint(hp)),
+    "macos-app":          ("Build, bundle and sign the macOS menu bar app (VSO Mixer.app)", lambda hp, fp: recipe_macos_app()),
     "macos-test":         ("Build the app SDK and run the macOS app's Swift tests",         lambda hp, fp: recipe_macos_test()),
     "check-media":        ("Check README demo GIF freshness against docs/.media-manifest.json", lambda hp, fp: recipe_media_check()),
     "refresh-media":      ("Re-capture all README demo GIFs from live top-of-tree binaries",    lambda hp, fp: recipe_media_refresh()),

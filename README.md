@@ -39,6 +39,8 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | [`src/local_mixer/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/local_mixer) | `vso_local_mixer` (`vso::local_mixer`) | Static Library | **C++20** | `host` | `vso::local_mixer::LocalMixerObserver`: the tray apps' own observer, with a UI-grade model (full names, icons, float volumes) read through a pull API. |
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `vso_server_core` (`vso::server_core`) | Static Library | **C++20** | `host` | Reusable host server library ([`vso_server`](https://kohsh.github.io/vmx-serial-observer/group__vso__server.html)) bridging [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html) (`vso::server::VmxBridge`) and the protocol session state machine (`vso::server::ServerSession`). |
 | [`src/host_service/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/host_service) | `vso_host_service` (`vso::host_service`) | Static Library | **C++20** | `host` | `vso::host_service::ClientHost`: serves VSO devices over serial and clients over TCP, several at once, each with its own session on the shared mixer, and reports each source's and client's status. |
+| [`src/app_core/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/app_core) | `vso_app_core` (`vso::app_core`), `vso_app_core_sdk` | Static Library, macOS dylib | **C++20** | `host` | `vso::app_core::AppCore`: the shared mixer, the app UI's observer and the `ClientHost` behind one handle the native apps bind to (no exceptions, plain values, a C wake callback). |
+| [`apps/macos/`](https://github.com/kohsh/vmx-serial-observer/tree/main/apps/macos) | `VSO Mixer.app` (SwiftPM: `VsoKit`, `VsoMenuBar`) | macOS app | **Swift 6** | macOS 26+ | The menu bar app: per-device and per-app volume, mute and peaks, the serial and network client status, and settings. Swift binds to `AppCore` through C++ interop. |
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI serving OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to VSO devices over serial and clients over TCP, several at once, through `vso::host_service::ClientHost`. |
 | [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `vso_server_test_client_core` (`vso::server_test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_server_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__server__test__client.html): `vso::server_test_client::ClientModel`, `vso::server_test_client::ClientSnapshot`), shared by `server_test_client` and `vso_unit_tests`. |
 | [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `server_test_client` (`server_test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::server_test_client::runInteractive()`) and scripted `--headless` CLI (`vso::server_test_client::runHeadless()`). |
@@ -217,6 +219,27 @@ dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
 ```
 
 > **_TIP (Linux USB permissions):_** If OpenOCD reports `unable to open CMSIS-DAP device` on Linux, add a udev rule (`SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0204", MODE="0666"` and `TAG+="uaccess"`) in `/etc/udev/rules.d/60-cmsis-dap.rules` and run `sudo udevadm control --reload-rules && sudo udevadm trigger` (then replug the debugger).
+
+## macOS Menu Bar App
+
+**VSO Mixer** lives in the menu bar. It shows the output device and every app playing on it, each with volume, mute and a live peak meter. It also hosts the serial bridge for VSO devices and, when you allow them, network clients, so you don't need to run `server`. It shows each connection's status.
+
+<p align="center"><img src="docs/macos_menu_bar.png" alt="VSO Mixer's menu bar panel on the mock mixer" width="340"></p>
+
+```bash
+# Once: a self-signed signing identity, so macOS keeps the System Audio
+# Recording permission across rebuilds (local use only)
+tools/macos/make_signing_cert.sh
+
+# Build build/macos-app/VSO Mixer.app (C++ SDK, Swift package, bundle, signing) and open it
+tools/macos/build_app.sh --open
+# or: python3 vso.py --run macos-app
+
+# The Swift tests
+python3 vso.py --run macos-test
+```
+
+It needs macOS 26 or later. The Command Line Tools are enough; Xcode is not needed. To control each app's volume, allow **System Audio Recording** when macOS asks (System Settings → Privacy & Security → Screen & System Audio Recording). Until then the panel shows app levels read-only and links to that setting. Its settings window has launch at login, the serial port (auto-detect by default), and network clients: off by default, then reachable from this Mac only or from the local network.
 
 ## Running Host Tools Locally
 
