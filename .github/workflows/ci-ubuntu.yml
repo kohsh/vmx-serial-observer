@@ -76,3 +76,39 @@ jobs:
       os: ubuntu-latest
       server_artifact: vso-server-ubuntu
       elf_artifact: vso-client-elf-ubuntu
+
+  # The web mixer: the C client libraries built to WebAssembly with their
+  # tests under Node, then a host server embedding that .wasm, played
+  # against by Node as two browsers (Integration.WebMixer).
+  web:
+    name: web (Emscripten)
+    runs-on: ubuntu-latest
+    env:
+      EMSDK_VERSION: 7.0.5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install Emscripten ${{ env.EMSDK_VERSION }}
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+
+      - name: Build and test (web)
+        run: |
+          cmake --preset web
+          cmake --build --preset web --parallel
+          ctest --preset web
+
+      - name: Web mixer against the server
+        run: |
+          cmake --preset host-debug
+          cmake --build --preset host-debug --parallel --target server
+          ctest --preset host-debug -R '^Integration\.WebMixer$' --no-tests=error | tee webmixer.log
+          # Skipped means the server was built without the .wasm.
+          if grep -q "Skipped\|Not Run" webmixer.log; then exit 1; fi
