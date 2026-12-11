@@ -33,17 +33,38 @@ using vso::testing::EndpointRecorder;
 
 /* ==== Internal Types ====================================================== */
 
-/** @brief One connection the listener handed out, with its recorder. */
+/** @brief One connection the listener handed out, with its recorder.
+ *
+ * The recorder is declared first so it is destroyed last: the transport's
+ * I/O thread may call into it until the transport stops. */
 struct Accepted
 {
-    std::shared_ptr<ITransport>       pTransport;
     std::unique_ptr<EndpointRecorder> pRecorder;
+    std::shared_ptr<ITransport>       pTransport;
 };
 
 /** @brief Starts every accepted connection and keeps it for assertions. */
 class AcceptLog
 {
   public:
+    AcceptLog() = default;
+
+    /** @brief Stops every connection before its recorder goes: a client
+        closing at the end of a test makes the server side report a
+        disconnect on its own thread. */
+    ~AcceptLog()
+    {
+        for (const auto &accepted : m_accepted)
+        {
+            accepted.pTransport->stop();
+        }
+    }
+
+    AcceptLog(const AcceptLog &)            = delete;
+    AcceptLog &operator=(const AcceptLog &) = delete;
+    AcceptLog(AcceptLog &&)                 = delete;
+    AcceptLog &operator=(AcceptLog &&)      = delete;
+
     TcpListener::AcceptHandler handler()
     {
         return [this](const std::shared_ptr<ITransport> &pTransport)
@@ -55,8 +76,8 @@ class AcceptLog
                 const std::scoped_lock lock(m_mutex);
                 m_accepted.push_back(
                     {
-                        .pTransport = pTransport,
                         .pRecorder  = std::move(pRecorder),
+                        .pTransport = pTransport,
                     }
                 );
             }
@@ -94,11 +115,11 @@ class AcceptLog
     std::vector<Accepted>   m_accepted;
 };
 
-/** @brief A connected test client. */
+/** @brief A connected test client (recorder first, as in `Accepted`). */
 struct Client
 {
-    std::unique_ptr<TcpClientTransport> pTransport;
     std::unique_ptr<EndpointRecorder>   pRecorder;
+    std::unique_ptr<TcpClientTransport> pTransport;
 };
 
 /* ==== Forward Declarations ================================================ */
@@ -115,8 +136,8 @@ connectClient
 )
 {
     Client client{
-        .pTransport = std::make_unique<TcpClientTransport>("127.0.0.1", port),
         .pRecorder  = std::make_unique<EndpointRecorder>(),
+        .pTransport = std::make_unique<TcpClientTransport>("127.0.0.1", port),
     };
     client.pTransport->setCallbacks(client.pRecorder->makeCallbacks());
     EXPECT_TRUE(client.pTransport->start());
