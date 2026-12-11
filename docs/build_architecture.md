@@ -10,7 +10,7 @@ A single top-level [`CMakeLists.txt`](https://github.com/kohsh/vmx-serial-observ
 
 | CMake Variable / Option | Default | Scope | Purpose |
 | :--- | :--- | :---: | :--- |
-| `VSO_TARGET` | `host` | Root | Selects native host toolchain (`host`) vs. cross-compiled bare-metal firmware (`firmware`). |
+| `VSO_TARGET` | `host` | Root | Selects native host toolchain (`host`), cross-compiled bare-metal firmware (`firmware`), or WebAssembly (`web`: Emscripten, found by `cmake/VsoWebTarget.cmake`; builds only `vso::wire_protocol`, `vso::client_core` and the browser glue). |
 | `VSO_HAL_BACKEND` | `stm32f4` | `firmware` | Selects the concrete `vso::client_hal` implementation and target CPU/FPU ABI (`VsoFirmwareTarget.cmake`). |
 | `VSO_OS_BACKEND` | `freertos` | `firmware` | Selects the concrete `vso::client_os` kernel wrapper (`src/client_os/CMakeLists.txt`). |
 | `VSO_BOARD` | `stm32f411ce_blackpill` | `host` / `firmware` | Selects the Board Support Package under `src/client/boards/<VSO_BOARD>/`. Host builds read only its display spec (`vso::board_spec`). |
@@ -28,7 +28,7 @@ digraph dual_toolchain_dispatch {
     node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", margin="0.18,0.10"];
     edge [fontname="Helvetica", fontsize=10, color="#475569"];
 
-    presets [label="CMakePresets.json\nhost-debug | host-release | host-asan | host-tsan\nmacos-app | firmware-debug | firmware-release", fillcolor="#f1f5f9", color="#64748b"];
+    presets [label="CMakePresets.json\nhost-debug | host-release | host-asan | host-tsan\nmacos-app | web | firmware-debug | firmware-release", fillcolor="#f1f5f9", color="#64748b"];
     root [label="CMakeLists.txt\nVSO_TARGET = host | firmware", fillcolor="#e0f2fe", color="#0284c7"];
 
     presets -> root;

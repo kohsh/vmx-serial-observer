@@ -7,10 +7,14 @@ endif()
 
 # ==== Subdirectories ==========================================================
 
-# Toolchain-agnostic C11 libraries (compiled for both host and firmware)
+# Toolchain-agnostic C11 libraries (compiled for host and firmware; the web
+# target needs only the protocol and the client core)
 add_subdirectory(board_spec)
 add_subdirectory(wire_protocol)
 add_subdirectory(client_core)
+if(VSO_TARGET STREQUAL "web")
+  return()
+endif()
 add_subdirectory(client_hal)
 add_subdirectory(client_os)
 add_subdirectory(client_drivers)

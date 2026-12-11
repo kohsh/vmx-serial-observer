@@ -279,6 +279,10 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 | **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)) | Exact `client.elf` + `server/main.cpp` | 7-check hardware-in-the-loop verification of the real STM32F411CE FreeRTOS binary inside Renode: boot & ST7789VW SPI1+DMA2 flush, `USART1` handshake/snapshot + `PC13` LED, `TIM3` encoder volume & `PB3` mute commands, `TIM2_CH2` PWM dimming, all 5 mode framebuffers, and `PB8` long-press sleep/wake. |
 
 
+### WebAssembly (Emscripten + Node)
+
+The `web` preset compiles the portable C libraries with Emscripten, unchanged, along with the suites of their unit tests that have no host-only dependencies: COBS, CRC16, frame, codec, `ClientUiTest` and `ClientUiGoldenTest`. They run as `vso_wasm_tests` under Node (`ctest --preset web`, or `python3 vso.py --run web-test`). The golden test's framebuffer hashes match in WebAssembly, so the browser client renders and parses exactly as the host and the firmware do. The only change needed was a test-binary setting: a 1 MB stack, because the golden test keeps a 150 KB framebuffer on the stack.
+
 ### macOS App (Swift)
 
 The menu bar app's Swift layer has its own swift-testing suite, outside CTest because SwiftPM builds it. `python3 vso.py --run macos-test` builds the `macos-app` preset, then runs `swift test` in `apps/macos/` through `tools/macos/swift.sh`, which picks a macOS 26 SDK when the toolchain lacks the SwiftUI macro plugin (as the macOS 27 Command Line Tools do).

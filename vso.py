@@ -1699,6 +1699,20 @@ def recipe_ctest(preset: str, label: str = "") -> int:
     return run_cmd_live(cmd, env=build_child_env())
 
 
+def recipe_web_test() -> int:
+    """Build the web preset (Emscripten) and run the wasm unit tests under Node."""
+    env = build_child_env()
+    for cmd in (
+        ["cmake", "--preset", "web"],
+        ["cmake", "--build", "--preset", "web", "--parallel"],
+        ["ctest", "--preset", "web"],
+    ):
+        rc = run_cmd_live(cmd, env=env)
+        if rc != 0:
+            return rc
+    return 0
+
+
 def recipe_macos_app() -> int:
     """Build, bundle and sign build/macos-app/VSO Mixer.app."""
     if sys.platform != "darwin":
@@ -2920,6 +2934,7 @@ NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
     "format-check":       ("Check C/C++ formatting against .clang-format (dry-run)",        lambda hp, fp: recipe_format(check_only=True)),
     "format":             ("Auto-format all C/C++ sources & headers in-place",              lambda hp, fp: recipe_format(check_only=False)),
     "lint":               ("Run strict clang-tidy linter on C++20 and portable C11 libs",   lambda hp, fp: recipe_lint(hp)),
+    "web-test":           ("Build the C libraries to WebAssembly and run their tests in Node", lambda hp, fp: recipe_web_test()),
     "macos-app":          ("Build, bundle and sign the macOS menu bar app (VSO Mixer.app)", lambda hp, fp: recipe_macos_app()),
     "macos-test":         ("Build the app SDK and run the macOS app's Swift tests",         lambda hp, fp: recipe_macos_test()),
     "check-media":        ("Check README demo GIF freshness against docs/.media-manifest.json", lambda hp, fp: recipe_media_check()),

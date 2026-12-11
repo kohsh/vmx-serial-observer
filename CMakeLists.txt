@@ -2,11 +2,11 @@ cmake_minimum_required(VERSION 3.21)
 
 # ==== Options & Cache Variables ===============================================
 
-set(VSO_TARGET "host" CACHE STRING "Build target toolchain (host or firmware)")
-set_property(CACHE VSO_TARGET PROPERTY STRINGS "host" "firmware")
+set(VSO_TARGET "host" CACHE STRING "Build target toolchain (host, firmware or web)")
+set_property(CACHE VSO_TARGET PROPERTY STRINGS "host" "firmware" "web")
 
-if(NOT VSO_TARGET STREQUAL "host" AND NOT VSO_TARGET STREQUAL "firmware")
-  message(FATAL_ERROR "VSO_TARGET must be either 'host' or 'firmware' (got '${VSO_TARGET}').")
+if(NOT VSO_TARGET MATCHES "^(host|firmware|web)$")
+  message(FATAL_ERROR "VSO_TARGET must be 'host', 'firmware' or 'web' (got '${VSO_TARGET}').")
 endif()
 
 # Board package (src/client/boards/<VSO_BOARD>). Host builds read only its
@@ -16,6 +16,8 @@ set(VSO_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/bo
 if(VSO_TARGET STREQUAL "firmware")
   set(VSO_HAL_BACKEND "stm32f4"               CACHE STRING "Firmware HAL backend implementation (stm32f4)")
   set(VSO_OS_BACKEND  "freertos"              CACHE STRING "Firmware OS backend implementation (freertos)")
+elseif(VSO_TARGET STREQUAL "web")
+  option(VSO_BUILD_TESTS       "Build the WebAssembly unit tests (run under Node)" ON)
 else()
   option(VSO_BUILD_SERVER_TEST_CLIENT "Build host server_test_client application" ON)
   option(VSO_BUILD_CLIENT_FRONT_PANEL_SIM "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
@@ -37,6 +39,9 @@ if(VSO_TARGET STREQUAL "firmware")
 
   include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoFirmwareTarget.cmake")
   vso_configure_firmware_toolchain()
+elseif(VSO_TARGET STREQUAL "web")
+  include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoWebTarget.cmake")
+  vso_configure_web_toolchain()
 else()
   set(_vso_languages C CXX)
 endif()
@@ -64,4 +69,8 @@ add_subdirectory(src)
 if(VSO_TARGET STREQUAL "host" AND VSO_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+if(VSO_TARGET STREQUAL "web" AND VSO_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests/wasm)
 endif()

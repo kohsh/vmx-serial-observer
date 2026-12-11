@@ -98,6 +98,16 @@
         "VSO_BUILD_SERVER_TEST_CLIENT": "OFF",
         "VSO_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF"
       }
+    },
+    {
+      "name": "web",
+      "displayName": "Web (WebAssembly client glue + wasm unit tests, Emscripten)",
+      "binaryDir": "${sourceDir}/build/web",
+      "cacheVariables": {
+        "VSO_TARGET": "web",
+        "CMAKE_BUILD_TYPE": "Release",
+        "VSO_BUILD_TESTS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -135,6 +145,10 @@
       "targets": [
         "vso_app_core_sdk"
       ]
+    },
+    {
+      "name": "web",
+      "configurePreset": "web"
     }
   ],
   "testPresets": [
@@ -178,6 +192,13 @@
       },
       "execution": {
         "jobs": 4
+      }
+    },
+    {
+      "name": "web",
+      "configurePreset": "web",
+      "output": {
+        "outputOnFailure": true
       }
     }
   ]
