@@ -39,6 +39,7 @@ set(vso_unit_test_sources
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
   unit/ClientDriversTest.cpp
+  unit/WebClientTest.cpp
   support/PseudoTerminal.h
   support/TestSocket.h
 )
@@ -104,6 +105,7 @@ target_link_libraries(vso_unit_tests
   PRIVATE vso::server_transport
   PRIVATE vso::wire_protocol
   PRIVATE vso::client_core
+  PRIVATE vso::web_client
   PRIVATE vso::client_drivers
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock

@@ -238,6 +238,8 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_mixer_host` | `vso::mixer_host` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core` | `src/mixer_host/` |
 | `vso_local_mixer` | `vso::local_mixer` | `STATIC` | C++20 | `host` | `PUBLIC vso::mixer_host` | `src/local_mixer/` |
 | `vso_host_service` | `vso::host_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::server_transport`, `vso::mixer_host`; `PRIVATE vso::wire_protocol`, `Threads::Threads` | `src/host_service/` |
+| `vso_web_client` | `vso::web_client` | `STATIC` | C11 | `host` / `web` | `PUBLIC vso::client_core` | `src/web_client/` |
+| `vso_web_client_wasm` | — | `vso_web_client.wasm` (standalone, no imports) | C11 | `web` | `PRIVATE vso::client_core`; exports the `web_client.h` API and its memory | `src/web_client/` |
 | `vso_app_core` | `vso::app_core` | `STATIC` | C++20 | `host` | `PUBLIC vso::local_mixer`, `vso::host_service`; `PRIVATE vso::mixer_mock` | `src/app_core/` |
 | `vso_app_core_sdk` | — | `SHARED` (`libvso_app_core.dylib`) | C++20 | `host` (macOS, `VSO_BUILD_APP_SDK`) | Same sources and links as `vso_app_core`; a post-build step (`tools/cmake/copy_headers.cmake`) merges its public include directories into `<build>/app_sdk/include` | `src/app_core/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::mixer_host`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |

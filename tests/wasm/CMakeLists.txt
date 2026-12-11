@@ -1,8 +1,10 @@
 # Targets:
+# Tests:
 # - vso_wasm_tests: the unit tests of the portable C libraries
 #   (wire_protocol, client_core's UI), compiled to WebAssembly with
 #   Emscripten and run under Node, to show the code behaves the same in the
 #   browser as on the host and the firmware.
+# - wasm_web_client_smoke: vso_web_client.wasm through the page's loader.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
@@ -62,3 +64,12 @@ vso_enable_strict_cxx_warnings(vso_wasm_tests BASIC)
 # runs `node vso_wasm_tests.js`.
 add_test(NAME wasm_unit_tests COMMAND vso_wasm_tests)
 set_tests_properties(wasm_unit_tests PROPERTIES LABELS "unit;wasm" TIMEOUT 120)
+
+# The browser module, loaded by the page's own loader under Node.
+add_test(
+  NAME wasm_web_client_smoke
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/web_client_smoke.mjs
+    $<TARGET_FILE:vso_web_client_wasm>
+)
+set_tests_properties(wasm_web_client_smoke PROPERTIES LABELS "unit;wasm" TIMEOUT 60)
