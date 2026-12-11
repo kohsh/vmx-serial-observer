@@ -250,6 +250,12 @@ class FakeVolumeMixer final : public vmx::VolumeMixer
         return m_peakPeriod;
     }
 
+    [[nodiscard]] int peakSamplingSetCount() const
+    {
+        const std::scoped_lock lock(m_mutex);
+        return m_peakSetCount;
+    }
+
     [[nodiscard]] bool waitPeakSamplingPeriod(
         std::chrono::milliseconds expected,
         std::chrono::milliseconds timeout = std::chrono::milliseconds(2000)
