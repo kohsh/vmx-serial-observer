@@ -27,7 +27,7 @@ add_library(vso_bridge SHARED ${vso_bridge_sources})
 set_target_properties(vso_bridge PROPERTIES
   OUTPUT_NAME             VsoBridge
   COMMON_LANGUAGE_RUNTIME netcore
-  DOTNET_TARGET_FRAMEWORK net8.0
+  DOTNET_TARGET_FRAMEWORK net10.0
   # The generator expression stops Visual Studio adding a per-config folder.
   RUNTIME_OUTPUT_DIRECTORY "${vso_bridge_dir}$<0:>"
 )
