@@ -24,7 +24,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_SVG = REPO_ROOT / "docs/build_dependency_graph.svg"
 
-CANVAS_W = 2280
+CANVAS_W = 2780
 CANVAS_H = 1480
 SIDEBAR_W = 164  # Dedicated left tier-label column (zero wire crossings!)
 
@@ -197,7 +197,9 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     hal_start = add(Box("hal_start", 458, 1086, 220, 84, "vso::client_hal_startup", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "vso::client_hal_if", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vso::wire_protocol", "cobs · crc16 · frame · codec · vmx_if", "STATIC (C11)", "shared"))
-    transport = add(Box("transport", 1518, 1086, 250, 84, "vso::server_transport", "InMemory | TcpServer/Client | Serial", "STATIC (C++20)", "host"))
+    transport = add(Box("transport", 1518, 1086, 250, 84, "vso::server_transport", "TcpListener · Serial · PortWatcher", "STATIC (C++20)", "host"))
+    mixer_host = add(Box("mixer_host", 2280, 1086, 230, 84, "vso::mixer_host", "MixerHost · PeakRateRequest", "STATIC (C++20)", "host"))
+    mixer_mock = add(Box("mixer_mock", 2530, 1086, 220, 84, "vso::mixer_mock", "MockVolumeMixer (--mock-mixer)", "STATIC (C++20)", "host"))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
     client_os = add(Box("client_os", 196, 854, 202, 84, "vso::client_os", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
@@ -205,11 +207,13 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     client_core = add(Box("client_core", 1048, 854, 255, 84, "vso::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vso::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
     test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vso::server_test_client", "vso_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
+    local_mixer = add(Box("local_mixer", 2280, 854, 190, 84, "vso::local_mixer", "LocalMixerObserver (apps)", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vso::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "vso::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
     fp_core = add(Box("fp_core", 1168, 622, 268, 84, "vso::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
+    host_service = add(Box("host_service", 1572, 622, 190, 84, "vso::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
 
     # ---- Tier 4: Runnable Executables (y = 392, h = 84) ---------------------
     client_elf = add(Box("client_elf", 196, 392, 650, 84, "client (client.elf)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))
@@ -252,6 +256,11 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # vmx::core -> vso::server_core (PUBLIC, clean left of transport)
     n_vmx = new_net("vmx_to_server_core", "public")
     n_vmx.connect_up((1496, ext_vmx.top), (1496, server_core.bottom))
+    n_vmx.connect_up((1600, ext_vmx.top), (2300, mixer_host.bottom), bus_y=1262)
+    n_vmx.dots.append((2300, 1262))
+    n_vmx.add_seg(2300, 1262, 2640, 1262)
+    n_vmx.add_seg(2640, 1262, 2640, mixer_mock.bottom)
+    n_vmx.up_arrows.append((2640, mixer_mock.bottom))
 
     # Standalone Asio -> vso::server_transport (PRIVATE, straight up)
     n_asio = new_net("asio_to_transport", "private")
@@ -335,7 +344,41 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
 
     # vso::server_core -> server EXE (PRIVATE, straight up)
     n_srv_exe = new_net("server_core_to_exe", "private")
-    n_srv_exe.connect_up((1610, server_core.top), (1610, server_exe.bottom))
+    n_srv_exe.connect_up((1515, server_core.top), (1515, server_exe.bottom))
+
+    # vso::server_core -> vso::host_service (PUBLIC, straight up)
+    n_srv_hs = new_net("server_core_to_host_service", "public")
+    n_srv_hs.connect_up((1650, server_core.top), (1650, host_service.bottom))
+
+    # vso::server_transport -> vso::host_service (PUBLIC, via the 1762..1824 gap)
+    n_tr_hs = new_net("transport_to_host_service", "public")
+    n_tr_hs.dots.append((1780, 994))
+    n_tr_hs.add_seg(1780, 994, 1780, 780)
+    n_tr_hs.add_seg(1780, 780, 1735, 780)
+    n_tr_hs.add_seg(1735, 780, 1735, host_service.bottom)
+    n_tr_hs.up_arrows.append((1735, host_service.bottom))
+
+    # vso::mixer_host -> local_mixer, server_core & host_service (PUBLIC)
+    n_mh = new_net("mixer_host_pub", "public")
+    n_mh.connect_up((2300, mixer_host.top), (2300, local_mixer.bottom))
+    n_mh.dots.append((2300, 1050))
+    n_mh.add_seg(2300, 1050, 1740, 1050)
+    n_mh.add_seg(1740, 1050, 1740, server_core.bottom)
+    n_mh.up_arrows.append((1740, server_core.bottom))
+    n_mh.dots.append((2300, 1006))
+    n_mh.add_seg(2300, 1006, 1812, 1006)
+    n_mh.add_seg(1812, 1006, 1812, 760)
+    n_mh.add_seg(1812, 760, 1752, 760)
+    n_mh.add_seg(1752, 760, 1752, host_service.bottom)
+    n_mh.up_arrows.append((1752, host_service.bottom))
+
+    # vso::host_service -> server EXE (PRIVATE, straight up)
+    n_hs_exe = new_net("host_service_to_exe", "private")
+    n_hs_exe.connect_up((1650, host_service.top), (1650, server_exe.bottom))
+
+    # vso::mixer_mock -> server EXE (PRIVATE, over the unit-test bus)
+    n_mock_exe = new_net("mixer_mock_to_exe", "private")
+    n_mock_exe.connect_up((2700, mixer_mock.top), (1745, server_exe.bottom), bus_y=500)
 
     # vso::server_test_client -> server_test_client EXE (PRIVATE, straight up)
     n_cli_exe = new_net("test_cli_core_to_exe", "private")
@@ -372,9 +415,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut_gtest.left_arrows.append((unit_tests.right, unit_tests.cy))
 
     # --- 6. Muted vso_unit_tests Bus (unit_test, painted behind prod lines) ---
-    # Explicitly collects all 7 testable core libs:
+    # Explicitly collects all 11 testable core libs:
     #   client_drivers, wire_protocol, client_core, client_front_panel_sim,
-    #   server_transport, server_core, server_test_client
+    #   server_transport, server_core, server_test_client, host_service,
+    #   local_mixer, mixer_host, mixer_mock
     # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
     n_ut = new_net("unit_tests_bus", "unit_test")
     n_ut.add_seg(995, drivers.top, 995, 546)  # client_drivers
@@ -390,7 +434,15 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((1542, 546))
     n_ut.add_seg(2056, test_cli_core.top, 2056, 546)  # server_test_client
     n_ut.dots.append((2056, 546))
-    n_ut.add_seg(995, 546, 2182, 546)
+    n_ut.add_seg(1590, host_service.top, 1590, 546)  # host_service
+    n_ut.dots.append((1590, 546))
+    n_ut.add_seg(2440, local_mixer.top, 2440, 546)  # local_mixer
+    n_ut.dots.append((2440, 546))
+    n_ut.add_seg(2490, mixer_host.top, 2490, 546)  # mixer_host
+    n_ut.dots.append((2490, 546))
+    n_ut.add_seg(2560, mixer_mock.top, 2560, 546)  # mixer_mock
+    n_ut.dots.append((2182, 546))
+    n_ut.add_seg(995, 546, 2560, 546)
     n_ut.route_trunk_up((2182, 546), 2182, 546, 256, (1940, unit_tests.bottom))
 
     return boxes, nets, tier_bands

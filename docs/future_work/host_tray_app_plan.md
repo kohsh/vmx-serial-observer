@@ -1,6 +1,13 @@
 # Host Tray App Plan
 
-Status: **Draft for review (2026-12-10).** Phase 1 is broken into tasks. Phases 2–4 are outlines, each to get its own task list when started.
+Status: **Phase 1 done (2026-12-11);** Phases 2–4 are outlines, each to get its own task list when started.
+
+Phase 1 differs from this plan in these places:
+- `TcpServerTransport` is kept for its existing users. The CLI serves TCP through `TcpListener`.
+- A fixed serial port is reported as present for as long as the watcher runs. `SerialTransport`'s reconnect loop does the waiting, so no platform code checks whether a path exists.
+- `ServerSession` no longer logs "ServerSession started on"; whoever starts the session logs it, once per source. It reports link and handshake changes through `ServerSessionConfig::statusCallback`.
+- `ClientHost` shares one epoch counter (`ServerSessionConfig::epochSource`) between its sessions, so epochs keep counting across clients as they did with one session.
+- The CLI gained `--max-clients`.
 
 ## Goals
 

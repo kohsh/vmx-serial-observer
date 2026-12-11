@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2280 1480" width="2280" height="1480" role="img" aria-label="VMX Serial Observer Bottom-Up Component Dependency Graph">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2780 1480" width="2780" height="1480" role="img" aria-label="VMX Serial Observer Bottom-Up Component Dependency Graph">
   <defs>
     <style>
       .bg { fill: #0d1117; }
@@ -18,38 +18,38 @@
       <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#161b22" stroke-width="1"/>
     </pattern>
   </defs>
-  <rect width="2280" height="1480" class="bg" rx="12"/>
-  <rect width="2280" height="1480" fill="url(#smallGrid)" rx="12"/>
+  <rect width="2780" height="1480" class="bg" rx="12"/>
+  <rect width="2780" height="1480" fill="url(#smallGrid)" rx="12"/>
   <text x="36" y="42" class="title">VMX Serial Observer — Bottom-Up Component &amp; Test Dependency Graph</text>
   <text x="36" y="66" class="subtitle">Strict bottom-up dependency flow with explicit CMake links, dimmed unit-test offshoots, and minimal crossings</text>
-  <line x1="36" y1="84" x2="2244" y2="84" stroke="#30363d" stroke-width="1.2"/>
+  <line x1="36" y1="84" x2="2744" y2="84" stroke="#30363d" stroke-width="1.2"/>
   <!-- ======================== TIER BANDS & SIDEBAR ======================== -->
-  <rect x="28" y="114" width="2224" height="118" rx="8" fill="#a855f7" fill-opacity="0.04" stroke="#a855f7" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <rect x="28" y="114" width="2724" height="118" rx="8" fill="#a855f7" fill-opacity="0.04" stroke="#a855f7" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
   <rect x="28" y="114" width="146" height="118" rx="8" fill="#a855f7" fill-opacity="0.11" stroke="#a855f7" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="148" text-anchor="middle" class="tier-num" fill="#a855f7">TIER 5</text>
   <text x="101" y="170" text-anchor="middle" class="tier-sub">Testing &amp; HIL</text>
   <text x="101" y="186" text-anchor="middle" class="tier-sub">Offshoots</text>
-  <rect x="28" y="378" width="2224" height="112" rx="8" fill="#38bdf8" fill-opacity="0.04" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="378" width="2724" height="112" rx="8" fill="#38bdf8" fill-opacity="0.04" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="378" width="146" height="112" rx="8" fill="#38bdf8" fill-opacity="0.11" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="412" text-anchor="middle" class="tier-num" fill="#38bdf8">TIER 4</text>
   <text x="101" y="434" text-anchor="middle" class="tier-sub">Executables &amp;</text>
   <text x="101" y="450" text-anchor="middle" class="tier-sub">Firmware ELF</text>
-  <rect x="28" y="608" width="2224" height="112" rx="8" fill="#ea580c" fill-opacity="0.04" stroke="#ea580c" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="608" width="2724" height="112" rx="8" fill="#ea580c" fill-opacity="0.04" stroke="#ea580c" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="608" width="146" height="112" rx="8" fill="#ea580c" fill-opacity="0.11" stroke="#ea580c" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="642" text-anchor="middle" class="tier-num" fill="#ea580c">TIER 3</text>
   <text x="101" y="664" text-anchor="middle" class="tier-sub">BSP, Drivers &amp;</text>
   <text x="101" y="680" text-anchor="middle" class="tier-sub">Sim Core</text>
-  <rect x="28" y="840" width="2224" height="112" rx="8" fill="#d97706" fill-opacity="0.04" stroke="#d97706" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="840" width="2724" height="112" rx="8" fill="#d97706" fill-opacity="0.04" stroke="#d97706" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="840" width="146" height="112" rx="8" fill="#d97706" fill-opacity="0.11" stroke="#d97706" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="874" text-anchor="middle" class="tier-num" fill="#d97706">TIER 2</text>
   <text x="101" y="896" text-anchor="middle" class="tier-sub">HAL / OS Impl &amp;</text>
   <text x="101" y="912" text-anchor="middle" class="tier-sub">Core Libraries</text>
-  <rect x="28" y="1072" width="2224" height="112" rx="8" fill="#ca8a04" fill-opacity="0.04" stroke="#ca8a04" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="1072" width="2724" height="112" rx="8" fill="#ca8a04" fill-opacity="0.04" stroke="#ca8a04" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="1072" width="146" height="112" rx="8" fill="#ca8a04" fill-opacity="0.11" stroke="#ca8a04" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="1106" text-anchor="middle" class="tier-num" fill="#ca8a04">TIER 1</text>
   <text x="101" y="1128" text-anchor="middle" class="tier-sub">Interfaces, Proto &amp;</text>
   <text x="101" y="1144" text-anchor="middle" class="tier-sub">Transport</text>
-  <rect x="28" y="1290" width="2224" height="112" rx="8" fill="#64748b" fill-opacity="0.04" stroke="#64748b" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <rect x="28" y="1290" width="2724" height="112" rx="8" fill="#64748b" fill-opacity="0.04" stroke="#64748b" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
   <rect x="28" y="1290" width="146" height="112" rx="8" fill="#64748b" fill-opacity="0.11" stroke="#64748b" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="1324" text-anchor="middle" class="tier-num" fill="#64748b">TIER 0</text>
   <text x="101" y="1346" text-anchor="middle" class="tier-sub">External Libs &amp;</text>
@@ -66,6 +66,10 @@
   <path d="M 1464 966 L 1464 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 1542 854 L 1542 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 2056 854 L 2056 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 1590 622 L 1590 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2440 854 L 2440 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2490 1086 L 2490 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2560 1086 L 2560 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 2182 546 L 2182 256" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 1940 256 L 1940 216" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 218 1304 L 218 938" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -73,6 +77,9 @@
   <path d="M 648 1304 L 648 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 758 1244 L 758 938" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1496 1304 L 1496 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1600 1304 L 1600 1262" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2300 1262 L 2300 1170" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2640 1262 L 2640 1170" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 1720 1304 L 1720 1170" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1384 1304 L 1384 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1448 1244 L 1448 520" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -103,7 +110,17 @@
   <path d="M 780 622 L 780 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1120 854 L 1120 518" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 822 518 L 822 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
-  <path d="M 1610 854 L 1610 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 1515 854 L 1515 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 1650 854 L 1650 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1780 994 L 1780 780" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1735 780 L 1735 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2300 1086 L 2300 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1740 1050 L 1740 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1812 1006 L 1812 760" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1752 760 L 1752 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1650 622 L 1650 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 2700 1086 L 2700 500" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 1745 500 L 1745 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1965 854 L 1965 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 606 622 L 606 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1302 622 L 1302 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -123,13 +140,19 @@
   <path d="M 1114 546 A 6 6 0 0 1 1126 546" class="halo" stroke-width="5.5"/>
   <path d="M 1296 546 A 6 6 0 0 1 1308 546" class="halo" stroke-width="5.5"/>
   <path d="M 1442 546 A 6 6 0 0 1 1454 546" class="halo" stroke-width="5.5"/>
-  <path d="M 1604 546 A 6 6 0 0 1 1616 546" class="halo" stroke-width="5.5"/>
+  <path d="M 1509 546 A 6 6 0 0 1 1521 546" class="halo" stroke-width="5.5"/>
+  <path d="M 1644 546 A 6 6 0 0 1 1656 546" class="halo" stroke-width="5.5"/>
   <path d="M 1790 546 A 6 6 0 0 1 1802 546" class="halo" stroke-width="5.5"/>
   <path d="M 1959 546 A 6 6 0 0 1 1971 546" class="halo" stroke-width="5.5"/>
   <path d="M 2136 546 A 6 6 0 0 1 2148 546" class="halo" stroke-width="5.5"/>
-  <path d="M 995 546 L 1114 546 A 6 6 0 0 1 1126 546 L 1296 546 A 6 6 0 0 1 1308 546 L 1442 546 A 6 6 0 0 1 1454 546 L 1604 546 A 6 6 0 0 1 1616 546 L 1790 546 A 6 6 0 0 1 1802 546 L 1959 546 A 6 6 0 0 1 1971 546 L 2136 546 A 6 6 0 0 1 2148 546 L 2182 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 995 546 L 1114 546 A 6 6 0 0 1 1126 546 L 1296 546 A 6 6 0 0 1 1308 546 L 1442 546 A 6 6 0 0 1 1454 546 L 1509 546 A 6 6 0 0 1 1521 546 L 1644 546 A 6 6 0 0 1 1656 546 L 1790 546 A 6 6 0 0 1 1802 546 L 1959 546 A 6 6 0 0 1 1971 546 L 2136 546 A 6 6 0 0 1 2148 546 L 2560 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 1940 256 L 2182 256" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 648 1244 L 758 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 1714 1262 A 6 6 0 0 1 1726 1262" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1930 1262 A 6 6 0 0 1 1942 1262" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2136 1262 A 6 6 0 0 1 2148 1262" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1600 1262 L 1714 1262 A 6 6 0 0 1 1726 1262 L 1930 1262 A 6 6 0 0 1 1942 1262 L 2136 1262 A 6 6 0 0 1 2148 1262 L 2300 1262" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2300 1262 L 2640 1262" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 1384 1244 L 1448 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1402 520 L 1448 520" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1796 1244 L 1936 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -144,15 +167,32 @@
   <path d="M 1566 1022 A 6 6 0 0 1 1578 1022" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1262 1022 L 1442 1022 A 6 6 0 0 1 1454 1022 L 1490 1022 A 6 6 0 0 1 1502 1022 L 1566 1022 A 6 6 0 0 1 1578 1022 L 1592 1022" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 1637 1022 A 6 6 0 0 1 1649 1022" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1734 1022 A 6 6 0 0 1 1746 1022" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1790 1022 A 6 6 0 0 1 1802 1022" class="halo" stroke-width="6.199999999999999"/>
-  <path d="M 1592 1022 L 1637 1022 A 6 6 0 0 1 1649 1022 L 1790 1022 A 6 6 0 0 1 1802 1022 L 2005 1022" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1592 1022 L 1637 1022 A 6 6 0 0 1 1649 1022 L 1734 1022 A 6 6 0 0 1 1746 1022 L 1790 1022 A 6 6 0 0 1 1802 1022 L 2005 1022" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 1643 994 L 1682 994" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1734 994 A 6 6 0 0 1 1746 994" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1790 994 A 6 6 0 0 1 1802 994" class="halo" stroke-width="6.199999999999999"/>
-  <path d="M 1643 994 L 1790 994 A 6 6 0 0 1 1802 994 L 1910 994" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1806 994 A 6 6 0 0 1 1818 994" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1643 994 L 1734 994 A 6 6 0 0 1 1746 994 L 1790 994 A 6 6 0 0 1 1802 994 L 1806 994 A 6 6 0 0 1 1818 994 L 1910 994" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 704 778 A 6 6 0 0 1 716 778" class="halo" stroke-width="6.0"/>
   <path d="M 646 778 L 704 778 A 6 6 0 0 1 716 778 L 858 778" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 730 664 L 756 664" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 822 518 L 1120 518" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 1735 780 L 1780 780" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1790 1050 A 6 6 0 0 1 1802 1050" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2136 1050 A 6 6 0 0 1 2148 1050" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1740 1050 L 1790 1050 A 6 6 0 0 1 1802 1050 L 2136 1050 A 6 6 0 0 1 2148 1050 L 2300 1050" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1999 1006 A 6 6 0 0 1 2011 1006" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2136 1006 A 6 6 0 0 1 2148 1006" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1812 1006 L 1999 1006 A 6 6 0 0 1 2011 1006 L 2136 1006 A 6 6 0 0 1 2148 1006 L 2300 1006" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1790 760 A 6 6 0 0 1 1802 760" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1752 760 L 1790 760 A 6 6 0 0 1 1802 760 L 1812 760" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1856 500 A 6 6 0 0 1 1868 500" class="halo" stroke-width="6.0"/>
+  <path d="M 1959 500 A 6 6 0 0 1 1971 500" class="halo" stroke-width="6.0"/>
+  <path d="M 2090 500 A 6 6 0 0 1 2102 500" class="halo" stroke-width="6.0"/>
+  <path d="M 2176 500 A 6 6 0 0 1 2188 500" class="halo" stroke-width="6.0"/>
+  <path d="M 1745 500 L 1856 500 A 6 6 0 0 1 1868 500 L 1959 500 A 6 6 0 0 1 1971 500 L 2090 500 A 6 6 0 0 1 2102 500 L 2176 500 A 6 6 0 0 1 2188 500 L 2700 500" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 620 316 L 1236 316" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 710 294 L 1546 294" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 1648 340 L 1892 340" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
@@ -166,11 +206,18 @@
   <circle cx="1464" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <circle cx="1542" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <circle cx="2056" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="1590" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="2440" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="2490" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="2182" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <polygon points="1940,216 1935,225 1945,225" fill="#a78bfa" fill-opacity="0.68"/>
   <polygon points="218,938 213,947 223,947" fill="#f472b6"/>
   <polygon points="568,1170 563,1179 573,1179" fill="#f59e0b"/>
   <polygon points="758,938 753,947 763,947" fill="#f472b6"/>
+  <circle cx="2300" cy="1262" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
   <polygon points="1496,938 1491,947 1501,947" fill="#38bdf8"/>
+  <polygon points="2300,1170 2295,1179 2305,1179" fill="#38bdf8"/>
+  <polygon points="2640,1170 2635,1179 2645,1179" fill="#38bdf8"/>
   <polygon points="1720,1170 1715,1179 1725,1179" fill="#f472b6"/>
   <polygon points="1402,476 1397,485 1407,485" fill="#f472b6"/>
   <circle cx="1796" cy="524" r="4.0" fill="#f472b6" stroke="#0d1117" stroke-width="1.4"/>
@@ -196,7 +243,17 @@
   <polygon points="780,476 775,485 785,485" fill="#f472b6"/>
   <polygon points="730,664 739,659 739,669" fill="#f472b6"/>
   <polygon points="822,476 817,485 827,485" fill="#f472b6"/>
-  <polygon points="1610,476 1605,485 1615,485" fill="#f472b6"/>
+  <polygon points="1515,476 1510,485 1520,485" fill="#f472b6"/>
+  <polygon points="1650,706 1645,715 1655,715" fill="#38bdf8"/>
+  <circle cx="1780" cy="994" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
+  <polygon points="1735,706 1730,715 1740,715" fill="#38bdf8"/>
+  <circle cx="2300" cy="1050" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
+  <circle cx="2300" cy="1006" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
+  <polygon points="2300,938 2295,947 2305,947" fill="#38bdf8"/>
+  <polygon points="1740,938 1735,947 1745,947" fill="#38bdf8"/>
+  <polygon points="1752,706 1747,715 1757,715" fill="#38bdf8"/>
+  <polygon points="1650,476 1645,485 1655,485" fill="#f472b6"/>
+  <polygon points="1745,476 1740,485 1750,485" fill="#f472b6"/>
   <polygon points="1965,476 1960,485 1970,485" fill="#f472b6"/>
   <polygon points="606,476 601,485 611,485" fill="#f472b6"/>
   <polygon points="1302,476 1297,485 1307,485" fill="#f472b6"/>
@@ -267,7 +324,17 @@
   <rect x="1657" y="1093" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1708" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1643" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::server_transport</text>
-  <text x="1643" y="1152" text-anchor="middle" class="box-sub">InMemory | TcpServer/Client | Serial</text>
+  <text x="1643" y="1152" text-anchor="middle" class="box-sub">TcpListener · Serial · PortWatcher</text>
+  <rect x="2280" y="1086" width="230" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="2399" y="1093" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="2450" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="2395" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::mixer_host</text>
+  <text x="2395" y="1152" text-anchor="middle" class="box-sub">MixerHost · PeakRateRequest</text>
+  <rect x="2530" y="1086" width="220" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="2639" y="1093" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="2690" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="2640" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::mixer_mock</text>
+  <text x="2640" y="1152" text-anchor="middle" class="box-sub">MockVolumeMixer (--mock-mixer)</text>
   <rect x="196" y="854" width="202" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="306" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="348" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>
@@ -293,6 +360,11 @@
   <text x="2069" y="873" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1976" y="898" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::server_test_client</text>
   <text x="1976" y="920" text-anchor="middle" class="box-sub">vso_server_test_client_core (ClientModel)</text>
+  <rect x="2280" y="854" width="190" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="2359" y="861" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="2410" y="873" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="2375" y="898" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::local_mixer</text>
+  <text x="2375" y="920" text-anchor="middle" class="box-sub">LocalMixerObserver (apps)</text>
   <rect x="482" y="622" width="248" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="638" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="680" y="641" text-anchor="middle" class="box-meta">OBJECT (FW)</text>
@@ -308,6 +380,11 @@
   <text x="1376" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1302" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::client_front_panel_sim</text>
   <text x="1302" y="688" text-anchor="middle" class="box-sub">_core: PanelProtocol · KnobCtrl · Bridge</text>
+  <rect x="1572" y="622" width="190" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="1651" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="1702" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="1667" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vso::host_service</text>
+  <text x="1667" y="688" text-anchor="middle" class="box-sub">ClientHost · status</text>
   <rect x="196" y="392" width="650" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="728" y="399" width="110" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="783" y="411" text-anchor="middle" class="box-meta">EXECUTABLE (FW)</text>
@@ -358,7 +435,7 @@
   <text x="2203" y="149" text-anchor="middle" class="box-meta">EXT TEST</text>
   <text x="2146" y="174" text-anchor="middle" class="box-title" fill="#cbd5e1">GoogleTest v1.17.0</text>
   <text x="2146" y="196" text-anchor="middle" class="box-sub">GTest::gtest_main · gmock</text>
-  <rect x="28" y="1412" width="2224" height="56" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+  <rect x="28" y="1412" width="2724" height="56" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
   <text x="52" y="1436" class="band-lbl" fill="#94a3b8">LEGEND</text>
   <line x1="130" y1="1431" x2="166" y2="1431" stroke="#38bdf8" stroke-width="2.4"/>
   <text x="174" y="1435" class="legend-txt">PUBLIC — headers &amp; link interface propagate upstream</text>
