@@ -1,21 +1,14 @@
 # Targets:
 # - vso_server_core (`vso::server_core`): VmxBridge + ServerSession.
 # - vso_server_app: internal building blocks of the `server` executable
-#   (options, logging, shutdown signals, transport factory, mock mixer), a
+#   (options, logging, shutdown signals, transport factory), a
 #   separate static library so vso_unit_tests can exercise them; its headers
 #   stay private next to the sources.
 # - server: the host daemon executable.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
-include(FetchContent)
-
-FetchContent_Declare(
-  vmx
-  GIT_REPOSITORY https://github.com/kohsh/vmx.git
-  GIT_TAG        v0.2.0
-)
-FetchContent_MakeAvailable(vmx)
+# vmx is fetched with the shared host dependencies (cmake/VsoHostDeps.cmake).
 
 # ==== Sources =================================================================
 
@@ -36,12 +29,6 @@ set(vso_server_app_sources
   Logging.cpp
   Logging.h
   LocalTime.h
-  MockAudioDevice.cpp
-  MockAudioDevice.h
-  MockAudioSession.cpp
-  MockAudioSession.h
-  MockVolumeMixer.cpp
-  MockVolumeMixer.h
   ServerOptions.cpp
   ServerOptions.h
   ShutdownSignal.h
@@ -89,6 +76,7 @@ target_link_libraries(vso_server_core
 
 target_link_libraries(vso_server_app
   PUBLIC vso::server_core
+  PUBLIC vso::mixer_mock
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
 )

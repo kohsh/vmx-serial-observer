@@ -1,6 +1,7 @@
-# Shared external host dependencies (`CLI11` and `fmt`) consumed independently
-# by both `server` and `server_test_client`, hoisted so `server_test_client`
-# has no implicit `add_subdirectory()` ordering dependency on `src/server/`.
+# Shared external host dependencies, hoisted so no library has an implicit
+# `add_subdirectory()` ordering dependency on another:
+# - `CLI11` and `fmt`, used by both `server` and `server_test_client`
+# - `vmx`, used by `mixer_mock` and `server`
 function(vso_fetch_shared_host_deps)
   include(FetchContent)
 
@@ -27,4 +28,12 @@ function(vso_fetch_shared_host_deps)
     GIT_TAG        12.2.1
   )
   FetchContent_MakeAvailable(fmt)
+
+  # --- Fetch vmx --------------------------------------------------------------
+  FetchContent_Declare(
+    vmx
+    GIT_REPOSITORY https://github.com/kohsh/vmx.git
+    GIT_TAG        v0.2.0
+  )
+  FetchContent_MakeAvailable(vmx)
 endfunction()

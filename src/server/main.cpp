@@ -8,7 +8,6 @@
 
 /* ==== Application Includes ================================================ */
 #include "Logging.h"
-#include "MockVolumeMixer.h"
 #include "ServerOptions.h"
 #include "ShutdownSignal.h"
 #include "TransportFactory.h"
@@ -19,6 +18,7 @@
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
 #include <vmx/VolumeMixer.h>
+#include <vso/mixer_mock/MockVolumeMixer.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -105,7 +105,7 @@ runServer
     const auto pTransport = createTransport(opts, logMutex);
     const std::shared_ptr<vmx::VolumeMixer> pMixer =
         opts.bMockMixer
-            ? std::make_shared<MockVolumeMixer>()
+            ? std::make_shared<vso::mixer_mock::MockVolumeMixer>()
             : std::shared_ptr<vmx::VolumeMixer>(vmx::createVolumeMixer());
 
     ServerSessionConfig sessionCfg;

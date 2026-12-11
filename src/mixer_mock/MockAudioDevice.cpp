@@ -1,9 +1,11 @@
 /**
- * @file MockAudioSession.cpp
- * @brief Synthetic `vmx::AudioSession` implementation.
+ * @file MockAudioDevice.cpp
+ * @brief Synthetic `vmx::AudioDevice` implementation.
  */
 
 /* ==== Application Includes ================================================ */
+#include "MockAudioDevice.h"
+
 #include "MockAudioSession.h"
 
 /* ==== Standard Library Includes =========================================== */
@@ -11,29 +13,28 @@
 #include <cmath>
 #include <utility>
 
-namespace vso::server
+namespace vso::mixer_mock
 {
 
 /* ==== Public Function Implementations ===================================== */
 
-MockAudioSession::MockAudioSession
+MockAudioDevice::MockAudioDevice
 (
     std::string name,
-    uint32_t    pid,
+    bool        bIsDefault,
     float       vol,
     bool        bMuted
 )
 {
     updateName(std::move(name));
-    updateProcessId(pid);
     updateState(State::Active);
+    updateDefault(bIsDefault);
     updateVolume(vol);
     updateMute(bMuted);
-    updateControlCapability(ControlCapability::Full);
 }
 
 bool
-MockAudioSession::changeVolume
+MockAudioDevice::changeVolume
 (
     float volume
 )
@@ -43,7 +44,7 @@ MockAudioSession::changeVolume
 }
 
 bool
-MockAudioSession::changeMute
+MockAudioDevice::changeMute
 (
     bool bMuted
 )
@@ -53,14 +54,24 @@ MockAudioSession::changeMute
 }
 
 void
-MockAudioSession::tickPeak
+MockAudioDevice::addMockSession
+(
+    const std::string                &id,
+    std::shared_ptr<MockAudioSession> pSess
+)
+{
+    addSession(id, std::move(pSess));
+}
+
+void
+MockAudioDevice::tickPeak
 (
     float phase
 )
 {
     const float level =
-        isMuted() ? 0.0F : (0.5F + (0.45F * std::sin(phase))) * getVolume();
+        isMuted() ? 0.0F : (0.4F + (0.5F * std::sin(phase))) * getVolume();
     updatePeakSample(std::clamp(level, 0.0F, 1.0F));
 }
 
-} // namespace vso::server
+} // namespace vso::mixer_mock

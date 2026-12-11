@@ -1,6 +1,6 @@
 /**
  * @file MockAudioDevice.h
- * @ingroup vso_server
+ * @ingroup vso_mixer_mock
  * @brief Synthetic `vmx::AudioDevice` used by `server --mock-mixer`.
  */
 #pragma once
@@ -12,7 +12,7 @@
 #include <memory>
 #include <string>
 
-namespace vso::server
+namespace vso::mixer_mock
 {
 
 class MockAudioSession;
@@ -39,4 +39,4 @@ class MockAudioDevice final : public vmx::AudioDevice
     void tickPeak(float phase);
 };
 
-} // namespace vso::server
+} // namespace vso::mixer_mock

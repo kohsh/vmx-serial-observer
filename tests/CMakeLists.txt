@@ -23,6 +23,7 @@ set(vso_unit_test_sources
   unit/TransportTest.cpp
   unit/FakeVmx.h
   unit/MockWireClient.h
+  unit/MockVolumeMixerTest.cpp
   unit/ServerSessionTest.cpp
   unit/ServerWireGoldenTest.cpp
   unit/ServerOptionsTest.cpp
@@ -85,6 +86,7 @@ target_include_directories(vso_unit_tests
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
+  PRIVATE vso::mixer_mock
   PRIVATE vso_server_app
   PRIVATE vso::server_transport
   PRIVATE vso::wire_protocol

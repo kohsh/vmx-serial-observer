@@ -1,8 +1,11 @@
 /**
  * @file MockVolumeMixer.h
- * @ingroup vso_server
- * @brief Synthetic `vmx::VolumeMixer` with two devices and two sessions,
- *        used by `server --mock-mixer`.
+ * @brief Synthetic `vmx::VolumeMixer` with two devices and two sessions.
+ *
+ * @defgroup vso_mixer_mock Mock Volume Mixer (C++20)
+ * @brief Synthetic `vmx::VolumeMixer` for running the host without audio
+ * hardware: `server --mock-mixer`, tests and app previews.
+ * @{
  */
 #pragma once
 
@@ -16,7 +19,7 @@
 #include <mutex>
 #include <thread>
 
-namespace vso::server
+namespace vso::mixer_mock
 {
 
 class MockAudioDevice;
@@ -55,4 +58,6 @@ class MockVolumeMixer final : public vmx::VolumeMixer
     std::thread               m_peakThread;
 };
 
-} // namespace vso::server
+} // namespace vso::mixer_mock
+
+/** @} */ /* end of vso_mixer_mock */
