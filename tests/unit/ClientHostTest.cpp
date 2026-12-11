@@ -1,0 +1,620 @@
+/**
+ * @file ClientHostTest.cpp
+ * @brief Unit tests for `vso::host_service::ClientHost`.
+ */
+
+/* ==== Application Includes ================================================ */
+#include "FakeVmx.h"
+#include "MockWireClient.h"
+#include "PseudoTerminal.h"
+
+/* ==== Library Includes ==================================================== */
+#include <gtest/gtest.h>
+#include <vso/host_service/ClientHost.h>
+#include <vso/mixer_host/MixerHost.h>
+#include <vso/server_transport/ITransport.h>
+#include <vso/server_transport/TcpClientTransport.h>
+#include <vso/wire_protocol/codec.h>
+#include <vso/wire_protocol/usb_identity.h>
+
+/* ==== Standard Library Includes =========================================== */
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using namespace std::chrono_literals;
+using vso::host_service::ClientHost;
+using vso::host_service::ClientHostConfig;
+using vso::host_service::ClientHostEvent;
+using vso::host_service::ClientHostEventKind;
+using vso::host_service::ClientHostSnapshot;
+using vso::host_service::ClientKind;
+using vso::host_service::ClientState;
+using vso::host_service::SerialSourceState;
+using vso::host_service::TcpSourceConfig;
+using vso::host_service::TcpSourceState;
+using vso::mixer_host::MixerHost;
+using vso::server_transport::ITransport;
+using vso::server_transport::SerialPortInfo;
+using vso::server_transport::TcpClientTransport;
+using vso::server_transport::TransportCallbacks;
+using vso::test_support::PseudoTerminal;
+using vso::testing::FakeAudioDevice;
+using vso::testing::FakeVolumeMixer;
+using vso::testing::MockWireClient;
+
+/* ==== Internal Types ====================================================== */
+
+/**
+ * @brief The device's end of a PTY as an `ITransport`, so a `MockWireClient`
+ *        can play a VSO device on the host's serial port.
+ */
+class PtyMasterTransport final : public ITransport
+{
+  public:
+    explicit PtyMasterTransport(
+        PseudoTerminal &pty
+    )
+    : m_pty(pty)
+    {
+    }
+
+    ~PtyMasterTransport() override
+    {
+        stop();
+    }
+
+    PtyMasterTransport(const PtyMasterTransport &)            = delete;
+    PtyMasterTransport &operator=(const PtyMasterTransport &) = delete;
+
+    void setCallbacks(
+        TransportCallbacks callbacks
+    ) override
+    {
+        m_callbacks = std::move(callbacks);
+    }
+
+    bool start() override
+    {
+        m_bRunning = true;
+        m_reader   = std::thread(
+            [this]
+            {
+                while (m_bRunning.load())
+                {
+                    const auto bytes = m_pty.readMaster(256U, 10ms);
+                    if (!bytes.empty() && m_callbacks.onBytesReceived)
+                    {
+                        m_callbacks.onBytesReceived(bytes);
+                    }
+                }
+            }
+        );
+        return true;
+    }
+
+    void stop() override
+    {
+        m_bRunning = false;
+        if (m_reader.joinable())
+        {
+            m_reader.join();
+        }
+    }
+
+    bool send(
+        std::span<const uint8_t> data
+    ) override
+    {
+        return m_pty.writeMaster(data);
+    }
+
+    [[nodiscard]] bool isConnected() const override
+    {
+        return m_bRunning.load();
+    }
+
+    [[nodiscard]] std::string endpointDescription() const override
+    {
+        return "pty-master";
+    }
+
+  private:
+    PseudoTerminal    &m_pty;
+    TransportCallbacks m_callbacks;
+    std::atomic<bool>  m_bRunning{false};
+    std::thread        m_reader;
+};
+
+/** @brief A port list the test plugs devices into and out of. */
+class FakePorts
+{
+  public:
+    void set(
+        std::vector<SerialPortInfo> ports
+    )
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_ports = std::move(ports);
+    }
+
+    std::vector<SerialPortInfo> list()
+    {
+        const std::scoped_lock lock(m_mutex);
+        return m_ports;
+    }
+
+  private:
+    std::mutex                  m_mutex;
+    std::vector<SerialPortInfo> m_ports;
+};
+
+/** @brief Collects log lines. */
+class LogLines
+{
+  public:
+    std::function<void(const std::string &)> callback()
+    {
+        return [this](const std::string &line)
+        {
+            const std::scoped_lock lock(m_mutex);
+            m_lines.push_back(line);
+        };
+    }
+
+    [[nodiscard]] int count(
+        const std::string &prefix
+    )
+    {
+        const std::scoped_lock lock(m_mutex);
+        return static_cast<int>(std::ranges::count_if(
+            m_lines, [&prefix](const std::string &line)
+            { return line.starts_with(prefix); }
+        ));
+    }
+
+  private:
+    std::mutex               m_mutex;
+    std::vector<std::string> m_lines;
+};
+
+/* ==== Forward Declarations ================================================ */
+
+bool waitForHost(
+    const ClientHost                                      &host,
+    const std::function<bool(const ClientHostSnapshot &)> &done
+);
+size_t countClients(
+    const ClientHostSnapshot &snap,
+    ClientKind                kind,
+    ClientState               state
+);
+bool           hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type);
+bool           handshake(MockWireClient &client, const ITransport &transport);
+SerialPortInfo vsoPort(const std::string &path);
+std::shared_ptr<MixerHost>
+makeMixerHost(std::shared_ptr<FakeAudioDevice> &pDevice);
+
+/* ==== Static Function Implementations ===================================== */
+
+/** @brief Polls the host's snapshot until @p done holds (or 3 s pass). */
+bool
+waitForHost
+(
+    const ClientHost                                      &host,
+    const std::function<bool(const ClientHostSnapshot &)> &done
+)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        if (done(host.snapshot()))
+        {
+            return true;
+        }
+        std::this_thread::sleep_for(5ms);
+    }
+    return false;
+}
+
+size_t
+countClients
+(
+    const ClientHostSnapshot &snap,
+    ClientKind                kind,
+    ClientState               state
+)
+{
+    return static_cast<size_t>(std::ranges::count_if(
+        snap.clients, [kind, state](const auto &c)
+        { return (c.kind == kind) && (c.state == state); }
+    ));
+}
+
+bool
+hasMsgType
+(
+    const std::vector<vsoMessage_t> &msgs,
+    uint8_t                          type
+)
+{
+    return std::ranges::any_of(
+        msgs, [type](const vsoMessage_t &m) { return m.header.msgType == type; }
+    );
+}
+
+/** @brief Waits for the link, sends CLIENT_HELLO and waits for the end of
+ *         the snapshot. */
+bool
+handshake
+(
+    MockWireClient   &client,
+    const ITransport &transport
+)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    while (!transport.isConnected() &&
+           (std::chrono::steady_clock::now() < deadline))
+    {
+        std::this_thread::sleep_for(2ms);
+    }
+    client.sendHello();
+    return client.waitUntil([](const auto &msgs)
+                            { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); });
+}
+
+/** @brief A port that identifies itself as a VSO device. */
+SerialPortInfo
+vsoPort
+(
+    const std::string &path
+)
+{
+    return {
+        .port         = path,
+        .manufacturer = VSO_USB_MANUFACTURER_STR,
+        .product      = VSO_USB_PRODUCT_STR,
+        .serialNumber = "VSO-0001",
+    };
+}
+
+/** @brief A mixer with one device. */
+std::shared_ptr<MixerHost>
+makeMixerHost
+(
+    std::shared_ptr<FakeAudioDevice> &pDevice
+)
+{
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    pDevice = std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F);
+    pMixer->addFakeDevice("d1", pDevice);
+    return std::make_shared<MixerHost>(pMixer);
+}
+
+} // namespace
+
+/* ==== Tests =============================================================== */
+
+TEST(
+    ClientHostTest,
+    ServesSerialAndTcpClientsTogether
+)
+{
+    if (!PseudoTerminal::isSupported())
+    {
+        GTEST_SKIP() << "No pseudo-terminal support on this platform";
+    }
+    PseudoTerminal pty;
+    ASSERT_TRUE(pty.open());
+
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.serial.bEnabled     = true;
+    cfg.serial.port         = pty.slavePath();
+    cfg.serial.pollInterval = 20ms;
+    cfg.tcp.bEnabled        = true;
+    cfg.heartbeatTimeout    = 0ms;
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+
+    // The serial port opens: the source is serving, the client awaits HELLO.
+    ASSERT_TRUE(waitForHost(
+        host, [](const auto &s)
+        { return s.serial.state == SerialSourceState::Serving; }
+    ));
+    auto snap = host.snapshot();
+    EXPECT_EQ(snap.serial.endpoint, "serial://" + pty.slavePath() + "@115200");
+    ASSERT_EQ(snap.tcp.state, TcpSourceState::Listening);
+    const auto port = static_cast<uint16_t>(
+        std::stoi(snap.tcp.endpoint.substr(snap.tcp.endpoint.rfind(':') + 1U))
+    );
+
+    const auto pDeviceLink = std::make_shared<PtyMasterTransport>(pty);
+    const auto pLinkA = std::make_shared<TcpClientTransport>("127.0.0.1", port);
+    const auto pLinkB = std::make_shared<TcpClientTransport>("127.0.0.1", port);
+    MockWireClient device(pDeviceLink);
+    MockWireClient tcpA(pLinkA);
+    MockWireClient tcpB(pLinkB);
+    ASSERT_TRUE(device.start());
+    ASSERT_TRUE(handshake(device, *pDeviceLink));
+    ASSERT_TRUE(tcpA.start());
+    ASSERT_TRUE(tcpB.start());
+    ASSERT_TRUE(handshake(tcpA, *pLinkA));
+    ASSERT_TRUE(handshake(tcpB, *pLinkB));
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const auto &s)
+        {
+            return (countClients(
+                        s, ClientKind::Serial, ClientState::Connected
+                    ) == 1U) &&
+                   (countClients(s, ClientKind::Tcp, ClientState::Connected) ==
+                    2U);
+        }
+    ));
+    snap = host.snapshot();
+    EXPECT_GT(snap.clients[0].stats.snapshotsSent, 0U) << "live counters";
+    EXPECT_EQ(snap.clients[0].epoch, 1U);
+
+    // A change made by one client is seen by the others.
+    uint16_t deviceHandle = VSO_INVALID_HANDLE;
+    for (const auto &m : tcpA.takeMessages())
+    {
+        if (m.header.msgType == VSO_MSG_DEVICE_ADDED)
+        {
+            deviceHandle = m.body.deviceAdded.deviceHandle;
+        }
+    }
+    (void)tcpB.takeMessages();
+    (void)device.takeMessages();
+    vsoMessage_t cmd{};
+    cmd.header.msgType        = VSO_MSG_SET_DEVICE_VOLUME;
+    cmd.body.setVolume.handle = deviceHandle;
+    cmd.body.setVolume.volume = vsoUq115FromFloat(0.25F);
+    (void)tcpA.send(cmd);
+    const auto sawUpdate = [](const auto &msgs)
+    {
+        return hasMsgType(msgs, VSO_MSG_DEVICE_UPDATED);
+    };
+    EXPECT_TRUE(tcpB.waitUntil(sawUpdate));
+    EXPECT_TRUE(device.waitUntil(sawUpdate));
+    EXPECT_FLOAT_EQ(pDevice->getVolume(), 0.25F);
+
+    // Switching TCP off drops only the TCP clients.
+    EXPECT_TRUE(host.setTcpSource(TcpSourceConfig{.bEnabled = false}));
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
+    );
+    snap = host.snapshot();
+    EXPECT_EQ(snap.tcp.state, TcpSourceState::Off);
+    EXPECT_EQ(snap.clients[0].kind, ClientKind::Serial);
+    EXPECT_EQ(snap.clients[0].state, ClientState::Connected);
+    (void)device.takeMessages();
+    pDevice->emitVolume(0.75F);
+    EXPECT_TRUE(device.waitUntil(sawUpdate)) << "serial keeps working";
+
+    host.stop();
+    EXPECT_FALSE(host.isRunning());
+    snap = host.snapshot();
+    EXPECT_EQ(snap.serial.state, SerialSourceState::Off);
+    EXPECT_TRUE(snap.clients.empty());
+    device.stop();
+}
+
+TEST(
+    ClientHostTest,
+    VsoDevicesAreServedAsTheyArePluggedIn
+)
+{
+    FakePorts                        ports;
+    LogLines                         log;
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.serial.bEnabled     = true;
+    cfg.serial.pollInterval = 5ms;
+    cfg.serial.enumerator   = [&ports]
+    {
+        return ports.list();
+    };
+    cfg.logCallback = log.callback();
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+
+    auto snap = host.snapshot();
+    EXPECT_EQ(snap.serial.state, SerialSourceState::WaitingForDevice);
+    EXPECT_EQ(snap.serial.endpoint, "serial://auto@115200");
+    EXPECT_EQ(snap.tcp.state, TcpSourceState::Off);
+    EXPECT_EQ(log.count("ServerSession started on serial://auto@115200"), 1);
+    EXPECT_EQ(log.count("Waiting for VSO USB-C / serial device..."), 1);
+
+    // Two devices plugged in (paths that never open: the link stays down).
+    ports.set({vsoPort("/nonexistent/vso-a"), vsoPort("/nonexistent/vso-b")});
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.size() == 2U; })
+    );
+    snap = host.snapshot();
+    EXPECT_EQ(snap.clients[0].state, ClientState::WaitingForLink);
+    EXPECT_NE(
+        snap.clients[0].deviceDescription.find("sn=VSO-0001"), std::string::npos
+    );
+    EXPECT_EQ(snap.serial.state, SerialSourceState::WaitingForDevice);
+    EXPECT_EQ(log.count("Auto-detected VSO device: "), 2);
+
+    // Unplugged one at a time; the last one going brings back the waiting line.
+    ports.set({vsoPort("/nonexistent/vso-b")});
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
+    );
+    ports.set({});
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.empty(); })
+    );
+    EXPECT_EQ(log.count("Waiting for VSO USB-C / serial device..."), 2);
+
+    const auto events = host.takeEvents();
+    const auto added  = std::ranges::count_if(
+        events, [](const ClientHostEvent &e)
+        { return e.kind == ClientHostEventKind::ClientAdded; }
+    );
+    const auto removed = std::ranges::count_if(
+        events, [](const ClientHostEvent &e)
+        { return e.kind == ClientHostEventKind::ClientRemoved; }
+    );
+    EXPECT_EQ(added, 2);
+    EXPECT_EQ(removed, 2);
+    EXPECT_EQ(events.front().kind, ClientHostEventKind::SerialSourceChanged);
+    host.stop();
+}
+
+TEST(
+    ClientHostTest,
+    ATcpClientLeavingIsRemoved
+)
+{
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.tcp.bEnabled = true;
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+    const auto endpoint = host.snapshot().tcp.endpoint;
+    const auto port     = static_cast<uint16_t>(
+        std::stoi(endpoint.substr(endpoint.rfind(':') + 1U))
+    );
+
+    {
+        const auto pLink =
+            std::make_shared<TcpClientTransport>("127.0.0.1", port);
+        MockWireClient client(pLink);
+        ASSERT_TRUE(client.start());
+        ASSERT_TRUE(handshake(client, *pLink));
+        ASSERT_TRUE(waitForHost(
+            host,
+            [](const auto &s)
+            {
+                return countClients(
+                           s, ClientKind::Tcp, ClientState::Connected
+                       ) == 1U;
+            }
+        ));
+        EXPECT_EQ(
+            host.snapshot().clients[0].endpoint.rfind("tcp://127.0.0.1:", 0), 0U
+        );
+        client.stop();
+    }
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.empty(); })
+    );
+    const auto events = host.takeEvents();
+    ASSERT_FALSE(events.empty());
+    EXPECT_EQ(events.back().kind, ClientHostEventKind::ClientRemoved);
+    host.stop();
+}
+
+TEST(
+    ClientHostTest,
+    SourcesSwitchAndReportErrors
+)
+{
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.tcp = {.bEnabled = true, .bindHost = "not-an-address"};
+    ClientHost       host(makeMixerHost(pDevice), cfg);
+    std::atomic<int> wakes{0};
+    host.setWakeCallback([&wakes] { wakes.fetch_add(1); });
+
+    EXPECT_FALSE(host.start()) << "the TCP source could not listen";
+    EXPECT_TRUE(host.isRunning());
+    const auto snap = host.snapshot();
+    EXPECT_EQ(snap.tcp.state, TcpSourceState::Error);
+    EXPECT_EQ(snap.tcp.error, "could not listen on tcp://not-an-address:0");
+    EXPECT_EQ(wakes.load(), 1) << "one wake until the events are taken";
+
+    EXPECT_TRUE(host.setTcpSource({.bEnabled = true, .bindHost = "127.0.0.1"}));
+    EXPECT_EQ(host.snapshot().tcp.state, TcpSourceState::Listening);
+    const auto events = host.takeEvents();
+    ASSERT_EQ(events.size(), 2U);
+    EXPECT_EQ(events[0].tcp.state, TcpSourceState::Error);
+    EXPECT_EQ(events[1].tcp.state, TcpSourceState::Listening);
+
+    host.setSerialSource({.bEnabled = true, .port = "/nonexistent/fixed"});
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
+    );
+    EXPECT_EQ(
+        host.snapshot().serial.state, SerialSourceState::WaitingForDevice
+    );
+    EXPECT_EQ(wakes.load(), 2);
+
+    host.stop();
+    host.stop(); // idempotent
+    EXPECT_EQ(host.snapshot().tcp.state, TcpSourceState::Off);
+    EXPECT_TRUE(host.start()) << "restarts with the new settings";
+    EXPECT_EQ(host.snapshot().tcp.state, TcpSourceState::Listening);
+    host.setWakeCallback(nullptr);
+    host.stop();
+
+    const std::shared_ptr<MixerHost> pNull;
+    EXPECT_THROW(ClientHost(pNull, {}), std::invalid_argument);
+}
+
+TEST(
+    ClientHostTest,
+    UnplugReturnsToWaitingAndReplugServesAgain
+)
+{
+    if (!PseudoTerminal::isSupported())
+    {
+        GTEST_SKIP() << "No pseudo-terminal support on this platform";
+    }
+    PseudoTerminal pty;
+    ASSERT_TRUE(pty.open());
+
+    FakePorts                        ports;
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.serial.bEnabled     = true;
+    cfg.serial.pollInterval = 5ms;
+    cfg.serial.enumerator   = [&ports]
+    {
+        return ports.list();
+    };
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+    EXPECT_EQ(
+        host.snapshot().serial.state, SerialSourceState::WaitingForDevice
+    );
+
+    const auto serving = [](const ClientHostSnapshot &s)
+    {
+        return s.serial.state == SerialSourceState::Serving;
+    };
+    const auto waiting = [](const ClientHostSnapshot &s)
+    {
+        return (s.serial.state == SerialSourceState::WaitingForDevice) &&
+               s.clients.empty();
+    };
+
+    ports.set({vsoPort(pty.slavePath())});
+    ASSERT_TRUE(waitForHost(host, serving));
+    EXPECT_EQ(host.snapshot().clients[0].state, ClientState::LinkUp);
+
+    ports.set({});
+    ASSERT_TRUE(waitForHost(host, waiting));
+
+    ports.set({vsoPort(pty.slavePath())});
+    ASSERT_TRUE(waitForHost(host, serving));
+    host.stop();
+}

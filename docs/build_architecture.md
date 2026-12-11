@@ -194,6 +194,7 @@ Every component below can only `#include` headers from its own private paths plu
 | **`vso::mixer_mock`** | `src/mixer_mock/include` | `src/mixer_mock/` (`MockVolumeMixer.cpp`, private `MockAudioDevice.*` / `MockAudioSession.*`) | `vmx::core` | `asio_standalone`, `CLI11`, `fmt`, `wire_protocol`, `server_*`, `client_*` |
 | **`vso::mixer_host`** | `src/mixer_host/include` | `src/mixer_host/` (`MixerHost.cpp`, `PeakRateRequest.cpp`, private `PeakRateArbiter.*`) | `vmx::core` | `asio_standalone`, `CLI11`, `fmt`, `wire_protocol`, `mixer_mock`, `server_*`, `client_*` |
 | **`vso::local_mixer`** | `src/local_mixer/include` | `src/local_mixer/` (`LocalMixerObserver.cpp`, private `LocalMixerState.*`, `MixerAdapter.*`, `DeviceAdapter.*`, `SessionAdapter.*`, `LocalMixerConversions.h`) | `mixer_host/include`, `vmx::core` | `asio_standalone`, `CLI11`, `fmt`, `wire_protocol`, `mixer_mock`, `server_*`, `client_*` |
+| **`vso::host_service`** | `src/host_service/include` | `src/host_service/` (`ClientHost.cpp`, private `HostStatusModel.*`, `HostWorker.*`) | `server/include`, `server_transport/include`, `mixer_host/include`, `wire_protocol/include` (private, for `usb_identity.h`) | `asio_standalone`, `CLI11`, `fmt`, `mixer_mock`, `local_mixer`, `client_*` |
 | **`vso::server_core`** | `src/server/include` | `src/server/` (`VmxBridge.cpp`, private `VmxBridge{Mixer,Device,Session}Observer.*`, `ServerSession.cpp`) | `vmx::core`, `mixer_host/include`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `CLI11`, `fmt`, `server_test_client`, `client_*` |
 | **`vso_server_app`** *(internal)* | — *(private headers next to sources)* | `src/server/` (`ServerOptions`, `Logging`, `TransportFactory`, `ShutdownSignal_*`, `LocalTime_*`), `CLI11::CLI11` (only in `ServerOptions.cpp`), `fmt::fmt` | `src/server/include`, `vmx::core`, `wire_protocol/include`, `server_transport/include` | `asio_standalone`, `FTXUI`, `SDL2`, `client_*` |
 | **`server`** *(exe)* | — | `src/server/main.cpp`, `fmt::fmt` | `vso_server_app` (private headers by relative include), `src/server/include`, `vmx::core`, `wire_protocol/include`, `server_transport/include` | `CLI11`, `asio_standalone`, `FTXUI`, `SDL2`, `client_*` |
@@ -234,6 +235,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_mixer_mock` | `vso::mixer_mock` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core` | `src/mixer_mock/` |
 | `vso_mixer_host` | `vso::mixer_host` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core` | `src/mixer_host/` |
 | `vso_local_mixer` | `vso::local_mixer` | `STATIC` | C++20 | `host` | `PUBLIC vso::mixer_host` | `src/local_mixer/` |
+| `vso_host_service` | `vso::host_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::server_transport`, `vso::mixer_host`; `PRIVATE vso::wire_protocol`, `Threads::Threads` | `src/host_service/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::mixer_host`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |
 | `vso_server_app` | — | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::mixer_mock`; `PRIVATE CLI11::CLI11`, `fmt::fmt` | `src/server/` |
 | `server` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso_server_app`, `fmt::fmt` | `src/server/` |
@@ -242,7 +244,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `server_test_client` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso_server_test_client_app`, `fmt::fmt` | `src/server_test_client/` |
 | `vso_client_front_panel_sim_core` | `vso::client_front_panel_sim` | `STATIC` | C++20 | `host` | `PUBLIC vso::board_spec`; `PRIVATE Threads::Threads`, `ws2_32` (Win) | `src/client_front_panel_sim/` |
 | `client_front_panel_sim` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::client_front_panel_sim`, `SDL2::SDL2` / `SDL2::SDL2-static`, `SDL2::SDL2main` | `src/client_front_panel_sim/` |
-| `vso_unit_tests` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_core`, `vso::local_mixer`, `vso::mixer_host`, `vso::mixer_mock`, `vso_server_app`, `vso::server_transport`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `GTest::gtest_main`, `GTest::gmock`, optional `vso::server_test_client` + `vso_server_test_client_app` / `vso::client_front_panel_sim` | `tests/` |
+| `vso_unit_tests` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso::server_core`, `vso::host_service`, `vso::local_mixer`, `vso::mixer_host`, `vso::mixer_mock`, `vso_server_app`, `vso::server_transport`, `vso::wire_protocol`, `vso::client_core`, `vso::client_drivers`, `GTest::gtest_main`, `GTest::gmock`, optional `vso::server_test_client` + `vso_server_test_client_app` / `vso::client_front_panel_sim` | `tests/` |
 
 ### External `FetchContent` & System Dependencies
 

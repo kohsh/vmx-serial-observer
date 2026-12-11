@@ -57,7 +57,8 @@ endif()
 
 if (VSO_BUILD_SERVER_TEST_CLIENT)
   list(APPEND vso_unit_test_sources
-    unit/ClientModelTest.cpp
+    unit/ClientHostTest.cpp
+  unit/ClientModelTest.cpp
     unit/TestClientOptionsTest.cpp
   )
 endif()
@@ -92,6 +93,7 @@ target_include_directories(vso_unit_tests
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
+  PRIVATE vso::host_service
   PRIVATE vso::local_mixer
   PRIVATE vso::mixer_host
   PRIVATE vso::mixer_mock
