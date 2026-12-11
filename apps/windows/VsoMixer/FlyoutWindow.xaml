@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Vso.Mixer.FlyoutWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Vso.Mixer"
+    Title="VSO Mixer">
+    <Grid x:Name="Root" Padding="16,14,16,10" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: the app's name and the device picker. -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="VSO Mixer" VerticalAlignment="Center"
+                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ComboBox x:Name="DevicePicker" Grid.Column="1" HorizontalAlignment="Stretch"
+                      SelectionChanged="OnDevicePicked"
+                      AutomationProperties.Name="Output device" />
+        </Grid>
+
+        <TextBlock x:Name="Notice" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
+                   Foreground="{StaticResource VsoBadBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+
+        <local:MixerRowView x:Name="MasterRow" Grid.Row="2" />
+
+        <ScrollViewer x:Name="AppScroller" Grid.Row="3" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollMode="Disabled">
+            <StackPanel x:Name="AppRows" Spacing="2" />
+        </ScrollViewer>
+
+        <Rectangle Grid.Row="4" Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+        <StackPanel x:Name="Connections" Grid.Row="5" Spacing="4" />
+
+        <Grid Grid.Row="6" Margin="-12,2,-12,0">
+            <HyperlinkButton Content="Settings…" Click="OnSettingsClick" />
+            <HyperlinkButton Content="Quit" HorizontalAlignment="Right" Click="OnQuitClick" />
+        </Grid>
+    </Grid>
+</Window>
