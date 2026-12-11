@@ -118,6 +118,9 @@ WebListener::start()
     }
     auto pApp = std::make_unique<crow::SimpleApp>();
     pApp->loglevel(crow::LogLevel::Critical);
+    // Crow would otherwise take SIGINT and SIGTERM for itself, stopping only
+    // the web server and keeping them from the host process.
+    pApp->signal_clear();
     pApp->bindaddr(m_pImpl->config.bindHost)
         .port(m_pImpl->config.port)
         .concurrency(2U)

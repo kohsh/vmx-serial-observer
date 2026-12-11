@@ -14,6 +14,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
 #include <condition_variable>
+#include <csignal>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -116,6 +117,18 @@ class AcceptLog
     std::condition_variable m_cv;
     std::vector<Accepted>   m_accepted;
 };
+
+/** @brief SIGINTs seen by onSigint(). */
+volatile std::sig_atomic_t gSigints = 0;
+
+extern "C" void
+onSigint
+(
+    int /*signal*/
+)
+{
+    gSigints = gSigints + 1;
+}
 
 /** @brief A two-file site. */
 std::optional<WebAsset>
@@ -362,6 +375,25 @@ TEST(
     EXPECT_EQ(c.connect(listener.boundPort()), 101);
     EXPECT_TRUE(log.waitCount(3U));
     listener.stop();
+}
+
+TEST(
+    WebListenerTest,
+    LeavesSignalsToTheProcess
+)
+{
+    // Crow takes SIGINT and SIGTERM for itself unless told not to, which
+    // would keep the server from shutting down (and quietly stop the page).
+    gSigints            = 0;
+    const auto  pBefore = std::signal(SIGINT, onSigint);
+    WebListener listener(loopback());
+    ASSERT_TRUE(listener.start());
+    (void)std::raise(SIGINT);
+    EXPECT_EQ(gSigints, 1) << "the process's handler still runs";
+    EXPECT_EQ(httpGet(listener.boundPort(), "/").status, 200)
+        << "still serving";
+    listener.stop();
+    (void)std::signal(SIGINT, pBefore);
 }
 
 TEST(
