@@ -18,6 +18,7 @@ set(vso_host_service_sources
   HostWorker.cpp
   HostWorker.h
   include/vso/host_service/ClientHost.h
+  include/vso/host_service/ClientHostStatus.h
   include/vso/host_service/ClientHostTypes.h
 )
 

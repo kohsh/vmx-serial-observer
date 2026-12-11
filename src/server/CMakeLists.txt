@@ -23,6 +23,7 @@ set(vso_server_core_sources
   ServerSession.cpp
   include/vso/server/VmxBridge.h
   include/vso/server/ServerSession.h
+  include/vso/server/ServerSessionStats.h
 )
 
 set(vso_server_app_sources

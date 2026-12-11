@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/host_service/ClientHostTypes.h>
+#include <vso/host_service/ClientHostStatus.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstddef>

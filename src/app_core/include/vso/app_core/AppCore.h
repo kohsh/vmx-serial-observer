@@ -12,7 +12,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <vso/app_core/AppSettings.h>
-#include <vso/host_service/ClientHostTypes.h>
+#include <vso/host_service/ClientHostStatus.h>
 #include <vso/local_mixer/LocalMixerTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
