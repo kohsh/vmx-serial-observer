@@ -29,19 +29,24 @@ parseServerOptions
     ServerOptions opts;
     CLI::App      cli{"vmx serial observer host v1.0"};
 
-    auto *pTcpOpt = cli.add_option(
+    const auto *pTcpOpt = cli.add_option(
         "--tcp", opts.tcpPort,
-        "TCP port to listen on (0 for ephemeral port; e.g. --tcp 9000)"
+        "Serve TCP clients on this port (0 for an ephemeral port; e.g. --tcp "
+        "9000)"
     );
-    auto *pSerialOpt = cli.add_option(
+    const auto *pSerialOpt = cli.add_option(
         "-s,--serial", opts.serialPort,
-        "Serial device path (e.g. /dev/cu.usbmodem*, COM3) or 'auto' (default "
-        "when neither --tcp nor --serial is given)"
+        "Serve a serial device path (e.g. /dev/cu.usbmodem*, COM3) or 'auto' "
+        "for every VSO device (default when neither --tcp nor --serial is "
+        "given; may be combined with --tcp)"
     );
-    pTcpOpt->excludes(pSerialOpt);
 
     cli.add_option(
         "--bind", opts.bindAddr, "TCP bind address (default: 127.0.0.1)"
+    );
+    cli.add_option(
+        "--max-clients", opts.maxClients,
+        "Most TCP clients served at once (default: 8)"
     );
     cli.add_option(
         "-b,--baud", opts.baudRate, "Serial baud rate (default: 115200)"
@@ -78,17 +83,11 @@ parseServerOptions
         return {.options = std::nullopt, .exitCode = cli.exit(e, out, err)};
     }
 
-    if (pTcpOpt->count() > 0U)
+    opts.bServeTcp    = pTcpOpt->count() > 0U;
+    opts.bServeSerial = (pSerialOpt->count() > 0U) || !opts.bServeTcp;
+    if (opts.serialPort == "auto")
     {
-        opts.transportMode = TransportMode::Tcp;
-    }
-    else if (opts.serialPort.empty() || (opts.serialPort == "auto"))
-    {
-        opts.transportMode = TransportMode::AutoSerial;
-    }
-    else
-    {
-        opts.transportMode = TransportMode::SerialPort;
+        opts.serialPort.clear();
     }
 
     return {.options = opts, .exitCode = 0};

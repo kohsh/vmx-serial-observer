@@ -56,7 +56,9 @@ TEST(
     const auto outcome = parse({});
     ASSERT_TRUE(outcome.result.options.has_value());
     const auto &opts = *outcome.result.options;
-    EXPECT_EQ(opts.transportMode, vso::server::TransportMode::AutoSerial);
+    EXPECT_FALSE(opts.bServeTcp);
+    EXPECT_TRUE(opts.bServeSerial);
+    EXPECT_EQ(opts.maxClients, 8U);
     EXPECT_EQ(opts.bindAddr, "127.0.0.1");
     EXPECT_EQ(opts.tcpPort, 9000U);
     EXPECT_TRUE(opts.serialPort.empty());
@@ -85,13 +87,17 @@ TEST(
             "--heartbeatTimeout",
             "0",
             "--mock-mixer",
+            "--max-clients",
+            "3",
             "-v",
             "-q",
         }
     );
     ASSERT_TRUE(outcome.result.options.has_value());
     const auto &opts = *outcome.result.options;
-    EXPECT_EQ(opts.transportMode, vso::server::TransportMode::Tcp);
+    EXPECT_TRUE(opts.bServeTcp);
+    EXPECT_FALSE(opts.bServeSerial);
+    EXPECT_EQ(opts.maxClients, 3U);
     EXPECT_EQ(opts.tcpPort, 0U);
     EXPECT_EQ(opts.bindAddr, "0.0.0.0");
     EXPECT_EQ(opts.peakSamplingPeriodMs, 50U);
@@ -103,24 +109,21 @@ TEST(
 
 TEST(
     ServerOptionsTest,
-    SerialPortAndAutoSerialModes
+    SerialPortAndAutoDetect
 )
 {
     const auto explicitPort = parse({"--serial", "/dev/ttyACM0", "-b", "9600"});
     ASSERT_TRUE(explicitPort.result.options.has_value());
-    EXPECT_EQ(
-        explicitPort.result.options->transportMode,
-        vso::server::TransportMode::SerialPort
-    );
+    EXPECT_TRUE(explicitPort.result.options->bServeSerial);
+    EXPECT_FALSE(explicitPort.result.options->bServeTcp);
     EXPECT_EQ(explicitPort.result.options->serialPort, "/dev/ttyACM0");
     EXPECT_EQ(explicitPort.result.options->baudRate, 9600U);
 
     const auto autoPort = parse({"-s", "auto"});
     ASSERT_TRUE(autoPort.result.options.has_value());
-    EXPECT_EQ(
-        autoPort.result.options->transportMode,
-        vso::server::TransportMode::AutoSerial
-    );
+    EXPECT_TRUE(autoPort.result.options->bServeSerial);
+    EXPECT_TRUE(autoPort.result.options->serialPort.empty())
+        << "'auto' means auto-detect";
 
     const auto listPorts = parse({"--list-ports"});
     ASSERT_TRUE(listPorts.result.options.has_value());
@@ -129,13 +132,19 @@ TEST(
 
 TEST(
     ServerOptionsTest,
-    TcpAndSerialAreMutuallyExclusive
+    TcpAndSerialCombine
 )
 {
     const auto outcome = parse({"--tcp", "9000", "--serial", "COM3"});
-    EXPECT_FALSE(outcome.result.options.has_value());
-    EXPECT_NE(outcome.result.exitCode, 0);
-    EXPECT_NE(outcome.err.find("excludes"), std::string::npos);
+    ASSERT_TRUE(outcome.result.options.has_value());
+    EXPECT_TRUE(outcome.result.options->bServeTcp);
+    EXPECT_TRUE(outcome.result.options->bServeSerial);
+    EXPECT_EQ(outcome.result.options->serialPort, "COM3");
+
+    const auto bothAuto = parse({"--tcp", "0", "--serial", "auto"});
+    ASSERT_TRUE(bothAuto.result.options.has_value());
+    EXPECT_TRUE(bothAuto.result.options->bServeSerial);
+    EXPECT_TRUE(bothAuto.result.options->serialPort.empty());
 }
 
 TEST(

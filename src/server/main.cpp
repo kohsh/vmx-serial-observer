@@ -1,22 +1,22 @@
 /**
  * @file server/main.cpp
  * @ingroup vso_server
- * @brief Host daemon entry point: parses options, wires the transport, the
- *        vmx mixer, `vso::server::VmxBridge` and `vso::server::ServerSession`,
- *        then runs until a termination signal arrives.
+ * @brief Host daemon entry point: parses options, runs a
+ *        `vso::host_service::ClientHost` on the shared
+ *        `vso::mixer_host::MixerHost` (real or mock), then runs until a
+ *        termination signal arrives.
  */
 
 /* ==== Application Includes ================================================ */
+#include "HostConfig.h"
 #include "Logging.h"
+#include "PortListing.h"
 #include "ServerOptions.h"
 #include "ShutdownSignal.h"
-#include "TransportFactory.h"
-
-#include <vso/server/ServerSession.h>
-#include <vso/server/VmxBridge.h>
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
+#include <vso/host_service/ClientHost.h>
 #include <vso/mixer_host/MixerHost.h>
 #include <vso/mixer_mock/MockVolumeMixer.h>
 
@@ -25,10 +25,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <utility>
 
 /* ==== Forward Declarations ================================================ */
 
@@ -102,8 +105,6 @@ runServer
         installVmxLogHandler(logMutex, opts.bVerbose);
     }
 
-    const auto pTransport = createTransport(opts, logMutex);
-    // The one mixer this process observes; every consumer shares it.
     const auto pMixerHost =
         opts.bMockMixer
             ? std::make_shared<vso::mixer_host::MixerHost>(
@@ -111,44 +112,38 @@ runServer
               )
             : vso::mixer_host::MixerHost::createSystem();
 
-    ServerSessionConfig sessionCfg;
-    sessionCfg.defaultPeakPeriod =
-        std::chrono::milliseconds(opts.peakSamplingPeriodMs);
-    sessionCfg.heartbeatTimeout =
-        std::chrono::milliseconds(opts.heartbeatTimeoutMs);
+    std::function<void(const std::string &)> logFn;
     if (!opts.bQuiet)
     {
-        sessionCfg.logCallback = [&logMutex](const std::string &line)
+        logFn = [&logMutex](const std::string &line)
         {
             logServerLine(logMutex, line);
         };
     }
-
-    ServerSession session(
-        pTransport, std::make_shared<VmxBridge>(pMixerHost),
-        std::move(sessionCfg)
+    vso::host_service::ClientHost host(
+        pMixerHost, makeClientHostConfig(opts, std::move(logFn))
     );
 
     installShutdownHandlers();
-    if (!session.start())
+    const bool bStarted = host.start();
+    const auto snap     = host.snapshot();
+    if (!bStarted)
     {
         fmt::print(
-            stderr, "Failed to start server transport on {}\n",
-            pTransport->endpointDescription()
+            stderr, "Failed to start server transport: {}\n", snap.tcp.error
         );
+        host.stop();
         removeShutdownHandlers();
         return EXIT_FAILURE;
     }
-
-    // Machine-readable startup line (used by scripts and `--tcp 0` tests).
-    if (!opts.bQuiet)
+    if (snap.serial.state != vso::host_service::SerialSourceState::Off)
     {
-        logServerLine(
-            logMutex,
-            "ServerSession started on " + pTransport->endpointDescription()
-        );
+        fmt::print("LISTENING {}\n", snap.serial.endpoint);
     }
-    fmt::print("LISTENING {}\n", pTransport->endpointDescription());
+    if (snap.tcp.state == vso::host_service::TcpSourceState::Listening)
+    {
+        fmt::print("LISTENING {}\n", snap.tcp.endpoint);
+    }
     (void)std::fflush(stdout);
 
     while (!isShutdownRequested())
@@ -156,7 +151,7 @@ runServer
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
-    session.stop();
+    host.stop();
     removeShutdownHandlers();
     return EXIT_SUCCESS;
 }

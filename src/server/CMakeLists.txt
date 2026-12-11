@@ -26,14 +26,16 @@ set(vso_server_core_sources
 )
 
 set(vso_server_app_sources
+  HostConfig.cpp
+  HostConfig.h
   Logging.cpp
   Logging.h
   LocalTime.h
+  PortListing.cpp
+  PortListing.h
   ServerOptions.cpp
   ServerOptions.h
   ShutdownSignal.h
-  TransportFactory.cpp
-  TransportFactory.h
 )
 
 if (WIN32)
@@ -77,6 +79,7 @@ target_link_libraries(vso_server_core
 
 target_link_libraries(vso_server_app
   PUBLIC vso::server_core
+  PUBLIC vso::host_service
   PUBLIC vso::mixer_mock
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt

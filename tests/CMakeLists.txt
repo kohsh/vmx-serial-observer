@@ -25,6 +25,7 @@ set(vso_unit_test_sources
   unit/EndpointRecorder.h
   unit/FakeVmx.h
   unit/MockWireClient.h
+  unit/HostConfigTest.cpp
   unit/LocalMixerObserverTest.cpp
   unit/MixerHostTest.cpp
   unit/MockVolumeMixerTest.cpp
