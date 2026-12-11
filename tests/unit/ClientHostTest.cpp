@@ -198,6 +198,24 @@ class LogLines
         ));
     }
 
+    /** @brief Waits up to 3 s for @p count lines starting with @p prefix;
+     *         the host logs on its worker thread, after the state change a
+     *         test may have waited for. Returns the count it saw last. */
+    [[nodiscard]] int waitForCount(
+        const std::string &prefix,
+        int                count
+    )
+    {
+        const auto deadline = std::chrono::steady_clock::now() + 3s;
+        int        seen     = this->count(prefix);
+        while ((seen < count) && (std::chrono::steady_clock::now() < deadline))
+        {
+            std::this_thread::sleep_for(5ms);
+            seen = this->count(prefix);
+        }
+        return seen;
+    }
+
   private:
     std::mutex               m_mutex;
     std::vector<std::string> m_lines;
@@ -624,7 +642,10 @@ TEST(
     ASSERT_TRUE(
         waitForHost(host, [](const auto &s) { return s.clients.empty(); })
     );
-    EXPECT_EQ(log.count("Waiting for VSO USB-C / serial device..."), 2);
+    // The worker logs the waiting line just after it removes the last client.
+    EXPECT_EQ(
+        log.waitForCount("Waiting for VSO USB-C / serial device...", 2), 2
+    );
 
     const auto events = host.takeEvents();
     const auto added  = std::ranges::count_if(
