@@ -8,6 +8,9 @@
 /* ==== Application Includes ================================================ */
 #include "HostConfig.h"
 
+/* ==== Library Includes ==================================================== */
+#include <vso/web_assets/WebAssets.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
 #include <utility>
@@ -32,6 +35,11 @@ makeClientHostConfig
     cfg.tcp.bindHost       = opts.bindAddr;
     cfg.tcp.port           = opts.tcpPort;
     cfg.tcp.maxConnections = opts.maxClients;
+    cfg.web.bEnabled       = opts.bServeWeb;
+    cfg.web.bindHost       = opts.webBindAddr;
+    cfg.web.port           = opts.webPort;
+    cfg.web.maxConnections = opts.maxClients;
+    cfg.web.assets         = vso::web_assets::findWebAsset;
     cfg.defaultPeakPeriod =
         std::chrono::milliseconds(opts.peakSamplingPeriodMs);
     cfg.heartbeatTimeout = std::chrono::milliseconds(opts.heartbeatTimeoutMs);

@@ -69,6 +69,9 @@ TEST(
     EXPECT_FALSE(opts.bListPorts);
     EXPECT_FALSE(opts.bVerbose);
     EXPECT_FALSE(opts.bQuiet);
+    EXPECT_FALSE(opts.bServeWeb) << "the web mixer is off by default";
+    EXPECT_EQ(opts.webPort, 8080U);
+    EXPECT_EQ(opts.webBindAddr, "0.0.0.0");
 }
 
 TEST(
@@ -145,6 +148,32 @@ TEST(
     ASSERT_TRUE(bothAuto.result.options.has_value());
     EXPECT_TRUE(bothAuto.result.options->bServeSerial);
     EXPECT_TRUE(bothAuto.result.options->serialPort.empty());
+}
+
+TEST(
+    ServerOptionsTest,
+    WebAddsToTheOtherSources
+)
+{
+    const auto bare = parse({"--web"});
+    ASSERT_TRUE(bare.result.options.has_value());
+    EXPECT_TRUE(bare.result.options->bServeWeb);
+    EXPECT_EQ(bare.result.options->webPort, 8080U) << "the default port";
+    EXPECT_TRUE(bare.result.options->bServeSerial)
+        << "serial stays the default";
+    EXPECT_FALSE(bare.result.options->bServeTcp);
+
+    const auto withPort =
+        parse({"--web", "0", "--web-bind", "127.0.0.1", "--tcp", "9000"});
+    ASSERT_TRUE(withPort.result.options.has_value());
+    EXPECT_TRUE(withPort.result.options->bServeWeb);
+    EXPECT_EQ(withPort.result.options->webPort, 0U);
+    EXPECT_EQ(withPort.result.options->webBindAddr, "127.0.0.1");
+    EXPECT_TRUE(withPort.result.options->bServeTcp);
+    EXPECT_FALSE(withPort.result.options->bServeSerial);
+
+    const auto badPort = parse({"--web", "not-a-port"});
+    EXPECT_FALSE(badPort.result.options.has_value());
 }
 
 TEST(

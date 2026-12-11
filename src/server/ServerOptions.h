@@ -23,6 +23,11 @@ struct ServerOptions
     std::string bindAddr     = "127.0.0.1"; /**< `--bind`. */
     uint16_t    tcpPort      = 9000U;       /**< `--tcp`. */
     uint32_t    maxClients   = 8U;          /**< `--max-clients` (TCP). */
+    bool        bServeWeb    = false;       /**< `--web` given: serve the web
+                                              mixer page and browsers. */
+    uint16_t    webPort      = 8080U;       /**< `--web` port. */
+    std::string webBindAddr  = "0.0.0.0";   /**< `--web-bind`: the local
+                                              network by default. */
     std::string serialPort; /**< `--serial` path; empty for auto-detect. */
     uint32_t    baudRate             = 115200U; /**< `--baud`. */
     uint16_t    peakSamplingPeriodMs = 125U;    /**< `--peakSamplingPeriod`. */
@@ -49,6 +54,8 @@ struct ServerOptionsParseResult
  * `--tcp` and `--serial` may be given together to serve both. With
  * neither, `server` auto-detects VSO devices over serial, as it does for
  * `--serial auto` (which leaves `ServerOptions::serialPort` empty).
+ * `--web` adds the web mixer to either, on its own port (8080 unless one is
+ * given after it).
  *
  * @param argc  Argument count, as passed to `main`.
  * @param ppArgv Argument vector, as passed to `main`.

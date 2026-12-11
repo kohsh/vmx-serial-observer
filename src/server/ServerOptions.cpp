@@ -41,6 +41,22 @@ parseServerOptions
         "given; may be combined with --tcp)"
     );
 
+    const auto *pWebOpt =
+        cli.add_option(
+               "--web", opts.webPort,
+               "Serve the web mixer page and browser clients over HTTP and "
+               "WebSocket, on this port (default: 8080; 0 for an ephemeral "
+               "port). Reachable from the local network; see --web-bind"
+        )
+            ->expected(0, 1)
+            // A bare --web takes this, not an empty value.
+            ->default_str("8080");
+    cli.add_option(
+        "--web-bind", opts.webBindAddr,
+        "Web mixer bind address (default: 0.0.0.0, the local network; "
+        "127.0.0.1 keeps it on this host)"
+    );
+
     cli.add_option(
         "--bind", opts.bindAddr, "TCP bind address (default: 127.0.0.1)"
     );
@@ -84,6 +100,7 @@ parseServerOptions
     }
 
     opts.bServeTcp    = pTcpOpt->count() > 0U;
+    opts.bServeWeb    = pWebOpt->count() > 0U;
     opts.bServeSerial = (pSerialOpt->count() > 0U) || !opts.bServeTcp;
     if (opts.serialPort == "auto")
     {

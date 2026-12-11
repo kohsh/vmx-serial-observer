@@ -39,6 +39,7 @@ set(vso_unit_test_sources
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
   unit/ClientDriversTest.cpp
+  unit/WebAssetsTest.cpp
   unit/WebClientTest.cpp
   unit/WebListenerTest.cpp
   support/PseudoTerminal.h
@@ -110,6 +111,7 @@ target_link_libraries(vso_unit_tests
   PRIVATE vso::client_core
   PRIVATE vso::web_client
   PRIVATE vso::web_service
+  PRIVATE vso::web_assets
   PRIVATE asio_standalone
   PRIVATE vso::client_drivers
   PRIVATE GTest::gtest_main
@@ -178,4 +180,23 @@ if (VSO_BUILD_SERVER_TEST_CLIENT)
       )
     endif()
   endif()
+endif()
+
+# The web mixer page against a real `server --web` (Node 22+ plays the
+# browsers). Skipped (77) when the server was built without the web
+# client's .wasm, i.e. the `web` preset was not built first.
+find_program(VSO_NODE_EXECUTABLE node)
+if (VSO_NODE_EXECUTABLE)
+  add_test(
+    NAME Integration.WebMixer
+    COMMAND ${VSO_NODE_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_web_mixer.mjs
+            $<TARGET_FILE:server>
+  )
+  set_tests_properties(Integration.WebMixer PROPERTIES
+    LABELS "integration"
+    TIMEOUT 60
+    RUN_SERIAL TRUE
+    SKIP_RETURN_CODE 77
+  )
 endif()

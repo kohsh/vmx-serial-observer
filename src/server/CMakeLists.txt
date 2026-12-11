@@ -80,6 +80,7 @@ target_link_libraries(vso_server_core
 target_link_libraries(vso_server_app
   PUBLIC vso::server_core
   PUBLIC vso::host_service
+  PUBLIC vso::web_assets
   PUBLIC vso::mixer_mock
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt

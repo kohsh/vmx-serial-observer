@@ -19,6 +19,7 @@
 #include <vso/host_service/ClientHost.h>
 #include <vso/mixer_host/MixerHost.h>
 #include <vso/mixer_mock/MockVolumeMixer.h>
+#include <vso/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -129,9 +130,15 @@ runServer
     const auto snap     = host.snapshot();
     if (!bStarted)
     {
-        fmt::print(
-            stderr, "Failed to start server transport: {}\n", snap.tcp.error
-        );
+        for (const auto *pError : {&snap.tcp.error, &snap.web.error})
+        {
+            if (!pError->empty())
+            {
+                fmt::print(
+                    stderr, "Failed to start server transport: {}\n", *pError
+                );
+            }
+        }
         host.stop();
         removeShutdownHandlers();
         return EXIT_FAILURE;
@@ -143,6 +150,18 @@ runServer
     if (snap.tcp.state == vso::host_service::TcpSourceState::Listening)
     {
         fmt::print("LISTENING {}\n", snap.tcp.endpoint);
+    }
+    if (snap.web.state == vso::host_service::WebSourceState::Listening)
+    {
+        fmt::print("LISTENING {}\n", snap.web.endpoint);
+        if (!vso::web_assets::hasWebClientModule())
+        {
+            fmt::print(
+                stderr,
+                "Note: built without the web client module; build the web "
+                "preset, then this one, to serve a working page.\n"
+            );
+        }
     }
     (void)std::fflush(stdout);
 

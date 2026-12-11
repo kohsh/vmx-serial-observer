@@ -17,6 +17,7 @@ A single top-level [`CMakeLists.txt`](https://github.com/kohsh/vmx-serial-observ
 | `VSO_BUILD_SERVER_TEST_CLIENT` | `ON` | `host` | Enables `vso::server_test_client`, `server_test_client`, `ClientModelTest`, and Tier 4 Python integration tests. |
 | `VSO_BUILD_CLIENT_FRONT_PANEL_SIM` | `ON` | `host` | Enables `vso::client_front_panel_sim`, `client_front_panel_sim` (SDL2), and `ClientFrontPanelSimTest`. |
 | `VSO_BUILD_TESTS` | `ON` | `host` | Enables `tests/CMakeLists.txt` (`vso_unit_tests` + two-process CTest drivers). |
+| `VSO_WEB_DIST_DIR` | `<source>/build/web` | `host` | Build directory of the `web` preset. `vso_web_assets` embeds `src/web_client/vso_web_client.wasm` from it when it exists; otherwise the page explains how to build it. |
 | `VSO_BUILD_APP_SDK` | `OFF` | `host` (macOS) | Enables `vso_app_core_sdk`: `libvso_app_core.dylib` and the headers `AppCore.h` reaches, merged into `<build>/app_sdk/`, for the Swift package in `apps/macos/`. The `macos-app` preset turns it on (Release, macOS 26 deployment target, no tests or tools). |
 
 *(Click any box in the diagrams below to jump directly to its module or topic documentation.)*
@@ -241,6 +242,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_web_client` | `vso::web_client` | `STATIC` | C11 | `host` / `web` | `PUBLIC vso::client_core` | `src/web_client/` |
 | `vso_web_client_wasm` | — | `vso_web_client.wasm` (standalone, no imports) | C11 | `web` | `PRIVATE vso::client_core`; exports the `web_client.h` API and its memory | `src/web_client/` |
 | `vso_web_service` | `vso::web_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_transport`; `PRIVATE crow_headers` (Crow on `asio_standalone`), `Threads::Threads` | `src/web_service/` |
+| `vso_web_assets` | `vso::web_assets` | `STATIC` | C++20 | `host` | `PUBLIC vso::web_service`; generated `web_assets_data.inc` (target `vso_web_assets_data`, `tools/cmake/embed_files.cmake`, run on every build) | `src/web_assets/` |
 | `vso_app_core` | `vso::app_core` | `STATIC` | C++20 | `host` | `PUBLIC vso::local_mixer`, `vso::host_service`; `PRIVATE vso::mixer_mock` | `src/app_core/` |
 | `vso_app_core_sdk` | — | `SHARED` (`libvso_app_core.dylib`) | C++20 | `host` (macOS, `VSO_BUILD_APP_SDK`) | Same sources and links as `vso_app_core`; a post-build step (`tools/cmake/copy_headers.cmake`) merges its public include directories into `<build>/app_sdk/include` | `src/app_core/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::mixer_host`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |
