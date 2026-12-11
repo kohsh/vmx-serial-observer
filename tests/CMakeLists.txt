@@ -29,6 +29,7 @@ set(vso_unit_test_sources
   unit/MixerHostTest.cpp
   unit/MockVolumeMixerTest.cpp
   unit/ServerSessionTest.cpp
+  unit/SerialPortWatcherTest.cpp
   unit/ServerWireGoldenTest.cpp
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp

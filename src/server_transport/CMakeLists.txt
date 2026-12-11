@@ -40,6 +40,7 @@ set(vso_server_transport_sources
   TcpStreamSession.cpp
   TcpStreamSession.h
   SerialDiscovery.cpp
+  SerialPortWatcher.cpp
   SerialEnumerator.h
   SerialPortControl.h
   SerialTransport.cpp
@@ -49,6 +50,7 @@ set(vso_server_transport_sources
   include/vso/server_transport/TcpServerTransport.h
   include/vso/server_transport/TcpClientTransport.h
   include/vso/server_transport/SerialDiscovery.h
+  include/vso/server_transport/SerialPortWatcher.h
   include/vso/server_transport/SerialTransport.h
 )
 
