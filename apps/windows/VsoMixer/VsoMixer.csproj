@@ -16,6 +16,9 @@
     <Product>VSO Mixer</Product>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Unpackaged still needs the MSIX tooling: it builds VsoMixer.pri, the
+         index WinUI loads the windows' compiled XAML from. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>

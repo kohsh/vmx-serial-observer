@@ -54,12 +54,6 @@ jobs:
       - name: Build VSO Mixer
         run: dotnet publish apps/windows/VsoMixer -c Release -p:Platform=x64 -o build/windows-app/VsoMixer
 
-      - name: List VSO Mixer's resources
-        shell: pwsh
-        run: |
-          Get-ChildItem build/windows-app/VsoMixer -Include *.pri,*.xbf,*.xaml -Recurse | Format-Table FullName, Length -AutoSize | Out-String -Width 300
-          Get-ChildItem apps/windows/VsoMixer/obj -Include *.pri,*.xbf -Recurse | Format-Table FullName, Length -AutoSize | Out-String -Width 300
-
       # Renders the flyout and the settings window on the mock mixer: a smoke
       # test of the UI, and the images the README uses.
       - name: Render the flyout and the settings window
