@@ -27,10 +27,28 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        UnhandledException += (_, e) => CrashLog.Write(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => CrashLog.Write(e.Exception);
     }
 
     /// <summary>The flyout, the tray icon and the model live as long as the app.</summary>
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        try
+        {
+            await LaunchAsync();
+        }
+        catch (Exception e)
+        {
+            // An async void method's exception would end the process with no
+            // trace; log it first.
+            CrashLog.Write(e);
+            throw;
+        }
+    }
+
+    private async Task LaunchAsync()
     {
         var snapshot = Argument("--snapshot");
         var settingsSnapshot = Argument("--snapshot-settings");

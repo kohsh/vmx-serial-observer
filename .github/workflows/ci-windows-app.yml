@@ -70,6 +70,13 @@ jobs:
             Get-Item $png | Format-Table Name, Length
           }
 
+      - name: Show the app's crash log
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:TEMP VsoMixer-crash.log
+          if (Test-Path $log) { Get-Content $log } else { "No crash log at $log" }
+
       - name: Upload the snapshots
         if: always()
         uses: actions/upload-artifact@v7
