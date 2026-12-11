@@ -1,7 +1,8 @@
 /**
  * @file ClientHost.cpp
  * @ingroup vso_host_service
- * @brief Serves wire clients over serial and TCP from one shared mixer.
+ * @brief Serves wire clients over serial, TCP and WebSocket from one shared
+ *        mixer.
  */
 
 /* ==== Application Includes ================================================ */
@@ -16,6 +17,7 @@
 #include <vso/server_transport/SerialPortWatcher.h>
 #include <vso/server_transport/SerialTransport.h>
 #include <vso/server_transport/TcpListener.h>
+#include <vso/web_service/WebListener.h>
 #include <vso/wire_protocol/usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -59,9 +61,11 @@ struct ClientHost::Impl
     // Worker-owned.
     std::unique_ptr<vso::server_transport::SerialPortWatcher> pWatcher;
     std::unique_ptr<vso::server_transport::TcpListener>       pListener;
+    std::unique_ptr<vso::web_service::WebListener>            pWebListener;
     uint64_t serialGeneration = 0U; /**< Bumped when the source stops, so
                                          callbacks still queued are ignored. */
     uint64_t tcpGeneration    = 0U;
+    uint64_t webGeneration    = 0U;
     uint64_t nextClientId     = 1U;
 
     /** Guards clients (written on the worker, read by snapshot()). */
@@ -89,9 +93,14 @@ struct ClientHost::Impl
     bool startTcp();
     /** @param bReportOff False when a restart follows (no passing `Off`). */
     void stopTcp(bool bReportOff = true);
+    bool startWeb();
+    /** @param bReportOff False when a restart follows (no passing `Off`). */
+    void stopWeb(bool bReportOff = true);
     void onSerialPortAdded(const vso::server_transport::SerialPortInfo &info);
     void onSerialPortRemoved(const std::string &path);
-    void onTcpAccepted(
+    /** @brief Adds a single-use network client (TCP or web). */
+    void onNetworkAccepted(
+        ClientKind                                         kind,
         std::shared_ptr<vso::server_transport::ITransport> pTransport
     );
     void onSessionStatus(
@@ -163,7 +172,9 @@ ClientHost::start()
                 return;
             }
             m_pImpl->startSerial();
-            bOk = m_pImpl->startTcp();
+            const bool bTcpOk = m_pImpl->startTcp();
+            const bool bWebOk = m_pImpl->startWeb();
+            bOk               = bTcpOk && bWebOk;
         }
     );
     return bOk;
@@ -181,6 +192,7 @@ ClientHost::stop()
             }
             m_pImpl->stopSerial();
             m_pImpl->stopTcp();
+            m_pImpl->stopWeb();
         }
     );
 }
@@ -233,6 +245,31 @@ ClientHost::setTcpSource
             if (bRunning)
             {
                 bOk = m_pImpl->startTcp();
+            }
+        }
+    );
+    return bOk;
+}
+
+bool
+ClientHost::setWebSource
+(
+    WebSourceConfig config
+)
+{
+    bool bOk = true;
+    m_pImpl->worker.run(
+        [this, &config, &bOk]
+        {
+            const bool bRunning = m_pImpl->bRunning.load();
+            if (bRunning)
+            {
+                m_pImpl->stopWeb(false);
+            }
+            m_pImpl->config.web = std::move(config);
+            if (bRunning)
+            {
+                bOk = m_pImpl->startWeb();
             }
         }
     );
@@ -394,7 +431,7 @@ ClientHost::Impl::startTcp()
                 {
                     if (generation == tcpGeneration)
                     {
-                        onTcpAccepted(pTransport);
+                        onNetworkAccepted(ClientKind::Tcp, pTransport);
                     }
                 }
             );
@@ -434,6 +471,76 @@ ClientHost::Impl::stopTcp
     if (bReportOff)
     {
         model.setTcp({.state = TcpSourceState::Off});
+    }
+}
+
+bool
+ClientHost::Impl::startWeb()
+{
+    const auto &cfg = config.web;
+    if (!cfg.bEnabled)
+    {
+        model.setWeb({.state = WebSourceState::Off});
+        return true;
+    }
+    pWebListener = std::make_unique<vso::web_service::WebListener>(
+        vso::web_service::WebListenerConfig{
+            .bindHost       = cfg.bindHost,
+            .port           = cfg.port,
+            .maxConnections = cfg.maxConnections,
+            .assets         = cfg.assets,
+        }
+    );
+    const uint64_t generation = webGeneration;
+    pWebListener->setAcceptHandler(
+        [this, generation](
+            std::shared_ptr<vso::server_transport::ITransport> pTransport
+        )
+        {
+            worker.post(
+                [this, generation, pTransport = std::move(pTransport)]
+                {
+                    if (generation == webGeneration)
+                    {
+                        onNetworkAccepted(ClientKind::Web, pTransport);
+                    }
+                    else
+                    {
+                        pTransport->stop();
+                    }
+                }
+            );
+        }
+    );
+    if (!pWebListener->start())
+    {
+        const auto error = pWebListener->lastError();
+        pWebListener.reset();
+        model.setWeb({.state = WebSourceState::Error, .error = error});
+        return false;
+    }
+    const auto endpoint = pWebListener->endpointDescription();
+    log("Web mixer served on " + endpoint);
+    model.setWeb({.state = WebSourceState::Listening, .endpoint = endpoint});
+    return true;
+}
+
+void
+ClientHost::Impl::stopWeb
+(
+    bool bReportOff
+)
+{
+    webGeneration++;
+    if (pWebListener)
+    {
+        pWebListener->stop();
+        pWebListener.reset();
+    }
+    removeClients(ClientKind::Web);
+    if (bReportOff)
+    {
+        model.setWeb({.state = WebSourceState::Off});
     }
 }
 
@@ -497,13 +604,14 @@ ClientHost::Impl::onSerialPortRemoved
 }
 
 void
-ClientHost::Impl::onTcpAccepted
+ClientHost::Impl::onNetworkAccepted
 (
+    ClientKind                                         kind,
     std::shared_ptr<vso::server_transport::ITransport> pTransport
 )
 {
     ClientStatus status;
-    status.kind     = ClientKind::Tcp;
+    status.kind     = kind;
     status.state    = ClientState::LinkUp;
     status.endpoint = pTransport->endpointDescription();
     addClient(std::move(status), {}, std::move(pTransport));
@@ -523,9 +631,9 @@ ClientHost::Impl::onSessionStatus
         return; // already removed
     }
     if ((status.kind == SessionStatusKind::LinkDown) &&
-        (current->kind == ClientKind::Tcp))
+        (current->kind != ClientKind::Serial))
     {
-        removeClient(id); // a TCP connection is single-use
+        removeClient(id); // a network connection is single-use
         return;
     }
     (void)model.updateClient(

@@ -79,6 +79,30 @@ HostStatusModel::setTcp
     }
 }
 
+void
+HostStatusModel::setWeb
+(
+    const WebSourceStatus &status
+)
+{
+    bool bWake = false;
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (sameTcp(m_web, status))
+        {
+            return;
+        }
+        m_web = status;
+        bWake = pushLocked(
+            {.kind = ClientHostEventKind::WebSourceChanged, .web = status}
+        );
+    }
+    if (bWake)
+    {
+        wake();
+    }
+}
+
 SerialSourceStatus
 HostStatusModel::serial() const
 {
@@ -198,6 +222,7 @@ HostStatusModel::snapshot() const
     const std::scoped_lock lock(m_mutex);
     snap.serial = m_serial;
     snap.tcp    = m_tcp;
+    snap.web    = m_web;
     return snap;
 }
 

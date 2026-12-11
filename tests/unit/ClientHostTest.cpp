@@ -7,13 +7,16 @@
 #include "FakeVmx.h"
 #include "MockWireClient.h"
 #include "PseudoTerminal.h"
+#include "WebSocketTestClient.h"
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vso/client_core/client_proto.h>
 #include <vso/host_service/ClientHost.h>
 #include <vso/mixer_host/MixerHost.h>
 #include <vso/server_transport/ITransport.h>
 #include <vso/server_transport/TcpClientTransport.h>
+#include <vso/web_client/web_client.h>
 #include <vso/wire_protocol/codec.h>
 #include <vso/wire_protocol/usb_identity.h>
 
@@ -21,13 +24,17 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -46,6 +53,8 @@ using vso::host_service::ClientState;
 using vso::host_service::SerialSourceState;
 using vso::host_service::TcpSourceConfig;
 using vso::host_service::TcpSourceState;
+using vso::host_service::WebSourceConfig;
+using vso::host_service::WebSourceState;
 using vso::mixer_host::MixerHost;
 using vso::server_transport::ITransport;
 using vso::server_transport::SerialPortInfo;
@@ -54,7 +63,10 @@ using vso::server_transport::TransportCallbacks;
 using vso::test_support::PseudoTerminal;
 using vso::testing::FakeAudioDevice;
 using vso::testing::FakeVolumeMixer;
+using vso::testing::httpGet;
 using vso::testing::MockWireClient;
+using vso::testing::WebSocketTestClient;
+using vso::web_service::WebAsset;
 
 /* ==== Internal Types ====================================================== */
 
@@ -191,6 +203,125 @@ class LogLines
     std::vector<std::string> m_lines;
 };
 
+/**
+ * @brief A browser: the web page's C glue (`vso::web_client`) speaking over
+ *        a test WebSocket, pumped by the test thread.
+ */
+class Browser
+{
+  public:
+    Browser() : m_pClient(vsoWebClientCreate())
+    {
+    }
+    ~Browser()
+    {
+        vsoWebClientDestroy(m_pClient);
+    }
+
+    Browser(const Browser &)            = delete;
+    Browser &operator=(const Browser &) = delete;
+    Browser(Browser &&)                 = delete;
+    Browser &operator=(Browser &&)      = delete;
+
+    /** @brief Opens `/ws` and starts the handshake. */
+    bool connect(
+        uint16_t port
+    )
+    {
+        if (m_socket.connect(port) != 101)
+        {
+            return false;
+        }
+        vsoWebClientLinkUp(m_pClient, nowMs());
+        return true;
+    }
+
+    /** @brief Pumps bytes both ways until @p done holds (or 3 s pass). */
+    bool pumpUntil(
+        const std::function<bool(const vsoWebClient_t *)> &done
+    )
+    {
+        const auto deadline = std::chrono::steady_clock::now() + 3s;
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            pumpOnce();
+            if (done(m_pClient))
+            {
+                return true;
+            }
+            std::this_thread::sleep_for(2ms);
+        }
+        return false;
+    }
+
+    /** @brief Sets device @p index's volume, as a slider would. */
+    void setDeviceVolume(
+        uint32_t index,
+        float    volume
+    )
+    {
+        vsoWebClientSetVolume(
+            m_pClient, true, vsoWebClientDeviceHandle(m_pClient, index), volume,
+            nowMs()
+        );
+    }
+
+    [[nodiscard]] bool waitClosed()
+    {
+        return m_socket.waitClosed();
+    }
+
+    void close()
+    {
+        m_socket.close();
+    }
+
+  private:
+    void pumpOnce()
+    {
+        const auto received = m_socket.received();
+        while (m_fed < received.size())
+        {
+            const size_t chunk = std::min<size_t>(
+                received.size() - m_fed, vsoWebClientRxCapacity()
+            );
+            std::memcpy(
+                vsoWebClientRxBuffer(m_pClient), &received[m_fed], chunk
+            );
+            (void)vsoWebClientFeed(
+                m_pClient, static_cast<uint32_t>(chunk), nowMs()
+            );
+            m_fed += chunk;
+        }
+        (void)vsoWebClientTick(m_pClient, nowMs());
+        const uint32_t size = vsoWebClientTxSize(m_pClient);
+        if (size > 0U)
+        {
+            const uint8_t *pData = vsoWebClientTxData(m_pClient);
+            (void)m_socket.sendBinary(
+                std::vector<uint8_t>(pData, pData + size)
+            );
+            vsoWebClientTxClear(m_pClient);
+        }
+    }
+
+    [[nodiscard]] uint32_t nowMs() const
+    {
+        return static_cast<uint32_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - m_start
+            )
+                .count()
+        );
+    }
+
+    vsoWebClient_t                       *m_pClient;
+    WebSocketTestClient                   m_socket;
+    size_t                                m_fed = 0U;
+    std::chrono::steady_clock::time_point m_start =
+        std::chrono::steady_clock::now();
+};
+
 /* ==== Forward Declarations ================================================ */
 
 bool waitForHost(
@@ -205,6 +336,8 @@ size_t countClients(
 bool           hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type);
 bool           handshake(MockWireClient &client, const ITransport &transport);
 SerialPortInfo vsoPort(const std::string &path);
+uint16_t       portOf(const std::string &endpoint);
+std::optional<WebAsset> pageAssets(std::string_view path);
 std::shared_ptr<MixerHost>
 makeMixerHost(std::shared_ptr<FakeAudioDevice> &pDevice);
 
@@ -289,6 +422,35 @@ vsoPort
         .product      = VSO_USB_PRODUCT_STR,
         .serialNumber = "VSO-0001",
     };
+}
+
+/** @brief The port at the end of an endpoint like `http://host:port`. */
+uint16_t
+portOf
+(
+    const std::string &endpoint
+)
+{
+    return static_cast<uint16_t>(
+        std::stoi(endpoint.substr(endpoint.rfind(':') + 1U))
+    );
+}
+
+/** @brief A one-file page. */
+std::optional<WebAsset>
+pageAssets
+(
+    std::string_view path
+)
+{
+    if (path == "/index.html")
+    {
+        return WebAsset{
+            .body        = "<title>VSO</title>",
+            .contentType = "text/html; charset=utf-8",
+        };
+    }
+    return std::nullopt;
 }
 
 /** @brief A mixer with one device. */
@@ -620,4 +782,113 @@ TEST(
     ports.set({vsoPort(pty.slavePath())});
     ASSERT_TRUE(waitForHost(host, serving));
     host.stop();
+}
+
+TEST(
+    ClientHostTest,
+    ServesTheWebPageAndBrowserClients
+)
+{
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.web = {
+        .bEnabled = true,
+        .bindHost = "127.0.0.1",
+        .assets   = pageAssets,
+    };
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+    const auto web = host.snapshot().web;
+    ASSERT_EQ(web.state, WebSourceState::Listening);
+    ASSERT_EQ(web.endpoint.rfind("http://127.0.0.1:", 0), 0U);
+    const uint16_t port = portOf(web.endpoint);
+
+    EXPECT_EQ(httpGet(port, "/").body, "<title>VSO</title>");
+
+    // A browser handshakes and reads the mixer, like any other client.
+    Browser browser;
+    ASSERT_TRUE(browser.connect(port));
+    ASSERT_TRUE(browser.pumpUntil(
+        [](const vsoWebClient_t *pClient)
+        {
+            return (vsoWebClientLinkState(pClient) == VSO_LINK_READY) &&
+                   (vsoWebClientDeviceCount(pClient) == 1U);
+        }
+    ));
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const auto &s)
+        {
+            return countClients(s, ClientKind::Web, ClientState::Connected) ==
+                   1U;
+        }
+    ));
+    EXPECT_EQ(
+        host.snapshot().clients.at(0).endpoint.rfind("ws://127.0.0.1:", 0), 0U
+    );
+
+    // Its volume command reaches the mixer.
+    browser.setDeviceVolume(0U, 0.25F);
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    while ((std::abs(pDevice->getVolume() - 0.25F) > 0.01F) &&
+           (std::chrono::steady_clock::now() < deadline))
+    {
+        (void)browser.pumpUntil([](const vsoWebClient_t *) { return true; });
+        std::this_thread::sleep_for(5ms);
+    }
+    EXPECT_NEAR(pDevice->getVolume(), 0.25F, 0.01F);
+
+    // Turning the source off drops the browser and reports Off.
+    EXPECT_TRUE(host.setWebSource(WebSourceConfig{.bEnabled = false}));
+    EXPECT_TRUE(browser.waitClosed());
+    EXPECT_TRUE(host.snapshot().clients.empty());
+    EXPECT_EQ(host.snapshot().web.state, WebSourceState::Off);
+    const auto events = host.takeEvents();
+    EXPECT_TRUE(
+        std::ranges::any_of(
+            events, [](const ClientHostEvent &e)
+            { return e.kind == ClientHostEventKind::WebSourceChanged; }
+        )
+    );
+    host.stop();
+}
+
+TEST(
+    ClientHostTest,
+    BrowsersLeavingAreRemovedAndABadWebBindIsReported
+)
+{
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.tcp.bEnabled = true;
+    cfg.web          = {.bEnabled = true, .bindHost = "not-an-address"};
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    EXPECT_FALSE(host.start()) << "the web source could not listen";
+    auto snap = host.snapshot();
+    EXPECT_EQ(snap.tcp.state, TcpSourceState::Listening) << "TCP still runs";
+    EXPECT_EQ(snap.web.state, WebSourceState::Error);
+    EXPECT_NE(snap.web.error.find("not-an-address"), std::string::npos)
+        << snap.web.error;
+
+    ASSERT_TRUE(host.setWebSource({.bEnabled = true, .bindHost = "127.0.0.1"}));
+    snap = host.snapshot();
+    ASSERT_EQ(snap.web.state, WebSourceState::Listening);
+    {
+        Browser browser;
+        ASSERT_TRUE(browser.connect(portOf(snap.web.endpoint)));
+        ASSERT_TRUE(waitForHost(
+            host,
+            [](const auto &s)
+            {
+                return countClients(s, ClientKind::Web, ClientState::LinkUp) ==
+                       1U;
+            }
+        ));
+        browser.close();
+    }
+    EXPECT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.empty(); })
+    );
+    host.stop();
+    EXPECT_EQ(host.snapshot().web.state, WebSourceState::Off);
 }

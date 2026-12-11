@@ -1,7 +1,7 @@
 # Targets:
 # - vso_host_service (`vso::host_service`): ClientHost, the client side of the
-#   host apps and the CLI. Runs the serial (SerialPortWatcher) and TCP
-#   (TcpListener) sources, gives each client its own VmxBridge and
+#   host apps and the CLI. Runs the serial (SerialPortWatcher), TCP
+#   (TcpListener) and web (WebListener) sources, gives each client its own VmxBridge and
 #   ServerSession on the shared MixerHost, and keeps a pull-style status model
 #   of the sources and clients.
 
@@ -38,6 +38,7 @@ target_include_directories(vso_host_service
 target_link_libraries(vso_host_service
   PUBLIC vso::server_core
   PUBLIC vso::server_transport
+  PUBLIC vso::web_service
   PUBLIC vso::mixer_host
   PRIVATE vso::wire_protocol
   PRIVATE Threads::Threads

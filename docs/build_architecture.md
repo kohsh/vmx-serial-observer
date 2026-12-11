@@ -237,7 +237,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_mixer_mock` | `vso::mixer_mock` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core` | `src/mixer_mock/` |
 | `vso_mixer_host` | `vso::mixer_host` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core` | `src/mixer_host/` |
 | `vso_local_mixer` | `vso::local_mixer` | `STATIC` | C++20 | `host` | `PUBLIC vso::mixer_host` | `src/local_mixer/` |
-| `vso_host_service` | `vso::host_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::server_transport`, `vso::mixer_host`; `PRIVATE vso::wire_protocol`, `Threads::Threads` | `src/host_service/` |
+| `vso_host_service` | `vso::host_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::server_transport`, `vso::web_service`, `vso::mixer_host`; `PRIVATE vso::wire_protocol`, `Threads::Threads` | `src/host_service/` |
 | `vso_web_client` | `vso::web_client` | `STATIC` | C11 | `host` / `web` | `PUBLIC vso::client_core` | `src/web_client/` |
 | `vso_web_client_wasm` | — | `vso_web_client.wasm` (standalone, no imports) | C11 | `web` | `PRIVATE vso::client_core`; exports the `web_client.h` API and its memory | `src/web_client/` |
 | `vso_web_service` | `vso::web_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_transport`; `PRIVATE crow_headers` (Crow on `asio_standalone`), `Threads::Threads` | `src/web_service/` |

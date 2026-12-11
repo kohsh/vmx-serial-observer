@@ -38,6 +38,8 @@ class HostStatusModel
     void setSerial(const SerialSourceStatus &status);
     /** @brief Sets the TCP source's status (queued only if changed). */
     void setTcp(const TcpSourceStatus &status);
+    /** @brief Sets the web source's status (queued only if changed). */
+    void setWeb(const WebSourceStatus &status);
     /** @brief The serial source's status. */
     [[nodiscard]] SerialSourceStatus serial() const;
 
@@ -73,6 +75,7 @@ class HostStatusModel
     mutable std::mutex               m_mutex;
     SerialSourceStatus               m_serial;
     TcpSourceStatus                  m_tcp;
+    WebSourceStatus                  m_web;
     std::map<uint64_t, ClientStatus> m_clients;
     std::deque<ClientHostEvent>      m_events;
     bool                             m_bOverflowed = false;
