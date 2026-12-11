@@ -29,6 +29,10 @@ struct HttpResponse
 /** @brief GETs @p path from 127.0.0.1:@p port. */
 HttpResponse httpGet(uint16_t port, const std::string &path);
 
+/** @brief GETs each of @p paths in turn over one keep-alive connection. */
+std::vector<HttpResponse>
+httpGetKeepAlive(uint16_t port, const std::vector<std::string> &paths);
+
 /** @brief A WebSocket client on 127.0.0.1. */
 class WebSocketTestClient
 {

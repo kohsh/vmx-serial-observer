@@ -30,6 +30,7 @@ using namespace std::chrono_literals;
 using vso::server_transport::ITransport;
 using vso::testing::EndpointRecorder;
 using vso::testing::httpGet;
+using vso::testing::httpGetKeepAlive;
 using vso::testing::WebSocketTestClient;
 using vso::web_service::WebAsset;
 using vso::web_service::WebListener;
@@ -188,6 +189,28 @@ TEST(
     ) << "no files outside the asset table";
     listener.stop();
     EXPECT_FALSE(listener.isListening());
+}
+
+TEST(
+    WebListenerTest,
+    KeepAliveConnectionsGetTheRightResponses
+)
+{
+    // A 404 must not leak into the next response on the same connection.
+    WebListener listener(loopback());
+    ASSERT_TRUE(listener.start());
+    const auto responses = httpGetKeepAlive(
+        listener.boundPort(), {"/missing", "/app.wasm", "/missing", "/"}
+    );
+    ASSERT_EQ(responses.size(), 4U);
+    EXPECT_EQ(responses[0].status, 404);
+    EXPECT_EQ(responses[1].status, 200);
+    EXPECT_EQ(responses[1].contentType, "application/wasm");
+    EXPECT_EQ(responses[1].body.size(), 4U);
+    EXPECT_EQ(responses[2].status, 404);
+    EXPECT_EQ(responses[3].status, 200);
+    EXPECT_EQ(responses[3].body, "<h1>VSO</h1>");
+    listener.stop();
 }
 
 TEST(

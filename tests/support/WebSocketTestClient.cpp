@@ -23,7 +23,11 @@ namespace vso::testing
 
 namespace
 {
-std::string readHeaders(asio::ip::tcp::socket &socket, std::string &rest);
+std::string readHeaders(
+    asio::ip::tcp::socket &socket,
+    std::string           &rest,
+    bool                   bUseRest = false
+);
 int         statusOf(const std::string &headers);
 std::string headerValue(const std::string &headers, const std::string &name);
 } // namespace
@@ -87,6 +91,53 @@ httpGet
         response.status = 0;
     }
     return response;
+}
+
+std::vector<HttpResponse>
+httpGetKeepAlive
+(
+    uint16_t                        port,
+    const std::vector<std::string> &paths
+)
+{
+    std::vector<HttpResponse> responses;
+    try
+    {
+        asio::io_context      io;
+        asio::ip::tcp::socket socket(io);
+        socket.connect({asio::ip::make_address("127.0.0.1"), port});
+        std::string rest;
+        for (const auto &path : paths)
+        {
+            const std::string request =
+                "GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+            asio::write(socket, asio::buffer(request));
+            std::string       body    = std::move(rest);
+            const std::string headers = readHeaders(socket, body, true);
+            HttpResponse      response;
+            response.status      = statusOf(headers);
+            response.contentType = headerValue(headers, "content-type");
+            const auto length    = headerValue(headers, "content-length");
+            size_t     size      = 0U;
+            (void)std::from_chars(
+                length.data(), length.data() + length.size(), size
+            );
+            std::array<char, 4096> buf{};
+            while (body.size() < size)
+            {
+                const size_t n = socket.read_some(asio::buffer(buf));
+                body.append(buf.data(), n);
+            }
+            rest          = body.substr(size);
+            response.body = body.substr(0U, size);
+            responses.push_back(std::move(response));
+        }
+    }
+    catch (const std::exception &)
+    {
+        responses.push_back({});
+    }
+    return responses;
 }
 
 WebSocketTestClient::WebSocketTestClient() : m_pImpl(std::make_unique<Impl>())
@@ -301,15 +352,17 @@ WebSocketTestClient::Impl::parseLocked()
 namespace
 {
 
-/** @brief Reads up to the blank line; what follows it goes in @p rest. */
+/** @brief Reads up to the blank line; what follows it goes in @p rest.
+ *         With @p bUseRest, @p rest holds bytes already read. */
 std::string
 readHeaders
 (
     asio::ip::tcp::socket &socket,
-    std::string           &rest
+    std::string           &rest,
+    bool                   bUseRest
 )
 {
-    std::string            data;
+    std::string            data = bUseRest ? std::move(rest) : std::string();
     std::array<char, 1024> buf{};
     for (;;)
     {

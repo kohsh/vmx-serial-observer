@@ -382,7 +382,7 @@ WebListener::Impl::serveAsset
         res.set_header("Cache-Control", "no-cache");
         res.body = std::string(asset->body);
     }
-    res.end();
+    // Crow ends the response once the catch-all handler returns.
 }
 
 } // namespace vso::web_service
