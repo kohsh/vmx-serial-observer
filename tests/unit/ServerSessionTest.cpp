@@ -40,6 +40,8 @@ namespace
 using namespace std::chrono_literals;
 using vso::server::ServerSession;
 using vso::server::ServerSessionConfig;
+using vso::server::ServerSessionStatus;
+using vso::server::SessionStatusKind;
 using vso::server::VmxBridge;
 using vso::server_transport::InMemoryTransport;
 using vso::testing::FakeAudioDevice;
@@ -54,6 +56,41 @@ struct SnapshotHandles
     uint16_t devHandle    = VSO_INVALID_HANDLE;
     uint16_t sessHandle   = VSO_INVALID_HANDLE;
     uint16_t roSessHandle = VSO_INVALID_HANDLE;
+};
+
+/** @brief Collects a session's status reports, with a wait. */
+class StatusLog
+{
+  public:
+    std::function<void(const ServerSessionStatus &)> callback()
+    {
+        return [this](const ServerSessionStatus &status)
+        {
+            {
+                const std::scoped_lock lock(m_mutex);
+                m_statuses.push_back(status);
+            }
+            m_cv.notify_all();
+        };
+    }
+
+    /** @brief Waits for @p count reports, then returns all of them. */
+    std::vector<ServerSessionStatus> waitFor(
+        size_t                    count,
+        std::chrono::milliseconds timeout = 2s
+    )
+    {
+        std::unique_lock lock(m_mutex);
+        (void)m_cv.wait_for(
+            lock, timeout, [this, count] { return m_statuses.size() >= count; }
+        );
+        return m_statuses;
+    }
+
+  private:
+    std::mutex                       m_mutex;
+    std::condition_variable          m_cv;
+    std::vector<ServerSessionStatus> m_statuses;
 };
 
 /* ==== Forward Declarations ================================================ */
@@ -808,4 +845,78 @@ TEST(
 
     session.stop();
     client.stop();
+}
+
+TEST(
+    ServerSessionTest,
+    ReportsLinkAndHandshakeStatus
+)
+{
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    pMixer->addFakeDevice(
+        "d1", std::make_shared<FakeAudioDevice>("Speakers", true)
+    );
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    const auto pBridge                        = std::make_shared<VmxBridge>(
+        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+    );
+
+    StatusLog           statusLog;
+    ServerSessionConfig cfg;
+    cfg.housekeepingTick = 5ms;
+    cfg.heartbeatTimeout = 250ms;
+    cfg.statusCallback   = statusLog.callback();
+
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
+    ASSERT_TRUE(session.start());
+    ASSERT_TRUE(client.start());
+
+    auto statuses = statusLog.waitFor(1U);
+    ASSERT_EQ(statuses.size(), 1U);
+    EXPECT_EQ(statuses[0].kind, SessionStatusKind::LinkUp);
+    EXPECT_EQ(statuses[0].endpoint, pServerTransport->endpointDescription());
+
+    client.sendHello();
+    statuses = statusLog.waitFor(2U);
+    ASSERT_EQ(statuses.size(), 2U);
+    EXPECT_EQ(statuses[1].kind, SessionStatusKind::SessionOpened);
+    EXPECT_EQ(statuses[1].epoch, 1U);
+
+    client.sendHello(); // a re-handshake reports the new epoch
+    statuses = statusLog.waitFor(3U);
+    ASSERT_EQ(statuses.size(), 3U);
+    EXPECT_EQ(statuses[2].kind, SessionStatusKind::SessionOpened);
+    EXPECT_EQ(statuses[2].epoch, 2U);
+
+    // Silence ends the session but not the link.
+    statuses = statusLog.waitFor(4U);
+    ASSERT_EQ(statuses.size(), 4U);
+    EXPECT_EQ(statuses[3].kind, SessionStatusKind::SessionClosed);
+    EXPECT_EQ(statuses[3].reason, "heartbeat timeout");
+
+    pClientTransport->disconnect("unplugged");
+    statuses = statusLog.waitFor(5U);
+    ASSERT_EQ(statuses.size(), 5U);
+    EXPECT_EQ(statuses[4].kind, SessionStatusKind::LinkDown);
+    EXPECT_EQ(statuses[4].reason, "unplugged");
+
+    // A live session closes before its link goes down.
+    pClientTransport->connect();
+    client.sendHello();
+    statuses = statusLog.waitFor(7U);
+    ASSERT_EQ(statuses.size(), 7U);
+    EXPECT_EQ(statuses[5].kind, SessionStatusKind::LinkUp);
+    EXPECT_EQ(statuses[6].epoch, 3U);
+    pClientTransport->disconnect("unplugged again");
+    statuses = statusLog.waitFor(9U);
+    ASSERT_EQ(statuses.size(), 9U);
+    EXPECT_EQ(statuses[7].kind, SessionStatusKind::SessionClosed);
+    EXPECT_EQ(statuses[7].reason, "transport disconnected: unplugged again");
+    EXPECT_EQ(statuses[8].kind, SessionStatusKind::LinkDown);
+
+    session.stop();
+    client.stop();
+    EXPECT_EQ(statusLog.waitFor(10U, 50ms).size(), 9U)
+        << "stop() reports nothing";
 }

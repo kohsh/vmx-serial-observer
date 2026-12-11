@@ -202,6 +202,7 @@ ServerSession::onTransportConnected()
     }
     log("Transport link up (" + m_pTransport->endpointDescription() +
         "), awaiting CLIENT_HELLO");
+    reportStatus(SessionStatusKind::LinkUp, 0U, {});
 }
 
 void
@@ -215,6 +216,7 @@ ServerSession::onTransportDisconnected
         vsoFrameDecoderReset(&m_decoder);
     }
     transitionToDisconnected("transport disconnected: " + reason);
+    reportStatus(SessionStatusKind::LinkDown, 0U, reason);
 }
 
 void
@@ -424,6 +426,7 @@ ServerSession::handleClientHello
         ", peakPeriod=" + std::to_string(activePeriod.count()) + "ms)");
 
     sendSnapshot(snapshotId);
+    reportStatus(SessionStatusKind::SessionOpened, epoch, {});
 }
 
 void
@@ -545,6 +548,7 @@ ServerSession::transitionToDisconnected
             std::to_string(st.framesTx) + " rx=" + std::to_string(st.framesRx) +
             " cmds=" + std::to_string(st.commandsHandled) + " crcErr=" +
             std::to_string(st.crcErrors) + ") — waiting for next client");
+        reportStatus(SessionStatusKind::SessionClosed, 0U, reason);
     }
 }
 
@@ -612,6 +616,28 @@ ServerSession::log
     {
         m_config.logCallback(line);
     }
+}
+
+void
+ServerSession::reportStatus
+(
+    SessionStatusKind  kind,
+    uint32_t           epoch,
+    const std::string &reason
+) const
+{
+    if (!m_config.statusCallback || m_bStopping.load(std::memory_order_acquire))
+    {
+        return;
+    }
+    m_config.statusCallback(
+        ServerSessionStatus{
+            .kind     = kind,
+            .endpoint = m_pTransport->endpointDescription(),
+            .epoch    = epoch,
+            .reason   = reason,
+        }
+    );
 }
 
 /* ==== Static Function Implementations ===================================== */

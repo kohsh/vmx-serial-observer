@@ -41,6 +41,33 @@ enum class SessionState : uint8_t
     Connected,
 };
 
+/** @brief What changed in a `vso::server::ServerSessionStatus` report. */
+enum class SessionStatusKind : uint8_t
+{
+    /** @brief The transport link came up (port opened or client accepted);
+     *         no handshake yet. */
+    LinkUp,
+    /** @brief A `VSO_MSG_CLIENT_HELLO` handshake completed (also on a
+     *         re-handshake, with the new epoch). */
+    SessionOpened,
+    /** @brief A handshaked session ended (link drop or heartbeat timeout). */
+    SessionClosed,
+    /** @brief The transport link went down. */
+    LinkDown,
+};
+
+/**
+ * @brief One status change reported through
+ *        `vso::server::ServerSessionConfig::statusCallback`.
+ */
+struct ServerSessionStatus
+{
+    SessionStatusKind kind = SessionStatusKind::LinkUp; /**< What changed. */
+    std::string       endpoint;   /**< The transport's endpoint description. */
+    uint32_t          epoch = 0U; /**< Session epoch (`SessionOpened`). */
+    std::string       reason;     /**< Why (`SessionClosed`, `LinkDown`). */
+};
+
 /** @brief Tuning and diagnostic callback options for ServerSession. */
 struct ServerSessionConfig
 {
@@ -56,6 +83,11 @@ struct ServerSessionConfig
     std::function<void(const std::string &)>
         logCallback; /**< Optional sink for live server client-impression log
                         lines. */
+    std::function<void(const ServerSessionStatus &)>
+        statusCallback; /**< Optional sink for link and handshake changes, so
+                           a host can show a client's status. Called on the
+                           transport's or the session's own thread, with no
+                           session lock held; not called for `stop()`. */
 };
 
 /** @brief Snapshot of cumulative frame and command telemetry for
@@ -147,6 +179,11 @@ class ServerSession
     void transitionToDisconnected(const std::string &reason);
     void housekeepingLoop();
     void log(const std::string &line) const;
+    void reportStatus(
+        SessionStatusKind  kind,
+        uint32_t           epoch,
+        const std::string &reason
+    ) const;
 
     std::shared_ptr<vso::server_transport::ITransport> m_pTransport;
     std::shared_ptr<VmxBridge>                         m_pBridge;
