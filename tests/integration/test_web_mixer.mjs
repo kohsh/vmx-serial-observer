@@ -5,8 +5,9 @@
 // Starts the server on a mock mixer, then plays two browsers: it fetches the
 // page, the loader (vso-client.mjs) and the WebAssembly module the server
 // serves, opens /ws with each, and checks that a volume set by one reaches
-// the other through the host. Exits 77 (skipped) when this Node has no
-// WebSocket or the server was built without the module.
+// the other through the host, then that the server exits cleanly on SIGINT
+// (POSIX only). Exits 77 (skipped) when this Node has no WebSocket or the
+// server was built without the module.
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -163,12 +164,16 @@ async function main() {
     server.kill("SIGINT");
     await Promise.race([once(server, "exit"), new Promise((r) => setTimeout(r, 3000))]);
     if (server.exitCode === null && server.signalCode === null) {
+      // Still running after SIGINT (POSIX), or kill() did not take (Windows).
       server.kill("SIGKILL");
       // Only when the test passed so far: do not hide an earlier failure.
       if (passed) throw new Error("server did not exit on SIGINT");
     }
   }
-  if (passed) check(server.exitCode === 0, `server exited with ${server.exitCode} (signal ${server.signalCode})`);
+  // Windows has no SIGINT to send: kill() terminates the process there.
+  if (passed && process.platform !== "win32") {
+    check(server.exitCode === 0, `server exited with ${server.exitCode} (signal ${server.signalCode})`);
+  }
 }
 
 main().catch((error) => {
