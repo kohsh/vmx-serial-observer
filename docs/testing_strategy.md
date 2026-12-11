@@ -278,6 +278,14 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 | **4** | **Integration.TwoProcessSerialPty** ([`tests/integration/test_serial_pty.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/tests/integration/test_serial_pty.py)) | `server/main.cpp` + `server_test_client/main.cpp` | macOS end-to-end `vso::server_transport::SerialTransport` verification across two bridged POSIX PTYs (`server --serial` ↔ `server_test_client --serial`): handshake, snapshot, volume command round-trip, and clean shutdown. |
 | **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-serial-observer/blob/main/sim/renode/run_e2e.py)) | Exact `client.elf` + `server/main.cpp` | 7-check hardware-in-the-loop verification of the real STM32F411CE FreeRTOS binary inside Renode: boot & ST7789VW SPI1+DMA2 flush, `USART1` handshake/snapshot + `PC13` LED, `TIM3` encoder volume & `PB3` mute commands, `TIM2_CH2` PWM dimming, all 5 mode framebuffers, and `PB8` long-press sleep/wake. |
 
+
+### macOS App (Swift)
+
+The menu bar app's Swift layer has its own swift-testing suite, outside CTest because SwiftPM builds it. `python3 vso.py --run macos-test` builds the `macos-app` preset, then runs `swift test` in `apps/macos/`.
+
+| Suite | Target | What it covers |
+| :--- | :--- | :--- |
+| **VsoModelTests** ([`apps/macos/Tests/VsoKitTests/VsoModelTests.swift`](https://github.com/kohsh/vmx-serial-observer/blob/main/apps/macos/Tests/VsoKitTests/VsoModelTests.swift)) | `VsoKit` | Runs `VsoModel` over `vso::app_core::AppCore` on the mock mixer, through Swift's C++ interop: reading devices and sessions and changing their volume and mute; an unknown target reported as an error; peaks sampled only while active; and the client sources (TCP listening, a raw TCP connection listed as a client, network clients turned off, a bad bind address reported). |
 ---
 
 ## Continuous Integration & Sanitizers

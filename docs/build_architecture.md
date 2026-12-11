@@ -17,6 +17,7 @@ A single top-level [`CMakeLists.txt`](https://github.com/kohsh/vmx-serial-observ
 | `VSO_BUILD_SERVER_TEST_CLIENT` | `ON` | `host` | Enables `vso::server_test_client`, `server_test_client`, `ClientModelTest`, and Tier 4 Python integration tests. |
 | `VSO_BUILD_CLIENT_FRONT_PANEL_SIM` | `ON` | `host` | Enables `vso::client_front_panel_sim`, `client_front_panel_sim` (SDL2), and `ClientFrontPanelSimTest`. |
 | `VSO_BUILD_TESTS` | `ON` | `host` | Enables `tests/CMakeLists.txt` (`vso_unit_tests` + two-process CTest drivers). |
+| `VSO_BUILD_APP_SDK` | `OFF` | `host` (macOS) | Enables `vso_app_core_sdk`: `libvso_app_core.dylib` and the headers `AppCore.h` reaches, merged into `<build>/app_sdk/`, for the Swift package in `apps/macos/`. The `macos-app` preset turns it on (Release, macOS 26 deployment target, no tests or tools). |
 
 *(Click any box in the diagrams below to jump directly to its module or topic documentation.)*
 
@@ -27,7 +28,7 @@ digraph dual_toolchain_dispatch {
     node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", margin="0.18,0.10"];
     edge [fontname="Helvetica", fontsize=10, color="#475569"];
 
-    presets [label="CMakePresets.json\nhost-debug | host-release | host-asan | host-tsan\nfirmware-debug | firmware-release", fillcolor="#f1f5f9", color="#64748b"];
+    presets [label="CMakePresets.json\nhost-debug | host-release | host-asan | host-tsan\nmacos-app | firmware-debug | firmware-release", fillcolor="#f1f5f9", color="#64748b"];
     root [label="CMakeLists.txt\nVSO_TARGET = host | firmware", fillcolor="#e0f2fe", color="#0284c7"];
 
     presets -> root;
@@ -238,6 +239,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_local_mixer` | `vso::local_mixer` | `STATIC` | C++20 | `host` | `PUBLIC vso::mixer_host` | `src/local_mixer/` |
 | `vso_host_service` | `vso::host_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::server_transport`, `vso::mixer_host`; `PRIVATE vso::wire_protocol`, `Threads::Threads` | `src/host_service/` |
 | `vso_app_core` | `vso::app_core` | `STATIC` | C++20 | `host` | `PUBLIC vso::local_mixer`, `vso::host_service`; `PRIVATE vso::mixer_mock` | `src/app_core/` |
+| `vso_app_core_sdk` | — | `SHARED` (`libvso_app_core.dylib`) | C++20 | `host` (macOS, `VSO_BUILD_APP_SDK`) | Same sources and links as `vso_app_core`; a post-build step (`tools/cmake/copy_headers.cmake`) merges its public include directories into `<build>/app_sdk/include` | `src/app_core/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::mixer_host`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |
 | `vso_server_app` | — | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::host_service`, `vso::mixer_mock`; `PRIVATE CLI11::CLI11`, `fmt::fmt` | `src/server/` |
 | `server` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vso_server_app`, `fmt::fmt` | `src/server/` |

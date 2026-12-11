@@ -20,6 +20,7 @@ else()
   option(VSO_BUILD_SERVER_TEST_CLIENT "Build host server_test_client application" ON)
   option(VSO_BUILD_CLIENT_FRONT_PANEL_SIM "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
   option(VSO_BUILD_TESTS       "Build host unit and integration tests" ON)
+  option(VSO_BUILD_APP_SDK     "Build the app SDK (libvso_app_core and its headers) that the macOS app links" OFF)
 endif()
 
 # ==== Toolchain (must precede project()) ======================================

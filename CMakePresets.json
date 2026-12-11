@@ -79,6 +79,25 @@
         "VSO_TARGET": "firmware",
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "macos-app",
+      "displayName": "macOS App SDK (libvso_app_core for the menu bar app)",
+      "binaryDir": "${sourceDir}/build/macos-app",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "VSO_TARGET": "host",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "26.0",
+        "VSO_BUILD_APP_SDK": "ON",
+        "VSO_BUILD_TESTS": "OFF",
+        "VSO_BUILD_SERVER_TEST_CLIENT": "OFF",
+        "VSO_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -109,6 +128,13 @@
       "name": "firmware-release",
       "configurePreset": "firmware-release",
       "configuration": "Release"
+    },
+    {
+      "name": "macos-app",
+      "configurePreset": "macos-app",
+      "targets": [
+        "vso_app_core_sdk"
+      ]
     }
   ],
   "testPresets": [

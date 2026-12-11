@@ -10,3 +10,8 @@ build/
 
 # Sublime Text per-user workspace state (the .sublime-project is tracked)
 *.sublime-workspace
+
+# SwiftPM build state (apps/macos)
+.build/
+.swiftpm/
+Package.resolved
