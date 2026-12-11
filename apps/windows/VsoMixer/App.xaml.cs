@@ -31,6 +31,8 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => CrashLog.Write(e.Exception);
         // XAML failures say only "XAML parsing failed"; these say what failed.
+        DebugSettings.IsXamlResourceReferenceTracingEnabled = true;
+        DebugSettings.IsBindingTracingEnabled = true;
         DebugSettings.XamlResourceReferenceFailed += (_, e) => CrashLog.WriteLine("XAML resource: " + e.Message);
         DebugSettings.BindingFailed += (_, e) => CrashLog.WriteLine("XAML binding: " + e.Message);
     }
