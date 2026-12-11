@@ -18,7 +18,7 @@ internal static class CrashLog
         }
         try
         {
-            File.AppendAllText(FilePath, $"{DateTime.Now:O} {exception}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(FilePath, $"{DateTime.Now:O} {Describe(exception)}{Environment.NewLine}{Environment.NewLine}");
         }
         catch (IOException)
         {
@@ -37,5 +37,21 @@ internal static class CrashLog
         {
             // Nowhere else to report it.
         }
+    }
+
+    /// <summary><paramref name="exception"/> with its data: WinRT errors
+    /// keep their detailed message (for XAML, the line and position) in
+    /// <see cref="Exception.Data"/>, under "RestrictedDescription".</summary>
+    public static string Describe(Exception exception)
+    {
+        var text = new System.Text.StringBuilder(exception.ToString());
+        for (var e = exception; e is not null; e = e.InnerException)
+        {
+            foreach (System.Collections.DictionaryEntry entry in e.Data)
+            {
+                text.Append(Environment.NewLine).Append("  ").Append(entry.Key).Append(": ").Append(entry.Value);
+            }
+        }
+        return text.ToString();
     }
 }

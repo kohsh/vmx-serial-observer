@@ -62,7 +62,7 @@ public partial class App : Application
         {
             // Snapshots run unattended (in CI): record every exception, as
             // one thrown inside XAML loading reaches us without its details.
-            AppDomain.CurrentDomain.FirstChanceException += (_, e) => CrashLog.WriteLine("first chance: " + e.Exception);
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) => CrashLog.WriteLine("first chance: " + CrashLog.Describe(e.Exception));
         }
         var dispatcher = DispatcherQueue.GetForCurrentThread();
 
