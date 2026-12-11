@@ -44,6 +44,7 @@ The repository is organized by subsystem under `src/` (plus automated tests unde
 | [`src/host_service/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/host_service) | `vso_host_service` (`vso::host_service`) | Static Library | **C++20** | `host` | `vso::host_service::ClientHost`: serves VSO devices over serial, clients over TCP and browsers over WebSocket, several at once, each with its own session on the shared mixer, and reports each source's and client's status. |
 | [`src/app_core/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/app_core) | `vso_app_core` (`vso::app_core`), `vso_app_core_sdk` | Static Library, macOS dylib | **C++20** | `host` | `vso::app_core::AppCore`: the shared mixer, the app UI's observer and the `ClientHost` behind one handle the native apps bind to (no exceptions, plain values, a C wake callback). |
 | [`apps/macos/`](https://github.com/kohsh/vmx-serial-observer/tree/main/apps/macos) | `VSO Mixer.app` (SwiftPM: `VsoKit`, `VsoMenuBar`) | macOS app | **Swift 6** | macOS 26+ | The menu bar app: per-device and per-app volume, mute and peaks, the serial and network client status, and settings. Swift binds to `AppCore` through C++ interop. |
+| [`apps/windows/`](https://github.com/kohsh/vmx-serial-observer/tree/main/apps/windows) | `VsoBridge.dll` (`vso_bridge`), `VsoKit`, `VsoMixer.exe` | Windows app | **C++/CLI**, **C# (.NET 10)** | Windows 10 2004+ | The tray app: the same mixer, connections and settings in a WinUI 3 flyout styled after the Windows 11 volume flyout. C# binds to `AppCore` through a C++/CLI (`/clr:netcore`) bridge. |
 | [`src/server/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server) | `server` (`server/main.cpp`) | Executable | **C++20** | `host` | Host daemon CLI serving OS audio (Windows WASAPI / macOS CoreAudio) or `--mock-mixer` to VSO devices over serial, clients over TCP and (with `--web`) the web mixer page and its browsers, several at once, through `vso::host_service::ClientHost`. |
 | [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `vso_server_test_client_core` (`vso::server_test_client`) | Static Library | **C++20** | `host` | FTXUI-free client protocol state machine and audio mirror ([`vso_server_test_client`](https://kohsh.github.io/vmx-serial-observer/group__vso__server__test__client.html): `vso::server_test_client::ClientModel`, `vso::server_test_client::ClientSnapshot`), shared by `server_test_client` and `vso_unit_tests`. |
 | [`src/server_test_client/`](https://github.com/kohsh/vmx-serial-observer/tree/main/src/server_test_client) | `server_test_client` (`server_test_client/main.cpp`) | Executable | **C++20** | `host` | Host mock client providing the interactive FTXUI TUI (`vso::server_test_client::runInteractive()`) and scripted `--headless` CLI (`vso::server_test_client::runHeadless()`). |
@@ -245,6 +246,29 @@ python3 vso.py --run macos-test
 ```
 
 It needs macOS 26 or later. The Command Line Tools are enough; Xcode is not needed. To control each app's volume, allow **System Audio Recording** when macOS asks (System Settings → Privacy & Security → Screen & System Audio Recording). Until then the panel shows app levels read-only and links to that setting. Its settings window has launch at login, the serial port (auto-detect by default), network clients (off by default, then reachable from this Mac only or from the local network), and the web mixer below (off by default; when on, it lists the addresses to open on a phone).
+
+## Windows Tray App
+
+**VSO Mixer** for Windows lives in the notification area. Clicking its icon opens a flyout like the Windows 11 volume flyout: the output device, its master volume and every app playing on it, each with volume, mute (click its icon) and a live peak meter, then the connections section and links to Settings and Quit. Its settings window matches the macOS one: start at sign-in, the serial port, network clients and the web mixer.
+
+<p align="center"><img src="docs/windows_tray.png" alt="VSO Mixer's flyout on Windows, on the mock mixer" width="340"></p>
+
+It is a WinUI 3 app in C# (.NET 10, Windows App SDK, unpackaged and self-contained) over a C++/CLI bridge to `AppCore`, and runs on Windows 10 2004 and later as well as Windows 11 (Windows 10 gets acrylic or a solid background in place of Mica, and square corners). It needs Visual Studio with the C++/CLI component and the .NET 10 SDK:
+
+```console
+:: The bridge (VsoBridge.dll) and the libraries under it
+cmake --preset windows-app
+cmake --build --preset windows-app --parallel
+
+:: The app, into build\windows-app\VsoMixer\
+dotnet publish apps/windows/VsoMixer -c Release -p:Platform=x64 -o build/windows-app/VsoMixer
+
+:: The C# tests (bridge and model, on the mock mixer)
+dotnet test apps/windows/VsoBridge.Tests -c Release
+dotnet test apps/windows/VsoKit.Tests -c Release
+```
+
+`VsoMixer.exe --mock` runs it on the mock mixer; `--snapshot <png>` renders the flyout to an image (how CI checks it and how the picture above was made). The Windows App CI workflow builds, tests and uploads the app on every push to `main`.
 
 ## Web Mixer (Phone or Tablet)
 
