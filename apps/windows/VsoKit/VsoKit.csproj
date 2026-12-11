@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The app's model, independent of WinUI so it can be tested: the mixer and
+    client state kept from VsoCore, the stored settings, launch at login, and
+    the text the flyout shows.
+  -->
+  <Import Project="..\VsoBridge.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Vso.Kit</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>
