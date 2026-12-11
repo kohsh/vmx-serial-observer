@@ -40,8 +40,11 @@ set(vso_unit_test_sources
   unit/ClientUiTest.cpp
   unit/ClientDriversTest.cpp
   unit/WebClientTest.cpp
+  unit/WebListenerTest.cpp
   support/PseudoTerminal.h
   support/TestSocket.h
+  support/WebSocketTestClient.cpp
+  support/WebSocketTestClient.h
 )
 
 # Platform-specific test helpers: tests stay #ifdef-free and query the helper
@@ -106,6 +109,8 @@ target_link_libraries(vso_unit_tests
   PRIVATE vso::wire_protocol
   PRIVATE vso::client_core
   PRIVATE vso::web_client
+  PRIVATE vso::web_service
+  PRIVATE asio_standalone
   PRIVATE vso::client_drivers
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock

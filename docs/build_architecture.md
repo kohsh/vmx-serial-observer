@@ -240,6 +240,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_host_service` | `vso::host_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::server_transport`, `vso::mixer_host`; `PRIVATE vso::wire_protocol`, `Threads::Threads` | `src/host_service/` |
 | `vso_web_client` | `vso::web_client` | `STATIC` | C11 | `host` / `web` | `PUBLIC vso::client_core` | `src/web_client/` |
 | `vso_web_client_wasm` | — | `vso_web_client.wasm` (standalone, no imports) | C11 | `web` | `PRIVATE vso::client_core`; exports the `web_client.h` API and its memory | `src/web_client/` |
+| `vso_web_service` | `vso::web_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_transport`; `PRIVATE crow_headers` (Crow on `asio_standalone`), `Threads::Threads` | `src/web_service/` |
 | `vso_app_core` | `vso::app_core` | `STATIC` | C++20 | `host` | `PUBLIC vso::local_mixer`, `vso::host_service`; `PRIVATE vso::mixer_mock` | `src/app_core/` |
 | `vso_app_core_sdk` | — | `SHARED` (`libvso_app_core.dylib`) | C++20 | `host` (macOS, `VSO_BUILD_APP_SDK`) | Same sources and links as `vso_app_core`; a post-build step (`tools/cmake/copy_headers.cmake`) merges its public include directories into `<build>/app_sdk/include` | `src/app_core/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::mixer_host`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |
@@ -257,6 +258,7 @@ Every component below can only `#include` headers from its own private paths plu
 | Dependency | Pinned Version / Tag | Resolved By | Encapsulating Target(s) | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **Asio (Standalone)** | `asio-1-36-0` | `src/server_transport/CMakeLists.txt` | `asio_standalone` (`PRIVATE` in `vso_server_transport`) | Asynchronous TCP, serial, and timer I/O (`ASIO_STANDALONE`, `ASIO_NO_DEPRECATED`). |
+| **Crow** | `v1.3.5` | `src/web_service/CMakeLists.txt` | `crow_headers` (`PRIVATE` in `vso_web_service`; header-only, its own CMake project not built) | HTTP server for the web mixer page and the `/ws` WebSocket endpoint, on the same standalone Asio (`CROW_DISABLE_STATIC_DIR`). |
 | **CLI11** | `v2.7.2` | `cmake/VsoHostDeps.cmake` (called by `src/CMakeLists.txt`) | `PRIVATE` in `server` and `server_test_client` | Command-line option parsing. |
 | **fmt** | `12.2.1` | `cmake/VsoHostDeps.cmake` (called by `src/CMakeLists.txt`) | `PRIVATE` in `server` and `server_test_client` | Formatted console logging and TUI output (`FMT_SYSTEM_HEADERS=ON`). |
 | **vmx** | `v0.2.0` | `cmake/VsoHostDeps.cmake` | `PUBLIC` in `vso_mixer_mock`, `vso_mixer_host` and `vso_server_core` (`vmx::core`) | Cross-platform CoreAudio (macOS `OBJC`/`OBJCXX`) / WASAPI (Windows) audio session control. |
