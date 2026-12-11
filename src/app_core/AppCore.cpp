@@ -1,0 +1,597 @@
+/**
+ * @file AppCore.cpp
+ * @ingroup vso_app_core
+ * @brief The one object a native host app binds to.
+ */
+
+/* ==== Application Includes ================================================ */
+#include <vso/app_core/AppCore.h>
+
+/* ==== Library Includes ==================================================== */
+#include <vso/host_service/ClientHost.h>
+#include <vso/local_mixer/LocalMixerObserver.h>
+#include <vso/mixer_host/MixerHost.h>
+#include <vso/mixer_mock/MockVolumeMixer.h>
+
+/* ==== Standard Library Includes =========================================== */
+#include <chrono>
+#include <exception>
+#include <mutex>
+#include <utility>
+
+namespace vso::app_core
+{
+
+/* ==== Forward Declarations ================================================ */
+
+namespace
+{
+vso::host_service::SerialSourceConfig serialConfig(const AppSettings &settings);
+vso::host_service::TcpSourceConfig    tcpConfig(const AppSettings &settings);
+bool sameSerial(const AppSettings &a, const AppSettings &b);
+bool sameTcp(const AppSettings &a, const AppSettings &b);
+
+/** @brief Why the last `AppCore::create()` failed. */
+struct CreateError
+{
+    std::mutex  mutex;
+    std::string message;
+};
+CreateError &createError();
+void         storeError(
+    std::mutex  &mutex,
+    std::string &target,
+    const char  *pMessage
+) noexcept;
+} // namespace
+
+/* ==== Internal Types ====================================================== */
+
+struct AppCore::Impl
+{
+    std::shared_ptr<vso::mixer_host::MixerHost> pMixerHost;
+    vso::local_mixer::LocalMixerObserver        observer;
+    vso::host_service::ClientHost               clientHost;
+
+    mutable std::mutex mutex; /**< Guards the members below. */
+    AppSettings        settings;
+    std::string        lastError;
+    bool               bRunning = false;
+
+    std::mutex wakeMutex; /**< Guards the wake handler. */
+    WakeFn     pWake        = nullptr;
+    void      *pWakeContext = nullptr;
+
+    explicit Impl(
+        const std::shared_ptr<vso::mixer_host::MixerHost> &pHost
+    )
+    : pMixerHost(pHost), observer(pHost), clientHost(pHost, {})
+    {
+        observer.setWakeCallback([this] { wake(); });
+        clientHost.setWakeCallback([this] { wake(); });
+    }
+
+    ~Impl()
+    {
+        clientHost.setWakeCallback(nullptr);
+        observer.setWakeCallback(nullptr);
+        clientHost.stop();
+        observer.stop();
+    }
+
+    Impl(const Impl &)            = delete;
+    Impl &operator=(const Impl &) = delete;
+    Impl(Impl &&)                 = delete;
+    Impl &operator=(Impl &&)      = delete;
+
+    void wake()
+    {
+        const std::scoped_lock lock(wakeMutex);
+        if (pWake != nullptr)
+        {
+            pWake(pWakeContext);
+        }
+    }
+
+    /** @brief Records the TCP source's error, if it has one. */
+    bool noteTcpResult(
+        bool bOk
+    )
+    {
+        if (!bOk)
+        {
+            const auto             error = clientHost.snapshot().tcp.error;
+            const std::scoped_lock lock(mutex);
+            lastError =
+                error.empty() ? std::string("TCP source failed") : error;
+        }
+        return bOk;
+    }
+};
+
+/* ==== Public Function Implementations ===================================== */
+
+AppCore::AppCore
+(
+    std::shared_ptr<Impl> pImpl
+)
+: m_pImpl(std::move(pImpl))
+{
+}
+
+AppCore
+AppCore::create
+(
+    bool bMockMixer
+) noexcept
+{
+    try
+    {
+        const auto pHost =
+            bMockMixer
+                ? std::make_shared<vso::mixer_host::MixerHost>(
+                      std::make_shared<vso::mixer_mock::MockVolumeMixer>()
+                  )
+                : vso::mixer_host::MixerHost::createSystem();
+        return AppCore(std::make_shared<Impl>(pHost));
+    }
+    catch (const std::exception &e)
+    {
+        storeError(createError().mutex, createError().message, e.what());
+    }
+    catch (...)
+    {
+        storeError(
+            createError().mutex, createError().message,
+            "unknown error creating the mixer"
+        );
+    }
+    return {};
+}
+
+std::string
+AppCore::lastCreateError() noexcept
+{
+    try
+    {
+        const std::scoped_lock lock(createError().mutex);
+        return createError().message;
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+bool
+AppCore::isValid() const noexcept
+{
+    return m_pImpl != nullptr;
+}
+
+bool
+AppCore::start
+(
+    const AppSettings &settings
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    try
+    {
+        {
+            const std::scoped_lock lock(m_pImpl->mutex);
+            if (m_pImpl->bRunning)
+            {
+                return true;
+            }
+            m_pImpl->bRunning = true;
+            m_pImpl->settings = settings;
+            m_pImpl->lastError.clear();
+        }
+        m_pImpl->observer.start();
+        m_pImpl->clientHost.setSerialSource(serialConfig(settings));
+        (void)m_pImpl->clientHost.setTcpSource(tcpConfig(settings));
+        return m_pImpl->noteTcpResult(m_pImpl->clientHost.start());
+    }
+    catch (const std::exception &e)
+    {
+        storeError(m_pImpl->mutex, m_pImpl->lastError, e.what());
+        return false;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+void
+AppCore::stop() noexcept
+{
+    if (!m_pImpl)
+    {
+        return;
+    }
+    try
+    {
+        {
+            const std::scoped_lock lock(m_pImpl->mutex);
+            if (!m_pImpl->bRunning)
+            {
+                return;
+            }
+            m_pImpl->bRunning = false;
+        }
+        m_pImpl->clientHost.stop();
+        m_pImpl->observer.stop();
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        // Nothing may escape into the binding.
+    }
+}
+
+bool
+AppCore::isRunning() const noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    const std::scoped_lock lock(m_pImpl->mutex);
+    return m_pImpl->bRunning;
+}
+
+bool
+AppCore::applySettings
+(
+    const AppSettings &settings
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    try
+    {
+        AppSettings old;
+        bool        bRunning = false;
+        {
+            const std::scoped_lock lock(m_pImpl->mutex);
+            old               = m_pImpl->settings;
+            m_pImpl->settings = settings;
+            bRunning          = m_pImpl->bRunning;
+            m_pImpl->lastError.clear();
+        }
+        if (!sameSerial(old, settings))
+        {
+            m_pImpl->clientHost.setSerialSource(serialConfig(settings));
+        }
+        if (!sameTcp(old, settings))
+        {
+            const bool bOk =
+                m_pImpl->clientHost.setTcpSource(tcpConfig(settings));
+            return !bRunning || m_pImpl->noteTcpResult(bOk);
+        }
+        return true;
+    }
+    catch (const std::exception &e)
+    {
+        storeError(m_pImpl->mutex, m_pImpl->lastError, e.what());
+        return false;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+// Can only throw building a default AppSettings string when out of memory.
+AppSettings
+AppCore::settings() const noexcept // NOLINT(bugprone-exception-escape)
+{
+    if (!m_pImpl)
+    {
+        return {};
+    }
+    try
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        return m_pImpl->settings;
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+std::string
+AppCore::lastError() const noexcept
+{
+    if (!m_pImpl)
+    {
+        return lastCreateError();
+    }
+    try
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        return m_pImpl->lastError;
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+void
+AppCore::setWakeHandler
+(
+    WakeFn pFn,
+    void  *pContext
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return;
+    }
+    const std::scoped_lock lock(m_pImpl->wakeMutex);
+    m_pImpl->pWake        = pFn;
+    m_pImpl->pWakeContext = pContext;
+}
+
+vso::local_mixer::LocalMixerSnapshot
+AppCore::mixerSnapshot() const noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.snapshot()
+                       : vso::local_mixer::LocalMixerSnapshot{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+std::vector<vso::local_mixer::LocalMixerEvent>
+AppCore::takeMixerEvents() noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.takeEvents()
+                       : std::vector<vso::local_mixer::LocalMixerEvent>{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+std::vector<vso::local_mixer::LocalPeak>
+AppCore::takePeaks() noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.takePeaks()
+                       : std::vector<vso::local_mixer::LocalPeak>{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+void
+AppCore::setPeakPeriodMs
+(
+    uint32_t periodMs
+) noexcept
+{
+    try
+    {
+        if (m_pImpl)
+        {
+            m_pImpl->observer.setPeakPeriod(
+                std::chrono::milliseconds(periodMs)
+            );
+        }
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        // Nothing may escape into the binding.
+    }
+}
+
+vso::local_mixer::LocalCommandStatus
+AppCore::setDeviceVolume
+(
+    const std::string &deviceId,
+    float              volume
+) noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.setDeviceVolume(deviceId, volume)
+                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+    }
+    catch (...)
+    {
+        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+    }
+}
+
+vso::local_mixer::LocalCommandStatus
+AppCore::setDeviceMute
+(
+    const std::string &deviceId,
+    bool               bMuted
+) noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.setDeviceMute(deviceId, bMuted)
+                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+    }
+    catch (...)
+    {
+        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+    }
+}
+
+vso::local_mixer::LocalCommandStatus
+AppCore::setSessionVolume
+(
+    const std::string &deviceId,
+    const std::string &sessionId,
+    float              volume
+) noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.setSessionVolume(
+                             deviceId, sessionId, volume
+                         )
+                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+    }
+    catch (...)
+    {
+        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+    }
+}
+
+vso::local_mixer::LocalCommandStatus
+AppCore::setSessionMute
+(
+    const std::string &deviceId,
+    const std::string &sessionId,
+    bool               bMuted
+) noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->observer.setSessionMute(
+                             deviceId, sessionId, bMuted
+                         )
+                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+    }
+    catch (...)
+    {
+        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+    }
+}
+
+vso::host_service::ClientHostSnapshot
+AppCore::clientSnapshot() const noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->clientHost.snapshot()
+                       : vso::host_service::ClientHostSnapshot{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+std::vector<vso::host_service::ClientHostEvent>
+AppCore::takeClientEvents() noexcept
+{
+    try
+    {
+        return m_pImpl ? m_pImpl->clientHost.takeEvents()
+                       : std::vector<vso::host_service::ClientHostEvent>{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+namespace
+{
+
+vso::host_service::SerialSourceConfig
+serialConfig
+(
+    const AppSettings &settings
+)
+{
+    vso::host_service::SerialSourceConfig cfg;
+    cfg.bEnabled = settings.bSerialEnabled;
+    cfg.port     = settings.serialPort;
+    cfg.baudRate = settings.serialBaudRate;
+    return cfg;
+}
+
+vso::host_service::TcpSourceConfig
+tcpConfig
+(
+    const AppSettings &settings
+)
+{
+    return {
+        .bEnabled       = settings.bTcpEnabled,
+        .bindHost       = settings.tcpBindHost,
+        .port           = settings.tcpPort,
+        .maxConnections = settings.maxTcpClients,
+    };
+}
+
+bool
+sameSerial
+(
+    const AppSettings &a,
+    const AppSettings &b
+)
+{
+    return (a.bSerialEnabled == b.bSerialEnabled) &&
+           (a.serialPort == b.serialPort) &&
+           (a.serialBaudRate == b.serialBaudRate);
+}
+
+bool
+sameTcp
+(
+    const AppSettings &a,
+    const AppSettings &b
+)
+{
+    return (a.bTcpEnabled == b.bTcpEnabled) &&
+           (a.tcpBindHost == b.tcpBindHost) && (a.tcpPort == b.tcpPort) &&
+           (a.maxTcpClients == b.maxTcpClients);
+}
+
+CreateError &
+createError()
+{
+    static CreateError error;
+    return error;
+}
+
+void
+storeError
+(
+    std::mutex  &mutex,
+    std::string &target,
+    const char  *pMessage
+) noexcept
+{
+    try
+    {
+        const std::scoped_lock lock(mutex);
+        target = pMessage;
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        // Out of memory: keep the previous message.
+    }
+}
+
+} // namespace
+
+} // namespace vso::app_core

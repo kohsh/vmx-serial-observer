@@ -34,6 +34,7 @@ set(vso_unit_test_sources
   unit/ServerWireGoldenTest.cpp
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp
+  unit/AppCoreTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
@@ -94,6 +95,7 @@ target_include_directories(vso_unit_tests
 
 target_link_libraries(vso_unit_tests
   PRIVATE vso::server_core
+  PRIVATE vso::app_core
   PRIVATE vso::host_service
   PRIVATE vso::local_mixer
   PRIVATE vso::mixer_host
