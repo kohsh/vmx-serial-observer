@@ -32,6 +32,9 @@ find_package(Threads REQUIRED)
 
 set(vso_server_transport_sources
   InMemoryTransport.cpp
+  TcpConnectionTransport.cpp
+  TcpConnectionTransport.h
+  TcpListener.cpp
   TcpServerTransport.cpp
   TcpClientTransport.cpp
   TcpStreamSession.cpp
@@ -42,6 +45,7 @@ set(vso_server_transport_sources
   SerialTransport.cpp
   include/vso/server_transport/ITransport.h
   include/vso/server_transport/InMemoryTransport.h
+  include/vso/server_transport/TcpListener.h
   include/vso/server_transport/TcpServerTransport.h
   include/vso/server_transport/TcpClientTransport.h
   include/vso/server_transport/SerialDiscovery.h

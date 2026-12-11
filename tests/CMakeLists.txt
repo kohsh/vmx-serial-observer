@@ -20,6 +20,7 @@ set(vso_unit_test_sources
   unit/Crc16Test.cpp
   unit/FrameTest.cpp
   unit/CodecTest.cpp
+  unit/TcpListenerTest.cpp
   unit/TransportTest.cpp
   unit/EndpointRecorder.h
   unit/FakeVmx.h
