@@ -44,3 +44,7 @@ target_link_libraries(vso_bridge PRIVATE vso::app_core)
 
 target_compile_features(vso_bridge PRIVATE cxx_std_20)
 vso_enable_strict_cxx_warnings(vso_bridge)
+# C4679: C++/CLI cannot import .NET 7+ generic-math members (static abstract
+# interface members) and says so for every type that has them; nothing here
+# uses them.
+target_compile_options(vso_bridge PRIVATE /wd4679)

@@ -297,8 +297,8 @@ namespace
 void
 wakeThunk(void *pContext)
 {
-    const auto handle = GCHandle::FromIntPtr(System::IntPtr(pContext));
-    auto core         = dynamic_cast<VsoCore ^>(handle.Target);
+    auto handle = GCHandle::FromIntPtr(System::IntPtr(pContext));
+    auto core   = dynamic_cast<VsoCore ^>(handle.Target);
     if (core != nullptr)
     {
         core->RaiseWake();
