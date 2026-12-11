@@ -56,6 +56,12 @@ public partial class App : Application
         var snapshot = Argument("--snapshot");
         var settingsSnapshot = Argument("--snapshot-settings");
         var rendering = snapshot is not null || settingsSnapshot is not null;
+        if (rendering)
+        {
+            // Snapshots run unattended (in CI): record every exception, as
+            // one thrown inside XAML loading reaches us without its details.
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) => CrashLog.WriteLine("first chance: " + e.Exception);
+        }
         var dispatcher = DispatcherQueue.GetForCurrentThread();
 
         if (!rendering)
