@@ -1712,7 +1712,7 @@ def recipe_macos_test() -> int:
         rc = run_cmd_live(cmd, env=env)
         if rc != 0:
             return rc
-    return run_cmd_live(["swift", "test"], cwd=REPO_ROOT / "apps" / "macos", env=env)
+    return run_cmd_live([str(REPO_ROOT / "tools" / "macos" / "swift.sh"), "test"], cwd=REPO_ROOT / "apps" / "macos", env=env)
 
 
 def recipe_flash_firmware(

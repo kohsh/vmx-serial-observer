@@ -281,11 +281,12 @@ The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/
 
 ### macOS App (Swift)
 
-The menu bar app's Swift layer has its own swift-testing suite, outside CTest because SwiftPM builds it. `python3 vso.py --run macos-test` builds the `macos-app` preset, then runs `swift test` in `apps/macos/`.
+The menu bar app's Swift layer has its own swift-testing suite, outside CTest because SwiftPM builds it. `python3 vso.py --run macos-test` builds the `macos-app` preset, then runs `swift test` in `apps/macos/` through `tools/macos/swift.sh`, which picks a macOS 26 SDK when the toolchain lacks the SwiftUI macro plugin (as the macOS 27 Command Line Tools do).
 
 | Suite | Target | What it covers |
 | :--- | :--- | :--- |
 | **VsoModelTests** ([`apps/macos/Tests/VsoKitTests/VsoModelTests.swift`](https://github.com/kohsh/vmx-serial-observer/blob/main/apps/macos/Tests/VsoKitTests/VsoModelTests.swift)) | `VsoKit` | Runs `VsoModel` over `vso::app_core::AppCore` on the mock mixer, through Swift's C++ interop: reading devices and sessions and changing their volume and mute; an unknown target reported as an error; peaks sampled only while active; and the client sources (TCP listening, a raw TCP connection listed as a client, network clients turned off, a bad bind address reported). |
+| **SettingsStoreTests** ([`apps/macos/Tests/VsoKitTests/SettingsStoreTests.swift`](https://github.com/kohsh/vmx-serial-observer/blob/main/apps/macos/Tests/VsoKitTests/SettingsStoreTests.swift)) | `VsoKit` | Exercises `SettingsStore` on scratch `UserDefaults`: the defaults (serial on, network clients off), every change saved and reloaded, defaults kept for keys an older version did not store, and unreadable data ignored. |
 ---
 
 ## Continuous Integration & Sanitizers

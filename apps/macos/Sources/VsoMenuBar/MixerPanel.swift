@@ -1,0 +1,112 @@
+// The panel the menu bar item opens: devices, app sessions, connections.
+
+import SwiftUI
+import VsoKit
+
+struct MixerPanel: View {
+    @Environment(VsoModel.self) private var model
+    @State private var selectedDeviceId: String?
+
+    private var device: MixerDevice? {
+        model.devices.first { $0.id == selectedDeviceId } ?? model.devices.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            if let device {
+                DeviceRow(device: device, showsName: model.devices.count == 1)
+                sessions(on: device)
+            } else if !model.isAvailable {
+                Label(model.lastError.isEmpty ? "The audio mixer is unavailable." : model.lastError,
+                      systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("No output devices").foregroundStyle(.secondary)
+            }
+            Divider()
+            ConnectionsSection()
+            Divider()
+            footer
+        }
+        .padding(14)
+        .frame(width: 340)
+        .onAppear { model.setPeaksActive(true) }
+        .onDisappear { model.setPeaksActive(false) }
+    }
+
+    private var header: some View {
+        HStack {
+            Text("VSO Mixer").font(.headline)
+            Spacer()
+            if model.devices.count > 1 {
+                Picker("Output", selection: Binding(
+                    get: { device?.id ?? "" },
+                    set: { selectedDeviceId = $0 }
+                )) {
+                    ForEach(model.devices) { d in
+                        Text(d.isDefault ? "\(d.name) (Default)" : d.name).tag(d.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sessions(on device: MixerDevice) -> some View {
+        let sessions = model.sessions(on: device)
+        if sessions.contains(where: { $0.control == .pendingAuthorization }) {
+            PermissionBanner()
+        }
+        if sessions.isEmpty {
+            Text("No apps are playing on this device.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        } else {
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(sessions) { SessionRow(session: $0) }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: 320)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            SettingsLink { Text("Settings…") }
+            Spacer()
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
+/// Shown while macOS has not yet granted System Audio Recording.
+struct PermissionBanner: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "lock.shield").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("To control apps, allow System Audio Recording.")
+                    .font(.callout)
+                Button("Open Privacy Settings") {
+                    if let url = URL(string:
+                        "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")
+                    {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(.link)
+                .font(.callout)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.1), in: .rect(cornerRadius: 8))
+    }
+}

@@ -19,6 +19,23 @@ public struct HostSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// The bind address that serves the local network.
+    public static let allInterfaces = "0.0.0.0"
+    /// The bind address that serves this Mac only.
+    public static let loopback = "127.0.0.1"
+
+    // Decodes what an older or newer version stored, keeping defaults for
+    // anything missing.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        serialEnabled = try c.decodeIfPresent(Bool.self, forKey: .serialEnabled) ?? serialEnabled
+        serialPort = try c.decodeIfPresent(String.self, forKey: .serialPort) ?? serialPort
+        tcpEnabled = try c.decodeIfPresent(Bool.self, forKey: .tcpEnabled) ?? tcpEnabled
+        tcpBindHost = try c.decodeIfPresent(String.self, forKey: .tcpBindHost) ?? tcpBindHost
+        tcpPort = try c.decodeIfPresent(UInt16.self, forKey: .tcpPort) ?? tcpPort
+        maxTcpClients = try c.decodeIfPresent(UInt32.self, forKey: .maxTcpClients) ?? maxTcpClients
+    }
+
     var cxx: vso.app_core.AppSettings {
         var s = vso.app_core.AppSettings()
         s.bSerialEnabled = serialEnabled
