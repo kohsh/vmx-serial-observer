@@ -88,6 +88,11 @@ struct ServerSessionConfig
                            a host can show a client's status. Called on the
                            transport's or the session's own thread, with no
                            session lock held; not called for `stop()`. */
+    std::function<uint32_t()>
+        epochSource; /**< Optional source of session epochs, shared by a
+                        host's sessions so epochs stay unique and increasing
+                        across its clients. Empty: this session counts its
+                        own, from 1. Must be thread-safe. */
 };
 
 /** @brief Snapshot of cumulative frame and command telemetry for

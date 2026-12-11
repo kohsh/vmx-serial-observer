@@ -52,6 +52,9 @@ struct ClientHost::Impl
     const std::function<void(const std::string &)> logFn;
     HostStatusModel                                model{kMaxQueuedEvents};
     std::atomic<bool>                              bRunning{false};
+    /** Shared by every session, so epochs never repeat while the host
+        lives (a client can tell a new session from an old one). */
+    std::atomic<uint32_t> epochCounter{0U};
 
     // Worker-owned.
     std::unique_ptr<vso::server_transport::SerialPortWatcher> pWatcher;
@@ -572,6 +575,10 @@ ClientHost::Impl::addClient
     sessionCfg.defaultPeakPeriod = config.defaultPeakPeriod;
     sessionCfg.heartbeatTimeout  = config.heartbeatTimeout;
     sessionCfg.logCallback       = logFn;
+    sessionCfg.epochSource       = [this]
+    {
+        return ++epochCounter;
+    };
     sessionCfg.statusCallback =
         [this, id](const vso::server::ServerSessionStatus &sessionStatus)
     {

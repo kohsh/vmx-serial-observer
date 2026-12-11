@@ -481,7 +481,7 @@ TEST(
 
 TEST(
     ClientHostTest,
-    ATcpClientLeavingIsRemoved
+    TcpClientsComeAndGoWithIncreasingEpochs
 )
 {
     std::shared_ptr<FakeAudioDevice> pDevice;
@@ -494,6 +494,9 @@ TEST(
         std::stoi(endpoint.substr(endpoint.rfind(':') + 1U))
     );
 
+    // One client after another: each is removed when it leaves, and epochs
+    // keep counting across clients, as they did with one session.
+    for (uint32_t expectedEpoch = 1U; expectedEpoch <= 2U; ++expectedEpoch)
     {
         const auto pLink =
             std::make_shared<TcpClientTransport>("127.0.0.1", port);
@@ -509,14 +512,14 @@ TEST(
                        ) == 1U;
             }
         ));
-        EXPECT_EQ(
-            host.snapshot().clients[0].endpoint.rfind("tcp://127.0.0.1:", 0), 0U
-        );
+        const auto connected = host.snapshot().clients.at(0);
+        EXPECT_EQ(connected.endpoint.rfind("tcp://127.0.0.1:", 0), 0U);
+        EXPECT_EQ(connected.epoch, expectedEpoch);
         client.stop();
+        ASSERT_TRUE(
+            waitForHost(host, [](const auto &s) { return s.clients.empty(); })
+        );
     }
-    ASSERT_TRUE(
-        waitForHost(host, [](const auto &s) { return s.clients.empty(); })
-    );
     const auto events = host.takeEvents();
     ASSERT_FALSE(events.empty());
     EXPECT_EQ(events.back().kind, ClientHostEventKind::ClientRemoved);

@@ -390,8 +390,16 @@ ServerSession::handleClientHello
         );
     }
 
-    const uint32_t epoch =
-        m_sessionEpoch.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+    uint32_t epoch = 0U;
+    if (m_config.epochSource)
+    {
+        epoch = m_config.epochSource();
+        m_sessionEpoch.store(epoch, std::memory_order_release);
+    }
+    else
+    {
+        epoch = m_sessionEpoch.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+    }
     uint32_t snapshotId = 0U;
 
     {
