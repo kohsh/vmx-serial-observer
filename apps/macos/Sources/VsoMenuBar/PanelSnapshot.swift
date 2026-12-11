@@ -14,6 +14,9 @@ enum PanelSnapshot {
         settings.serialEnabled = false // never touch a real device
         settings.tcpEnabled = true
         settings.tcpPort = 0
+        settings.webEnabled = true
+        settings.webBindHost = HostSettings.loopback
+        settings.webPort = 0
         model.start(settings)
         model.setPeaksActive(true)
         // Let the mock mixer announce itself and animate a few peaks.

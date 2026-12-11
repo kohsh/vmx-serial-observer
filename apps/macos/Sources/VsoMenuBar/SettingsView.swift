@@ -1,4 +1,5 @@
-// The settings window: launch at login, VSO devices, network clients.
+// The settings window: launch at login, VSO devices, network clients, the
+// web mixer.
 
 import ServiceManagement
 import SwiftUI
@@ -54,10 +55,42 @@ struct SettingsView: View {
                 Text("Network clients are not authenticated: allow them only on networks you trust.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+
+            Section {
+                Toggle("Serve the web mixer", isOn: $store.settings.webEnabled)
+                Group {
+                    Picker("Reachable from", selection: $store.settings.webBindHost) {
+                        Text("This Mac only").tag(HostSettings.loopback)
+                        Text("Local network").tag(HostSettings.allInterfaces)
+                    }
+                    TextField("Port", value: $store.settings.webPort, format: .number.grouping(.never))
+                }
+                .disabled(!store.settings.webEnabled)
+                if model.web.state == .error, !model.web.error.isEmpty {
+                    Text(model.web.error).font(.caption).foregroundStyle(.red)
+                }
+                ForEach(webURLs, id: \.self) { url in
+                    if let link = URL(string: url) {
+                        Link(url, destination: link).font(.callout)
+                    }
+                }
+            } header: {
+                Text("Web Mixer")
+            } footer: {
+                Text(
+                    "A touch mixer page for a phone or tablet on the same Wi-Fi. Anyone who can reach it can change volumes."
+                )
+                .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var webURLs: [String] {
+        guard model.web.state == .listening else { return [] }
+        return LocalNetwork.webMixerURLs(endpoint: model.web.endpoint, addresses: LocalNetwork.ipv4Addresses())
     }
 
     private func setLaunchAtLogin(_ bOn: Bool) {

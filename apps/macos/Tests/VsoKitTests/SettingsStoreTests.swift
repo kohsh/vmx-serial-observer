@@ -41,6 +41,8 @@ struct SettingsStoreTests {
         #expect(settings.tcpEnabled)
         #expect(settings.tcpPort == 9000)
         #expect(settings.serialEnabled)
+        #expect(!settings.webEnabled, "older settings keep the web mixer off")
+        #expect(settings.webPort == 8080)
     }
 
     @Test func ignoresUnreadableData() {

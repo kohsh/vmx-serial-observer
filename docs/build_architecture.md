@@ -243,7 +243,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vso_web_client_wasm` | — | `vso_web_client.wasm` (standalone, no imports) | C11 | `web` | `PRIVATE vso::client_core`; exports the `web_client.h` API and its memory | `src/web_client/` |
 | `vso_web_service` | `vso::web_service` | `STATIC` | C++20 | `host` | `PUBLIC vso::server_transport`; `PRIVATE crow_headers` (Crow on `asio_standalone`), `Threads::Threads` | `src/web_service/` |
 | `vso_web_assets` | `vso::web_assets` | `STATIC` | C++20 | `host` | `PUBLIC vso::web_service`; generated `web_assets_data.inc` (target `vso_web_assets_data`, `tools/cmake/embed_files.cmake`, run on every build) | `src/web_assets/` |
-| `vso_app_core` | `vso::app_core` | `STATIC` | C++20 | `host` | `PUBLIC vso::local_mixer`, `vso::host_service`; `PRIVATE vso::mixer_mock` | `src/app_core/` |
+| `vso_app_core` | `vso::app_core` | `STATIC` | C++20 | `host` | `PUBLIC vso::local_mixer`, `vso::host_service`; `PRIVATE vso::mixer_mock`, `vso::web_assets` | `src/app_core/` |
 | `vso_app_core_sdk` | — | `SHARED` (`libvso_app_core.dylib`) | C++20 | `host` (macOS, `VSO_BUILD_APP_SDK`) | Same sources and links as `vso_app_core`; a post-build step (`tools/cmake/copy_headers.cmake`) merges its public include directories into `<build>/app_sdk/include` | `src/app_core/` |
 | `vso_server_core` | `vso::server_core` | `STATIC` | C++20 | `host` | `PUBLIC vmx::core`, `vso::mixer_host`, `vso::wire_protocol`, `vso::server_transport` | `src/server/` |
 | `vso_server_app` | — | `STATIC` | C++20 | `host` | `PUBLIC vso::server_core`, `vso::host_service`, `vso::mixer_mock`; `PRIVATE CLI11::CLI11`, `fmt::fmt` | `src/server/` |

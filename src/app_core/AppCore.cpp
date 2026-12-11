@@ -12,6 +12,7 @@
 #include <vso/local_mixer/LocalMixerObserver.h>
 #include <vso/mixer_host/MixerHost.h>
 #include <vso/mixer_mock/MockVolumeMixer.h>
+#include <vso/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -28,8 +29,10 @@ namespace
 {
 vso::host_service::SerialSourceConfig serialConfig(const AppSettings &settings);
 vso::host_service::TcpSourceConfig    tcpConfig(const AppSettings &settings);
+vso::host_service::WebSourceConfig    webConfig(const AppSettings &settings);
 bool sameSerial(const AppSettings &a, const AppSettings &b);
 bool sameTcp(const AppSettings &a, const AppSettings &b);
+bool sameWeb(const AppSettings &a, const AppSettings &b);
 
 /** @brief Why the last `AppCore::create()` failed. */
 struct CreateError
@@ -93,17 +96,25 @@ struct AppCore::Impl
         }
     }
 
-    /** @brief Records the TCP source's error, if it has one. */
-    bool noteTcpResult(
+    /** @brief Records the network sources' errors, if they have any. */
+    bool noteSourceResult(
         bool bOk
     )
     {
         if (!bOk)
         {
-            const auto             error = clientHost.snapshot().tcp.error;
+            const auto  snap = clientHost.snapshot();
+            std::string error;
+            for (const auto *pError : {&snap.tcp.error, &snap.web.error})
+            {
+                if (!pError->empty())
+                {
+                    error += (error.empty() ? "" : "; ") + *pError;
+                }
+            }
             const std::scoped_lock lock(mutex);
             lastError =
-                error.empty() ? std::string("TCP source failed") : error;
+                error.empty() ? std::string("a client source failed") : error;
         }
         return bOk;
     }
@@ -194,7 +205,8 @@ AppCore::start
         m_pImpl->observer.start();
         m_pImpl->clientHost.setSerialSource(serialConfig(settings));
         (void)m_pImpl->clientHost.setTcpSource(tcpConfig(settings));
-        return m_pImpl->noteTcpResult(m_pImpl->clientHost.start());
+        (void)m_pImpl->clientHost.setWebSource(webConfig(settings));
+        return m_pImpl->noteSourceResult(m_pImpl->clientHost.start());
     }
     catch (const std::exception &e)
     {
@@ -269,13 +281,16 @@ AppCore::applySettings
         {
             m_pImpl->clientHost.setSerialSource(serialConfig(settings));
         }
+        bool bOk = true;
         if (!sameTcp(old, settings))
         {
-            const bool bOk =
-                m_pImpl->clientHost.setTcpSource(tcpConfig(settings));
-            return !bRunning || m_pImpl->noteTcpResult(bOk);
+            bOk = m_pImpl->clientHost.setTcpSource(tcpConfig(settings)) && bOk;
         }
-        return true;
+        if (!sameWeb(old, settings))
+        {
+            bOk = m_pImpl->clientHost.setWebSource(webConfig(settings)) && bOk;
+        }
+        return !bRunning || m_pImpl->noteSourceResult(bOk);
     }
     catch (const std::exception &e)
     {
@@ -542,6 +557,21 @@ tcpConfig
     };
 }
 
+vso::host_service::WebSourceConfig
+webConfig
+(
+    const AppSettings &settings
+)
+{
+    return {
+        .bEnabled       = settings.bWebEnabled,
+        .bindHost       = settings.webBindHost,
+        .port           = settings.webPort,
+        .maxConnections = settings.maxTcpClients,
+        .assets         = vso::web_assets::findWebAsset,
+    };
+}
+
 bool
 sameSerial
 (
@@ -563,6 +593,18 @@ sameTcp
 {
     return (a.bTcpEnabled == b.bTcpEnabled) &&
            (a.tcpBindHost == b.tcpBindHost) && (a.tcpPort == b.tcpPort) &&
+           (a.maxTcpClients == b.maxTcpClients);
+}
+
+bool
+sameWeb
+(
+    const AppSettings &a,
+    const AppSettings &b
+)
+{
+    return (a.bWebEnabled == b.bWebEnabled) &&
+           (a.webBindHost == b.webBindHost) && (a.webPort == b.webPort) &&
            (a.maxTcpClients == b.maxTcpClients);
 }
 

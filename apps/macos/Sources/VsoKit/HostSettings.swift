@@ -14,8 +14,14 @@ public struct HostSettings: Codable, Equatable, Sendable {
     public var tcpBindHost = "127.0.0.1"
     /// The TCP port.
     public var tcpPort: UInt16 = 9000
-    /// How many TCP clients may be connected at once.
+    /// How many TCP clients (and browsers) may be connected at once.
     public var maxTcpClients: UInt32 = 8
+    /// Serve the web mixer page to phones and tablets.
+    public var webEnabled = false
+    /// The web mixer's bind address: the local network by default.
+    public var webBindHost = "0.0.0.0"
+    /// The web mixer's port.
+    public var webPort: UInt16 = 8080
 
     public init() {}
 
@@ -34,6 +40,9 @@ public struct HostSettings: Codable, Equatable, Sendable {
         tcpBindHost = try c.decodeIfPresent(String.self, forKey: .tcpBindHost) ?? tcpBindHost
         tcpPort = try c.decodeIfPresent(UInt16.self, forKey: .tcpPort) ?? tcpPort
         maxTcpClients = try c.decodeIfPresent(UInt32.self, forKey: .maxTcpClients) ?? maxTcpClients
+        webEnabled = try c.decodeIfPresent(Bool.self, forKey: .webEnabled) ?? webEnabled
+        webBindHost = try c.decodeIfPresent(String.self, forKey: .webBindHost) ?? webBindHost
+        webPort = try c.decodeIfPresent(UInt16.self, forKey: .webPort) ?? webPort
     }
 
     var cxx: vso.app_core.AppSettings {
@@ -44,6 +53,9 @@ public struct HostSettings: Codable, Equatable, Sendable {
         s.tcpBindHost = vsoString(tcpBindHost)
         s.tcpPort = tcpPort
         s.maxTcpClients = maxTcpClients
+        s.bWebEnabled = webEnabled
+        s.webBindHost = vsoString(webBindHost)
+        s.webPort = webPort
         return s
     }
 }

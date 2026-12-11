@@ -101,6 +101,47 @@ struct VsoModelTests {
     }
 }
 
+@MainActor @Suite struct WebMixerTests {
+    @Test func servesTheWebMixerWhenAsked() async throws {
+        #expect(!HostSettings().webEnabled, "off by default")
+        #expect(HostSettings().webBindHost == HostSettings.allInterfaces)
+        let model = VsoModel(mockMixer: true)
+        var settings = tcpOnly()
+        settings.webEnabled = true
+        settings.webBindHost = HostSettings.loopback
+        settings.webPort = 0
+        model.start(settings)
+        #expect(await eventually { model.web.state == .listening })
+        #expect(model.web.endpoint.hasPrefix("http://127.0.0.1:"))
+
+        // A browser's WebSocket upgrade shows up as a web client.
+        let port = try #require(UInt16(model.web.endpoint.split(separator: ":").last ?? ""))
+        let socket = try connectLoopback(port: port)
+        defer { close(socket) }
+        let upgrade =
+            "GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        _ = upgrade.withCString { send(socket, $0, strlen($0), 0) }
+        #expect(await eventually { model.clients.contains { $0.kind == .web } })
+
+        settings.webEnabled = false
+        #expect(model.apply(settings))
+        #expect(await eventually { model.web.state == .off && model.clients.isEmpty })
+        model.stop()
+    }
+
+    @Test func listsTheURLsToOpen() {
+        #expect(
+            LocalNetwork.webMixerURLs(endpoint: "http://0.0.0.0:8080", addresses: ["192.168.1.20", "10.0.0.5"])
+                == ["http://192.168.1.20:8080", "http://10.0.0.5:8080"])
+        #expect(
+            LocalNetwork.webMixerURLs(endpoint: "http://127.0.0.1:8181", addresses: ["192.168.1.20"])
+                == ["http://127.0.0.1:8181"])
+        #expect(LocalNetwork.webMixerURLs(endpoint: "", addresses: ["192.168.1.20"]).isEmpty)
+        #expect(!LocalNetwork.ipv4Addresses().contains("127.0.0.1"))
+    }
+}
+
 /// A blocking loopback TCP connection, for the client test.
 func connectLoopback(port: UInt16) throws -> Int32 {
     let fd = socket(AF_INET, SOCK_STREAM, 0)

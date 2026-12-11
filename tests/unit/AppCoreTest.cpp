@@ -4,6 +4,8 @@
  */
 
 /* ==== Library Includes ==================================================== */
+#include "WebSocketTestClient.h"
+
 #include <gtest/gtest.h>
 #include <vso/app_core/AppCore.h>
 
@@ -23,7 +25,9 @@ using vso::app_core::AppCore;
 using vso::app_core::AppSettings;
 using vso::host_service::SerialSourceState;
 using vso::host_service::TcpSourceState;
+using vso::host_service::WebSourceState;
 using vso::local_mixer::LocalCommandStatus;
+using vso::testing::httpGet;
 
 /* ==== Forward Declarations ================================================ */
 
@@ -164,4 +168,44 @@ TEST(
     EXPECT_TRUE(copy.isRunning());
     core.stop();
     EXPECT_FALSE(copy.isRunning());
+}
+
+TEST(
+    AppCoreTest,
+    TheWebMixerSwitchesOnAndOff
+)
+{
+    AppCore core = AppCore::create(true);
+    ASSERT_TRUE(core.isValid());
+    EXPECT_FALSE(AppSettings{}.bWebEnabled) << "off by default";
+    EXPECT_EQ(AppSettings{}.webBindHost, "0.0.0.0");
+    EXPECT_EQ(AppSettings{}.webPort, 8080U);
+
+    auto settings        = tcpOnly();
+    settings.bWebEnabled = true;
+    settings.webBindHost = "127.0.0.1";
+    settings.webPort     = 0U;
+    ASSERT_TRUE(core.start(settings)) << core.lastError();
+    const auto web = core.clientSnapshot().web;
+    ASSERT_EQ(web.state, WebSourceState::Listening);
+    const auto port = static_cast<uint16_t>(
+        std::stoi(web.endpoint.substr(web.endpoint.rfind(':') + 1U))
+    );
+    const auto page = httpGet(port, "/");
+    EXPECT_EQ(page.status, 200) << "the embedded page";
+    EXPECT_NE(page.body.find("VSO Mixer"), std::string::npos);
+
+    // Only the web source changes; TCP keeps listening.
+    settings.bWebEnabled = false;
+    EXPECT_TRUE(core.applySettings(settings));
+    EXPECT_EQ(core.clientSnapshot().web.state, WebSourceState::Off);
+    EXPECT_EQ(core.clientSnapshot().tcp.state, TcpSourceState::Listening);
+
+    settings.bWebEnabled = true;
+    settings.webBindHost = "not-an-address";
+    EXPECT_FALSE(core.applySettings(settings));
+    EXPECT_EQ(core.clientSnapshot().web.state, WebSourceState::Error);
+    EXPECT_NE(core.lastError().find("not-an-address"), std::string::npos)
+        << core.lastError();
+    core.stop();
 }

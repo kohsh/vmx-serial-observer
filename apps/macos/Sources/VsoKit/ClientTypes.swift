@@ -11,19 +11,22 @@ public struct SerialSourceStatus: Equatable, Sendable {
     public var endpoint: String = ""
 }
 
-/// The TCP source: wire clients on the network.
+/// A network source: TCP wire clients, or the web mixer.
 public struct TcpSourceStatus: Equatable, Sendable {
     public enum State: Sendable { case off, listening, error }
     public var state: State = .off
-    /// `tcp://<host>:<port>` once listening.
+    /// `tcp://<host>:<port>` (or `http://` for the web mixer) once listening.
     public var endpoint: String = ""
     /// Why listening failed.
     public var error: String = ""
 }
 
+/// The web mixer: the page over HTTP, browsers over WebSocket.
+public typealias WebSourceStatus = TcpSourceStatus
+
 /// One connected (or connecting) client.
 public struct ClientInfo: Identifiable, Equatable, Sendable {
-    public enum Kind: Sendable { case serial, tcp }
+    public enum Kind: Sendable { case serial, tcp, web }
     public enum State: Sendable { case waitingForLink, linkUp, connected }
 
     public var id: UInt64
@@ -66,8 +69,14 @@ extension TcpSourceStatus {
 
 extension ClientInfo {
     init(_ c: vso.host_service.ClientStatus) {
+        let kind: Kind =
+            switch c.kind {
+            case .Tcp: .tcp
+            case .Web: .web
+            default: .serial
+            }
         self.init(
-            id: c.id, kind: c.kind == .Tcp ? .tcp : .serial,
+            id: c.id, kind: kind,
             state: c.state == .Connected ? .connected : (c.state == .LinkUp ? .linkUp : .waitingForLink),
             endpoint: swiftString(c.endpoint),
             deviceDescription: swiftString(c.deviceDescription), epoch: c.epoch,

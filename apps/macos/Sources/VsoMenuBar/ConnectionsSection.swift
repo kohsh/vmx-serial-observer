@@ -1,4 +1,4 @@
-// What the host serves: the serial and TCP sources and their clients.
+// What the host serves: the serial, TCP and web sources and their clients.
 
 import SwiftUI
 import VsoKit
@@ -14,10 +14,15 @@ struct ConnectionsSection: View {
                 status: serialStatus.text, color: serialStatus.color)
             sourceRow(
                 symbol: "network", title: "Network clients",
-                status: tcpStatus.text, color: tcpStatus.color)
+                status: networkStatus(model.tcp, scheme: "tcp://").text,
+                color: networkStatus(model.tcp, scheme: "tcp://").color)
+            sourceRow(
+                symbol: "safari", title: "Web mixer",
+                status: networkStatus(model.web, scheme: "http://").text,
+                color: networkStatus(model.web, scheme: "http://").color)
             ForEach(model.clients) { client in
                 HStack(spacing: 6) {
-                    Image(systemName: client.kind == .serial ? "cable.connector" : "network")
+                    Image(systemName: symbol(for: client.kind))
                         .foregroundStyle(.secondary)
                         .frame(width: 16)
                     Text(clientTitle(client)).lineLimit(1).truncationMode(.middle)
@@ -28,8 +33,9 @@ struct ConnectionsSection: View {
                 .font(.caption)
                 .padding(.leading, 22)
             }
-            if model.tcp.state == .error, !model.tcp.error.isEmpty {
-                Text(model.tcp.error)
+            ForEach([model.tcp, model.web].filter { $0.state == .error && !$0.error.isEmpty }, id: \.error) {
+                source in
+                Text(source.error)
                     .font(.caption)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -56,12 +62,20 @@ struct ConnectionsSection: View {
         }
     }
 
-    private var tcpStatus: (text: String, color: Color) {
-        switch model.tcp.state {
+    private func networkStatus(_ source: TcpSourceStatus, scheme: String) -> (text: String, color: Color) {
+        switch source.state {
         case .off: ("Off", .gray)
         case .listening:
-            (model.tcp.endpoint.replacingOccurrences(of: "tcp://", with: ""), .green)
+            (source.endpoint.replacingOccurrences(of: scheme, with: ""), .green)
         case .error: ("Error", .red)
+        }
+    }
+
+    private func symbol(for kind: ClientInfo.Kind) -> String {
+        switch kind {
+        case .serial: "cable.connector"
+        case .tcp: "network"
+        case .web: "safari"
         }
     }
 
@@ -70,6 +84,7 @@ struct ConnectionsSection: View {
         return client.endpoint
             .replacingOccurrences(of: "serial://", with: "")
             .replacingOccurrences(of: "tcp://", with: "")
+            .replacingOccurrences(of: "ws://", with: "")
     }
 
     private func clientState(_ client: ClientInfo) -> String {

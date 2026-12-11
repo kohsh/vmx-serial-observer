@@ -25,7 +25,13 @@ struct AppSettings
     bool        bTcpEnabled    = false;   /**< Serve wire clients over TCP. */
     std::string tcpBindHost    = "127.0.0.1"; /**< TCP bind address. */
     uint16_t    tcpPort        = 9000U;       /**< TCP port (0: ephemeral). */
-    uint32_t    maxTcpClients  = 8U;          /**< Live TCP clients allowed. */
+    uint32_t    maxTcpClients  = 8U;          /**< Live TCP clients allowed;
+                                                   also the web mixer's cap. */
+    bool        bWebEnabled    = false; /**< Serve the web mixer page and its
+                                             browsers (HTTP + WebSocket). */
+    std::string webBindHost    = "0.0.0.0"; /**< Web bind address: the local
+                                                 network by default. */
+    uint16_t    webPort        = 8080U;     /**< Web port (0: ephemeral). */
 };
 
 } // namespace vso::app_core

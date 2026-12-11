@@ -227,7 +227,7 @@ dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
 
 ## macOS Menu Bar App
 
-**VSO Mixer** lives in the menu bar. It shows the output device and every app playing on it, each with volume, mute and a live peak meter. It also hosts the serial bridge for VSO devices and, when you allow them, network clients, so you don't need to run `server`. It shows each connection's status.
+**VSO Mixer** lives in the menu bar. It shows the output device and every app playing on it, each with volume, mute and a live peak meter. It also hosts the serial bridge for VSO devices and, when you allow them, network clients and the web mixer, so you don't need to run `server`. It shows each connection's status.
 
 <p align="center"><img src="docs/macos_menu_bar.png" alt="VSO Mixer's menu bar panel on the mock mixer" width="340"></p>
 
@@ -244,7 +244,7 @@ tools/macos/build_app.sh --open
 python3 vso.py --run macos-test
 ```
 
-It needs macOS 26 or later. The Command Line Tools are enough; Xcode is not needed. To control each app's volume, allow **System Audio Recording** when macOS asks (System Settings → Privacy & Security → Screen & System Audio Recording). Until then the panel shows app levels read-only and links to that setting. Its settings window has launch at login, the serial port (auto-detect by default), and network clients: off by default, then reachable from this Mac only or from the local network.
+It needs macOS 26 or later. The Command Line Tools are enough; Xcode is not needed. To control each app's volume, allow **System Audio Recording** when macOS asks (System Settings → Privacy & Security → Screen & System Audio Recording). Until then the panel shows app levels read-only and links to that setting. Its settings window has launch at login, the serial port (auto-detect by default), network clients (off by default, then reachable from this Mac only or from the local network), and the web mixer below (off by default; when on, it lists the addresses to open on a phone).
 
 ## Web Mixer (Phone or Tablet)
 

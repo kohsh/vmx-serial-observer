@@ -58,6 +58,8 @@ public final class VsoModel {
     public private(set) var peaks: [String: Float] = [:]
     public private(set) var serial = SerialSourceStatus()
     public private(set) var tcp = TcpSourceStatus()
+    /// The web mixer source.
+    public private(set) var web = WebSourceStatus()
     public private(set) var clients: [ClientInfo] = []
     public private(set) var settings = HostSettings()
     public private(set) var isRunning = false
@@ -214,10 +216,12 @@ public final class VsoModel {
     private func readClients(_ snapshot: vso.host_service.ClientHostSnapshot) {
         let nextSerial = SerialSourceStatus(snapshot.serial)
         let nextTcp = TcpSourceStatus(snapshot.tcp)
+        let nextWeb = WebSourceStatus(snapshot.web)
         var nextClients: [ClientInfo] = []
         for i in 0..<snapshot.clients.size() { nextClients.append(ClientInfo(snapshot.clients[i])) }
         if nextSerial != serial { serial = nextSerial }
         if nextTcp != tcp { tcp = nextTcp }
+        if nextWeb != web { web = nextWeb }
         if nextClients != clients { clients = nextClients }
     }
 

@@ -50,6 +50,7 @@ target_link_libraries(vso_app_core
   PUBLIC vso::local_mixer
   PUBLIC vso::host_service
   PRIVATE vso::mixer_mock
+  PRIVATE vso::web_assets
 )
 
 if (TARGET vso_app_core_sdk)
@@ -61,6 +62,7 @@ if (TARGET vso_app_core_sdk)
     PUBLIC vso::local_mixer
     PUBLIC vso::host_service
     PRIVATE vso::mixer_mock
+    PRIVATE vso::web_assets
   )
 endif()
 
