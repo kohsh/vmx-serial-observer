@@ -175,7 +175,17 @@ Done in `a081eb3`..`bd1682d`. It differs from the outline below in these places:
 - Launch at login through the registry Run key or a startup task.
 - **CI:** added as the last task, once the app is done and ready for automation.
 
-## Phase 4: Web Mixer Client (outline)
+## Phase 4: Web Mixer Client (done 2026-12-11, except the optional device view)
+
+Done in `c8ba786`..`4094e0d`. It differs from the outline below in these places:
+- **The C code needed no changes.** `wire_protocol` and `client_core` build with Emscripten as they are, and their tests pass under Node. The only adjustment was in a test: `ClientUiGoldenTest` keeps a 150 KB framebuffer on the stack, so the wasm test binary gets a 1 MB stack.
+- **Emscripten 7.0.5 and Node come from Homebrew** (not emsdk); `cmake/VsoWebTarget.cmake` finds them through `EMSCRIPTEN_ROOT`, `$EMSDK` or `em-config`. The `web` preset builds `vso_web_client.wasm`: a standalone 22 KB module with no imports, so its loader (`vso-client.mjs`) is all the JavaScript glue there is.
+- **The glue is `vso::web_client`**, an instance-based C API over `client_core` (feed, tick, take bytes to send, read devices and sessions, set volume, mute and the peak period). The browser runs the same handshake, heartbeat, volume coalescing and peak hold as the firmware.
+- **Crow v1.3.5 (BSD-3-Clause, maintained)** was used, header-only on the repository's standalone asio; the fallback was not needed. Two of its defaults had to be overridden: its own SIGINT and SIGTERM handlers (cleared, so `server` still stops on Ctrl+C), and the catch-all route ending its response twice (which broke keep-alive after a 404).
+- **The web mixer has its own switch**, separate from TCP's "network clients", as decided: `server --web [port]` (8080 by default, `--web-bind` defaulting to `0.0.0.0`), `AppSettings::bWebEnabled`, and a Web Mixer section in the macOS settings window that lists the URLs to open.
+- **The page and the `.wasm` are embedded** by `vso::web_assets` at build time, from the `web` preset's build directory (`VSO_WEB_DIST_DIR`); a host built without it serves a page that explains how to add it.
+- **Testing:** `WebListenerTest`, `WebClientTest`, `WebAssetsTest`, `ClientHostTest` (a browser driven in-process), `AppCoreTest`, the Swift `WebMixerTests`, and `Integration.WebMixer`, where Node plays two browsers with the loader and `.wasm` that `server --web` serves.
+- **Not done:** step 4, the optional device view (`client_ui` into a `<canvas>`). It stays here as future work.
 
 A mixer page for an old phone or tablet on the local network, served by the host itself. It runs this repository's **C client code compiled to WebAssembly**, so the browser speaks the real wire protocol from the same source as the firmware, and is also a test of how reusable that code is.
 
