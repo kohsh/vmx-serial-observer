@@ -10,8 +10,9 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(asio)
 
-# Header-only Standalone Asio, exposed as an interface target for
-# vso_server_transport's implementation only.
+# Header-only Standalone Asio, exposed as an interface target for the
+# implementations that use it: vso_server_transport, vso_web_service (through
+# Crow) and the tests' socket helpers. None of them exposes it publicly.
 add_library(asio_standalone INTERFACE)
 target_include_directories(asio_standalone
   SYSTEM INTERFACE ${asio_SOURCE_DIR}/asio/include
@@ -24,6 +25,12 @@ target_compile_definitions(asio_standalone
 )
 if (WIN32)
   target_link_libraries(asio_standalone INTERFACE ws2_32 mswsock)
+endif()
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  # Standalone Asio's internal std_fenced_block uses std::atomic_thread_fence,
+  # which triggers GCC's -Wtsan under -fsanitize=thread -Werror. Set on the
+  # interface so every target that includes Asio (Crow included) gets it.
+  target_compile_options(asio_standalone INTERFACE -Wno-tsan)
 endif()
 
 find_package(Threads REQUIRED)
@@ -103,9 +110,3 @@ target_link_libraries(vso_server_transport
 
 target_compile_features(vso_server_transport PUBLIC cxx_std_20)
 vso_enable_strict_cxx_warnings(vso_server_transport)
-
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  # Standalone Asio's internal std_fenced_block uses std::atomic_thread_fence,
-  # which triggers GCC's -Wtsan under -fsanitize=thread -Werror.
-  target_compile_options(vso_server_transport PRIVATE -Wno-tsan)
-endif()
