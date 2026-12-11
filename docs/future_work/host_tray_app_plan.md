@@ -1,6 +1,6 @@
 # Host Tray App Plan
 
-Status: **Phase 1 done (2026-12-11);** Phases 2–4 are outlines, each to get its own task list when started.
+Status: **Phases 1 and 2 done (2026-12-11);** Phases 3 and 4 are outlines, each to get its own task list when started.
 
 Phase 1 differs from this plan in these places:
 - `TcpServerTransport` is kept for its existing users. The CLI serves TCP through `TcpListener`.
@@ -150,7 +150,14 @@ New library in `src/local_mixer/`.
   - The page is a native HTML touch mixer (sliders, mutes, peak meters). The wasm build of `wire_protocol` and `client_core` speaks the protocol and keeps the state.
   - **Off by default.** It is turned on by an app setting or a CLI option, and then listens on the host's local network (`0.0.0.0` and a port), so a phone on the same Wi-Fi can reach it.
 
-## Phase 2: macOS Menu Bar App (outline)
+## Phase 2: macOS Menu Bar App (done 2026-12-11)
+
+Done in `a081eb3`..`bd1682d`. It differs from the outline below in these places:
+- The apps bind to one facade, `vso::app_core::AppCore` (M1), not to the three libraries. It owns the mixer, the observer and the `ClientHost`, takes plain-value settings, never throws, and wakes the app through a C function pointer. The Windows app will bind to it too.
+- Swift links `libvso_app_core.dylib` (the `macos-app` preset), not the static libraries, so CMake resolves vmx's frameworks.
+- The Command Line Tools for macOS 27 lack Swift's `CxxStdlib` overlay and the SwiftUI and swift-testing macro plugins' search paths. So VsoKit reads `std::string` and `std::vector` through small helpers, the test target adds the testing plugin path, and `tools/macos/swift.sh` builds against the macOS 26 SDK.
+- CI is still to come: it is added when the apps are done.
+
 
 - `apps/macos/`: SwiftUI with `MenuBarExtra` (window style) for the popover: device section; per-app rows with icon, name, slider, mute and peak meter; and a connections section listing the serial and TCP sources and each connected client with its status.
 - Binds to `vso::mixer_host`, `vso::local_mixer` and `vso::host_service` through Swift's C++ interop. CMake builds the static libraries; the Swift side is an Xcode project or SwiftPM package (to decide when starting).
