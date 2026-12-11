@@ -1,12 +1,11 @@
 name: Windows App CI
 
 # The Windows tray app: the C++/CLI bridge (VsoBridge.dll), the C# libraries
-# and app, and their tests. Runs on main and on the windows-app-ci branch,
-# where the app is developed (it cannot be built on macOS).
+# and app, and their tests, then the published app's snapshot smoke test.
 
 on:
   push:
-    branches: [ main, windows-app-ci ]
+    branches: [ main ]
     paths-ignore:
       - 'docs/**'
       - 'tools/docs/**'
