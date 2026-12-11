@@ -112,3 +112,37 @@ jobs:
           ctest --preset host-debug -R '^Integration\.WebMixer$' --no-tests=error | tee webmixer.log
           # Skipped means the server was built without the .wasm.
           if grep -q "Skipped\|Not Run" webmixer.log; then exit 1; fi
+
+  # The code-quality half of the local gate: clang-format and clang-tidy,
+  # pinned to LLVM 23 (the version used locally) through their PyPI wheels.
+  # clang-tidy reads a Clang build's compile_commands.json, after a build,
+  # so generated sources exist and every flag is one Clang knows.
+  code-quality:
+    name: format-check + clang-tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install clang-format and clang-tidy (LLVM 23)
+        run: |
+          python -m pip install clang-format==23.1.5 clang-tidy==23.1.6
+          clang-format --version
+          clang-tidy --version
+
+      - name: Check formatting
+        run: python vso.py --run format-check --no-color
+
+      - name: Build host-debug with Clang (for compile_commands.json)
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake --preset host-debug
+          cmake --build --preset host-debug --parallel
+
+      - name: clang-tidy
+        run: python vso.py --run lint --no-color
