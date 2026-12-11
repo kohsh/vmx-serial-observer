@@ -133,13 +133,14 @@ addSession
 )
 {
     vsoMessage_t msg{};
-    msg.header.version                  = VSO_PROTOCOL_VERSION;
-    msg.header.msgType                  = VSO_MSG_SESSION_ADDED;
-    msg.body.sessionAdded.sessionHandle = handle;
-    msg.body.sessionAdded.deviceHandle  = deviceHandle;
-    msg.body.sessionAdded.state         = VSO_SESSION_STATE_ACTIVE;
-    msg.body.sessionAdded.controlCapability =
-        bReadonly ? VSO_CONTROL_UNSUPPORTED : VSO_CONTROL_FULL;
+    msg.header.version                      = VSO_PROTOCOL_VERSION;
+    msg.header.msgType                      = VSO_MSG_SESSION_ADDED;
+    msg.body.sessionAdded.sessionHandle     = handle;
+    msg.body.sessionAdded.deviceHandle      = deviceHandle;
+    msg.body.sessionAdded.state             = VSO_SESSION_STATE_ACTIVE;
+    msg.body.sessionAdded.controlCapability = static_cast<uint8_t>(
+        bReadonly ? VSO_CONTROL_UNSUPPORTED : VSO_CONTROL_FULL
+    );
     msg.body.sessionAdded.bIsMuted = bMuted ? 1U : 0U;
     msg.body.sessionAdded.volume   = vsoUq115FromPercent(volumePct);
     vsoCopyName(
