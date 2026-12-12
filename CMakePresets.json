@@ -82,7 +82,7 @@
     },
     {
       "name": "macos-app",
-      "displayName": "macOS App SDK (libvso_app_core for the menu bar app)",
+      "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VSO Mixer.app)",
       "binaryDir": "${sourceDir}/build/macos-app",
       "condition": {
         "type": "equals",
@@ -101,7 +101,7 @@
     },
     {
       "name": "windows-app",
-      "displayName": "Windows App SDK (VsoBridge.dll for the tray app)",
+      "displayName": "Windows tray app (VsoBridge.dll, dotnet publish of VSO Mixer)",
       "binaryDir": "${sourceDir}/build/windows-app",
       "condition": {
         "type": "equals",
@@ -161,14 +161,14 @@
       "name": "macos-app",
       "configurePreset": "macos-app",
       "targets": [
-        "vso_app_core_sdk"
+        "vso_macos_app"
       ]
     },
     {
       "name": "windows-app",
       "configurePreset": "windows-app",
       "targets": [
-        "vso_bridge"
+        "vso_windows_app"
       ],
       "configuration": "Release"
     },
@@ -223,6 +223,21 @@
     {
       "name": "web",
       "configurePreset": "web",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "macos-app",
+      "configurePreset": "macos-app",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-app",
+      "configurePreset": "windows-app",
+      "configuration": "Release",
       "output": {
         "outputOnFailure": true
       }

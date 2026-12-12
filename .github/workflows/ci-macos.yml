@@ -79,29 +79,28 @@ jobs:
       server_artifact: vso-server-macos
       elf_artifact: vso-client-elf-macos
 
-  # The menu bar app (needs macOS 26 and its SDK): the Swift tests on the
-  # app SDK, then the bundle, signed ad hoc.
+  # The menu bar app (needs macOS 26 and its SDK): the macos-app preset
+  # builds the app SDK, the Swift package and the bundle (signed ad hoc), and
+  # its tests are the Swift suites.
   macos-app:
     name: macOS app
     runs-on: macos-26
+    env:
+      VSO_SIGN_IDENTITY: "-"
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build the app SDK
-        run: |
-          cmake --preset macos-app
-          cmake --build --preset macos-app --parallel
+      - name: Configure (macos-app)
+        run: cmake --preset macos-app
 
-      - name: Swift tests
-        working-directory: apps/macos
-        run: ../../tools/macos/swift.sh test
+      - name: Build (macos-app)
+        run: cmake --build --preset macos-app --parallel
 
-      - name: Build VSO Mixer.app
-        env:
-          VSO_SIGN_IDENTITY: "-"
-        run: |
-          tools/macos/build_app.sh
-          ditto -c -k --keepParent "build/macos-app/VSO Mixer.app" build/macos-app/VSO-Mixer-macos.zip
+      - name: Test (macos-app)
+        run: ctest --preset macos-app
+
+      - name: Zip VSO Mixer.app
+        run: ditto -c -k --keepParent "build/macos-app/VSO Mixer.app" build/macos-app/VSO-Mixer-macos.zip
 
       - name: Upload VSO Mixer.app
         uses: actions/upload-artifact@v7

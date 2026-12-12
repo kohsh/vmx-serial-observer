@@ -66,13 +66,20 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoWarnings.cmake")
 
 add_subdirectory(src)
 
-# The Windows app's C++/CLI bridge needs the Visual Studio generator (Ninja
-# cannot build /clr:netcore assemblies).
-if(WIN32 AND VSO_TARGET STREQUAL "host" AND VSO_BUILD_APP_SDK)
-  if(NOT CMAKE_GENERATOR MATCHES "Visual Studio")
-    message(FATAL_ERROR "VSO_BUILD_APP_SDK on Windows needs a Visual Studio generator")
+# The desktop apps: CMake builds the C++ they link, then drives their own
+# toolchains (SwiftPM, dotnet). Their tests (Swift, C#) run under CTest.
+if(VSO_TARGET STREQUAL "host" AND VSO_BUILD_APP_SDK)
+  enable_testing()
+  if(APPLE)
+    add_subdirectory(apps/macos)
+  elseif(WIN32)
+    # The C++/CLI bridge needs the Visual Studio generator (Ninja cannot
+    # build /clr:netcore assemblies).
+    if(NOT CMAKE_GENERATOR MATCHES "Visual Studio")
+      message(FATAL_ERROR "VSO_BUILD_APP_SDK on Windows needs a Visual Studio generator")
+    endif()
+    add_subdirectory(apps/windows)
   endif()
-  add_subdirectory(apps/windows/VsoBridge)
 endif()
 
 if(VSO_TARGET STREQUAL "host" AND VSO_BUILD_TESTS)

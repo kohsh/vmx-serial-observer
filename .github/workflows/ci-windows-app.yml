@@ -34,40 +34,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # The preset builds VsoBridge.dll, then publishes VSO Mixer into
+      # build/windows-app/VsoMixer; its tests are the C# suites and the
+      # snapshot smoke tests (each window rendered on the mock mixer).
       - name: Configure (windows-app)
         run: cmake --preset windows-app
 
-      - name: Build VsoBridge.dll
+      - name: Build (windows-app)
         run: cmake --build --preset windows-app --parallel
 
-      - name: List the bridge output
-        shell: bash
-        run: ls -l build/windows-app/app_sdk/bin
-
-      - name: Test the bridge
-        run: dotnet test apps/windows/VsoBridge.Tests -c Release --logger "console;verbosity=normal"
-
-      - name: Test VsoKit
-        run: dotnet test apps/windows/VsoKit.Tests -c Release --logger "console;verbosity=normal"
-
-      - name: Build VSO Mixer
-        run: dotnet publish apps/windows/VsoMixer -c Release -p:Platform=x64 -o build/windows-app/VsoMixer
-
-      # Renders the flyout and the settings window on the mock mixer: a smoke
-      # test of the UI, and the images the README uses.
-      - name: Render the flyout and the settings window
-        shell: pwsh
-        run: |
-          $exe = Resolve-Path build/windows-app/VsoMixer/VsoMixer.exe
-          $out = Join-Path $PWD build/windows-app/snapshots
-          foreach ($shot in @(@('--snapshot', 'flyout.png'), @('--snapshot-settings', 'settings.png'))) {
-            $png = Join-Path $out $shot[1]
-            $p = Start-Process -FilePath $exe -ArgumentList $shot[0], "`"$png`"" -PassThru
-            if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "VsoMixer $($shot[0]) did not finish" }
-            if ($p.ExitCode -ne 0) { throw "VsoMixer $($shot[0]) exited with $($p.ExitCode)" }
-            if (-not (Test-Path $png)) { throw "VsoMixer $($shot[0]) wrote no image" }
-            Get-Item $png | Format-Table Name, Length
-          }
+      - name: Test (windows-app)
+        run: ctest --preset windows-app
 
       - name: Show the app's crash log
         if: failure()
