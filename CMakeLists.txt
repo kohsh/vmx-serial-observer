@@ -63,6 +63,13 @@ elseif(APPLE)
   enable_language(OBJC OBJCXX)
 endif()
 
+# Visual Studio builds a project's files one at a time unless told otherwise
+# (Ninja already runs one compiler per file). /MP compiles them in parallel.
+if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
+  string(APPEND CMAKE_C_FLAGS " /MP")
+  string(APPEND CMAKE_CXX_FLAGS " /MP")
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/VsoWarnings.cmake")
 
 # ==== Subdirectories ==========================================================
