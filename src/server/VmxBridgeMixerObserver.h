@@ -26,7 +26,7 @@ namespace vso::server
 class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
 {
   public:
-    explicit MixerObserver(VmxBridge *pOwner);
+    explicit MixerObserver(std::shared_ptr<OwnerLink> pLink);
     void onAudioDeviceAdded(
         const std::string              &audioDeviceId,
         std::weak_ptr<vmx::AudioDevice> pAudioDevice
@@ -34,7 +34,7 @@ class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
     void onAudioDeviceRemoved(const std::string &audioDeviceId) override;
 
   private:
-    VmxBridge *m_pOwner;
+    std::shared_ptr<OwnerLink> m_pLink; /**< The way back to the bridge. */
 };
 
 } // namespace vso::server

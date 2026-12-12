@@ -26,7 +26,7 @@ namespace vso::server
 class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
 {
   public:
-    SessionObserver(VmxBridge *pOwner, uint16_t sessionHandle);
+    SessionObserver(std::shared_ptr<OwnerLink> pLink, uint16_t sessionHandle);
     void onNameChange(std::string name) override;
     void onIconPathChange(std::string iconPath) override;
     void onStateChange(vmx::AudioSession::State state) override;
@@ -38,8 +38,8 @@ class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
     ) override;
 
   private:
-    VmxBridge *m_pOwner;
-    uint16_t   m_sessionHandle;
+    std::shared_ptr<OwnerLink> m_pLink; /**< The way back to the bridge. */
+    uint16_t                   m_sessionHandle;
 };
 
 } // namespace vso::server

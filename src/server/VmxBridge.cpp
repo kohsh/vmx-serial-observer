@@ -9,6 +9,7 @@
 
 #include "VmxBridgeDeviceObserver.h"
 #include "VmxBridgeMixerObserver.h"
+#include "VmxBridgeOwnerLink.h"
 #include "VmxBridgeSessionObserver.h"
 
 /* ==== Library Includes ==================================================== */
@@ -91,7 +92,8 @@ VmxBridge::start()
             return;
         }
         m_bStarted       = true;
-        m_pMixerObserver = std::make_shared<MixerObserver>(this);
+        m_pLink          = std::make_shared<OwnerLink>(this);
+        m_pMixerObserver = std::make_shared<MixerObserver>(m_pLink);
         pMixerObs        = m_pMixerObserver;
     }
 
@@ -110,6 +112,7 @@ VmxBridge::start()
 void
 VmxBridge::stop()
 {
+    std::shared_ptr<OwnerLink>     pLink;
     std::shared_ptr<MixerObserver> pMixerObs;
     std::vector<std::pair<
         std::weak_ptr<vmx::AudioDevice>, std::shared_ptr<DeviceObserver>>>
@@ -125,6 +128,7 @@ VmxBridge::stop()
             return;
         }
         m_bStarted = false;
+        pLink      = std::move(m_pLink);
         pMixerObs  = std::move(m_pMixerObserver);
 
         for (auto &[handle, rec] : m_devicesByHandle)
@@ -168,6 +172,12 @@ VmxBridge::stop()
             pSess->removeObserver(pObs);
         }
     }
+
+    // vmx may still deliver a notification it queued before the observers
+    // went, or be delivering one now: cut the link, so a late one does
+    // nothing and this waits for the one in progress (the bridge may be
+    // destroyed right after stop() returns).
+    pLink->cut();
 }
 
 void
@@ -383,10 +393,10 @@ void
 VmxBridge::finishEmit()
 {
     --emitDepthOnThread;
-    {
-        const std::scoped_lock lock(m_cbMutex);
-        --m_cbInFlight;
-    }
+    // Notify while holding the lock: once setEventCallback() sees the count
+    // drop, its caller may destroy this bridge, condition variable included.
+    const std::scoped_lock lock(m_cbMutex);
+    --m_cbInFlight;
     m_cbIdleCv.notify_all();
 }
 
@@ -480,7 +490,7 @@ VmxBridge::onDeviceAdded
         }
 
         pDevObs =
-            std::make_shared<DeviceObserver>(this, deviceHandle, deviceId);
+            std::make_shared<DeviceObserver>(m_pLink, deviceHandle, deviceId);
 
         DeviceRecord rec;
         rec.handle      = deviceHandle;
@@ -792,7 +802,7 @@ VmxBridge::onSessionAdded
             return;
         }
 
-        pSessObs = std::make_shared<SessionObserver>(this, sessionHandle);
+        pSessObs = std::make_shared<SessionObserver>(m_pLink, sessionHandle);
 
         SessionRecord rec;
         rec.handle            = sessionHandle;

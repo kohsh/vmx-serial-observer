@@ -5,6 +5,7 @@
 
 /* ==== Application Includes ================================================ */
 #include "VmxBridgeMixerObserver.h"
+#include "VmxBridgeOwnerLink.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
@@ -16,9 +17,9 @@ namespace vso::server
 
 VmxBridge::MixerObserver::MixerObserver
 (
-    VmxBridge *pOwner
+    std::shared_ptr<OwnerLink> pLink
 )
-: m_pOwner(pOwner)
+: m_pLink(std::move(pLink))
 {
 }
 
@@ -29,7 +30,10 @@ VmxBridge::MixerObserver::onAudioDeviceAdded
     std::weak_ptr<vmx::AudioDevice> pAudioDevice
 )
 {
-    m_pOwner->onDeviceAdded(audioDeviceId, std::move(pAudioDevice));
+    m_pLink->call(
+        [&](VmxBridge &owner)
+        { owner.onDeviceAdded(audioDeviceId, std::move(pAudioDevice)); }
+    );
 }
 
 void
@@ -38,7 +42,8 @@ VmxBridge::MixerObserver::onAudioDeviceRemoved
     const std::string &audioDeviceId
 )
 {
-    m_pOwner->onDeviceRemoved(audioDeviceId);
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onDeviceRemoved(audioDeviceId); });
 }
 
 } // namespace vso::server

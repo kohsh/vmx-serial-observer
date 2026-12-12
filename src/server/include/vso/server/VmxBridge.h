@@ -151,6 +151,7 @@ class VmxBridge
     class MixerObserver;
     class DeviceObserver;
     class SessionObserver;
+    class OwnerLink;
 
     struct DeviceRecord
     {
@@ -236,6 +237,9 @@ class VmxBridge
     std::mutex m_peakMutex; /**< Guards m_peakRequest across threads. */
     vso::mixer_host::PeakRateRequest m_peakRequest;
     std::shared_ptr<MixerObserver>   m_pMixerObserver;
+    /** The observers' way back to this bridge; guarded by m_mutex, created by
+     *  start() and cut by stop(). */
+    std::shared_ptr<OwnerLink> m_pLink;
 
     mutable std::mutex m_cbMutex;
     EventCallback      m_eventCallback;

@@ -28,9 +28,9 @@ class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
 {
   public:
     DeviceObserver(
-        VmxBridge  *pOwner,
-        uint16_t    deviceHandle,
-        std::string deviceId
+        std::shared_ptr<OwnerLink> pLink,
+        uint16_t                   deviceHandle,
+        std::string                deviceId
     );
     void onNameChange(std::string name) override;
     void onIconPathChange(std::string iconPath) override;
@@ -46,9 +46,9 @@ class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
     void onAudioSessionRemoved(const std::string &audioSessionId) override;
 
   private:
-    VmxBridge  *m_pOwner;
-    uint16_t    m_deviceHandle;
-    std::string m_deviceId;
+    std::shared_ptr<OwnerLink> m_pLink; /**< The way back to the bridge. */
+    uint16_t                   m_deviceHandle;
+    std::string                m_deviceId;
 };
 
 } // namespace vso::server

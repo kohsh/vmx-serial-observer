@@ -18,6 +18,8 @@ set(vso_server_core_sources
   VmxBridgeDeviceObserver.h
   VmxBridgeMixerObserver.cpp
   VmxBridgeMixerObserver.h
+  VmxBridgeOwnerLink.cpp
+  VmxBridgeOwnerLink.h
   VmxBridgeSessionObserver.cpp
   VmxBridgeSessionObserver.h
   ServerSession.cpp

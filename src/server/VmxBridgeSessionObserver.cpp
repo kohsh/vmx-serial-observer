@@ -5,6 +5,7 @@
 
 /* ==== Application Includes ================================================ */
 #include "VmxBridgeSessionObserver.h"
+#include "VmxBridgeOwnerLink.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
@@ -16,10 +17,10 @@ namespace vso::server
 
 VmxBridge::SessionObserver::SessionObserver
 (
-    VmxBridge *pOwner,
-    uint16_t   sessionHandle
+    std::shared_ptr<OwnerLink> pLink,
+    uint16_t                   sessionHandle
 )
-: m_pOwner(pOwner), m_sessionHandle(sessionHandle)
+: m_pLink(std::move(pLink)), m_sessionHandle(sessionHandle)
 {
 }
 
@@ -29,7 +30,8 @@ VmxBridge::SessionObserver::onNameChange
     std::string name
 )
 {
-    m_pOwner->onSessionNameChanged(m_sessionHandle, name);
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onSessionNameChanged(m_sessionHandle, name); });
 }
 
 void
@@ -46,7 +48,8 @@ VmxBridge::SessionObserver::onStateChange
     vmx::AudioSession::State state
 )
 {
-    m_pOwner->onSessionStateChanged(m_sessionHandle, state);
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onSessionStateChanged(m_sessionHandle, state); });
 }
 
 void
@@ -55,7 +58,8 @@ VmxBridge::SessionObserver::onVolumeChange
     float volume
 )
 {
-    m_pOwner->onSessionVolumeChanged(m_sessionHandle, volume);
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onSessionVolumeChanged(m_sessionHandle, volume); });
 }
 
 void
@@ -64,7 +68,8 @@ VmxBridge::SessionObserver::onMuteChange
     bool bMuted
 )
 {
-    m_pOwner->onSessionMuteChanged(m_sessionHandle, bMuted);
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onSessionMuteChanged(m_sessionHandle, bMuted); });
 }
 
 void
@@ -73,7 +78,8 @@ VmxBridge::SessionObserver::onPeakSample
     float peak
 )
 {
-    m_pOwner->onSessionPeakSample(m_sessionHandle, peak);
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onSessionPeakSample(m_sessionHandle, peak); });
 }
 
 void
@@ -82,7 +88,14 @@ VmxBridge::SessionObserver::onControlCapabilityChange
     vmx::AudioSession::ControlCapability capability
 )
 {
-    m_pOwner->onSessionControlCapabilityChanged(m_sessionHandle, capability);
+    m_pLink->call(
+        [&](VmxBridge &owner)
+        {
+            owner.onSessionControlCapabilityChanged(
+                m_sessionHandle, capability
+            );
+        }
+    );
 }
 
 } // namespace vso::server
