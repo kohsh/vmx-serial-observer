@@ -66,6 +66,7 @@ if(NOT SDL2_FOUND)
       ${_vso_fc_ts_args}
     )
     FetchContent_MakeAvailable(sdl2)
+    vso_silence_third_party_warnings(SDL2-static SDL2main)
 
     if(TARGET SDL2-static)
       get_target_property(_vso_sdl2_inc SDL2-static INTERFACE_INCLUDE_DIRECTORIES)

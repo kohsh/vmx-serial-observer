@@ -26,6 +26,18 @@ set(VSO_BASIC_CXX_WARNING_FLAGS
 # MSVC equivalent used for every level above.
 set(VSO_MSVC_WARNING_FLAGS /W4 /WX)
 
+# Linker warnings are errors too (for example Apple's "ignoring duplicate
+# libraries"). Executables and shared libraries only: an archive has no link
+# step. LINKER: becomes -Wl, or the MSVC spelling as the toolchain needs; ld64
+# and Apple's ld spell the flag differently from GNU ld, lld and wasm-ld.
+if(MSVC)
+  set(VSO_FATAL_LINK_WARNING_FLAGS /WX)
+elseif(APPLE)
+  set(VSO_FATAL_LINK_WARNING_FLAGS LINKER:-fatal_warnings)
+else()
+  set(VSO_FATAL_LINK_WARNING_FLAGS LINKER:--fatal-warnings)
+endif()
+
 # GCC's -Wextra flags a designated initializer that leaves out a member with
 # no default member initializer; Clang 19 and later moved that check to its
 # own flag, outside -Wextra. Turn it on where the compiler has it, so a Clang
@@ -49,14 +61,40 @@ endif()
 
 # ==== Helper Functions ========================================================
 
+# vso_silence_third_party_warnings(<target>...)
+#   Turns compiler warnings off for fetched third-party targets that we build
+#   but don't own (SDL2 uses APIs that newer SDKs deprecate). Existing targets
+#   only; a missing one is skipped.
+function(vso_silence_third_party_warnings)
+  foreach(target IN LISTS ARGN)
+    if(TARGET ${target})
+      if(MSVC)
+        target_compile_options(${target} PRIVATE /w)
+      else()
+        target_compile_options(${target} PRIVATE -w)
+      endif()
+    endif()
+  endforeach()
+endfunction()
+
+# vso_enable_fatal_link_warnings(<target>)
+#   Adds VSO_FATAL_LINK_WARNING_FLAGS as PRIVATE link options. The target
+#   helpers below call it; call it directly for a target whose warnings are
+#   set per source (the firmware image).
+function(vso_enable_fatal_link_warnings target)
+  target_link_options(${target} PRIVATE ${VSO_FATAL_LINK_WARNING_FLAGS})
+endfunction()
+
 # vso_enable_strict_c_warnings(<target>)
-#   Adds VSO_STRICT_C_WARNING_FLAGS (or /W4 /WX on MSVC) as PRIVATE options.
+#   Adds VSO_STRICT_C_WARNING_FLAGS (or /W4 /WX on MSVC) as PRIVATE options,
+#   and makes the target's linker warnings errors.
 function(vso_enable_strict_c_warnings target)
   if(MSVC)
     target_compile_options(${target} PRIVATE ${VSO_MSVC_WARNING_FLAGS})
   else()
     target_compile_options(${target} PRIVATE ${VSO_STRICT_C_WARNING_FLAGS})
   endif()
+  vso_enable_fatal_link_warnings(${target})
 endfunction()
 
 # vso_enable_strict_c_warnings_on_sources(<source>...)
@@ -73,7 +111,8 @@ endfunction()
 
 # vso_enable_strict_cxx_warnings(<target> [BASIC])
 #   Adds VSO_STRICT_CXX_WARNING_FLAGS (or VSO_BASIC_CXX_WARNING_FLAGS with
-#   BASIC; /W4 /WX on MSVC) as PRIVATE options.
+#   BASIC; /W4 /WX on MSVC) as PRIVATE options, and makes the target's linker
+#   warnings errors.
 function(vso_enable_strict_cxx_warnings target)
   cmake_parse_arguments(PARSE_ARGV 1 _vso "BASIC" "" "")
   if(MSVC)
@@ -83,4 +122,5 @@ function(vso_enable_strict_cxx_warnings target)
   else()
     target_compile_options(${target} PRIVATE ${VSO_STRICT_CXX_WARNING_FLAGS})
   endif()
+  vso_enable_fatal_link_warnings(${target})
 endfunction()

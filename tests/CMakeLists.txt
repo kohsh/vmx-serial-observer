@@ -98,36 +98,42 @@ target_include_directories(vso_unit_tests
 
 # ==== Link Libraries ==========================================================
 
+# Most dependent first: then CMake puts each static library on the link line
+# once (Apple's linker warns about repeats).
+set(vso_unit_test_libraries
+  vso::app_core
+  vso::local_mixer
+  vso_server_app
+  vso::host_service
+  vso::server_core
+  vso::mixer_host
+  vso::mixer_mock
+  vso::web_client
+  vso::client_core
+  vso::web_assets
+  vso::web_service
+  vso::client_drivers
+)
+if (VSO_BUILD_SERVER_TEST_CLIENT)
+  list(APPEND vso_unit_test_libraries
+    vso_server_test_client_app
+    vso::server_test_client
+  )
+endif()
+list(APPEND vso_unit_test_libraries
+  vso::server_transport
+  vso::wire_protocol
+  asio_standalone
+)
+if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
+  list(APPEND vso_unit_test_libraries vso::client_front_panel_sim)
+endif()
+
 target_link_libraries(vso_unit_tests
-  PRIVATE vso::server_core
-  PRIVATE vso::app_core
-  PRIVATE vso::host_service
-  PRIVATE vso::local_mixer
-  PRIVATE vso::mixer_host
-  PRIVATE vso::mixer_mock
-  PRIVATE vso_server_app
-  PRIVATE vso::server_transport
-  PRIVATE vso::wire_protocol
-  PRIVATE vso::client_core
-  PRIVATE vso::web_client
-  PRIVATE vso::web_service
-  PRIVATE vso::web_assets
-  PRIVATE asio_standalone
-  PRIVATE vso::client_drivers
+  PRIVATE ${vso_unit_test_libraries}
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )
-
-if (VSO_BUILD_SERVER_TEST_CLIENT)
-  target_link_libraries(vso_unit_tests
-    PRIVATE vso::server_test_client
-    PRIVATE vso_server_test_client_app
-  )
-endif()
-
-if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
-  target_link_libraries(vso_unit_tests PRIVATE vso::client_front_panel_sim)
-endif()
 
 if (WIN32)
   target_link_libraries(vso_unit_tests PRIVATE ws2_32)

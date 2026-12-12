@@ -59,6 +59,7 @@ target_link_libraries(client
 
 target_compile_features(client PRIVATE c_std_11)
 vso_enable_strict_c_warnings_on_sources(${vso_client_app_sources})
+vso_enable_fatal_link_warnings(client)
 
 # ==== Tests / Install / Custom Commands =======================================
 
