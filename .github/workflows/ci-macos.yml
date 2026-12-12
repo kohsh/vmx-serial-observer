@@ -27,25 +27,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  host:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - preset: host-debug
-            generator: ""
-          - preset: host-asan
-            generator: ""
-          - preset: host-tsan
-            generator: ""
-          - preset: host-debug
-            generator: Ninja
-    uses: ./.github/workflows/_reusable-host.yml
-    with:
-      os: macos-latest
-      preset: ${{ matrix.preset }}
-      generator: ${{ matrix.generator }}
-      run_tests: true
+  # macOS runners are scarce (5 at a time per account): five jobs start at
+  # once, and the two short debug builds follow (see host-debug).
 
   # The server for the Renode E2E, in its own job so the E2E starts as soon
   # as this and the firmware are built, not after every host build.
@@ -62,14 +45,6 @@ jobs:
     with:
       os: macos-latest
       upload_elf_artifact: vso-client-elf-macos
-
-  renode-e2e:
-    needs: [ host-release, firmware ]
-    uses: ./.github/workflows/_reusable-renode.yml
-    with:
-      os: macos-latest
-      server_artifact: vso-server-macos
-      elf_artifact: vso-client-elf-macos
 
   # The menu bar app (needs macOS 26 and its SDK): the macos-app preset
   # builds the app SDK, the Swift package and the bundle (signed ad hoc), and
@@ -101,3 +76,44 @@ jobs:
           path: build/macos-app/VSO-Mixer-macos.zip
           if-no-files-found: error
           retention-days: 14
+
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: host-tsan
+            generator: ""
+          - preset: host-asan
+            generator: ""
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: macos-latest
+      preset: ${{ matrix.preset }}
+      generator: ${{ matrix.generator }}
+      run_tests: true
+
+  # The two short debug builds wait for the firmware job, so the five jobs
+  # above take the five runners at once (GitHub ignores the order jobs are
+  # listed in). They run whatever the firmware job's result.
+  host-debug:
+    needs: [ firmware ]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        generator: [ "", Ninja ]
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: macos-latest
+      preset: host-debug
+      generator: ${{ matrix.generator }}
+      run_tests: true
+
+  renode-e2e:
+    needs: [ host-release, firmware ]
+    uses: ./.github/workflows/_reusable-renode.yml
+    with:
+      os: macos-latest
+      server_artifact: vso-server-macos
+      elf_artifact: vso-client-elf-macos

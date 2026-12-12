@@ -31,11 +31,20 @@ jobs:
     name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
     runs-on: ${{ inputs.os }}
     env:
-      # ccache (Linux and macOS): the fetched dependencies and unchanged
-      # sources compile once, then come from the cache saved by earlier runs.
+      # ccache: the fetched dependencies and unchanged sources compile once,
+      # then come from the cache saved by earlier runs.
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 500M
+      # The compiler's version, not its file's timestamp, says whether an
+      # object is reusable: macOS images carry the same compiler under
+      # different timestamps. (cl has no --version; Windows keys the cache
+      # on the image instead.)
+      CCACHE_COMPILERCHECK: ${{ startsWith(inputs.os, 'windows') && 'mtime' || '%compiler% --version' }}
+      # The working directory isn't part of the key: the build's paths are
+      # the same on every run, and CMake's configure checks each run in a
+      # new, randomly named directory.
+      CCACHE_NOHASHDIR: "1"
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
@@ -58,17 +67,63 @@ jobs:
             echo "CMAKE_${lang}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
           done
 
+      # Windows: ccache's own build. Ninja takes it as the compiler launcher;
+      # the Visual Studio generator has no launchers, so MSBuild is pointed at
+      # a copy named cl.exe (which runs the real cl.exe) and made to compile
+      # one file per call. ccache can't cache /Zi's shared PDB, so objects
+      # carry their debug info (/Z7) instead.
+      - name: Install ccache (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = "4.14.4"
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$v/ccache-$v-windows-x86_64.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\ccache"
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP\ccache" -Recurse -Filter ccache.exe | Select-Object -First 1).FullName
+          Add-Content $env:GITHUB_PATH (Split-Path $exe)
+          $cfgArgs = "-DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded"
+          if ("${{ inputs.generator }}" -eq "") {
+            $clDir = "$env:RUNNER_TEMP\ccache-cl"
+            New-Item -ItemType Directory -Force $clDir | Out-Null
+            Copy-Item $exe "$clDir\cl.exe"
+            $clDir = $clDir -replace '\\', '/'
+            Add-Content $env:GITHUB_ENV "VSO_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$clDir;TrackFileAccess=false;UseMultiToolTask=true"
+          } else {
+            $launcher = $exe -replace '\\', '/'
+            Add-Content $env:GITHUB_ENV "CMAKE_C_COMPILER_LAUNCHER=$launcher"
+            Add-Content $env:GITHUB_ENV "CMAKE_CXX_COMPILER_LAUNCHER=$launcher"
+          }
+          Add-Content $env:GITHUB_ENV "VSO_CONFIGURE_ARGS=$cfgArgs"
+
+      # Runner images roll out gradually, so jobs land on different compiler
+      # and SDK versions; objects from one don't match another. Keying the
+      # cache on the toolchain keeps one cache per toolchain.
+      - name: Fingerprint the toolchain
+        id: toolchain
+        shell: bash
+        run: |
+          {
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              echo "$ImageOS $ImageVersion"
+            else
+              cc --version; c++ --version
+            fi
+            if [[ "$RUNNER_OS" == macOS ]]; then xcrun --show-sdk-version; xcrun --show-sdk-build-version; fi
+          } > "$RUNNER_TEMP/toolchain.txt" 2>&1
+          cat "$RUNNER_TEMP/toolchain.txt"
+          sum=$( (sha256sum "$RUNNER_TEMP/toolchain.txt" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/toolchain.txt") | cut -c1-12)
+          echo "id=$sum" >> "$GITHUB_OUTPUT"
+
       - name: Restore ccache
-        if: runner.os != 'Windows'
         uses: actions/cache@v6
         with:
           path: .ccache
-          key: ccache-${{ inputs.os }}-${{ inputs.preset }}-${{ inputs.generator }}-${{ github.sha }}
+          key: ccache2-${{ inputs.os }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}-${{ github.sha }}
           restore-keys: |
-            ccache-${{ inputs.os }}-${{ inputs.preset }}-${{ inputs.generator }}-
+            ccache2-${{ inputs.os }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}-
 
       - name: Reset ccache statistics
-        if: runner.os != 'Windows'
         run: ccache --zero-stats
 
       - name: Initialize MSVC developer environment
@@ -115,10 +170,12 @@ jobs:
       - name: Configure (${{ inputs.preset }})
         shell: bash
         run: |
+          args=( $VSO_CONFIGURE_ARGS )
+          if [[ -n "$VSO_VS_GLOBALS" ]]; then args+=( "-DCMAKE_VS_GLOBALS=$VSO_VS_GLOBALS" ); fi
           if [[ -n "${{ inputs.generator }}" ]]; then
-            cmake --preset "${{ inputs.preset }}" -G "${{ inputs.generator }}"
+            cmake --preset "${{ inputs.preset }}" -G "${{ inputs.generator }}" "${args[@]}"
           else
-            cmake --preset "${{ inputs.preset }}"
+            cmake --preset "${{ inputs.preset }}" "${args[@]}"
           fi
 
       - name: Build (${{ inputs.preset }})
@@ -153,8 +210,7 @@ jobs:
           fi
 
       - name: ccache statistics
-        if: runner.os != 'Windows'
-        run: ccache --show-stats
+        run: ccache --show-stats -v
 
       - name: Test (${{ inputs.preset }})
         if: inputs.run_tests

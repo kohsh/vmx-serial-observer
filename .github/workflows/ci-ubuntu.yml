@@ -112,10 +112,19 @@ jobs:
   # The code-quality half of the local gate: clang-format and clang-tidy,
   # pinned to LLVM 23 (the version used locally) through their PyPI wheels.
   # clang-tidy reads a Clang build's compile_commands.json, after a build,
-  # so generated sources exist and every flag is one Clang knows.
+  # so generated sources exist and every flag is one Clang knows. The files
+  # are split across three jobs (VSO_LINT_SHARD); together they lint them all.
   code-quality:
-    name: format-check + clang-tidy
+    name: ${{ matrix.shard == 1 && 'format-check + ' || '' }}clang-tidy (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3 ]
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 500M
     steps:
       - uses: actions/checkout@v7
 
@@ -123,22 +132,39 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install clang-format and clang-tidy (LLVM 23)
+      - name: Install clang-format, clang-tidy (LLVM 23) and ccache
         run: |
           python -m pip install clang-format==23.1.5 clang-tidy==23.1.6
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ccache
           clang-format --version
           clang-tidy --version
 
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-ubuntu-clang-host-debug-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu-clang-host-debug-${{ matrix.shard }}-
+            ccache-ubuntu-clang-host-debug-
+
       - name: Check formatting
+        if: matrix.shard == 1
         run: python vso.py --run format-check --no-color
 
       - name: Build host-debug with Clang (for compile_commands.json)
         env:
           CC: clang
           CXX: clang++
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
           cmake --preset host-debug
           cmake --build --preset host-debug --parallel
+          ccache --show-stats
 
       - name: clang-tidy
+        env:
+          VSO_LINT_SHARD: ${{ matrix.shard }}/3
         run: python vso.py --run lint --no-color
