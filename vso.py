@@ -2287,13 +2287,22 @@ def recipe_lint(host_preset: str) -> int:
 
     targets.sort()
     print(c_cyan(f"\nLinting {len(targets)} C/C++ translation units with {ct} (compile_commands: {host_preset})..."))
+    # One clang-tidy per core; each file's output is printed whole, in order.
+    from concurrent.futures import ThreadPoolExecutor
+
+    def tidy(fpath: Path) -> subprocess.CompletedProcess:
+        return subprocess.run([ct, "-p", str(build_dir), str(fpath)], cwd=REPO_ROOT, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
     overall_rc = 0
-    for idx, fpath in enumerate(targets, 1):
-        rel = fpath.relative_to(REPO_ROOT).as_posix()
-        print(c_dim(f"  [{idx:02d}/{len(targets):02d}] clang-tidy {rel}"))
-        rc = subprocess.run([ct, "-p", str(build_dir), str(fpath)], cwd=REPO_ROOT, env=env).returncode
-        if rc != 0:
-            overall_rc = rc
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
+        for idx, (fpath, result) in enumerate(zip(targets, pool.map(tidy, targets)), 1):
+            rel = fpath.relative_to(REPO_ROOT).as_posix()
+            print(c_dim(f"  [{idx:02d}/{len(targets):02d}] clang-tidy {rel}"))
+            if result.stdout.strip():
+                print(result.stdout.rstrip(), flush=True)
+            if result.returncode != 0:
+                overall_rc = result.returncode
     if overall_rc == 0:
         print(c_green(f"  clang-tidy passed cleanly on all {len(targets)} translation units."))
     return overall_rc

@@ -323,3 +323,11 @@ Every push and pull request runs 3 OS-consolidated CI workflows (`ci-ubuntu.yml`
 | **`ci-windows.yml`** | `Visual Studio 17 2022` · `Ninja` | Host Debug/Release (VS MSVC `/W4 /WX`) + `Ninja` host Debug (MSVC) (all running full CTest + verifying `client_front_panel_sim.exe`/`SDL2.dll`), STM32F411CE `firmware-debug`/`firmware-release` (VS Ninja bridge & direct `Ninja`), and **7-check Renode Full-ELF E2E** on `windows-latest`. |
 | **`ci-windows-app.yml`** | `Visual Studio` (bridge) · `dotnet` | The Windows tray app on `windows-latest`: `cmake --build --preset windows-app` (`vso_bridge`, then `dotnet publish` of `VsoMixer`) and `ctest --preset windows-app` (the `VsoBridge.Tests` and `VsoKit.Tests` xUnit suites and the two snapshot smoke tests), with the app and the snapshots uploaded. |
 | **`docs.yml`** | — | Strict `WARN_AS_ERROR = FAIL_ON_WARNINGS` Doxygen + Graphviz HTML build (all 5 tiers + 13 module topics) and automatic deployment to GitHub Pages. |
+
+The workflows are laid out for wall-clock time without dropping coverage:
+
+- **One firmware job per OS** builds every variant (`firmware-debug`, `firmware-release`, and `firmware-debug` with Ninja): each build takes about a minute, so separate jobs would mostly spend runner start-up time, and runners are scarce (a public repository gets 20 jobs at once, 5 of them macOS).
+- **`host-release` is its own job**, and the Renode E2E needs only it and the firmware job, so the E2E doesn't wait for the sanitizer builds.
+- **ccache** (Linux and macOS host jobs) keeps compiled objects in the Actions cache per OS, preset and generator, so the fetched dependencies and unchanged sources aren't recompiled on every run. Windows (MSVC) builds without it.
+- **clang-tidy runs one process per core** (`vso.py --run lint`, locally too).
+- **Superseded pull-request runs are cancelled** when a new commit is pushed to the PR; every push to `main` runs in full.

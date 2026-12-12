@@ -22,6 +22,13 @@ on:
       - 'apps/macos/**'
   workflow_dispatch:
 
+# A new push to a pull request cancels that PR's older, superseded run. Every
+# push to main runs in full (its group is the commit), so no commit there
+# goes untested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   windows-app:
     name: windows-app

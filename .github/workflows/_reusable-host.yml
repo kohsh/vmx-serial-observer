@@ -30,9 +30,46 @@ jobs:
   build:
     name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
     runs-on: ${{ inputs.os }}
+    env:
+      # ccache (Linux and macOS): the fetched dependencies and unchanged
+      # sources compile once, then come from the cache saved by earlier runs.
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 500M
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Install ccache
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if ! command -v ccache >/dev/null 2>&1; then
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq ccache
+            else
+              brew install ccache
+            fi
+          fi
+          for lang in C CXX OBJC OBJCXX; do
+            echo "CMAKE_${lang}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          done
+
+      - name: Restore ccache
+        if: runner.os != 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ inputs.os }}-${{ inputs.preset }}-${{ inputs.generator }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ inputs.os }}-${{ inputs.preset }}-${{ inputs.generator }}-
+
+      - name: Reset ccache statistics
+        if: runner.os != 'Windows'
+        run: ccache --zero-stats
 
       - name: Initialize MSVC developer environment
         if: inputs.use_msvc_env
@@ -114,6 +151,10 @@ jobs:
             fi
             ls -lh "${bin}"
           fi
+
+      - name: ccache statistics
+        if: runner.os != 'Windows'
+        run: ccache --show-stats
 
       - name: Test (${{ inputs.preset }})
         if: inputs.run_tests

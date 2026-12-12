@@ -19,6 +19,13 @@ on:
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
+# A new push to a pull request cancels that PR's older, superseded run. Every
+# push to main runs in full (its group is the commit), so no commit there
+# goes untested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   host:
     strategy:
@@ -27,50 +34,37 @@ jobs:
         include:
           - preset: host-debug
             generator: ""
-            upload_server_artifact: ""
-          - preset: host-release
-            generator: ""
-            upload_server_artifact: vso-server-ubuntu
           - preset: host-asan
             generator: ""
-            upload_server_artifact: ""
           - preset: host-tsan
             generator: ""
-            upload_server_artifact: ""
           - preset: host-debug
             generator: Ninja
-            upload_server_artifact: ""
     uses: ./.github/workflows/_reusable-host.yml
     with:
       os: ubuntu-latest
       preset: ${{ matrix.preset }}
       generator: ${{ matrix.generator }}
       run_tests: true
-      upload_server_artifact: ${{ matrix.upload_server_artifact }}
+
+  # The server for the Renode E2E, in its own job so the E2E starts as soon
+  # as this and the firmware are built, not after every host build.
+  host-release:
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: ubuntu-latest
+      preset: host-release
+      run_tests: true
+      upload_server_artifact: vso-server-ubuntu
 
   firmware:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - preset: firmware-debug
-            generator: ""
-            upload_elf_artifact: vso-client-elf-ubuntu
-          - preset: firmware-release
-            generator: ""
-            upload_elf_artifact: ""
-          - preset: firmware-debug
-            generator: Ninja
-            upload_elf_artifact: ""
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: ubuntu-latest
-      preset: ${{ matrix.preset }}
-      generator: ${{ matrix.generator }}
-      upload_elf_artifact: ${{ matrix.upload_elf_artifact }}
+      upload_elf_artifact: vso-client-elf-ubuntu
 
   renode-e2e:
-    needs: [ host, firmware ]
+    needs: [ host-release, firmware ]
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: ubuntu-latest

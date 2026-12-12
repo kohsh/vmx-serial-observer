@@ -1,18 +1,16 @@
 name: Reusable Firmware Build
 
+# Every firmware variant, in one job: firmware-debug and firmware-release with
+# the preset's generator, and firmware-debug again with Ninja. Each build is
+# about a minute, most of a separate job would be runner start-up, and one job
+# leaves the runners (macOS ones especially) to the host builds.
+
 on:
   workflow_call:
     inputs:
       os:
         required: true
         type: string
-      preset:
-        required: true
-        type: string
-      generator:
-        required: false
-        type: string
-        default: ""
       upload_elf_artifact:
         required: false
         type: string
@@ -20,52 +18,62 @@ on:
 
 jobs:
   build:
-    name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
+    name: firmware (debug, release, debug Ninja)
     runs-on: ${{ inputs.os }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
     steps:
       - uses: actions/checkout@v7
 
       - name: Ensure Ninja is installed
-        if: inputs.generator == 'Ninja'
         shell: bash
         run: |
           if ! command -v ninja >/dev/null 2>&1; then
-            if [[ "${{ inputs.os }}" == ubuntu-* ]]; then
+            if [[ "$RUNNER_OS" == Linux ]]; then
               sudo apt-get update
               sudo apt-get install -y ninja-build
-            elif [[ "${{ inputs.os }}" == macos-* ]]; then
+            elif [[ "$RUNNER_OS" == macOS ]]; then
               brew install ninja
-            elif [[ "${{ inputs.os }}" == windows-* ]]; then
+            else
               choco install -y ninja
             fi
           fi
           ninja --version
 
-      - name: Configure (${{ inputs.preset }})
+      - name: Build firmware-debug
         shell: bash
         run: |
-          if [[ -n "${{ inputs.generator }}" ]]; then
-            cmake --preset "${{ inputs.preset }}" -G "${{ inputs.generator }}"
-          else
-            cmake --preset "${{ inputs.preset }}"
-          fi
+          cmake --preset firmware-debug
+          cmake --build --preset firmware-debug --parallel
 
-      - name: Build (${{ inputs.preset }})
-        run: cmake --build --preset ${{ inputs.preset }} --parallel
-
-      - name: Verify STM32F411CE client.elf (${{ inputs.preset }})
+      - name: Build firmware-release
         shell: bash
         run: |
-          elf="build/${{ inputs.preset }}/src/client/client.elf"
-          test -s "${elf}"
-          ls -lh "${elf}"
+          cmake --preset firmware-release
+          cmake --build --preset firmware-release --parallel
+
+      - name: Build firmware-debug (Ninja)
+        shell: bash
+        run: |
+          cmake --preset firmware-debug -G Ninja -B build/firmware-debug-ninja
+          cmake --build build/firmware-debug-ninja --parallel
+
+      - name: Verify STM32F411CE client.elf (every variant)
+        shell: bash
+        run: |
+          for dir in firmware-debug firmware-release firmware-debug-ninja; do
+            elf="build/${dir}/src/client/client.elf"
+            test -s "${elf}"
+            ls -lh "${elf}"
+          done
 
       - name: Upload STM32F411CE client.elf for Renode E2E
         if: inputs.upload_elf_artifact != ''
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.upload_elf_artifact }}
-          path: build/${{ inputs.preset }}/src/client/client.elf
+          path: build/firmware-debug/src/client/client.elf
           if-no-files-found: error
           retention-days: 1
