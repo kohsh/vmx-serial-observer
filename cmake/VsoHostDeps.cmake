@@ -15,7 +15,7 @@ function(vso_fetch_shared_host_deps)
     GIT_REPOSITORY https://github.com/CLIUtils/CLI11
     GIT_TAG        v2.7.2
   )
-  FetchContent_MakeAvailable(cli11)
+  vso_make_third_party_available(cli11)
 
   # --- Fetch fmt --------------------------------------------------------------
   set(FMT_DOC OFF CACHE BOOL "" FORCE)
@@ -27,7 +27,7 @@ function(vso_fetch_shared_host_deps)
     GIT_REPOSITORY https://github.com/fmtlib/fmt
     GIT_TAG        12.2.1
   )
-  FetchContent_MakeAvailable(fmt)
+  vso_make_third_party_available(fmt)
 
   # --- Fetch vmx --------------------------------------------------------------
   FetchContent_Declare(
@@ -35,5 +35,5 @@ function(vso_fetch_shared_host_deps)
     GIT_REPOSITORY https://github.com/kohsh/vmx.git
     GIT_TAG        v0.2.0
   )
-  FetchContent_MakeAvailable(vmx)
+  vso_make_third_party_available(vmx)
 endfunction()

@@ -32,9 +32,12 @@ macro(vso_configure_firmware_target_abi)
     include(stm32/f4)
     # Propagate Cortex-M4F Thumb-2 hard-float ABI and dead-strip section flags to all firmware
     # targets (including portable libraries and RTOS kernel sources) so portable CMakeLists
-    # never reference STM32::F4.
-    add_compile_options(-mthumb -ffunction-sections -fdata-sections -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard)
-    add_link_options(-mthumb -Wl,--gc-sections -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard)
+    # never reference STM32::F4. They are part of the toolchain, so they go in the language
+    # flags every target inherits rather than in directory-wide add_*_options() commands.
+    set(_vso_cm4f_abi_flags "-mthumb -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard")
+    string(APPEND CMAKE_C_FLAGS " ${_vso_cm4f_abi_flags} -ffunction-sections -fdata-sections")
+    string(APPEND CMAKE_ASM_FLAGS " ${_vso_cm4f_abi_flags} -ffunction-sections -fdata-sections")
+    string(APPEND CMAKE_EXE_LINKER_FLAGS " ${_vso_cm4f_abi_flags} -Wl,--gc-sections")
     set(VSO_FREERTOS_PORT "GCC_ARM_CM4F" CACHE STRING "FreeRTOS port matching active VSO_HAL_BACKEND")
   else()
     message(FATAL_ERROR "Unsupported VSO_HAL_BACKEND '${VSO_HAL_BACKEND}'. Supported: stm32f4")

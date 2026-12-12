@@ -16,7 +16,7 @@ FetchContent_Declare(
   GIT_SHALLOW    TRUE
   SOURCE_SUBDIR  do-not-build
 )
-FetchContent_MakeAvailable(crow)
+vso_make_third_party_available(crow)
 
 find_package(Threads REQUIRED)
 

@@ -41,7 +41,7 @@ if(VSO_TARGET STREQUAL "firmware")
     GIT_TAG        V11.3.3
     GIT_SHALLOW    TRUE
   )
-  FetchContent_MakeAvailable(freertos_kernel)
+  vso_make_third_party_available(freertos_kernel)
 endif()
 
 # ==== Sources =================================================================

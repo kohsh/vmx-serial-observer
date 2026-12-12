@@ -61,6 +61,23 @@ endif()
 
 # ==== Helper Functions ========================================================
 
+# vso_make_third_party_available(<name>...)
+#   FetchContent_MakeAvailable() for dependencies we don't own. Their CMake
+#   files are exempt from CMake's "strict" checks (CMake 4.5 and later): with
+#   author warnings as errors those turn on, and flag upstream code such as
+#   GoogleTest's include_directories(). Older CMake has no such checks, and
+#   this is plain FetchContent_MakeAvailable() there.
+macro(vso_make_third_party_available)
+  if(COMMAND cmake_diagnostic)
+    cmake_diagnostic(PUSH)
+    cmake_diagnostic(SET CMD_STRICT IGNORE RECURSE)
+  endif()
+  FetchContent_MakeAvailable(${ARGN})
+  if(COMMAND cmake_diagnostic)
+    cmake_diagnostic(POP)
+  endif()
+endmacro()
+
 # vso_silence_third_party_warnings(<target>...)
 #   Turns compiler warnings off for fetched third-party targets that we build
 #   but don't own (SDL2 uses APIs that newer SDKs deprecate). Existing targets

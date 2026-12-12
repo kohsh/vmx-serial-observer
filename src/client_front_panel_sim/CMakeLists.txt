@@ -30,7 +30,7 @@ if(NOT SDL2_FOUND)
       URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vso_sdl2_version}/SDL2-devel-${_vso_sdl2_version}-VC.zip"
       ${_vso_fc_ts_args}
     )
-    FetchContent_MakeAvailable(sdl2_prebuilt)
+    vso_make_third_party_available(sdl2_prebuilt)
 
     find_package(SDL2 REQUIRED CONFIG
       PATHS
@@ -65,7 +65,7 @@ if(NOT SDL2_FOUND)
       URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vso_sdl2_version}/SDL2-${_vso_sdl2_version}.tar.gz"
       ${_vso_fc_ts_args}
     )
-    FetchContent_MakeAvailable(sdl2)
+    vso_make_third_party_available(sdl2)
     vso_silence_third_party_warnings(SDL2-static SDL2main)
 
     if(TARGET SDL2-static)

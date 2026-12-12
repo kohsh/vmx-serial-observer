@@ -108,7 +108,7 @@ No build or check passes with a warning in it. Each tool enforces this itself, s
 | :--- | :--- | :--- |
 | C / C++ compilers | `cmake/VsoWarnings.cmake` (`-Werror`, `/WX`) | First-party targets only; vendor and fetched code is never passed to the helpers, and SDL2 is built with warnings off |
 | Linkers | `cmake/VsoWarnings.cmake` (`-fatal_warnings`, `--fatal-warnings`, `/WX`) | Executables and shared libraries of first-party targets, firmware included |
-| CMake itself | the hidden `vso-base` configure preset (`errors`: `dev`, `deprecated`), inherited by every preset; the inner web client build passes `-Werror=dev -Werror=deprecated` | Covers fetched dependencies' CMake files too |
+| CMake itself | the hidden `vso-base` configure preset (`errors`: `dev`, `deprecated`), inherited by every preset; the inner web client build passes `-Werror=dev -Werror=deprecated` | Covers fetched dependencies' CMake files too, except CMake 4.5's "strict" checks (which author warnings as errors turn on): dependencies are added with `vso_make_third_party_available()`, which turns those off for their CMake files only |
 | clang-tidy | `WarningsAsErrors: '*'` in every `.clang-tidy` | `vso.py --run lint` and the code-quality CI job fail on any finding |
 | Doxygen | `WARN_AS_ERROR = FAIL_ON_WARNINGS` | |
 | Swift | `-Xswiftc -warnings-as-errors` in `apps/macos/CMakeLists.txt` | Compiler only: SwiftPM adds Xcode search paths that don't exist with just the Command Line Tools, and the linker warns about them |

@@ -8,7 +8,7 @@ FetchContent_Declare(
   GIT_TAG        asio-1-36-0
   GIT_SHALLOW    TRUE
 )
-FetchContent_MakeAvailable(asio)
+vso_make_third_party_available(asio)
 
 # Header-only Standalone Asio, exposed as an interface target for the
 # implementations that use it: vso_server_transport, vso_web_service (through
