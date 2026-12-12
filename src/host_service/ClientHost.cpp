@@ -21,6 +21,7 @@
 #include <vso/wire_protocol/usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -624,7 +625,18 @@ ClientHost::Impl::onSerialPortRemoved
         removeClient(id);
     }
     refreshSerialState();
-    if (config.serial.port.empty() && pWatcher && pWatcher->ports().empty())
+    // Log the waiting line once, when this removal took the last serial
+    // client. Not from the watcher's port list: by the time this runs, later
+    // removals may already have emptied it, and each would log the line.
+    bool bAnySerialLeft = false;
+    {
+        const std::scoped_lock lock(clientsMutex);
+        bAnySerialLeft = std::ranges::any_of(
+            clients, [](const auto &item)
+            { return item.second.kind == ClientKind::Serial; }
+        );
+    }
+    if (config.serial.port.empty() && !ids.empty() && !bAnySerialLeft)
     {
         log("Waiting for VSO USB-C / serial device...");
     }
