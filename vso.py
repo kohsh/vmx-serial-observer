@@ -2286,6 +2286,19 @@ def recipe_lint(host_preset: str) -> int:
             targets.append(fpath)
 
     targets.sort()
+    # VSO_LINT_SHARD="K/N" lints every Nth file from the Kth, so CI can split
+    # the work across N jobs (together they cover every file).
+    shard = os.environ.get("VSO_LINT_SHARD", "").strip()
+    if shard:
+        try:
+            k, n = (int(x) for x in shard.split("/"))
+            if not 1 <= k <= n:
+                raise ValueError
+        except ValueError:
+            print(c_red(f"  VSO_LINT_SHARD must be K/N with 1 <= K <= N, not {shard!r}."))
+            return 1
+        targets = targets[k - 1::n]
+        print(c_dim(f"  Shard {k}/{n}."))
     print(c_cyan(f"\nLinting {len(targets)} C/C++ translation units with {ct} (compile_commands: {host_preset})..."))
     # One clang-tidy per core; each file's output is printed whole, in order.
     from concurrent.futures import ThreadPoolExecutor
