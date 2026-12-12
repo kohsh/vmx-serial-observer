@@ -21,6 +21,10 @@ set(vso_macos_sdk_dir "${CMAKE_BINARY_DIR}/app_sdk")
 set(vso_macos_scratch_dir "${CMAKE_BINARY_DIR}/swift")
 set(vso_macos_app_bundle "${CMAKE_BINARY_DIR}/VSO Mixer.app")
 set(vso_macos_swift "${PROJECT_SOURCE_DIR}/tools/macos/swift.sh")
+# Swift compiler warnings are errors, as in the C and C++ targets. (Not linker
+# warnings: SwiftPM adds Xcode search paths that are missing when only the
+# Command Line Tools are installed, and the linker warns about each.)
+set(vso_macos_swift_flags -Xswiftc -warnings-as-errors)
 
 # Package.swift finds the app SDK through VSO_APP_SDK.
 set(vso_macos_swift_env ${CMAKE_COMMAND} -E env "VSO_APP_SDK=${vso_macos_sdk_dir}")
@@ -32,7 +36,7 @@ endif()
 # ==== Target Definition =======================================================
 
 add_custom_target(vso_macos_app ALL
-  COMMAND ${vso_macos_swift_env} ${vso_macos_swift} build -c release
+  COMMAND ${vso_macos_swift_env} ${vso_macos_swift} build -c release ${vso_macos_swift_flags}
     --package-path "${vso_macos_package_dir}" --scratch-path "${vso_macos_scratch_dir}"
   COMMAND ${vso_macos_bundle_env} "${PROJECT_SOURCE_DIR}/tools/macos/bundle_app.sh"
     "${vso_macos_scratch_dir}/release" "${vso_macos_sdk_dir}" "${vso_macos_app_bundle}" "${PROJECT_VERSION}"
@@ -54,7 +58,7 @@ add_dependencies(run_macos_app vso_macos_app)
 
 add_test(
   NAME macOS.VsoKitTests
-  COMMAND ${vso_macos_swift_env} ${vso_macos_swift} test
+  COMMAND ${vso_macos_swift_env} ${vso_macos_swift} test ${vso_macos_swift_flags}
     --package-path "${vso_macos_package_dir}" --scratch-path "${vso_macos_scratch_dir}"
 )
 set_tests_properties(macOS.VsoKitTests PROPERTIES
