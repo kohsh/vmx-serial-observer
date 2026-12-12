@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.vmx.serial-observer.server</string>
+    <string>io.github.kohsh.vmxdeck.server</string>
     <key>CFBundleName</key>
     <string>server</string>
     <key>CFBundleExecutable</key>
