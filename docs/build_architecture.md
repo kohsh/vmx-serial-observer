@@ -4,6 +4,25 @@ Unified CMake build architecture spanning **C11 STM32F411CE FreeRTOS firmware** 
 
 ---
 
+## Repository Layout: `src/` and `apps/`
+
+The top level separates code by **which toolchain builds it**:
+
+| Directory | What lives there | Built by | Rules it follows |
+| :--- | :--- | :--- | :--- |
+| `src/` | Every C11 and C++20 library and executable, including the command-line programs (`server`, `server_test_client`, `client_front_panel_sim`) and the firmware (`client`) | CMake, through the presets | One directory per target; public headers in `include/vso/<lib>/`; the CMake file layout below; `vso.py --run format` and `--run lint`; Doxygen modules |
+| `tests/` | The C++ unit and integration tests of `src/`, and their CTest drivers | CMake | As `src/` |
+| `apps/` | The native desktop front ends: `apps/macos/` (Swift package) and `apps/windows/` (.NET projects) | Their platform's own toolchain: SwiftPM (`tools/macos/swift.sh`, `tools/macos/build_app.sh`) and `dotnet` / MSBuild | Their language's conventions and tests (swift-testing, xUnit); each app's own build files |
+
+Rules for `apps/`:
+
+1. **An app sits on top of the stack.** It reaches the C++ code only through `vso::app_core` (`AppCore.h`), and only through a language binding: Swift's C++ interop for the macOS app, the C++/CLI bridge for the Windows app. Nothing in `src/` or `tests/` may depend on anything in `apps/`.
+2. **CMake builds only the C++ side.** The `macos-app` and `windows-app` presets build what an app links (`libvso_app_core.dylib` or `VsoBridge.dll`, under `<build>/app_sdk/`). The app's own toolchain builds the rest, so the app directories hold no `CMakeLists.txt`, with the one exception below.
+3. **A C++ shim used by only one app lives with that app.** `apps/windows/VsoBridge/` is a CMake target (`vso_bridge`, C++/CLI) because MSVC builds it, but it exists only for the Windows app and is wired to the C# projects (`apps/windows/VsoBridge.props`), so it stays next to them. The top-level `CMakeLists.txt` adds it only when `VSO_BUILD_APP_SDK` is on with a Visual Studio generator. A C++ library that more than one front end could use belongs in `src/` instead (as `vso::app_core` does).
+4. **The `src/` tooling does not reach into `apps/`.** clang-format, clang-tidy and Doxygen cover `src/` and `tests/` only: clang-format cannot parse C++/CLI (`^` handles), so `apps/windows/VsoBridge/` is formatted by hand in the same style, and the C# projects build with `TreatWarningsAsErrors` and `EnforceCodeStyleInBuild` (`apps/windows/Directory.Build.props`).
+
+A command-line program therefore goes in `src/`, even though it is an application: "app" here means a front end built outside CMake.
+
 ## Dual-Toolchain Dispatch & CMake Pipeline
 
 A single top-level [`CMakeLists.txt`](https://github.com/kohsh/vmx-serial-observer/blob/main/CMakeLists.txt) and [`CMakePresets.json`](https://github.com/kohsh/vmx-serial-observer/blob/main/CMakePresets.json) drive every host and embedded build artifact. Before calling `project()`, the root configuration inspects `VSO_TARGET` (`host` or `firmware`) together with backend and feature selectors:

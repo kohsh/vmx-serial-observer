@@ -52,7 +52,9 @@ Order file sections consistently with single-line 80-column section banners (`/*
 
 ## 4. Host C++ File Organization & Platform Selection
 
-These rules apply to the C++20 host libraries and executables (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`). They keep units reviewable and unit-testable on their own, and keep incremental rebuilds cheap.
+These rules apply to the C++20 host libraries and executables under `src/` and `tests/` (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, and the rest). They keep units reviewable and unit-testable on their own, and keep incremental rebuilds cheap.
+
+The desktop front ends in `apps/` (Swift, C#, and the Windows app's C++/CLI bridge) are outside this guide's tooling and follow their own languages' conventions; see [Repository Layout: `src/` and `apps/`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/build_architecture.md#repository-layout-src-and-apps) for what goes where.
 
 1. **One primary class per `.h` / `.cpp` pair**, named after the class (`ServerOptions.h` / `ServerOptions.cpp`). Don't define a non-trivial class or struct privately inside a `.cpp` just because only that file uses it. Give it its own pair, even if it's private to the library.
    - **Exception — pImpl:** a `struct Foo::Impl` whose purpose is to hide heavy third-party or platform headers (asio, IOKit, Win32) from `Foo.h` stays in `Foo.cpp`. Keeping it there is exactly what keeps the public header cheap to include.
