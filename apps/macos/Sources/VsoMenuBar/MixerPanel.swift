@@ -5,6 +5,7 @@ import VsoKit
 
 struct MixerPanel: View {
     @Environment(VsoModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
     @State private var selectedDeviceId: String?
 
     private var device: MixerDevice? {
@@ -78,7 +79,12 @@ struct MixerPanel: View {
 
     private var footer: some View {
         HStack {
-            SettingsLink { Text("Settings…") }
+            Button("Settings…") {
+                // A menu bar app isn't brought forward on its own, so without
+                // this the window opens behind the frontmost app's windows.
+                NSApplication.shared.activate()
+                openSettings()
+            }
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
         }
