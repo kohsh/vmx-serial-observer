@@ -601,6 +601,26 @@ struct FakeUsbPcd
     }
 };
 
+/**
+ * @brief An enum value that is none of its enumerators, to check that a
+ *        driver rejects it.
+ *
+ * @tparam Enum  The enum type.
+ * @param  value The out-of-range value.
+ * @return @p value as @p Enum.
+ */
+template <typename Enum>
+Enum
+outOfRange
+(
+    int value
+)
+{
+    // Out of range on purpose: that is what the callers test.
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+    return static_cast<Enum>(value);
+}
+
 } // namespace
 
 /* ==== Tests =============================================================== */
@@ -835,10 +855,16 @@ TEST(
         uint8_t                 madctl;
     };
     const Case cases[] = {
-        {VSO_DISPLAY_ORIENTATION_PORTRAIT, 0x00U},
-        {VSO_DISPLAY_ORIENTATION_LANDSCAPE, 0x60U},
-        {VSO_DISPLAY_ORIENTATION_PORTRAIT_INVERTED, 0xC0U},
-        {VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED, 0xA0U},
+        {.orientation = VSO_DISPLAY_ORIENTATION_PORTRAIT, .madctl = 0x00U},
+        {.orientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE, .madctl = 0x60U},
+        {
+            .orientation = VSO_DISPLAY_ORIENTATION_PORTRAIT_INVERTED,
+            .madctl      = 0xC0U,
+        },
+        {
+            .orientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
+            .madctl      = 0xA0U,
+        },
     };
 
     for (const Case &tc : cases)
@@ -902,18 +928,18 @@ TEST(
     };
 
     vsoSt7789Config_t cfg = validCfg;
-    cfg.orientation       = static_cast<vsoDisplayOrientation_t>(0);
+    cfg.orientation       = outOfRange<vsoDisplayOrientation_t>(0);
     vsoSt7789Dev_t lcd{};
     EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
 
-    cfg.orientation = static_cast<vsoDisplayOrientation_t>(99);
+    cfg.orientation = outOfRange<vsoDisplayOrientation_t>(99);
     EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
 
     cfg             = validCfg;
-    cfg.pixelFormat = static_cast<vsoDisplayPixelFormat_t>(0);
+    cfg.pixelFormat = outOfRange<vsoDisplayPixelFormat_t>(0);
     EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
 
-    cfg.pixelFormat = static_cast<vsoDisplayPixelFormat_t>(99);
+    cfg.pixelFormat = outOfRange<vsoDisplayPixelFormat_t>(99);
     EXPECT_FALSE(vsoSt7789Init(&lcd, &cfg));
 
     EXPECT_TRUE(spi.transfers.empty());
@@ -1041,21 +1067,41 @@ TEST(
         void (*mutate)(vsoSerialUsbConfig_t &cfg, const char *pLong);
     };
     const Case cases[] = {
-        {"NULL manufacturer", [](vsoSerialUsbConfig_t &cfg, const char *)
-         { cfg.pManufacturer = nullptr; }},
-        {"empty manufacturer", [](vsoSerialUsbConfig_t &cfg, const char *)
-         { cfg.pManufacturer = ""; }},
-        {"NULL product", [](vsoSerialUsbConfig_t &cfg, const char *)
-         { cfg.pProduct = nullptr; }},
-        {"empty product",
-         [](vsoSerialUsbConfig_t &cfg, const char *) { cfg.pProduct = ""; }},
-        {"NULL serial prefix", [](vsoSerialUsbConfig_t &cfg, const char *)
-         { cfg.pSerialPrefix = nullptr; }},
-        {"empty serial prefix", [](vsoSerialUsbConfig_t &cfg, const char *)
-         { cfg.pSerialPrefix = ""; }},
-        {"too-long serial prefix",
-         [](vsoSerialUsbConfig_t &cfg, const char *pLong)
-         { cfg.pSerialPrefix = pLong; }},
+        {
+            .pName  = "NULL manufacturer",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *)
+            { cfg.pManufacturer = nullptr; },
+        },
+        {
+            .pName  = "empty manufacturer",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *)
+            { cfg.pManufacturer = ""; },
+        },
+        {
+            .pName  = "NULL product",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *)
+            { cfg.pProduct = nullptr; },
+        },
+        {
+            .pName  = "empty product",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *)
+            { cfg.pProduct = ""; },
+        },
+        {
+            .pName  = "NULL serial prefix",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *)
+            { cfg.pSerialPrefix = nullptr; },
+        },
+        {
+            .pName  = "empty serial prefix",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *)
+            { cfg.pSerialPrefix = ""; },
+        },
+        {
+            .pName  = "too-long serial prefix",
+            .mutate = [](vsoSerialUsbConfig_t &cfg, const char *pLong)
+            { cfg.pSerialPrefix = pLong; },
+        },
     };
 
     for (const Case &tc : cases)

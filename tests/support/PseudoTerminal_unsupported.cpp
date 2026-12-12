@@ -12,6 +12,10 @@ namespace vso::test_support
 
 /* ==== Public Function Implementations ===================================== */
 
+// These stubs don't touch the object, but they implement members that the
+// real implementations need, so they can't be made static.
+// NOLINTBEGIN(readability-convert-member-functions-to-static)
+
 bool
 PseudoTerminal::isSupported()
 {
@@ -60,5 +64,7 @@ PseudoTerminal::readMaster
 {
     return {};
 }
+
+// NOLINTEND(readability-convert-member-functions-to-static)
 
 } // namespace vso::test_support

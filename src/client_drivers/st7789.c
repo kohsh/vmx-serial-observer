@@ -488,11 +488,10 @@ s_pixelFormatToColmod
     uint8_t                *pOut
 )
 {
-    switch (pixelFormat)
+    if (pixelFormat != VSO_DISPLAY_PIXEL_FORMAT_RGB565)
     {
-        case VSO_DISPLAY_PIXEL_FORMAT_RGB565:
-            *pOut = ST7789_COLMOD_RGB565;
-            return true;
-        default: return false;
+        return false;
     }
+    *pOut = ST7789_COLMOD_RGB565;
+    return true;
 }
