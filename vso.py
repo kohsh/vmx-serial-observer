@@ -59,8 +59,6 @@ FIRMWARE_PRESETS = ["firmware-debug", "firmware-release"]
 APP_PRESET = "macos-app" if IS_MACOS else ("windows-app" if IS_WINDOWS else "")
 WEB_WASM = REPO_ROOT / "build" / "web" / "src" / "web_client" / "vso_web_client.wasm"
 MACOS_APP_BUNDLE = REPO_ROOT / "build" / "macos-app" / "VSO Mixer.app"
-MACOS_APP_SDK_LIB = REPO_ROOT / "build" / "macos-app" / "app_sdk" / "lib" / "libvso_app_core.dylib"
-WINDOWS_BRIDGE_DLL = REPO_ROOT / "build" / "windows-app" / "app_sdk" / "bin" / "VsoBridge.dll"
 WINDOWS_APP_DIR = REPO_ROOT / "build" / "windows-app" / "VsoMixer"
 WINDOWS_APP_EXE = WINDOWS_APP_DIR / "VsoMixer.exe"
 
@@ -1512,7 +1510,6 @@ def resolve_build_bundle(bundle: str) -> list[str]:
     if bundle == "firmware":
         return ["firmware-debug"]
     if bundle == "apps":
-        # The web client first: the host build embeds its .wasm.
         return ["web"] + ([APP_PRESET] if APP_PRESET else [])
     return [p.strip() for p in bundle.split(",") if p.strip()]
 
@@ -1530,15 +1527,15 @@ def interactive_build_checklist(ws: WorkspaceState) -> bool:
             ("host-tsan", "Host TSan (thread/data-race sanitizer build)",                    bool(find_built_binary("host-tsan", "tests", "vso_unit_tests")), ws.has_cmake and ws.has_cxx),
         ]
     preset_meta.append(
-        ("web", "Web client .wasm + wasm unit tests (Emscripten; build before a host preset to embed it)", ws.web_wasm_built, ws.has_cmake and ws.has_web_tools),
+        ("web", "Web client .wasm + wasm unit tests (Emscripten; host presets also build the .wasm they embed)", ws.web_wasm_built, ws.has_cmake and ws.has_web_tools),
     )
     if IS_MACOS:
         preset_meta.append(
-            ("macos-app", "macOS app SDK (libvso_app_core.dylib for the menu bar app)", MACOS_APP_SDK_LIB.is_file(), ws.has_cmake and ws.has_cxx),
+            ("macos-app", "macOS menu bar app (app SDK, SwiftPM, signed VSO Mixer.app)", MACOS_APP_BUNDLE.is_dir(), ws.has_cmake and ws.has_cxx and ws.has_swift),
         )
     if IS_WINDOWS:
         preset_meta.append(
-            ("windows-app", "Windows app bridge (VsoBridge.dll, C++/CLI, for the tray app)", WINDOWS_BRIDGE_DLL.is_file(), ws.has_cmake and ws.has_cxx),
+            ("windows-app", "Windows tray app (VsoBridge.dll, dotnet publish of VSO Mixer)", WINDOWS_APP_EXE.is_file(), ws.has_cmake and ws.has_cxx and ws.has_dotnet),
         )
 
     items: list[CheckItem] = []
@@ -1792,25 +1789,17 @@ def recipe_ctest(preset: str, label: str = "") -> int:
 
 def recipe_web_test() -> int:
     """Build the web preset (Emscripten) and run the wasm unit tests under Node."""
-    env = build_child_env()
-    for cmd in (
-        ["cmake", "--preset", "web"],
-        ["cmake", "--build", "--preset", "web", "--parallel"],
-        ["ctest", "--preset", "web"],
-    ):
-        rc = run_cmd_live(cmd, env=env)
-        if rc != 0:
-            return rc
-    return 0
+    if not configure_and_build_preset("web"):
+        return 1
+    return run_cmd_live(["ctest", "--preset", "web"], env=build_child_env())
 
 
 def recipe_web_mixer(host_preset: str, mock_mixer: bool = True, port: str = "8080", bind: str = "0.0.0.0") -> int:
-    """Serve the web mixer page from `server --web`, building the .wasm and the host first if needed."""
-    if not WEB_WASM.is_file():
-        print(c_yellow("  The web client's .wasm is not built yet; building the `web` preset first."))
-        if not configure_and_build_preset("web"):
-            return 1
-    # Always rebuild the host: it embeds the .wasm at build time.
+    """Serve the web mixer page from `server --web`, building the host (and with it the .wasm) first."""
+    # A host build compiles the web client's .wasm itself when Emscripten is
+    # found (VSO_BUILD_WEB_CLIENT, src/web_assets/CMakeLists.txt).
+    if not find_emscripten():
+        print(c_yellow("  Emscripten not found: the page will say how to add the .wasm (Prerequisites [p])."))
     if not configure_and_build_preset(host_preset):
         return 1
     srv = find_built_binary(host_preset, "src/server", "server")
@@ -1851,14 +1840,15 @@ def local_ipv4_addresses() -> list[str]:
 
 
 def recipe_macos_app(open_app: bool = False) -> int:
-    """Build, bundle and sign build/macos-app/VSO Mixer.app (and open it)."""
+    """Build build/macos-app/VSO Mixer.app through the macos-app preset (and open it)."""
     if sys.platform != "darwin":
         print(c_red("  The macOS app builds only on macOS."))
         return 1
-    cmd = [str(REPO_ROOT / "tools" / "macos" / "build_app.sh")]
+    if not configure_and_build_preset("macos-app"):
+        return 1
     if open_app:
-        cmd.append("--open")
-    return run_cmd_live(cmd, env=build_child_env())
+        return run_cmd_live(["open", str(MACOS_APP_BUNDLE)])
+    return 0
 
 
 def windows_app_check() -> bool:
@@ -1872,19 +1862,12 @@ def windows_app_check() -> bool:
 
 
 def recipe_windows_app(open_app: bool = False, mock_mixer: bool = False) -> int:
-    """Build the C++/CLI bridge (windows-app preset), publish VsoMixer into build/windows-app/VsoMixer, and optionally run it."""
+    """Build the windows-app preset (VsoBridge.dll, then VSO Mixer into build/windows-app/VsoMixer), and optionally run it."""
     if not windows_app_check():
         return 1
     if not open_app or not WINDOWS_APP_EXE.is_file():
         if not configure_and_build_preset("windows-app"):
             return 1
-        rc = run_cmd_live(
-            ["dotnet", "publish", str(REPO_ROOT / "apps" / "windows" / "VsoMixer"), "-c", "Release",
-             "-p:Platform=x64", "-o", str(WINDOWS_APP_DIR)],
-            env=build_child_env(),
-        )
-        if rc != 0:
-            return rc
         print(c_green(f"  Built {WINDOWS_APP_EXE}"))
     if open_app:
         args = [str(WINDOWS_APP_EXE)] + (["--mock"] if mock_mixer else [])
@@ -1894,33 +1877,22 @@ def recipe_windows_app(open_app: bool = False, mock_mixer: bool = False) -> int:
 
 
 def recipe_windows_test() -> int:
-    """Build the C++/CLI bridge, then run the C# suites (VsoBridge.Tests, VsoKit.Tests)."""
+    """Build the windows-app preset, then run its tests with CTest (C# suites and snapshot smoke tests)."""
     if not windows_app_check():
         return 1
     if not configure_and_build_preset("windows-app"):
         return 1
-    env = build_child_env()
-    for project in ("VsoBridge.Tests", "VsoKit.Tests"):
-        rc = run_cmd_live(["dotnet", "test", str(REPO_ROOT / "apps" / "windows" / project), "-c", "Release"], env=env)
-        if rc != 0:
-            return rc
-    return 0
+    return run_cmd_live(["ctest", "--preset", "windows-app"], env=build_child_env())
 
 
 def recipe_macos_test() -> int:
-    """Build the app SDK (macos-app preset), then run the Swift package's tests."""
+    """Build the macos-app preset, then run its tests (the Swift suites) with CTest."""
     if sys.platform != "darwin":
         print(c_red("  The macOS app builds only on macOS."))
         return 1
-    env = build_child_env()
-    for cmd in (
-        ["cmake", "--preset", "macos-app"],
-        ["cmake", "--build", "--preset", "macos-app", "--parallel"],
-    ):
-        rc = run_cmd_live(cmd, env=env)
-        if rc != 0:
-            return rc
-    return run_cmd_live([str(REPO_ROOT / "tools" / "macos" / "swift.sh"), "test"], cwd=REPO_ROOT / "apps" / "macos", env=env)
+    if not configure_and_build_preset("macos-app"):
+        return 1
+    return run_cmd_live(["ctest", "--preset", "macos-app"], env=build_child_env())
 
 
 def recipe_flash_firmware(

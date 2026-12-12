@@ -25,11 +25,13 @@ this file to match.
 - **Shared contracts have one source of truth.** Wire format and USB identity
   live in `src/wire_protocol/include/vso/wire_protocol/` and are shared by
   firmware, server and test client.
-- **`src/` vs `apps/`.** `src/` (and `tests/`) hold everything CMake builds,
+- **`src/` vs `apps/`.** `src/` (and `tests/`) hold the C and C++ code,
   command-line programs included. `apps/` holds the native desktop front ends
   built by their own toolchains (SwiftPM, `dotnet`), which reach the C++ code
   only through `vso::app_core`; nothing in `src/` depends on `apps/`. A C++
   shim used by a single app (the Windows C++/CLI bridge) lives with that app.
+  CMake is still the one entry point: the `macos-app` / `windows-app` presets
+  drive those toolchains and CTest runs the apps' tests.
   See [`docs/build_architecture.md`](docs/build_architecture.md#repository-layout-src-and-apps).
 - **Public vs private headers.** Public headers live in
   `include/vso/<lib>/`; private ones sit next to their `.cpp` and are

@@ -241,12 +241,16 @@ dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
 # Recording permission across rebuilds (local use only)
 tools/macos/make_signing_cert.sh
 
-# Build build/macos-app/VSO Mixer.app (C++ SDK, Swift package, bundle, signing) and open it
-tools/macos/build_app.sh --open
-# or: python3 vso.py --run macos-app
+# Build build/macos-app/VSO Mixer.app: the C++ SDK, then the Swift package
+# (SwiftPM), then the bundle, signed
+cmake --preset macos-app
+cmake --build --preset macos-app
+cmake --build --preset macos-app --target run_macos_app   # build and open it
 
 # The Swift tests
-python3 vso.py --run macos-test
+ctest --preset macos-app
+
+# or: tools/macos/build_app.sh [--open], python3 vso.py --run macos-app-open / macos-test
 ```
 
 It needs macOS 26 or later. The Command Line Tools are enough; Xcode is not needed. To control each app's volume, allow **System Audio Recording** when macOS asks (System Settings → Privacy & Security → Screen & System Audio Recording). Until then the panel shows app levels read-only and links to that setting. Its settings window has launch at login, the serial port (auto-detect by default), network clients (off by default, then reachable from this Mac only or from the local network), and the web mixer below (off by default; when on, it lists the addresses to open on a phone).
@@ -260,18 +264,15 @@ It needs macOS 26 or later. The Command Line Tools are enough; Xcode is not need
 It is a WinUI 3 app in C# (.NET 10, Windows App SDK, unpackaged and self-contained) over a C++/CLI bridge to `AppCore`, and runs on Windows 10 2004 and later as well as Windows 11 (Windows 10 gets acrylic or a solid background in place of Mica, and square corners). It needs Visual Studio with the C++/CLI component and the .NET 10 SDK:
 
 ```console
-:: The bridge (VsoBridge.dll) and the libraries under it
+:: The bridge (VsoBridge.dll), then the app (dotnet publish) into build\windows-app\VsoMixer\
 cmake --preset windows-app
 cmake --build --preset windows-app --parallel
+cmake --build --preset windows-app --target run_windows_app   :: build and start it
 
-:: The app, into build\windows-app\VsoMixer\
-dotnet publish apps/windows/VsoMixer -c Release -p:Platform=x64 -o build/windows-app/VsoMixer
+:: The C# tests (bridge and model, on the mock mixer) and the snapshot smoke tests
+ctest --preset windows-app
 
-:: The C# tests (bridge and model, on the mock mixer)
-dotnet test apps/windows/VsoBridge.Tests -c Release
-dotnet test apps/windows/VsoKit.Tests -c Release
-
-:: or: python vso.py --run windows-app (build), windows-app-open (and start it), windows-test
+:: or: python vso.py --run windows-app, windows-app-open, windows-test
 ```
 
 `VsoMixer.exe --mock` runs it on the mock mixer; `--snapshot <png>` renders the flyout to an image (how CI checks it and how the picture above was made). The Windows App CI workflow builds, tests and uploads the app on every push to `main`.
@@ -283,20 +284,19 @@ dotnet test apps/windows/VsoKit.Tests -c Release
 <p align="center"><img src="docs/web_mixer.png" alt="The web mixer page on a phone-sized screen, on the mock mixer" width="340"></p>
 
 ```bash
-# Once, and after changing the C client code: build the .wasm (needs Emscripten and Node)
-cmake --preset web && cmake --build --preset web
-# or: python3 vso.py --run web-test (also runs the C tests under Node)
-# or, all in one (builds what is missing, then serves the mock mixer): python3 vso.py --run web-mixer
-
-# Then build the host, which embeds the page and the .wasm
+# Build the host: with Emscripten installed, it also builds the .wasm and embeds it with the page
 cmake --build --preset host-debug --parallel
+
+# The C libraries' own tests in WebAssembly, under Node (needs Emscripten and Node)
+cmake --preset web && cmake --build --preset web && ctest --preset web
+# or: python3 vso.py --run web-test; python3 vso.py --run web-mixer builds and serves the mock mixer
 
 # Serve it on the local network, port 8080, then open http://<this host's IP>:8080
 ./build/host-debug/src/server/server --web
 ./build/host-debug/src/server/server --web 8181 --web-bind 127.0.0.1   # another port, this host only
 ```
 
-It is **off by default**: the wire protocol has no authentication yet, and anyone who can reach the port can change volumes. Without the `.wasm` built first, the page says how to add it.
+It is **off by default**: the wire protocol has no authentication yet, and anyone who can reach the port can change volumes. A host built without Emscripten serves a page that says how to add the `.wasm`.
 
 ## Running Host Tools Locally
 

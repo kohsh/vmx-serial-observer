@@ -36,7 +36,7 @@
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "0fdbe99d28e75550f314edab73d72807d81396f3a8f91e93b1520a9c8d486bd6",
-        "vso.py": "da8d464dc672fd7289cd7e31a41f455eeb35273245f76f7f07b969571178f919"
+        "vso.py": "2afa87793409dd5bde6f98c19d23e038fc9985f2aef04f2a2fe9d40301e44003"
       },
       "output": "docs/workbench_demo.gif",
       "output_bytes": 1171894,
