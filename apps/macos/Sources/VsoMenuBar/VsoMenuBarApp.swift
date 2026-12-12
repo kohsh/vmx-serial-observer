@@ -27,8 +27,8 @@ struct VsoMenuBarApp: App {
                 .environment(app.model)
                 .environment(app.store)
         } label: {
-            Image(systemName: app.model.clients.contains { $0.state == .connected }
-                ? "dial.medium.fill" : "dial.medium")
+            Image(nsImage: MenuBarIcon.image(
+                connected: app.model.clients.contains { $0.state == .connected }))
                 .accessibilityLabel("VSO Mixer")
         }
         .menuBarExtraStyle(.window)
