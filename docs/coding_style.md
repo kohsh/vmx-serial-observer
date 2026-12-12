@@ -77,5 +77,5 @@ Use `python3 vso.py --run format` / `python3 tools/format/format_code.py` as the
 ```console
 python3 vso.py --run format-check   # Check formatting compliance (dry-run)
 python3 vso.py --run format         # Auto-format all C/C++ files in-place
-python3 vso.py --run lint           # Run clang-tidy on C++20 & portable C11 libs
+python3 vso.py --run lint           # Run clang-tidy on C++20 & portable C11 libs (any finding fails)
 ```

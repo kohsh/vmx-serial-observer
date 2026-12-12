@@ -59,7 +59,9 @@ In short:
 Every target-defining `CMakeLists.txt` follows the section layout in
 [`docs/build_architecture.md`](docs/build_architecture.md#cmake-file-layout).
 Use the helpers in `cmake/VsoWarnings.cmake` for warning flags instead of
-writing flag lists.
+writing flag lists. Every warning is an error (compilers, linkers, CMake,
+clang-tidy, Doxygen, Swift, C#); fix the cause, or add a narrow, explained
+exception. See `docs/build_architecture.md` ("Warnings Are Errors").
 
 ## Before Committing: Local Gate
 
@@ -73,7 +75,7 @@ cmake --build --preset host-debug --parallel
 ctest --preset host-debug
 python3 vso.py --run e2e     # full-ELF Renode end-to-end (7 checks)
 python3 vso.py --run docs    # Doxygen must build with 0 warnings
-python3 vso.py --run lint    # clang-tidy
+python3 vso.py --run lint    # clang-tidy: any finding fails
 ```
 
 For threading or memory-sensitive changes, also run `ctest` on the

@@ -98,7 +98,23 @@ Key mechanics in the `cmake/` bootstrap scripts:
 - **`cmake/VsoFirmwareTarget.cmake`:** Keeps every portable C11 `CMakeLists.txt` completely free of MCU flags by setting `CMAKE_TOOLCHAIN_FILE` to `stm32-cmake` before `project(...)`, then propagating Cortex-M4F hard-float ABI flags (`-mthumb -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard`) and `VSO_FREERTOS_PORT=GCC_ARM_CM4F` across all firmware targets.
 - **`cmake/VsoArmToolchain.cmake`:** Resolves `arm-none-eabi-gcc` automatically across `STM32_TOOLCHAIN_PATH`, `PATH`, standard Windows/macOS/Linux installation paths, or a prebuilt Arm GNU Toolchain `13.2.rel1` download via `FetchContent`.
 - **`cmake/VsoFirmwareVsBridge.cmake`:** Because MSBuild cannot invoke `arm-none-eabi-gcc` directly, configuring a firmware preset with the Visual Studio generator creates a lightweight solution whose `client` target drives an inner Ninja build in `${CMAKE_BINARY_DIR}/ninja` and copies `client.elf` back to `${CMAKE_BINARY_DIR}/src/client/client.elf`.
-- **`cmake/VsoWarnings.cmake`:** Single source of the project warning policy, loaded right after `project()`. First-party targets call `vso_enable_strict_c_warnings(<target>)` or `vso_enable_strict_cxx_warnings(<target> [BASIC])`; targets that also compile vendor or runtime-stub files (`vso_client_hal` on firmware, `vso_board`, `client`) use `vso_enable_strict_c_warnings_on_sources(<sources>)` so STM32CubeF4 and newlib stubs stay unflagged. `BASIC` drops `-Wmissing-declarations` / `-Wdeprecated` for GoogleTest `TEST()` bodies and SDL's `main()`. Both C++ sets add `-Wmissing-designated-field-initializers` where the compiler has it (Clang 19 and later), so a Clang build rejects a designated initializer that leaves out a member with no default, as GCC's `-Wextra` does; spell such members out as `.member = {}`. MSVC always gets `/W4 /WX`.
+- **`cmake/VsoWarnings.cmake`:** Single source of the project warning policy, loaded right after `project()`. First-party targets call `vso_enable_strict_c_warnings(<target>)` or `vso_enable_strict_cxx_warnings(<target> [BASIC])`; targets that also compile vendor or runtime-stub files (`vso_client_hal` on firmware, `vso_board`, `client`) use `vso_enable_strict_c_warnings_on_sources(<sources>)` so STM32CubeF4 and newlib stubs stay unflagged. `BASIC` drops `-Wmissing-declarations` / `-Wdeprecated` for GoogleTest `TEST()` bodies and SDL's `main()`. Both C++ sets add `-Wmissing-designated-field-initializers` where the compiler has it (Clang 19 and later), so a Clang build rejects a designated initializer that leaves out a member with no default, as GCC's `-Wextra` does; spell such members out as `.member = {}`. MSVC always gets `/W4 /WX`. The same helpers make the target's linker warnings errors (`vso_enable_fatal_link_warnings(<target>)`, called directly for `client`), and `vso_silence_third_party_warnings(<target>...)` turns compiler warnings off for fetched code we build but don't own (SDL2).
+
+### Warnings Are Errors
+
+No build or check passes with a warning in it. Each tool enforces this itself, so a local build fails exactly where CI would:
+
+| Tool | Where it is set | Notes |
+| :--- | :--- | :--- |
+| C / C++ compilers | `cmake/VsoWarnings.cmake` (`-Werror`, `/WX`) | First-party targets only; vendor and fetched code is never passed to the helpers, and SDL2 is built with warnings off |
+| Linkers | `cmake/VsoWarnings.cmake` (`-fatal_warnings`, `--fatal-warnings`, `/WX`) | Executables and shared libraries of first-party targets, firmware included |
+| CMake itself | the hidden `vso-base` configure preset (`errors`: `dev`, `deprecated`), inherited by every preset; the inner web client build passes `-Werror=dev -Werror=deprecated` | Covers fetched dependencies' CMake files too |
+| clang-tidy | `WarningsAsErrors: '*'` in every `.clang-tidy` | `vso.py --run lint` and the code-quality CI job fail on any finding |
+| Doxygen | `WARN_AS_ERROR = FAIL_ON_WARNINGS` | |
+| Swift | `-Xswiftc -warnings-as-errors` in `apps/macos/CMakeLists.txt` | Compiler only: SwiftPM adds Xcode search paths that don't exist with just the Command Line Tools, and the linker warns about them |
+| C# | `TreatWarningsAsErrors` in `apps/windows/Directory.Build.props` | |
+
+A warning that can't be fixed in this repository gets a narrow, explained exception (a `NOLINT` naming the check and the reason, a disabled check with a comment in `.clang-tidy`) rather than a looser setting. GitHub's own actions still print Node deprecation notices (`download-artifact`, `deploy-pages`); those come from the actions, and go away when GitHub updates them.
 
 ### CMake File Layout
 
