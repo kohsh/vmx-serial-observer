@@ -136,6 +136,32 @@ makeSessionAdded
     return msg;
 }
 
+vsoMessage_t
+makeDeviceVolume
+(
+    uint16_t handle,
+    uint8_t  volPct
+)
+{
+    vsoMessage_t msg{};
+    msg.header.version                  = VSO_PROTOCOL_VERSION;
+    msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
+    msg.body.deviceUpdated.deviceHandle = handle;
+    msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_VOLUME;
+    msg.body.deviceUpdated.volume       = vsoUq115FromPercent(volPct);
+    return msg;
+}
+
+uint8_t
+devicePct
+(
+    vsoClientState_t &state,
+    uint16_t          handle
+)
+{
+    return vsoUq115ToPercent(vsoClientStateFindDevice(&state, handle)->volume);
+}
+
 void
 performHandshakeAndSnapshot
 (
@@ -327,6 +353,113 @@ TEST(
     vsoClientDiag_t diag{};
     vsoClientProtoGetDiag(&proto, &diag);
     EXPECT_EQ(diag.reconnects, 1U);
+}
+
+TEST(
+    ClientCoreTest,
+    VolumeHoldKeepsLocalValueAgainstStaleEchoes
+)
+{
+    vsoClientState_t state{};
+    vsoClientStateInit(&state);
+    CaptureTx        tx;
+    vsoClientProto_t proto{};
+    vsoClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+    performHandshakeAndSnapshot(proto, tx, 100U);
+
+    // The user drags Speakers (80%) down to 70%; the host's echoes of the
+    // earlier values arrive while the gesture is still going.
+    vsoClientProtoRequestVolume(
+        &proto, true, 10U, vsoUq115FromPercent(75U), 200U
+    );
+    vsoClientProtoRequestVolume(
+        &proto, true, 10U, vsoUq115FromPercent(70U), 210U
+    );
+    feedMessage(proto, makeDeviceVolume(10U, 75U), 220U);
+    EXPECT_EQ(devicePct(state, 10U), 70U)
+        << "a stale echo must not pull the control back";
+
+    // Another device's update is not held.
+    feedMessage(proto, makeDeviceVolume(20U, 55U), 225U);
+    EXPECT_EQ(devicePct(state, 20U), 55U);
+
+    // The echo of the held value ends the hold; later host changes show.
+    vsoClientProtoTick(&proto, 260U);
+    feedMessage(proto, makeDeviceVolume(10U, 70U), 270U);
+    EXPECT_FALSE(proto.bVolHeld);
+    feedMessage(proto, makeDeviceVolume(10U, 30U), 280U);
+    EXPECT_EQ(devicePct(state, 10U), 30U);
+}
+
+TEST(
+    ClientCoreTest,
+    VolumeHoldTimesOutToTheHostsValue
+)
+{
+    vsoClientState_t state{};
+    vsoClientStateInit(&state);
+    CaptureTx        tx;
+    vsoClientProto_t proto{};
+    vsoClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+    performHandshakeAndSnapshot(proto, tx, 100U);
+
+    // The host settles somewhere else (it clamped, or another client won).
+    vsoClientProtoRequestVolume(
+        &proto, true, 10U, vsoUq115FromPercent(90U), 200U
+    );
+    feedMessage(proto, makeDeviceVolume(10U, 85U), 220U);
+    EXPECT_EQ(devicePct(state, 10U), 90U);
+
+    const uint32_t revision = state.revision;
+    EXPECT_FALSE(
+        vsoClientProtoTick(&proto, 200U + VSO_CLIENT_VOL_HOLD_MS - 1U)
+    );
+    EXPECT_EQ(devicePct(state, 10U), 90U);
+    EXPECT_TRUE(vsoClientProtoTick(&proto, 200U + VSO_CLIENT_VOL_HOLD_MS));
+    EXPECT_EQ(devicePct(state, 10U), 85U)
+        << "after the hold the host's value wins";
+    EXPECT_NE(state.revision, revision);
+}
+
+TEST(
+    ClientCoreTest,
+    EncoderDetentsBuildOnTheLocalValueNotLateEchoes
+)
+{
+    vsoClientState_t state{};
+    vsoClientStateInit(&state);
+    CaptureTx        tx;
+    vsoClientProto_t proto{};
+    vsoClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+    performHandshakeAndSnapshot(proto, tx, 100U);
+
+    vsoClientApp_t app{};
+    vsoClientAppInit(&app);
+    const uint8_t step = vsoClientAppVolStepPct(&app);
+
+    // Speakers is selected first (default device). Turn down one detent at
+    // a time, with each echo arriving a detent late, as over a slow link.
+    uint32_t      now   = 200U;
+    const uint8_t start = devicePct(state, 10U);
+    for (int i = 1; i <= 5; ++i)
+    {
+        const vsoInputEvent_t ev{.kind = VSO_INPUT_VOL_DELTA, .delta = -1};
+        (void)vsoClientAppHandleInput(&app, &proto, &ev, now);
+        if (i > 1)
+        {
+            feedMessage(
+                proto,
+                makeDeviceVolume(
+                    10U, static_cast<uint8_t>(start - (step * (i - 1)))
+                ),
+                now + 1U
+            );
+        }
+        now += 50U;
+        vsoClientProtoTick(&proto, now);
+    }
+    EXPECT_EQ(devicePct(state, 10U), start - (step * 5))
+        << "no detent lost to a late echo";
 }
 
 TEST(

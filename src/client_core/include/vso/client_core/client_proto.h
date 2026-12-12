@@ -40,6 +40,11 @@ extern "C"
 #define VSO_CLIENT_LINK_TIMEOUT_MS  (1800U)
 /** @brief Max ~25 Hz volume TX rate. */
 #define VSO_CLIENT_VOL_COALESCE_MS (40U)
+/**
+ * @brief How long after the last local volume change the host's volume
+ *        updates for that target are held off (see vsoClientProto_t::volHold).
+ */
+#define VSO_CLIENT_VOL_HOLD_MS (500U)
 /** @brief Default 20 Hz peak stream. */
 #define VSO_CLIENT_DEFAULT_PEAK_MS (50U)
 /** @} */
@@ -121,6 +126,22 @@ typedef struct vsoClientProto
     uint16_t   volPendingHandle;
     vsoUq115_t volPendingValue;
     uint32_t   lastVolTxMs;
+
+    /*
+     * While the user is changing a volume, the host's echoes of earlier
+     * values lag behind. Holding the local value against them keeps the
+     * control from jumping back mid-gesture (and the next encoder detent
+     * from building on a stale value). The hold ends when the host echoes
+     * the held value, or VSO_CLIENT_VOL_HOLD_MS after the last change; the
+     * host's latest value then wins.
+     */
+    bool       bVolHeld;
+    bool       bVolHeldIsDevice;
+    uint16_t   volHeldHandle;
+    vsoUq115_t volHeldValue;
+    uint32_t   volHeldSinceMs;
+    bool       bVolHeldHostSeen;
+    vsoUq115_t volHeldHostValue;
 
     /* Scratch TX buffer (avoids large stack frames in RTOS tasks). */
     uint8_t txFrameBuf[VSO_MAX_ENCODED_FRAME_SIZE];

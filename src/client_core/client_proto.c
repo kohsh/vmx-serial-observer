@@ -28,6 +28,16 @@ typedef struct rxCtx
 static bool s_sendMessage(vsoClientProto_t *pProto, vsoMessage_t *pMsg);
 static bool s_sendClientHello(vsoClientProto_t *pProto, uint32_t nowMs);
 static void s_flushPendingVolume(vsoClientProto_t *pProto, uint32_t nowMs);
+static void s_holdVolume(
+    vsoClientProto_t *pProto,
+    bool              bIsDevice,
+    uint16_t          handle,
+    vsoUq115_t        volume,
+    uint32_t          nowMs
+);
+static void s_releaseVolumeHold(vsoClientProto_t *pProto);
+static void
+s_applyHostVolume(vsoClientProto_t *pProto, const vsoMessage_t *pMsg);
 static void
 s_onDecodedFrame(const uint8_t *pPacket, size_t packetLen, void *pUserData);
 
@@ -123,6 +133,13 @@ vsoClientProtoTick
         s_flushPendingVolume(pProto, nowMs);
     }
 
+    /* Let the host's value win once the user has stopped changing it. */
+    if (pProto->bVolHeld && !pProto->bVolPending &&
+        ((nowMs - pProto->volHeldSinceMs) >= VSO_CLIENT_VOL_HOLD_MS))
+    {
+        s_releaseVolumeHold(pProto);
+    }
+
     /* Periodic keepalive PING when READY. */
     if ((pProto->linkState == VSO_LINK_READY) &&
         ((nowMs - pProto->lastPingTxMs) >= VSO_CLIENT_PING_INTERVAL_MS))
@@ -156,6 +173,7 @@ vsoClientProtoNotifyLinkDown
         pProto->diag.reconnects++;
     }
     pProto->bVolPending = false;
+    pProto->bVolHeld    = false;
     pProto->bRxSeen     = false;
     /* Pace next automatic CLIENT_HELLO retry cleanly from nowMs. */
     pProto->lastHelloTxMs = nowMs;
@@ -246,6 +264,8 @@ vsoClientProtoRequestVolume
     {
         s_flushPendingVolume(pProto, nowMs);
     }
+
+    s_holdVolume(pProto, bIsDevice, handle, clamped, nowMs);
 
     pProto->bVolPending         = true;
     pProto->bVolPendingIsDevice = bIsDevice;
@@ -549,6 +569,8 @@ s_onDecodedFrame
             break;
 
         case VSO_MSG_SNAPSHOT_BEGIN:
+            /* A fresh snapshot is the host's whole truth: nothing to hold. */
+            pProto->bVolHeld = false;
             if ((pProto->pState != NULL) &&
                 vsoClientStateApplyMessage(pProto->pState, &msg))
             {
@@ -573,6 +595,9 @@ s_onDecodedFrame
             pProto->bStateDirty    = true;
             break;
 
+        case VSO_MSG_DEVICE_UPDATED:
+        case VSO_MSG_SESSION_UPDATED: s_applyHostVolume(pProto, &msg); break;
+
         default:
             if ((pProto->pState != NULL) &&
                 vsoClientStateApplyMessage(pProto->pState, &msg))
@@ -580,5 +605,150 @@ s_onDecodedFrame
                 pProto->bStateDirty = true;
             }
             break;
+    }
+}
+
+static void
+s_holdVolume
+(
+    vsoClientProto_t *pProto,
+    bool              bIsDevice,
+    uint16_t          handle,
+    vsoUq115_t        volume,
+    uint32_t          nowMs
+)
+{
+    /* A new target: the old one's hold ends, so the host's value shows. */
+    if (pProto->bVolHeld && ((pProto->bVolHeldIsDevice != bIsDevice) ||
+                             (pProto->volHeldHandle != handle)))
+    {
+        s_releaseVolumeHold(pProto);
+    }
+    if (!pProto->bVolHeld)
+    {
+        pProto->bVolHeldHostSeen = false;
+    }
+    pProto->bVolHeld         = true;
+    pProto->bVolHeldIsDevice = bIsDevice;
+    pProto->volHeldHandle    = handle;
+    pProto->volHeldValue     = volume;
+    pProto->volHeldSinceMs   = nowMs;
+}
+
+static void
+s_releaseVolumeHold
+(
+    vsoClientProto_t *pProto
+)
+{
+    if (!pProto->bVolHeld)
+    {
+        return;
+    }
+    pProto->bVolHeld = false;
+    if (!pProto->bVolHeldHostSeen || (pProto->pState == NULL))
+    {
+        return;
+    }
+
+    /* Show the host's last word on the volume, if it differs. */
+    vsoUq115_t *pVolume = NULL;
+    if (pProto->bVolHeldIsDevice)
+    {
+        vsoClientDevice_t *pDev =
+            vsoClientStateFindDevice(pProto->pState, pProto->volHeldHandle);
+        pVolume = (pDev != NULL) ? &pDev->volume : NULL;
+    }
+    else
+    {
+        vsoClientSession_t *pSess =
+            vsoClientStateFindSession(pProto->pState, pProto->volHeldHandle);
+        pVolume = (pSess != NULL) ? &pSess->volume : NULL;
+    }
+    if ((pVolume != NULL) && (*pVolume != pProto->volHeldHostValue))
+    {
+        *pVolume = pProto->volHeldHostValue;
+        pProto->pState->revision++;
+        pProto->bStateDirty = true;
+    }
+}
+
+static void
+s_applyHostVolume
+(
+    vsoClientProto_t   *pProto,
+    const vsoMessage_t *pMsg
+)
+{
+    if (pProto->pState == NULL)
+    {
+        return;
+    }
+
+    bool bIsDevice = (pMsg->header.msgType == (uint8_t)VSO_MSG_DEVICE_UPDATED);
+    uint16_t   handle  = 0U;
+    bool       bHasVol = false;
+    vsoUq115_t hostVol = 0U;
+    if (bIsDevice)
+    {
+        handle = pMsg->body.deviceUpdated.deviceHandle;
+        bHasVol =
+            (pMsg->body.deviceUpdated.fieldMask & VSO_DEV_FIELD_VOLUME) != 0U;
+        hostVol = vsoUq115Clamp(pMsg->body.deviceUpdated.volume);
+    }
+    else
+    {
+        handle = pMsg->body.sessionUpdated.sessionHandle;
+        bHasVol =
+            (pMsg->body.sessionUpdated.fieldMask & VSO_SESS_FIELD_VOLUME) != 0U;
+        hostVol = vsoUq115Clamp(pMsg->body.sessionUpdated.volume);
+    }
+
+    bool bHeld = bHasVol && pProto->bVolHeld &&
+                 (pProto->bVolHeldIsDevice == bIsDevice) &&
+                 (pProto->volHeldHandle == handle);
+
+    if (!vsoClientStateApplyMessage(pProto->pState, pMsg))
+    {
+        return;
+    }
+    pProto->bStateDirty = true;
+    if (!bHeld)
+    {
+        return;
+    }
+
+    pProto->bVolHeldHostSeen = true;
+    pProto->volHeldHostValue = hostVol;
+
+    /*
+     * The host caught up with what was asked: nothing left to hold. (Within
+     * a couple of LSBs, for hosts that round through float; 1% is ~328.)
+     */
+    int32_t diff = (int32_t)hostVol - (int32_t)pProto->volHeldValue;
+    if ((diff >= -2) && (diff <= 2) && !pProto->bVolPending)
+    {
+        pProto->bVolHeld = false;
+        return;
+    }
+
+    /* An earlier value, still in flight: keep showing the user's. */
+    if (bIsDevice)
+    {
+        vsoClientDevice_t *pDev =
+            vsoClientStateFindDevice(pProto->pState, handle);
+        if (pDev != NULL)
+        {
+            pDev->volume = pProto->volHeldValue;
+        }
+    }
+    else
+    {
+        vsoClientSession_t *pSess =
+            vsoClientStateFindSession(pProto->pState, handle);
+        if (pSess != NULL)
+        {
+            pSess->volume = pProto->volHeldValue;
+        }
     }
 }
