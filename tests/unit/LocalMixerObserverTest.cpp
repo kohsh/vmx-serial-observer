@@ -416,13 +416,17 @@ TEST(
     f.pSpeakers->emitVolume(0.1F);
     f.pSpeakers->emitVolume(0.2F);
     f.pSpeakers->emitVolume(0.3F);
+    // The start-up events have not been taken, so these can't wake again.
+    std::this_thread::sleep_for(50ms);
+    EXPECT_EQ(wakes.load(), 1) << "no new wake until the events are taken";
+
+    // Draining re-arms the wake. (How many more fire while draining depends
+    // on how the volume events split into batches, so it isn't checked.)
     (void)collectEventsUntil(
         observer, [](const auto &all) { return all.size() >= 8U; }
     );
-    // Start-up events were not taken before these, so no new wake fired yet;
-    // draining re-arms it.
+    (void)observer.takeEvents();
     const int beforeNext = wakes.load();
-    EXPECT_LE(beforeNext, 2);
     f.pSpeakers->emitVolume(0.4F);
     const auto deadline = std::chrono::steady_clock::now() + 2s;
     while ((wakes.load() == beforeNext) &&
