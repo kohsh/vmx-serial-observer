@@ -724,6 +724,15 @@ runApp
     }
     SDL_SetRenderDrawBlendMode(pRenderer, SDL_BLENDMODE_BLEND);
 
+    /*
+     * A vsync'd present already paces the loop to the display; sleeping as
+     * well would halve the frame rate (and how often input is read).
+     */
+    SDL_RendererInfo rendererInfo{};
+    const bool       bVsync =
+        (SDL_GetRendererInfo(pRenderer, &rendererInfo) == 0) &&
+        ((rendererInfo.flags & SDL_RENDERER_PRESENTVSYNC) != 0U);
+
     SDL_Texture *pLcdTex = SDL_CreateTexture(
         pRenderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, kLcdW,
         kLcdH
@@ -755,7 +764,10 @@ runApp
         }
 
         renderFrame(pRenderer, pLcdTex, snap, controls);
-        SDL_Delay(16);
+        if (!bVsync)
+        {
+            SDL_Delay(16);
+        }
     }
 
     client.stop();
