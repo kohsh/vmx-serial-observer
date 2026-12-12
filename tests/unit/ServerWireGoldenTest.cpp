@@ -1,7 +1,7 @@
 /**
  * @file ServerWireGoldenTest.cpp
- * @brief Golden test pinning the exact wire stream `vso::server::VmxBridge` +
- *        `vso::server::ServerSession` send for a scripted mixer scenario.
+ * @brief Golden test pinning the exact wire stream `vmxdeck::server::VmxBridge` +
+ *        `vmxdeck::server::ServerSession` send for a scripted mixer scenario.
  *
  * The server refactor (shared mixer host, one bridge per client) must not
  * change a single byte the server sends. This test drives a scripted
@@ -21,12 +21,12 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server/ServerSession.h>
-#include <vso/server/VmxBridge.h>
-#include <vso/server_transport/InMemoryTransport.h>
-#include <vso/wire_protocol/codec.h>
-#include <vso/wire_protocol/vmx_serial_if.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server/ServerSession.h>
+#include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/server_transport/InMemoryTransport.h>
+#include <vmxdeck/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -46,35 +46,38 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server::ServerSession;
-using vso::server::ServerSessionConfig;
-using vso::server::VmxBridge;
-using vso::server_transport::InMemoryTransport;
-using vso::testing::FakeAudioDevice;
-using vso::testing::FakeAudioSession;
-using vso::testing::FakeVolumeMixer;
-using vso::testing::MockWireClient;
+using vmxdeck::server::ServerSession;
+using vmxdeck::server::ServerSessionConfig;
+using vmxdeck::server::VmxBridge;
+using vmxdeck::server_transport::InMemoryTransport;
+using vmxdeck::testing::FakeAudioDevice;
+using vmxdeck::testing::FakeAudioSession;
+using vmxdeck::testing::FakeVolumeMixer;
+using vmxdeck::testing::MockWireClient;
 
 /* ==== Internal Types ====================================================== */
 
 /** @brief Handles the server assigned, looked up by name from a snapshot. */
 struct Handles
 {
-    uint16_t speakers   = VSO_INVALID_HANDLE;
-    uint16_t headphones = VSO_INVALID_HANDLE;
-    uint16_t music      = VSO_INVALID_HANDLE;
-    uint16_t restricted = VSO_INVALID_HANDLE;
+    uint16_t speakers   = VMXDECK_INVALID_HANDLE;
+    uint16_t headphones = VMXDECK_INVALID_HANDLE;
+    uint16_t music      = VMXDECK_INVALID_HANDLE;
+    uint16_t restricted = VMXDECK_INVALID_HANDLE;
 };
 
 /* ==== Forward Declarations ================================================ */
 
-std::string frameLine(vsoMessage_t msg);
-std::vector<std::string>
-transcriptLines(const std::string &step, const std::vector<vsoMessage_t> &msgs);
-Handles      handlesFrom(const std::vector<vsoMessage_t> &msgs);
-size_t       peakEntryCount(const std::vector<vsoMessage_t> &msgs);
-vsoMessage_t setVolumeCmd(uint8_t type, uint16_t handle, vsoUq115_t volume);
-vsoMessage_t setMuteCmd(uint8_t type, uint16_t handle, bool bMuted);
+std::string              frameLine(vmxDeckMessage_t msg);
+std::vector<std::string> transcriptLines(
+    const std::string                   &step,
+    const std::vector<vmxDeckMessage_t> &msgs
+);
+Handles handlesFrom(const std::vector<vmxDeckMessage_t> &msgs);
+size_t  peakEntryCount(const std::vector<vmxDeckMessage_t> &msgs);
+vmxDeckMessage_t
+setVolumeCmd(uint8_t type, uint16_t handle, vmxDeckUq115_t volume);
+vmxDeckMessage_t setMuteCmd(uint8_t type, uint16_t handle, bool bMuted);
 
 /* ==== Static Function Implementations ===================================== */
 
@@ -84,15 +87,15 @@ vsoMessage_t setMuteCmd(uint8_t type, uint16_t handle, bool bMuted);
 std::string
 frameLine
 (
-    vsoMessage_t msg
+    vmxDeckMessage_t msg
 )
 {
     msg.header.seq = 0U;
-    std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
-    size_t                                          frameLen = 0U;
+    std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
+    size_t                                              frameLen = 0U;
     EXPECT_EQ(
-        vsoEncodeMessage(&msg, frame.data(), frame.size(), &frameLen),
-        VSO_STATUS_OK
+        vmxDeckEncodeMessage(&msg, frame.data(), frame.size(), &frameLen),
+        VMXDECK_STATUS_OK
     );
     std::string out;
     out.reserve(frameLen * 2U);
@@ -111,22 +114,22 @@ frameLine
 std::vector<std::string>
 transcriptLines
 (
-    const std::string               &step,
-    const std::vector<vsoMessage_t> &msgs
+    const std::string                   &step,
+    const std::vector<vmxDeckMessage_t> &msgs
 )
 {
     std::vector<std::string> frames;
     std::vector<std::string> peaks;
     for (const auto &msg : msgs)
     {
-        if (msg.header.msgType != VSO_MSG_PEAK_BATCH)
+        if (msg.header.msgType != VMXDECK_MSG_PEAK_BATCH)
         {
             frames.push_back(step + " " + frameLine(msg));
             continue;
         }
         for (uint8_t i = 0U; i < msg.body.peakBatch.count; ++i)
         {
-            const std::span<const vsoPeakEntry_t> entries(
+            const std::span<const vmxDeckPeakEntry_t> entries(
                 msg.body.peakBatch.entries
             );
             const auto &entry = entries[i];
@@ -146,13 +149,13 @@ transcriptLines
 Handles
 handlesFrom
 (
-    const std::vector<vsoMessage_t> &msgs
+    const std::vector<vmxDeckMessage_t> &msgs
 )
 {
     Handles handles;
     for (const auto &msg : msgs)
     {
-        if (msg.header.msgType == VSO_MSG_DEVICE_ADDED)
+        if (msg.header.msgType == VMXDECK_MSG_DEVICE_ADDED)
         {
             const std::string name(msg.body.deviceAdded.name);
             if (name == "Speakers")
@@ -164,7 +167,7 @@ handlesFrom
                 handles.headphones = msg.body.deviceAdded.deviceHandle;
             }
         }
-        else if (msg.header.msgType == VSO_MSG_SESSION_ADDED)
+        else if (msg.header.msgType == VMXDECK_MSG_SESSION_ADDED)
         {
             const std::string name(msg.body.sessionAdded.name);
             if (name == "Music")
@@ -183,13 +186,13 @@ handlesFrom
 size_t
 peakEntryCount
 (
-    const std::vector<vsoMessage_t> &msgs
+    const std::vector<vmxDeckMessage_t> &msgs
 )
 {
     size_t count = 0U;
     for (const auto &msg : msgs)
     {
-        if (msg.header.msgType == VSO_MSG_PEAK_BATCH)
+        if (msg.header.msgType == VMXDECK_MSG_PEAK_BATCH)
         {
             count += msg.body.peakBatch.count;
         }
@@ -197,22 +200,22 @@ peakEntryCount
     return count;
 }
 
-vsoMessage_t
+vmxDeckMessage_t
 setVolumeCmd
 (
-    uint8_t    type,
-    uint16_t   handle,
-    vsoUq115_t volume
+    uint8_t        type,
+    uint16_t       handle,
+    vmxDeckUq115_t volume
 )
 {
-    vsoMessage_t cmd{};
+    vmxDeckMessage_t cmd{};
     cmd.header.msgType        = type;
     cmd.body.setVolume.handle = handle;
     cmd.body.setVolume.volume = volume;
     return cmd;
 }
 
-vsoMessage_t
+vmxDeckMessage_t
 setMuteCmd
 (
     uint8_t  type,
@@ -220,7 +223,7 @@ setMuteCmd
     bool     bMuted
 )
 {
-    vsoMessage_t cmd{};
+    vmxDeckMessage_t cmd{};
     cmd.header.msgType        = type;
     cmd.body.setMute.handle   = handle;
     cmd.body.setMute.bIsMuted = bMuted ? 1U : 0U;
@@ -321,7 +324,7 @@ TEST(
     ServerSession session(
         pServerTransport,
         std::make_shared<VmxBridge>(
-            std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+            std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
         ),
         cfg
     );
@@ -329,8 +332,8 @@ TEST(
     ASSERT_TRUE(session.start());
     ASSERT_TRUE(client.start());
 
-    std::vector<std::string>  transcript;
-    std::vector<vsoMessage_t> lastStep;
+    std::vector<std::string>      transcript;
+    std::vector<vmxDeckMessage_t> lastStep;
     // One step: act, wait until `done` holds, let stragglers arrive, record.
     const auto step = [&](const std::string &name, auto &&done, auto &&act)
     {
@@ -343,104 +346,110 @@ TEST(
     };
     const auto has = [](uint8_t type)
     {
-        return [type](const std::vector<vsoMessage_t> &msgs)
+        return [type](const std::vector<vmxDeckMessage_t> &msgs)
         {
             return std::ranges::any_of(
-                msgs, [type](const vsoMessage_t &msg)
+                msgs, [type](const vmxDeckMessage_t &msg)
                 { return msg.header.msgType == type; }
             );
         };
     };
     const auto hasBoth = [&has](uint8_t first, uint8_t second)
     {
-        return [hasFirst  = has(first),
-                hasSecond = has(second)](const std::vector<vsoMessage_t> &msgs)
+        return
+            [hasFirst  = has(first),
+             hasSecond = has(second)](const std::vector<vmxDeckMessage_t> &msgs)
         {
             return hasFirst(msgs) && hasSecond(msgs);
         };
     };
 
-    step("hello", has(VSO_MSG_SNAPSHOT_END), [&] { (void)client.sendHello(); });
+    step(
+        "hello", has(VMXDECK_MSG_SNAPSHOT_END),
+        [&] { (void)client.sendHello(); }
+    );
     const Handles h = handlesFrom(lastStep);
-    ASSERT_NE(h.music, VSO_INVALID_HANDLE);
-    ASSERT_NE(h.restricted, VSO_INVALID_HANDLE);
-    ASSERT_NE(h.headphones, VSO_INVALID_HANDLE);
+    ASSERT_NE(h.music, VMXDECK_INVALID_HANDLE);
+    ASSERT_NE(h.restricted, VMXDECK_INVALID_HANDLE);
+    ASSERT_NE(h.headphones, VMXDECK_INVALID_HANDLE);
 
     // Mixer-side changes.
     step(
-        "device-volume", has(VSO_MSG_DEVICE_UPDATED),
+        "device-volume", has(VMXDECK_MSG_DEVICE_UPDATED),
         [&] { pSpeakers->emitVolume(0.25F); }
     );
     step(
-        "device-name", has(VSO_MSG_DEVICE_UPDATED),
+        "device-name", has(VMXDECK_MSG_DEVICE_UPDATED),
         [&] { pHeadphones->emitName("Headset"); }
     );
     step(
-        "session-mute", has(VSO_MSG_SESSION_UPDATED),
+        "session-mute", has(VMXDECK_MSG_SESSION_UPDATED),
         [&] { pMusic->emitMute(true); }
     );
     step(
-        "session-name", has(VSO_MSG_SESSION_UPDATED),
+        "session-name", has(VMXDECK_MSG_SESSION_UPDATED),
         [&] { pMusic->emitName("Music Player"); }
     );
     step(
-        "session-state", has(VSO_MSG_SESSION_UPDATED),
+        "session-state", has(VMXDECK_MSG_SESSION_UPDATED),
         [&] { pChrome->emitState(vmx::AudioSession::State::Inactive); }
     );
 
     // Client commands.
     step(
-        "cmd-readonly-volume", has(VSO_MSG_NACK),
+        "cmd-readonly-volume", has(VMXDECK_MSG_NACK),
+        [&]
+        {
+            (void)client.send(setVolumeCmd(
+                VMXDECK_MSG_SET_SESSION_VOLUME, h.restricted, 0x4000U
+            ));
+        }
+    );
+    step(
+        "cmd-session-volume",
+        hasBoth(VMXDECK_MSG_ACK, VMXDECK_MSG_SESSION_UPDATED),
         [&]
         {
             (void)client.send(
-                setVolumeCmd(VSO_MSG_SET_SESSION_VOLUME, h.restricted, 0x4000U)
+                setVolumeCmd(VMXDECK_MSG_SET_SESSION_VOLUME, h.music, 0x6000U)
             );
         }
     );
     step(
-        "cmd-session-volume", hasBoth(VSO_MSG_ACK, VSO_MSG_SESSION_UPDATED),
+        "cmd-device-mute", hasBoth(VMXDECK_MSG_ACK, VMXDECK_MSG_DEVICE_UPDATED),
         [&]
         {
             (void)client.send(
-                setVolumeCmd(VSO_MSG_SET_SESSION_VOLUME, h.music, 0x6000U)
+                setMuteCmd(VMXDECK_MSG_SET_DEVICE_MUTE, h.headphones, false)
             );
         }
     );
     step(
-        "cmd-device-mute", hasBoth(VSO_MSG_ACK, VSO_MSG_DEVICE_UPDATED),
+        "cmd-session-mute",
+        hasBoth(VMXDECK_MSG_ACK, VMXDECK_MSG_SESSION_UPDATED),
         [&]
         {
             (void)client.send(
-                setMuteCmd(VSO_MSG_SET_DEVICE_MUTE, h.headphones, false)
+                setMuteCmd(VMXDECK_MSG_SET_SESSION_MUTE, h.music, false)
             );
         }
     );
     step(
-        "cmd-session-mute", hasBoth(VSO_MSG_ACK, VSO_MSG_SESSION_UPDATED),
+        "cmd-unknown-handle", has(VMXDECK_MSG_NACK),
         [&]
         {
             (void)client.send(
-                setMuteCmd(VSO_MSG_SET_SESSION_MUTE, h.music, false)
-            );
-        }
-    );
-    step(
-        "cmd-unknown-handle", has(VSO_MSG_NACK),
-        [&]
-        {
-            (void)client.send(
-                setVolumeCmd(VSO_MSG_SET_DEVICE_VOLUME, 0x7777U, 0x2000U)
+                setVolumeCmd(VMXDECK_MSG_SET_DEVICE_VOLUME, 0x7777U, 0x2000U)
             );
         }
     );
     pSpeakers->setFailBackend(true);
     step(
-        "cmd-backend-failure", has(VSO_MSG_NACK),
+        "cmd-backend-failure", has(VMXDECK_MSG_NACK),
         [&]
         {
             (void)client.send(
-                setVolumeCmd(VSO_MSG_SET_DEVICE_VOLUME, h.speakers, 0x2000U)
+                setVolumeCmd(VMXDECK_MSG_SET_DEVICE_VOLUME, h.speakers, 0x2000U)
             );
         }
     );
@@ -448,7 +457,7 @@ TEST(
 
     // Topology changes.
     step(
-        "session-added", has(VSO_MSG_SESSION_ADDED),
+        "session-added", has(VMXDECK_MSG_SESSION_ADDED),
         [&]
         {
             pSpeakers->addFakeSession(
@@ -458,11 +467,12 @@ TEST(
         }
     );
     step(
-        "session-removed", has(VSO_MSG_SESSION_REMOVED),
+        "session-removed", has(VMXDECK_MSG_SESSION_REMOVED),
         [&] { pSpeakers->removeFakeSession("s2"); }
     );
     step(
-        "device-added", hasBoth(VSO_MSG_DEVICE_ADDED, VSO_MSG_SESSION_ADDED),
+        "device-added",
+        hasBoth(VMXDECK_MSG_DEVICE_ADDED, VMXDECK_MSG_SESSION_ADDED),
         [&]
         {
             const auto pHdmi =
@@ -475,33 +485,33 @@ TEST(
         }
     );
     step(
-        "device-removed", has(VSO_MSG_DEVICE_REMOVED),
+        "device-removed", has(VMXDECK_MSG_DEVICE_REMOVED),
         [&] { pMixer->removeFakeDevice("d3"); }
     );
 
     // Link-level messages and peaks.
     step(
-        "ping", has(VSO_MSG_PONG),
+        "ping", has(VMXDECK_MSG_PONG),
         [&]
         {
-            vsoMessage_t ping{};
-            ping.header.msgType            = VSO_MSG_PING;
+            vmxDeckMessage_t ping{};
+            ping.header.msgType            = VMXDECK_MSG_PING;
             ping.body.pingPong.timestampMs = 0x01020304U;
             (void)client.send(ping);
         }
     );
     step(
-        "set-peak-period", has(VSO_MSG_ACK),
+        "set-peak-period", has(VMXDECK_MSG_ACK),
         [&]
         {
-            vsoMessage_t cmd{};
-            cmd.header.msgType              = VSO_MSG_SET_PEAK_PERIOD;
+            vmxDeckMessage_t cmd{};
+            cmd.header.msgType              = VMXDECK_MSG_SET_PEAK_PERIOD;
             cmd.body.setPeakPeriod.periodMs = 20U;
             (void)client.send(cmd);
         }
     );
     step(
-        "peaks", [](const std::vector<vsoMessage_t> &msgs)
+        "peaks", [](const std::vector<vmxDeckMessage_t> &msgs)
         { return peakEntryCount(msgs) >= 2U; },
         [&]
         {
@@ -510,16 +520,16 @@ TEST(
         }
     );
     step(
-        "request-snapshot", has(VSO_MSG_SNAPSHOT_END),
+        "request-snapshot", has(VMXDECK_MSG_SNAPSHOT_END),
         [&]
         {
-            vsoMessage_t req{};
-            req.header.msgType = VSO_MSG_REQUEST_SNAPSHOT;
+            vmxDeckMessage_t req{};
+            req.header.msgType = VMXDECK_MSG_REQUEST_SNAPSHOT;
             (void)client.send(req);
         }
     );
     step(
-        "second-hello", has(VSO_MSG_SNAPSHOT_END),
+        "second-hello", has(VMXDECK_MSG_SNAPSHOT_END),
         [&] { (void)client.sendHello(100U); }
     );
 

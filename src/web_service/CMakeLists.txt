@@ -1,5 +1,5 @@
 # Targets:
-# - vso_web_service (`vso::web_service`): WebListener, which serves the web
+# - vmxdeck_web_service (`vmxdeck::web_service`): WebListener, which serves the web
 #   mixer page over HTTP and wire clients over WebSocket (`/ws`), handing
 #   each connection out as an ITransport. Crow stays private to it.
 
@@ -16,7 +16,7 @@ FetchContent_Declare(
   GIT_SHALLOW    TRUE
   SOURCE_SUBDIR  do-not-build
 )
-vso_make_third_party_available(crow)
+vmxdeck_make_third_party_available(crow)
 
 find_package(Threads REQUIRED)
 
@@ -31,33 +31,33 @@ target_link_libraries(crow_headers INTERFACE asio_standalone)
 
 # ==== Sources =================================================================
 
-set(vso_web_service_sources
+set(vmxdeck_web_service_sources
   WebListener.cpp
   WebSocketTransport.cpp
   WebSocketTransport.h
-  include/vso/web_service/WebListener.h
+  include/vmxdeck/web_service/WebListener.h
 )
 
 # ==== Target Definition =======================================================
 
-add_library(vso_web_service STATIC ${vso_web_service_sources})
-add_library(vso::web_service ALIAS vso_web_service)
+add_library(vmxdeck_web_service STATIC ${vmxdeck_web_service_sources})
+add_library(vmxdeck::web_service ALIAS vmxdeck_web_service)
 
 # ==== Include Directories =====================================================
 
-target_include_directories(vso_web_service
+target_include_directories(vmxdeck_web_service
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 # ==== Link Libraries ==========================================================
 
-target_link_libraries(vso_web_service
-  PUBLIC vso::server_transport
+target_link_libraries(vmxdeck_web_service
+  PUBLIC vmxdeck::server_transport
   PRIVATE crow_headers
   PRIVATE Threads::Threads
 )
 
 # ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_web_service PUBLIC cxx_std_20)
-vso_enable_strict_cxx_warnings(vso_web_service)
+target_compile_features(vmxdeck_web_service PUBLIC cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_web_service)

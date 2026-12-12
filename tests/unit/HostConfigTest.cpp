@@ -1,6 +1,6 @@
 /**
  * @file HostConfigTest.cpp
- * @brief Unit tests for `vso::server::makeClientHostConfig()`.
+ * @brief Unit tests for `vmxdeck::server::makeClientHostConfig()`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -18,8 +18,8 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server::makeClientHostConfig;
-using vso::server::ServerOptions;
+using vmxdeck::server::makeClientHostConfig;
+using vmxdeck::server::ServerOptions;
 
 } // namespace
 

@@ -1,4 +1,4 @@
-# VMX Serial Observer — C11 & C++20 Coding Style Guide
+# VMX Deck — C11 & C++20 Coding Style Guide
 
 This document defines the canonical formatting, linting, naming, and file layout rules enforced across the repository via `.clang-format`, `.clang-tidy`, and `.editorconfig`.
 
@@ -16,8 +16,8 @@ This document defines the canonical formatting, linting, naming, and file layout
 
 ### C11 (`wire_protocol`, `client_hal`, `client_os`, `client_core`, `client_drivers`, `client`)
 - **Variables, parameters, struct/union fields, tags:** `camelCase`
-- **Typedefs:** `camelCase` with `_t` suffix (e.g., `vsoLedDev_t`, `vsoHalGpioConfig_t`)
-- **Public functions & public `static inline` header helpers:** `camelCase` (e.g., `vsoLedInit`, `vsoHalGpioRead`)
+- **Typedefs:** `camelCase` with `_t` suffix (e.g., `vmxDeckLedDev_t`, `vmxDeckHalGpioConfig_t`)
+- **Public functions & public `static inline` header helpers:** `camelCase` (e.g., `vmxDeckLedInit`, `vmxDeckHalGpioRead`)
 - **Internal file-scope `static` functions:** `s_camelCase` (e.g., `s_sampleDetents`, `s_pollButton`)
 - **Macros & enum constants:** `UPPER_SNAKE_CASE`
 
@@ -39,7 +39,7 @@ Order file sections consistently with single-line 80-column section banners (`/*
 
 1. **Includes** — strictly in order:
    1. `Application Includes` (module's own header / internal headers)
-   2. `Library Includes` (project `vso/*` and third-party library headers)
+   2. `Library Includes` (project `vmxdeck/*` and third-party library headers)
    3. `System Includes` (OS / POSIX / Win32 / hardware headers)
    4. `Standard Library Includes` (C / C++ standard headers)
 2. **Defines**
@@ -54,7 +54,7 @@ Order file sections consistently with single-line 80-column section banners (`/*
 
 These rules apply to the C++20 host libraries and executables under `src/` and `tests/` (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, and the rest). They keep units reviewable and unit-testable on their own, and keep incremental rebuilds cheap.
 
-The desktop front ends in `apps/` (Swift, C#, and the Windows app's C++/CLI bridge) are outside this guide's tooling and follow their own languages' conventions; see [Repository Layout: `src/` and `apps/`](https://github.com/kohsh/vmx-serial-observer/blob/main/docs/build_architecture.md#repository-layout-src-and-apps) for what goes where.
+The desktop front ends in `apps/` (Swift, C#, and the Windows app's C++/CLI bridge) are outside this guide's tooling and follow their own languages' conventions; see [Repository Layout: `src/` and `apps/`](https://github.com/kohsh/vmx-deck/blob/main/docs/build_architecture.md#repository-layout-src-and-apps) for what goes where.
 
 1. **One primary class per `.h` / `.cpp` pair**, named after the class (`ServerOptions.h` / `ServerOptions.cpp`). Don't define a non-trivial class or struct privately inside a `.cpp` just because only that file uses it. Give it its own pair, even if it's private to the library.
    - **Exception — pImpl:** a `struct Foo::Impl` whose purpose is to hide heavy third-party or platform headers (asio, IOKit, Win32) from `Foo.h` stays in `Foo.cpp`. Keeping it there is exactly what keeps the public header cheap to include.
@@ -66,16 +66,16 @@ The desktop front ends in `apps/` (Swift, C#, and the Windows app's C++/CLI brid
 
    CMake picks the file (`if(WIN32)` / `elseif(APPLE)` / `elseif(UNIX)`), and platform system headers and link libraries (`ws2_32`, `setupapi`, IOKit) are only used by those files. Tiny unavoidable cases inside a platform file (e.g. `WIN32_LEAN_AND_MEAN` before `<windows.h>`) are fine.
 5. **Public vs private headers.**
-   - Public headers live in `include/vso/<lib>/` and are what other targets (and tests) include as `<vso/<lib>/Foo.h>`.
+   - Public headers live in `include/vmxdeck/<lib>/` and are what other targets (and tests) include as `<vmxdeck/<lib>/Foo.h>`.
    - Private headers live next to their `.cpp` in the library's source directory and are included with quotes (`"SerialEnumerator.h"`). They are never added to a `PUBLIC` include path.
    - Tests include public headers. If a private unit needs direct unit tests, prefer making it part of the library's public interface. If that would leak heavy dependencies, `tests/CMakeLists.txt` may add the library's source directory as an explicit, commented `PRIVATE` include path.
 
 ## 5. Local Commands
 
-Use `python3 vso.py --run format` / `python3 tools/format/format_code.py` as the canonical formatter (running stock editor `clang-format` on save would collapse `funcName\n(` back onto one line, so either configure your editor's format command to pipe through `python3 tools/format/format_code.py --stdin --assume-filename <file>` or disable stock `clang-format` on save).
+Use `python3 vmxdeck.py --run format` / `python3 tools/format/format_code.py` as the canonical formatter (running stock editor `clang-format` on save would collapse `funcName\n(` back onto one line, so either configure your editor's format command to pipe through `python3 tools/format/format_code.py --stdin --assume-filename <file>` or disable stock `clang-format` on save).
 
 ```console
-python3 vso.py --run format-check   # Check formatting compliance (dry-run)
-python3 vso.py --run format         # Auto-format all C/C++ files in-place
-python3 vso.py --run lint           # Run clang-tidy on C++20 & portable C11 libs (any finding fails)
+python3 vmxdeck.py --run format-check   # Check formatting compliance (dry-run)
+python3 vmxdeck.py --run format         # Auto-format all C/C++ files in-place
+python3 vmxdeck.py --run lint           # Run clang-tidy on C++20 & portable C11 libs (any finding fails)
 ```

@@ -7,7 +7,7 @@
   },
   "configurePresets": [
     {
-      "name": "vso-base",
+      "name": "vmxdeck-base",
       "hidden": true,
       "description": "Shared by every preset: CMake's developer and deprecation warnings (ours and those of fetched dependencies) are errors.",
       "warnings": { "dev": true, "deprecated": true },
@@ -15,41 +15,41 @@
     },
     {
       "name": "host-debug",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Host Debug (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-debug",
       "cacheVariables": {
-        "VSO_TARGET": "host",
+        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VSO_BUILD_TESTS": "ON"
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
+        "VMXDECK_BUILD_TESTS": "ON"
       }
     },
     {
       "name": "host-release",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Host Release (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-release",
       "cacheVariables": {
-        "VSO_TARGET": "host",
+        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VSO_BUILD_TESTS": "ON"
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
+        "VMXDECK_BUILD_TESTS": "ON"
       }
     },
     {
       "name": "host-asan",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Host ASan + UBSan (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-asan",
       "cacheVariables": {
-        "VSO_TARGET": "host",
+        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VSO_BUILD_TESTS": "ON",
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
+        "VMXDECK_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
@@ -57,15 +57,15 @@
     },
     {
       "name": "host-tsan",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Host TSan (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-tsan",
       "cacheVariables": {
-        "VSO_TARGET": "host",
+        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VSO_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VSO_BUILD_TESTS": "ON",
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
+        "VMXDECK_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
@@ -73,28 +73,28 @@
     },
     {
       "name": "firmware-debug",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Firmware Debug (STM32F411CE)",
       "binaryDir": "${sourceDir}/build/firmware-debug",
       "cacheVariables": {
-        "VSO_TARGET": "firmware",
+        "VMXDECK_TARGET": "firmware",
         "CMAKE_BUILD_TYPE": "Debug"
       }
     },
     {
       "name": "firmware-release",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Firmware Release (STM32F411CE)",
       "binaryDir": "${sourceDir}/build/firmware-release",
       "cacheVariables": {
-        "VSO_TARGET": "firmware",
+        "VMXDECK_TARGET": "firmware",
         "CMAKE_BUILD_TYPE": "Release"
       }
     },
     {
       "name": "macos-app",
-      "inherits": "vso-base",
-      "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VSO Mixer.app)",
+      "inherits": "vmxdeck-base",
+      "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VMX Deck.app)",
       "binaryDir": "${sourceDir}/build/macos-app",
       "condition": {
         "type": "equals",
@@ -102,19 +102,19 @@
         "rhs": "Darwin"
       },
       "cacheVariables": {
-        "VSO_TARGET": "host",
+        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_OSX_DEPLOYMENT_TARGET": "26.0",
-        "VSO_BUILD_APP_SDK": "ON",
-        "VSO_BUILD_TESTS": "OFF",
-        "VSO_BUILD_SERVER_TEST_CLIENT": "OFF",
-        "VSO_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF"
+        "VMXDECK_BUILD_APP_SDK": "ON",
+        "VMXDECK_BUILD_TESTS": "OFF",
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "OFF",
+        "VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF"
       }
     },
     {
       "name": "windows-app",
-      "inherits": "vso-base",
-      "displayName": "Windows tray app (VsoBridge.dll, dotnet publish of VSO Mixer)",
+      "inherits": "vmxdeck-base",
+      "displayName": "Windows tray app (VmxDeckBridge.dll, dotnet publish of VMX Deck)",
       "binaryDir": "${sourceDir}/build/windows-app",
       "condition": {
         "type": "equals",
@@ -122,23 +122,23 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "VSO_TARGET": "host",
+        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Release",
-        "VSO_BUILD_APP_SDK": "ON",
-        "VSO_BUILD_TESTS": "OFF",
-        "VSO_BUILD_SERVER_TEST_CLIENT": "OFF",
-        "VSO_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF"
+        "VMXDECK_BUILD_APP_SDK": "ON",
+        "VMXDECK_BUILD_TESTS": "OFF",
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "OFF",
+        "VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF"
       }
     },
     {
       "name": "web",
-      "inherits": "vso-base",
+      "inherits": "vmxdeck-base",
       "displayName": "Web (WebAssembly client glue + wasm unit tests, Emscripten)",
       "binaryDir": "${sourceDir}/build/web",
       "cacheVariables": {
-        "VSO_TARGET": "web",
+        "VMXDECK_TARGET": "web",
         "CMAKE_BUILD_TYPE": "Release",
-        "VSO_BUILD_TESTS": "ON"
+        "VMXDECK_BUILD_TESTS": "ON"
       }
     }
   ],
@@ -175,14 +175,14 @@
       "name": "macos-app",
       "configurePreset": "macos-app",
       "targets": [
-        "vso_macos_app"
+        "vmxdeck_macos_app"
       ]
     },
     {
       "name": "windows-app",
       "configurePreset": "windows-app",
       "targets": [
-        "vso_windows_app"
+        "vmxdeck_windows_app"
       ],
       "configuration": "Release"
     },

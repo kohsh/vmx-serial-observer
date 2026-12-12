@@ -1,9 +1,9 @@
 /**
  * @file server/main.cpp
- * @ingroup vso_server
+ * @ingroup vmxdeck_server
  * @brief Host daemon entry point: parses options, runs a
- *        `vso::host_service::ClientHost` on the shared
- *        `vso::mixer_host::MixerHost` (real or mock), then runs until a
+ *        `vmxdeck::host_service::ClientHost` on the shared
+ *        `vmxdeck::mixer_host::MixerHost` (real or mock), then runs until a
  *        termination signal arrives.
  */
 
@@ -16,10 +16,10 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
-#include <vso/host_service/ClientHost.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/mixer_mock/MockVolumeMixer.h>
-#include <vso/web_assets/WebAssets.h>
+#include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
+#include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -39,7 +39,7 @@
 namespace
 {
 
-int runServer(const vso::server::ServerOptions &opts);
+int runServer(const vmxdeck::server::ServerOptions &opts);
 
 } // namespace
 
@@ -59,8 +59,9 @@ main
 {
     try
     {
-        const auto parsed =
-            vso::server::parseServerOptions(argc, ppArgv, std::cout, std::cerr);
+        const auto parsed = vmxdeck::server::parseServerOptions(
+            argc, ppArgv, std::cout, std::cerr
+        );
         if (!parsed.options.has_value())
         {
             return parsed.exitCode;
@@ -88,10 +89,10 @@ namespace
 int
 runServer
 (
-    const vso::server::ServerOptions &opts
+    const vmxdeck::server::ServerOptions &opts
 )
 {
-    using namespace vso::server;
+    using namespace vmxdeck::server;
 
     if (opts.bListPorts)
     {
@@ -108,10 +109,10 @@ runServer
 
     const auto pMixerHost =
         opts.bMockMixer
-            ? std::make_shared<vso::mixer_host::MixerHost>(
-                  std::make_shared<vso::mixer_mock::MockVolumeMixer>()
+            ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
+                  std::make_shared<vmxdeck::mixer_mock::MockVolumeMixer>()
               )
-            : vso::mixer_host::MixerHost::createSystem();
+            : vmxdeck::mixer_host::MixerHost::createSystem();
 
     std::function<void(const std::string &)> logFn;
     if (!opts.bQuiet)
@@ -121,7 +122,7 @@ runServer
             logServerLine(logMutex, line);
         };
     }
-    vso::host_service::ClientHost host(
+    vmxdeck::host_service::ClientHost host(
         pMixerHost, makeClientHostConfig(opts, std::move(logFn))
     );
 
@@ -143,18 +144,18 @@ runServer
         removeShutdownHandlers();
         return EXIT_FAILURE;
     }
-    if (snap.serial.state != vso::host_service::SerialSourceState::Off)
+    if (snap.serial.state != vmxdeck::host_service::SerialSourceState::Off)
     {
         fmt::print("LISTENING {}\n", snap.serial.endpoint);
     }
-    if (snap.tcp.state == vso::host_service::TcpSourceState::Listening)
+    if (snap.tcp.state == vmxdeck::host_service::TcpSourceState::Listening)
     {
         fmt::print("LISTENING {}\n", snap.tcp.endpoint);
     }
-    if (snap.web.state == vso::host_service::WebSourceState::Listening)
+    if (snap.web.state == vmxdeck::host_service::WebSourceState::Listening)
     {
         fmt::print("LISTENING {}\n", snap.web.endpoint);
-        if (!vso::web_assets::hasWebClientModule())
+        if (!vmxdeck::web_assets::hasWebClientModule())
         {
             fmt::print(
                 stderr,

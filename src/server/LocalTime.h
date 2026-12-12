@@ -1,6 +1,6 @@
 /**
  * @file LocalTime.h
- * @ingroup vso_server
+ * @ingroup vmxdeck_server
  * @brief Thread-safe local-time conversion.
  *
  * CMake compiles `LocalTime_posix.cpp` (`localtime_r`) or
@@ -11,10 +11,10 @@
 /* ==== Standard Library Includes =========================================== */
 #include <ctime>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /** @brief Converts @p time to broken-down local time without shared state. */
 std::tm toLocalTime(std::time_t time);
 
-} // namespace vso::server
+} // namespace vmxdeck::server

@@ -1,16 +1,16 @@
 /**
  * @file codec.c
  * @brief Little-endian packet serialization, validation, and deserialization
- *        for `vsoMessage_t`.
+ *        for `vmxDeckMessage_t`.
  */
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Library Includes ==================================================== */
 
-#include <vso/wire_protocol/frame.h>
+#include <vmxdeck/wire_protocol/frame.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -19,66 +19,77 @@
 /* ==== Internal Types ====================================================== */
 
 /** @brief Bounds-checked cursor for little-endian packet serialization. */
-typedef struct vsoWriter
+typedef struct vmxDeckWriter
 {
     uint8_t *pBuf;
     size_t   cap;
     size_t   pos;
-} vsoWriter_t;
+} vmxDeckWriter_t;
 
 /** @brief Bounds-checked cursor for little-endian packet deserialization. */
-typedef struct vsoReader
+typedef struct vmxDeckReader
 {
     const uint8_t *pBuf;
     size_t         len;
     size_t         pos;
-} vsoReader_t;
+} vmxDeckReader_t;
 
 /* ==== Forward Declarations ================================================ */
 
-static bool s_writeU8(vsoWriter_t *pWriter, uint8_t value);
-static bool s_writeBoolU8(vsoWriter_t *pWriter, uint8_t value);
-static bool s_writeU16(vsoWriter_t *pWriter, uint16_t value);
-static bool s_writeU32(vsoWriter_t *pWriter, uint32_t value);
-static bool s_writeBytes(vsoWriter_t *pWriter, const void *pSrc, size_t count);
+static bool s_writeU8(vmxDeckWriter_t *pWriter, uint8_t value);
+static bool s_writeBoolU8(vmxDeckWriter_t *pWriter, uint8_t value);
+static bool s_writeU16(vmxDeckWriter_t *pWriter, uint16_t value);
+static bool s_writeU32(vmxDeckWriter_t *pWriter, uint32_t value);
 static bool
-s_writeName(vsoWriter_t *pWriter, const char *pSrc, uint8_t nameLen);
+s_writeBytes(vmxDeckWriter_t *pWriter, const void *pSrc, size_t count);
+static bool
+s_writeName(vmxDeckWriter_t *pWriter, const char *pSrc, uint8_t nameLen);
 
-static bool s_readU8(vsoReader_t *pReader, uint8_t *pOut);
-static bool s_readU16(vsoReader_t *pReader, uint16_t *pOut);
-static bool s_readU32(vsoReader_t *pReader, uint32_t *pOut);
-static bool s_readBoolU8(vsoReader_t *pReader, uint8_t *pOut);
-static bool s_readUq115(vsoReader_t *pReader, vsoUq115_t *pOut);
-static bool s_readName(vsoReader_t *pReader, char *pDst, uint8_t *pOutLen);
+static bool s_readU8(vmxDeckReader_t *pReader, uint8_t *pOut);
+static bool s_readU16(vmxDeckReader_t *pReader, uint16_t *pOut);
+static bool s_readU32(vmxDeckReader_t *pReader, uint32_t *pOut);
+static bool s_readBoolU8(vmxDeckReader_t *pReader, uint8_t *pOut);
+static bool s_readUq115(vmxDeckReader_t *pReader, vmxDeckUq115_t *pOut);
+static bool s_readName(vmxDeckReader_t *pReader, char *pDst, uint8_t *pOutLen);
 
 static bool s_isValidDeviceState(uint8_t state);
 static bool s_isValidSessionState(uint8_t state);
 static bool s_isValidControlCapability(uint8_t capability);
 
 static bool
-s_encodeDeviceAdded(vsoWriter_t *pWriter, const vsoDeviceAdded_t *pDev);
+s_encodeDeviceAdded(vmxDeckWriter_t *pWriter, const vmxDeckDeviceAdded_t *pDev);
+static bool s_encodeDeviceUpdated(
+    vmxDeckWriter_t              *pWriter,
+    const vmxDeckDeviceUpdated_t *pDev
+);
+static bool s_encodeSessionAdded(
+    vmxDeckWriter_t             *pWriter,
+    const vmxDeckSessionAdded_t *pSess
+);
+static bool s_encodeSessionUpdated(
+    vmxDeckWriter_t               *pWriter,
+    const vmxDeckSessionUpdated_t *pSess
+);
 static bool
-s_encodeDeviceUpdated(vsoWriter_t *pWriter, const vsoDeviceUpdated_t *pDev);
-static bool
-s_encodeSessionAdded(vsoWriter_t *pWriter, const vsoSessionAdded_t *pSess);
-static bool
-s_encodeSessionUpdated(vsoWriter_t *pWriter, const vsoSessionUpdated_t *pSess);
-static bool
-s_encodePeakBatch(vsoWriter_t *pWriter, const vsoPeakBatch_t *pBatch);
+s_encodePeakBatch(vmxDeckWriter_t *pWriter, const vmxDeckPeakBatch_t *pBatch);
 
-static bool s_decodeDeviceAdded(vsoReader_t *pReader, vsoDeviceAdded_t *pDev);
 static bool
-s_decodeDeviceUpdated(vsoReader_t *pReader, vsoDeviceUpdated_t *pDev);
+s_decodeDeviceAdded(vmxDeckReader_t *pReader, vmxDeckDeviceAdded_t *pDev);
 static bool
-s_decodeSessionAdded(vsoReader_t *pReader, vsoSessionAdded_t *pSess);
+s_decodeDeviceUpdated(vmxDeckReader_t *pReader, vmxDeckDeviceUpdated_t *pDev);
 static bool
-s_decodeSessionUpdated(vsoReader_t *pReader, vsoSessionUpdated_t *pSess);
-static bool s_decodePeakBatch(vsoReader_t *pReader, vsoPeakBatch_t *pBatch);
+s_decodeSessionAdded(vmxDeckReader_t *pReader, vmxDeckSessionAdded_t *pSess);
+static bool s_decodeSessionUpdated(
+    vmxDeckReader_t         *pReader,
+    vmxDeckSessionUpdated_t *pSess
+);
+static bool
+s_decodePeakBatch(vmxDeckReader_t *pReader, vmxDeckPeakBatch_t *pBatch);
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoCopyName
+vmxDeckCopyName
 (
     char       *pDst,
     uint8_t    *pOutLen,
@@ -98,10 +109,11 @@ vsoCopyName
         return;
     }
 
-    size_t copyLen = (srcLen > VSO_MAX_NAME_LEN) ? VSO_MAX_NAME_LEN : srcLen;
+    size_t copyLen =
+        (srcLen > VMXDECK_MAX_NAME_LEN) ? VMXDECK_MAX_NAME_LEN : srcLen;
 
     /* Avoid cutting in the middle of a multi-byte UTF-8 character. */
-    if (srcLen > VSO_MAX_NAME_LEN)
+    if (srcLen > VMXDECK_MAX_NAME_LEN)
     {
         while ((copyLen > 0U) && (((uint8_t)pSrc[copyLen] & 0xC0U) == 0x80U))
         {
@@ -114,37 +126,37 @@ vsoCopyName
     *pOutLen      = (uint8_t)copyLen;
 }
 
-vsoStatus_t
-vsoEncodePacket
+vmxDeckStatus_t
+vmxDeckEncodePacket
 (
-    const vsoMessage_t *pMsg,
-    uint8_t            *pOutBuf,
-    size_t              outCap,
-    size_t             *pOutLen
+    const vmxDeckMessage_t *pMsg,
+    uint8_t                *pOutBuf,
+    size_t                  outCap,
+    size_t                 *pOutLen
 )
 {
     if ((pMsg == NULL) || (pOutBuf == NULL) || (pOutLen == NULL))
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
-    if (outCap < VSO_HEADER_SIZE)
+    if (outCap < VMXDECK_HEADER_SIZE)
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
-    size_t      maxLen = VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE;
-    vsoWriter_t writer = {
+    size_t          maxLen = VMXDECK_HEADER_SIZE + VMXDECK_MAX_PAYLOAD_SIZE;
+    vmxDeckWriter_t writer = {
         .pBuf = pOutBuf,
         .cap  = (outCap < maxLen) ? outCap : maxLen,
-        .pos  = VSO_HEADER_SIZE,
+        .pos  = VMXDECK_HEADER_SIZE,
     };
 
     bool bOk = false;
 
-    switch ((vsoMsgType_t)pMsg->header.msgType)
+    switch ((vmxDeckMsgType_t)pMsg->header.msgType)
     {
-        case VSO_MSG_CLIENT_HELLO:
+        case VMXDECK_MSG_CLIENT_HELLO:
             bOk = s_writeU16(&writer, pMsg->body.clientHello.maxFrameSize) &&
                   s_writeU16(
                       &writer, pMsg->body.clientHello.requestedPeakPeriodMs
@@ -152,7 +164,7 @@ vsoEncodePacket
                   s_writeU32(&writer, pMsg->body.clientHello.capabilities);
             break;
 
-        case VSO_MSG_SERVER_HELLO:
+        case VMXDECK_MSG_SERVER_HELLO:
             bOk = s_writeU16(&writer, pMsg->body.serverHello.maxFrameSize) &&
                   s_writeU16(
                       &writer, pMsg->body.serverHello.activePeakPeriodMs
@@ -161,90 +173,90 @@ vsoEncodePacket
                   s_writeU32(&writer, pMsg->body.serverHello.capabilities);
             break;
 
-        case VSO_MSG_PING:
-        case VSO_MSG_PONG:
+        case VMXDECK_MSG_PING:
+        case VMXDECK_MSG_PONG:
             bOk = s_writeU32(&writer, pMsg->body.pingPong.timestampMs);
             break;
 
-        case VSO_MSG_REQUEST_SNAPSHOT:
-        case VSO_MSG_SERVER_GOODBYE: bOk = true; break;
+        case VMXDECK_MSG_REQUEST_SNAPSHOT:
+        case VMXDECK_MSG_SERVER_GOODBYE: bOk = true; break;
 
-        case VSO_MSG_SNAPSHOT_BEGIN:
+        case VMXDECK_MSG_SNAPSHOT_BEGIN:
             bOk = s_writeU32(&writer, pMsg->body.snapshotBegin.snapshotId) &&
                   s_writeU16(&writer, pMsg->body.snapshotBegin.deviceCount) &&
                   s_writeU16(&writer, pMsg->body.snapshotBegin.sessionCount);
             break;
 
-        case VSO_MSG_SNAPSHOT_END:
+        case VMXDECK_MSG_SNAPSHOT_END:
             bOk = s_writeU32(&writer, pMsg->body.snapshotEnd.snapshotId);
             break;
 
-        case VSO_MSG_ACK:
-        case VSO_MSG_NACK:
+        case VMXDECK_MSG_ACK:
+        case VMXDECK_MSG_NACK:
             bOk = s_writeU8(&writer, pMsg->body.ack.refSeq) &&
                   s_writeU8(&writer, pMsg->body.ack.refMsgType) &&
                   s_writeU8(&writer, pMsg->body.ack.status);
             break;
 
-        case VSO_MSG_DEVICE_ADDED:
+        case VMXDECK_MSG_DEVICE_ADDED:
             bOk = s_encodeDeviceAdded(&writer, &pMsg->body.deviceAdded);
             break;
 
-        case VSO_MSG_DEVICE_REMOVED:
+        case VMXDECK_MSG_DEVICE_REMOVED:
             bOk = s_writeU16(&writer, pMsg->body.deviceRemoved.deviceHandle);
             break;
 
-        case VSO_MSG_DEVICE_UPDATED:
+        case VMXDECK_MSG_DEVICE_UPDATED:
             bOk = s_encodeDeviceUpdated(&writer, &pMsg->body.deviceUpdated);
             break;
 
-        case VSO_MSG_SESSION_ADDED:
+        case VMXDECK_MSG_SESSION_ADDED:
             bOk = s_encodeSessionAdded(&writer, &pMsg->body.sessionAdded);
             break;
 
-        case VSO_MSG_SESSION_REMOVED:
+        case VMXDECK_MSG_SESSION_REMOVED:
             bOk = s_writeU16(&writer, pMsg->body.sessionRemoved.sessionHandle);
             break;
 
-        case VSO_MSG_SESSION_UPDATED:
+        case VMXDECK_MSG_SESSION_UPDATED:
             bOk = s_encodeSessionUpdated(&writer, &pMsg->body.sessionUpdated);
             break;
 
-        case VSO_MSG_PEAK_BATCH:
+        case VMXDECK_MSG_PEAK_BATCH:
             bOk = s_encodePeakBatch(&writer, &pMsg->body.peakBatch);
             break;
 
-        case VSO_MSG_SET_DEVICE_VOLUME:
-        case VSO_MSG_SET_SESSION_VOLUME:
-            if (pMsg->body.setVolume.volume > VSO_UQ1_15_ONE)
+        case VMXDECK_MSG_SET_DEVICE_VOLUME:
+        case VMXDECK_MSG_SET_SESSION_VOLUME:
+            if (pMsg->body.setVolume.volume > VMXDECK_UQ1_15_ONE)
             {
-                return VSO_STATUS_ERR_BAD_PAYLOAD;
+                return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
             }
             bOk = s_writeU16(&writer, pMsg->body.setVolume.handle) &&
                   s_writeU16(&writer, pMsg->body.setVolume.volume);
             break;
 
-        case VSO_MSG_SET_DEVICE_MUTE:
-        case VSO_MSG_SET_SESSION_MUTE:
+        case VMXDECK_MSG_SET_DEVICE_MUTE:
+        case VMXDECK_MSG_SET_SESSION_MUTE:
             bOk = s_writeU16(&writer, pMsg->body.setMute.handle) &&
                   s_writeBoolU8(&writer, pMsg->body.setMute.bIsMuted);
             break;
 
-        case VSO_MSG_SET_PEAK_PERIOD:
+        case VMXDECK_MSG_SET_PEAK_PERIOD:
             bOk = s_writeU16(&writer, pMsg->body.setPeakPeriod.periodMs);
             break;
 
-        default: return VSO_STATUS_ERR_UNKNOWN_MSG;
+        default: return VMXDECK_STATUS_ERR_UNKNOWN_MSG;
     }
 
     if (!bOk)
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
-    size_t  payloadLen = writer.pos - VSO_HEADER_SIZE;
-    uint8_t version    = (pMsg->header.version != 0U) ? pMsg->header.version
-                                                      : VSO_PROTOCOL_VERSION;
+    size_t  payloadLen = writer.pos - VMXDECK_HEADER_SIZE;
+    uint8_t version = (pMsg->header.version != 0U) ? pMsg->header.version
+                                                   : VMXDECK_PROTOCOL_VERSION;
 
     pOutBuf[0] = version;
     pOutBuf[1] = pMsg->header.msgType;
@@ -254,25 +266,26 @@ vsoEncodePacket
     pOutBuf[5] = (uint8_t)((payloadLen >> 8U) & 0xFFU);
 
     *pOutLen = writer.pos;
-    return VSO_STATUS_OK;
+    return VMXDECK_STATUS_OK;
 }
 
-vsoStatus_t
-vsoDecodePacket
+vmxDeckStatus_t
+vmxDeckDecodePacket
 (
-    const uint8_t *pPacket,
-    size_t         packetLen,
-    vsoMessage_t  *pOutMsg
+    const uint8_t    *pPacket,
+    size_t            packetLen,
+    vmxDeckMessage_t *pOutMsg
 )
 {
-    if ((pPacket == NULL) || (pOutMsg == NULL) || (packetLen < VSO_HEADER_SIZE))
+    if ((pPacket == NULL) || (pOutMsg == NULL) ||
+        (packetLen < VMXDECK_HEADER_SIZE))
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
     memset(pOutMsg, 0, sizeof(*pOutMsg));
 
-    vsoReader_t reader = {
+    vmxDeckReader_t reader = {
         .pBuf = pPacket,
         .len  = packetLen,
         .pos  = 0U,
@@ -284,25 +297,26 @@ vsoDecodePacket
         !s_readU8(&reader, &pOutMsg->header.seq) ||
         !s_readU16(&reader, &pOutMsg->header.payloadLen))
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
-    if (pOutMsg->header.version != VSO_PROTOCOL_VERSION)
+    if (pOutMsg->header.version != VMXDECK_PROTOCOL_VERSION)
     {
-        return VSO_STATUS_ERR_VERSION_MISMATCH;
+        return VMXDECK_STATUS_ERR_VERSION_MISMATCH;
     }
 
-    if (((size_t)pOutMsg->header.payloadLen > VSO_MAX_PAYLOAD_SIZE) ||
-        ((VSO_HEADER_SIZE + (size_t)pOutMsg->header.payloadLen) != packetLen))
+    if (((size_t)pOutMsg->header.payloadLen > VMXDECK_MAX_PAYLOAD_SIZE) ||
+        ((VMXDECK_HEADER_SIZE + (size_t)pOutMsg->header.payloadLen) !=
+         packetLen))
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
     bool bOk = false;
 
-    switch ((vsoMsgType_t)pOutMsg->header.msgType)
+    switch ((vmxDeckMsgType_t)pOutMsg->header.msgType)
     {
-        case VSO_MSG_CLIENT_HELLO:
+        case VMXDECK_MSG_CLIENT_HELLO:
             bOk = s_readU16(&reader, &pOutMsg->body.clientHello.maxFrameSize) &&
                   s_readU16(
                       &reader, &pOutMsg->body.clientHello.requestedPeakPeriodMs
@@ -310,7 +324,7 @@ vsoDecodePacket
                   s_readU32(&reader, &pOutMsg->body.clientHello.capabilities);
             break;
 
-        case VSO_MSG_SERVER_HELLO:
+        case VMXDECK_MSG_SERVER_HELLO:
             bOk = s_readU16(&reader, &pOutMsg->body.serverHello.maxFrameSize) &&
                   s_readU16(
                       &reader, &pOutMsg->body.serverHello.activePeakPeriodMs
@@ -319,114 +333,114 @@ vsoDecodePacket
                   s_readU32(&reader, &pOutMsg->body.serverHello.capabilities);
             break;
 
-        case VSO_MSG_PING:
-        case VSO_MSG_PONG:
+        case VMXDECK_MSG_PING:
+        case VMXDECK_MSG_PONG:
             bOk = s_readU32(&reader, &pOutMsg->body.pingPong.timestampMs);
             break;
 
-        case VSO_MSG_REQUEST_SNAPSHOT:
-        case VSO_MSG_SERVER_GOODBYE: bOk = true; break;
+        case VMXDECK_MSG_REQUEST_SNAPSHOT:
+        case VMXDECK_MSG_SERVER_GOODBYE: bOk = true; break;
 
-        case VSO_MSG_SNAPSHOT_BEGIN:
+        case VMXDECK_MSG_SNAPSHOT_BEGIN:
             bOk =
                 s_readU32(&reader, &pOutMsg->body.snapshotBegin.snapshotId) &&
                 s_readU16(&reader, &pOutMsg->body.snapshotBegin.deviceCount) &&
                 s_readU16(&reader, &pOutMsg->body.snapshotBegin.sessionCount);
             break;
 
-        case VSO_MSG_SNAPSHOT_END:
+        case VMXDECK_MSG_SNAPSHOT_END:
             bOk = s_readU32(&reader, &pOutMsg->body.snapshotEnd.snapshotId);
             break;
 
-        case VSO_MSG_ACK:
-        case VSO_MSG_NACK:
+        case VMXDECK_MSG_ACK:
+        case VMXDECK_MSG_NACK:
             bOk = s_readU8(&reader, &pOutMsg->body.ack.refSeq) &&
                   s_readU8(&reader, &pOutMsg->body.ack.refMsgType) &&
                   s_readU8(&reader, &pOutMsg->body.ack.status);
             break;
 
-        case VSO_MSG_DEVICE_ADDED:
+        case VMXDECK_MSG_DEVICE_ADDED:
             bOk = s_decodeDeviceAdded(&reader, &pOutMsg->body.deviceAdded);
             break;
 
-        case VSO_MSG_DEVICE_REMOVED:
+        case VMXDECK_MSG_DEVICE_REMOVED:
             bOk = s_readU16(&reader, &pOutMsg->body.deviceRemoved.deviceHandle);
             break;
 
-        case VSO_MSG_DEVICE_UPDATED:
+        case VMXDECK_MSG_DEVICE_UPDATED:
             bOk = s_decodeDeviceUpdated(&reader, &pOutMsg->body.deviceUpdated);
             break;
 
-        case VSO_MSG_SESSION_ADDED:
+        case VMXDECK_MSG_SESSION_ADDED:
             bOk = s_decodeSessionAdded(&reader, &pOutMsg->body.sessionAdded);
             break;
 
-        case VSO_MSG_SESSION_REMOVED:
+        case VMXDECK_MSG_SESSION_REMOVED:
             bOk =
                 s_readU16(&reader, &pOutMsg->body.sessionRemoved.sessionHandle);
             break;
 
-        case VSO_MSG_SESSION_UPDATED:
+        case VMXDECK_MSG_SESSION_UPDATED:
             bOk =
                 s_decodeSessionUpdated(&reader, &pOutMsg->body.sessionUpdated);
             break;
 
-        case VSO_MSG_PEAK_BATCH:
+        case VMXDECK_MSG_PEAK_BATCH:
             bOk = s_decodePeakBatch(&reader, &pOutMsg->body.peakBatch);
             break;
 
-        case VSO_MSG_SET_DEVICE_VOLUME:
-        case VSO_MSG_SET_SESSION_VOLUME:
+        case VMXDECK_MSG_SET_DEVICE_VOLUME:
+        case VMXDECK_MSG_SET_SESSION_VOLUME:
             bOk = s_readU16(&reader, &pOutMsg->body.setVolume.handle) &&
                   s_readUq115(&reader, &pOutMsg->body.setVolume.volume);
             break;
 
-        case VSO_MSG_SET_DEVICE_MUTE:
-        case VSO_MSG_SET_SESSION_MUTE:
+        case VMXDECK_MSG_SET_DEVICE_MUTE:
+        case VMXDECK_MSG_SET_SESSION_MUTE:
             bOk = s_readU16(&reader, &pOutMsg->body.setMute.handle) &&
                   s_readBoolU8(&reader, &pOutMsg->body.setMute.bIsMuted);
             break;
 
-        case VSO_MSG_SET_PEAK_PERIOD:
+        case VMXDECK_MSG_SET_PEAK_PERIOD:
             bOk = s_readU16(&reader, &pOutMsg->body.setPeakPeriod.periodMs);
             break;
 
-        default: return VSO_STATUS_ERR_UNKNOWN_MSG;
+        default: return VMXDECK_STATUS_ERR_UNKNOWN_MSG;
     }
 
     if (!bOk || (reader.pos != reader.len))
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
-    return VSO_STATUS_OK;
+    return VMXDECK_STATUS_OK;
 }
 
-vsoStatus_t
-vsoEncodeMessage
+vmxDeckStatus_t
+vmxDeckEncodeMessage
 (
-    const vsoMessage_t *pMsg,
-    uint8_t            *pOutFrame,
-    size_t              outCap,
-    size_t             *pOutLen
+    const vmxDeckMessage_t *pMsg,
+    uint8_t                *pOutFrame,
+    size_t                  outCap,
+    size_t                 *pOutLen
 )
 {
-    uint8_t packet[VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE];
+    uint8_t packet[VMXDECK_HEADER_SIZE + VMXDECK_MAX_PAYLOAD_SIZE];
     size_t  packetLen = 0U;
 
-    vsoStatus_t status =
-        vsoEncodePacket(pMsg, packet, sizeof(packet), &packetLen);
-    if (status != VSO_STATUS_OK)
+    vmxDeckStatus_t status =
+        vmxDeckEncodePacket(pMsg, packet, sizeof(packet), &packetLen);
+    if (status != VMXDECK_STATUS_OK)
     {
         return status;
     }
 
-    if (!vsoFrameEncode(packet, packetLen, pOutFrame, outCap, pOutLen))
+    if (!vmxDeckFrameEncode(packet, packetLen, pOutFrame, outCap, pOutLen))
     {
-        return VSO_STATUS_ERR_BAD_PAYLOAD;
+        return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
     }
 
-    return VSO_STATUS_OK;
+    return VMXDECK_STATUS_OK;
 }
 
 /* ==== Static Function Implementations ===================================== */
@@ -434,8 +448,8 @@ vsoEncodeMessage
 static bool
 s_writeU8
 (
-    vsoWriter_t *pWriter,
-    uint8_t      value
+    vmxDeckWriter_t *pWriter,
+    uint8_t          value
 )
 {
     if ((pWriter->pos + 1U) > pWriter->cap)
@@ -449,8 +463,8 @@ s_writeU8
 static bool
 s_writeBoolU8
 (
-    vsoWriter_t *pWriter,
-    uint8_t      value
+    vmxDeckWriter_t *pWriter,
+    uint8_t          value
 )
 {
     return s_writeU8(pWriter, (value != 0U) ? (uint8_t)1U : (uint8_t)0U);
@@ -459,8 +473,8 @@ s_writeBoolU8
 static bool
 s_writeU16
 (
-    vsoWriter_t *pWriter,
-    uint16_t     value
+    vmxDeckWriter_t *pWriter,
+    uint16_t         value
 )
 {
     if ((pWriter->pos + 2U) > pWriter->cap)
@@ -475,8 +489,8 @@ s_writeU16
 static bool
 s_writeU32
 (
-    vsoWriter_t *pWriter,
-    uint32_t     value
+    vmxDeckWriter_t *pWriter,
+    uint32_t         value
 )
 {
     if ((pWriter->pos + 4U) > pWriter->cap)
@@ -493,9 +507,9 @@ s_writeU32
 static bool
 s_writeBytes
 (
-    vsoWriter_t *pWriter,
-    const void  *pSrc,
-    size_t       count
+    vmxDeckWriter_t *pWriter,
+    const void      *pSrc,
+    size_t           count
 )
 {
     if (count == 0U)
@@ -514,12 +528,12 @@ s_writeBytes
 static bool
 s_writeName
 (
-    vsoWriter_t *pWriter,
-    const char  *pSrc,
-    uint8_t      nameLen
+    vmxDeckWriter_t *pWriter,
+    const char      *pSrc,
+    uint8_t          nameLen
 )
 {
-    if ((size_t)nameLen > VSO_MAX_NAME_LEN)
+    if ((size_t)nameLen > VMXDECK_MAX_NAME_LEN)
     {
         return false;
     }
@@ -529,8 +543,8 @@ s_writeName
 static bool
 s_readU8
 (
-    vsoReader_t *pReader,
-    uint8_t     *pOut
+    vmxDeckReader_t *pReader,
+    uint8_t         *pOut
 )
 {
     if ((pReader->pos + 1U) > pReader->len)
@@ -544,8 +558,8 @@ s_readU8
 static bool
 s_readU16
 (
-    vsoReader_t *pReader,
-    uint16_t    *pOut
+    vmxDeckReader_t *pReader,
+    uint16_t        *pOut
 )
 {
     if ((pReader->pos + 2U) > pReader->len)
@@ -563,8 +577,8 @@ s_readU16
 static bool
 s_readU32
 (
-    vsoReader_t *pReader,
-    uint32_t    *pOut
+    vmxDeckReader_t *pReader,
+    uint32_t        *pOut
 )
 {
     if ((pReader->pos + 4U) > pReader->len)
@@ -583,8 +597,8 @@ s_readU32
 static bool
 s_readBoolU8
 (
-    vsoReader_t *pReader,
-    uint8_t     *pOut
+    vmxDeckReader_t *pReader,
+    uint8_t         *pOut
 )
 {
     uint8_t value = 0U;
@@ -599,12 +613,12 @@ s_readBoolU8
 static bool
 s_readUq115
 (
-    vsoReader_t *pReader,
-    vsoUq115_t  *pOut
+    vmxDeckReader_t *pReader,
+    vmxDeckUq115_t  *pOut
 )
 {
     uint16_t value = 0U;
-    if (!s_readU16(pReader, &value) || (value > VSO_UQ1_15_ONE))
+    if (!s_readU16(pReader, &value) || (value > VMXDECK_UQ1_15_ONE))
     {
         return false;
     }
@@ -615,13 +629,13 @@ s_readUq115
 static bool
 s_readName
 (
-    vsoReader_t *pReader,
-    char        *pDst,
-    uint8_t     *pOutLen
+    vmxDeckReader_t *pReader,
+    char            *pDst,
+    uint8_t         *pOutLen
 )
 {
     uint8_t len = 0U;
-    if (!s_readU8(pReader, &len) || ((size_t)len > VSO_MAX_NAME_LEN))
+    if (!s_readU8(pReader, &len) || ((size_t)len > VMXDECK_MAX_NAME_LEN))
     {
         return false;
     }
@@ -645,7 +659,7 @@ s_isValidDeviceState
     uint8_t state
 )
 {
-    return state <= (uint8_t)VSO_DEVICE_STATE_UNPLUGGED;
+    return state <= (uint8_t)VMXDECK_DEVICE_STATE_UNPLUGGED;
 }
 
 static bool
@@ -654,7 +668,7 @@ s_isValidSessionState
     uint8_t state
 )
 {
-    return state <= (uint8_t)VSO_SESSION_STATE_EXPIRED;
+    return state <= (uint8_t)VMXDECK_SESSION_STATE_EXPIRED;
 }
 
 static bool
@@ -663,17 +677,18 @@ s_isValidControlCapability
     uint8_t capability
 )
 {
-    return capability <= (uint8_t)VSO_CONTROL_FULL;
+    return capability <= (uint8_t)VMXDECK_CONTROL_FULL;
 }
 
 static bool
 s_encodeDeviceAdded
 (
-    vsoWriter_t            *pWriter,
-    const vsoDeviceAdded_t *pDev
+    vmxDeckWriter_t            *pWriter,
+    const vmxDeckDeviceAdded_t *pDev
 )
 {
-    if (!s_isValidDeviceState(pDev->state) || (pDev->volume > VSO_UQ1_15_ONE))
+    if (!s_isValidDeviceState(pDev->state) ||
+        (pDev->volume > VMXDECK_UQ1_15_ONE))
     {
         return false;
     }
@@ -688,37 +703,37 @@ s_encodeDeviceAdded
 static bool
 s_encodeDeviceUpdated
 (
-    vsoWriter_t              *pWriter,
-    const vsoDeviceUpdated_t *pDev
+    vmxDeckWriter_t              *pWriter,
+    const vmxDeckDeviceUpdated_t *pDev
 )
 {
     if ((pDev->fieldMask == 0U) ||
-        ((pDev->fieldMask & (uint8_t)(~VSO_DEV_FIELD_ALL_VALID)) != 0U))
+        ((pDev->fieldMask & (uint8_t)(~VMXDECK_DEV_FIELD_ALL_VALID)) != 0U))
     {
         return false;
     }
 
     bool bOk = s_writeU16(pWriter, pDev->deviceHandle) &&
                s_writeU8(pWriter, pDev->fieldMask);
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_NAME) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_NAME) != 0U))
     {
         bOk = s_writeName(pWriter, pDev->name, pDev->nameLen);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_STATE) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_STATE) != 0U))
     {
         bOk = s_isValidDeviceState(pDev->state) &&
               s_writeU8(pWriter, pDev->state);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_DEFAULT) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_DEFAULT) != 0U))
     {
         bOk = s_writeBoolU8(pWriter, pDev->bIsDefault);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_VOLUME) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U))
     {
-        bOk = (pDev->volume <= VSO_UQ1_15_ONE) &&
+        bOk = (pDev->volume <= VMXDECK_UQ1_15_ONE) &&
               s_writeU16(pWriter, pDev->volume);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_MUTE) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U))
     {
         bOk = s_writeBoolU8(pWriter, pDev->bIsMuted);
     }
@@ -728,13 +743,13 @@ s_encodeDeviceUpdated
 static bool
 s_encodeSessionAdded
 (
-    vsoWriter_t             *pWriter,
-    const vsoSessionAdded_t *pSess
+    vmxDeckWriter_t             *pWriter,
+    const vmxDeckSessionAdded_t *pSess
 )
 {
     if (!s_isValidSessionState(pSess->state) ||
         !s_isValidControlCapability(pSess->controlCapability) ||
-        (pSess->volume > VSO_UQ1_15_ONE))
+        (pSess->volume > VMXDECK_UQ1_15_ONE))
     {
         return false;
     }
@@ -752,38 +767,39 @@ s_encodeSessionAdded
 static bool
 s_encodeSessionUpdated
 (
-    vsoWriter_t               *pWriter,
-    const vsoSessionUpdated_t *pSess
+    vmxDeckWriter_t               *pWriter,
+    const vmxDeckSessionUpdated_t *pSess
 )
 {
     if ((pSess->fieldMask == 0U) ||
-        ((pSess->fieldMask & (uint8_t)(~VSO_SESS_FIELD_ALL_VALID)) != 0U))
+        ((pSess->fieldMask & (uint8_t)(~VMXDECK_SESS_FIELD_ALL_VALID)) != 0U))
     {
         return false;
     }
 
     bool bOk = s_writeU16(pWriter, pSess->sessionHandle) &&
                s_writeU8(pWriter, pSess->fieldMask);
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_NAME) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_NAME) != 0U))
     {
         bOk = s_writeName(pWriter, pSess->name, pSess->nameLen);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_STATE) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_STATE) != 0U))
     {
         bOk = s_isValidSessionState(pSess->state) &&
               s_writeU8(pWriter, pSess->state);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_CONTROL_CAPABILITY) != 0U))
+    if (bOk &&
+        ((pSess->fieldMask & VMXDECK_SESS_FIELD_CONTROL_CAPABILITY) != 0U))
     {
         bOk = s_isValidControlCapability(pSess->controlCapability) &&
               s_writeU8(pWriter, pSess->controlCapability);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_VOLUME) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U))
     {
-        bOk = (pSess->volume <= VSO_UQ1_15_ONE) &&
+        bOk = (pSess->volume <= VMXDECK_UQ1_15_ONE) &&
               s_writeU16(pWriter, pSess->volume);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_MUTE) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U))
     {
         bOk = s_writeBoolU8(pWriter, pSess->bIsMuted);
     }
@@ -793,11 +809,11 @@ s_encodeSessionUpdated
 static bool
 s_encodePeakBatch
 (
-    vsoWriter_t          *pWriter,
-    const vsoPeakBatch_t *pBatch
+    vmxDeckWriter_t          *pWriter,
+    const vmxDeckPeakBatch_t *pBatch
 )
 {
-    if ((size_t)pBatch->count > VSO_MAX_PEAK_BATCH_ENTRIES)
+    if ((size_t)pBatch->count > VMXDECK_MAX_PEAK_BATCH_ENTRIES)
     {
         return false;
     }
@@ -805,9 +821,9 @@ s_encodePeakBatch
     bool bOk = s_writeU8(pWriter, pBatch->count);
     for (uint8_t i = 0U; bOk && (i < pBatch->count); ++i)
     {
-        const vsoPeakEntry_t *pEntry = &pBatch->entries[i];
-        if ((pEntry->kind > (uint8_t)VSO_PEAK_TARGET_SESSION) ||
-            (pEntry->peak > VSO_UQ1_15_ONE))
+        const vmxDeckPeakEntry_t *pEntry = &pBatch->entries[i];
+        if ((pEntry->kind > (uint8_t)VMXDECK_PEAK_TARGET_SESSION) ||
+            (pEntry->peak > VMXDECK_UQ1_15_ONE))
         {
             return false;
         }
@@ -821,8 +837,8 @@ s_encodePeakBatch
 static bool
 s_decodeDeviceAdded
 (
-    vsoReader_t      *pReader,
-    vsoDeviceAdded_t *pDev
+    vmxDeckReader_t      *pReader,
+    vmxDeckDeviceAdded_t *pDev
 )
 {
     return s_readU16(pReader, &pDev->deviceHandle) &&
@@ -837,35 +853,35 @@ s_decodeDeviceAdded
 static bool
 s_decodeDeviceUpdated
 (
-    vsoReader_t        *pReader,
-    vsoDeviceUpdated_t *pDev
+    vmxDeckReader_t        *pReader,
+    vmxDeckDeviceUpdated_t *pDev
 )
 {
     bool bOk = s_readU16(pReader, &pDev->deviceHandle) &&
                s_readU8(pReader, &pDev->fieldMask);
     if (!bOk || (pDev->fieldMask == 0U) ||
-        ((pDev->fieldMask & (uint8_t)(~VSO_DEV_FIELD_ALL_VALID)) != 0U))
+        ((pDev->fieldMask & (uint8_t)(~VMXDECK_DEV_FIELD_ALL_VALID)) != 0U))
     {
         return false;
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_NAME) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_NAME) != 0U))
     {
         bOk = s_readName(pReader, pDev->name, &pDev->nameLen);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_STATE) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_STATE) != 0U))
     {
         bOk = s_readU8(pReader, &pDev->state) &&
               s_isValidDeviceState(pDev->state);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_DEFAULT) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_DEFAULT) != 0U))
     {
         bOk = s_readBoolU8(pReader, &pDev->bIsDefault);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_VOLUME) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U))
     {
         bOk = s_readUq115(pReader, &pDev->volume);
     }
-    if (bOk && ((pDev->fieldMask & VSO_DEV_FIELD_MUTE) != 0U))
+    if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U))
     {
         bOk = s_readBoolU8(pReader, &pDev->bIsMuted);
     }
@@ -875,8 +891,8 @@ s_decodeDeviceUpdated
 static bool
 s_decodeSessionAdded
 (
-    vsoReader_t       *pReader,
-    vsoSessionAdded_t *pSess
+    vmxDeckReader_t       *pReader,
+    vmxDeckSessionAdded_t *pSess
 )
 {
     return s_readU16(pReader, &pSess->sessionHandle) &&
@@ -895,36 +911,37 @@ s_decodeSessionAdded
 static bool
 s_decodeSessionUpdated
 (
-    vsoReader_t         *pReader,
-    vsoSessionUpdated_t *pSess
+    vmxDeckReader_t         *pReader,
+    vmxDeckSessionUpdated_t *pSess
 )
 {
     bool bOk = s_readU16(pReader, &pSess->sessionHandle) &&
                s_readU8(pReader, &pSess->fieldMask);
     if (!bOk || (pSess->fieldMask == 0U) ||
-        ((pSess->fieldMask & (uint8_t)(~VSO_SESS_FIELD_ALL_VALID)) != 0U))
+        ((pSess->fieldMask & (uint8_t)(~VMXDECK_SESS_FIELD_ALL_VALID)) != 0U))
     {
         return false;
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_NAME) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_NAME) != 0U))
     {
         bOk = s_readName(pReader, pSess->name, &pSess->nameLen);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_STATE) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_STATE) != 0U))
     {
         bOk = s_readU8(pReader, &pSess->state) &&
               s_isValidSessionState(pSess->state);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_CONTROL_CAPABILITY) != 0U))
+    if (bOk &&
+        ((pSess->fieldMask & VMXDECK_SESS_FIELD_CONTROL_CAPABILITY) != 0U))
     {
         bOk = s_readU8(pReader, &pSess->controlCapability) &&
               s_isValidControlCapability(pSess->controlCapability);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_VOLUME) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U))
     {
         bOk = s_readUq115(pReader, &pSess->volume);
     }
-    if (bOk && ((pSess->fieldMask & VSO_SESS_FIELD_MUTE) != 0U))
+    if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U))
     {
         bOk = s_readBoolU8(pReader, &pSess->bIsMuted);
     }
@@ -934,17 +951,17 @@ s_decodeSessionUpdated
 static bool
 s_decodePeakBatch
 (
-    vsoReader_t    *pReader,
-    vsoPeakBatch_t *pBatch
+    vmxDeckReader_t    *pReader,
+    vmxDeckPeakBatch_t *pBatch
 )
 {
     bool bOk = s_readU8(pReader, &pBatch->count) &&
-               ((size_t)pBatch->count <= VSO_MAX_PEAK_BATCH_ENTRIES);
+               ((size_t)pBatch->count <= VMXDECK_MAX_PEAK_BATCH_ENTRIES);
     for (uint8_t i = 0U; bOk && (i < pBatch->count); ++i)
     {
-        vsoPeakEntry_t *pEntry = &pBatch->entries[i];
+        vmxDeckPeakEntry_t *pEntry = &pBatch->entries[i];
         bOk = s_readU8(pReader, &pEntry->kind) &&
-              (pEntry->kind <= (uint8_t)VSO_PEAK_TARGET_SESSION) &&
+              (pEntry->kind <= (uint8_t)VMXDECK_PEAK_TARGET_SESSION) &&
               s_readU16(pReader, &pEntry->handle) &&
               s_readUq115(pReader, &pEntry->peak);
     }

@@ -4,22 +4,22 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/drivers/backlight.h>
+#include <vmxdeck/drivers/backlight.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
 /* ==== Forward Declarations ================================================ */
 
-static uint32_t s_pctToCompare(const vsoBacklightDev_t *pDev, uint8_t pct);
+static uint32_t s_pctToCompare(const vmxDeckBacklightDev_t *pDev, uint8_t pct);
 
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoBacklightInit
+vmxDeckBacklightInit
 (
-    vsoBacklightDev_t          *pDev,
-    const vsoBacklightConfig_t *pCfg
+    vmxDeckBacklightDev_t          *pDev,
+    const vmxDeckBacklightConfig_t *pCfg
 )
 {
     if (pDev == NULL || pCfg == NULL || pCfg->maxCompare == 0U)
@@ -35,7 +35,7 @@ vsoBacklightInit
     }
     else if (pCfg->pPwmCfg != NULL)
     {
-        if (!vsoHalPwmCreate(&pDev->pwm, pCfg->pPwmCfg))
+        if (!vmxDeckHalPwmCreate(&pDev->pwm, pCfg->pPwmCfg))
         {
             return false;
         }
@@ -50,9 +50,9 @@ vsoBacklightInit
 
     uint8_t clamped  = (pCfg->initialPct > 100U) ? 100U : pCfg->initialPct;
     pDev->currentPct = clamped;
-    vsoHalPwmSetCompare(&pDev->pwm.iface, s_pctToCompare(pDev, clamped));
+    vmxDeckHalPwmSetCompare(&pDev->pwm.iface, s_pctToCompare(pDev, clamped));
 
-    if (!vsoHalPwmStart(&pDev->pwm.iface))
+    if (!vmxDeckHalPwmStart(&pDev->pwm.iface))
     {
         return false;
     }
@@ -62,10 +62,10 @@ vsoBacklightInit
 }
 
 void
-vsoBacklightSet
+vmxDeckBacklightSet
 (
-    vsoBacklightDev_t *pDev,
-    uint8_t            percent
+    vmxDeckBacklightDev_t *pDev,
+    uint8_t                percent
 )
 {
     if (pDev == NULL || !pDev->bInitialized)
@@ -75,13 +75,13 @@ vsoBacklightSet
 
     uint8_t clamped  = (percent > 100U) ? 100U : percent;
     pDev->currentPct = clamped;
-    vsoHalPwmSetCompare(&pDev->pwm.iface, s_pctToCompare(pDev, clamped));
+    vmxDeckHalPwmSetCompare(&pDev->pwm.iface, s_pctToCompare(pDev, clamped));
 }
 
 uint8_t
-vsoBacklightGet
+vmxDeckBacklightGet
 (
-    const vsoBacklightDev_t *pDev
+    const vmxDeckBacklightDev_t *pDev
 )
 {
     return (pDev != NULL) ? pDev->currentPct : 0U;
@@ -92,8 +92,8 @@ vsoBacklightGet
 static uint32_t
 s_pctToCompare
 (
-    const vsoBacklightDev_t *pDev,
-    uint8_t                  pct
+    const vmxDeckBacklightDev_t *pDev,
+    uint8_t                      pct
 )
 {
     uint32_t clamped = (pct > 100U) ? 100U : (uint32_t)pct;

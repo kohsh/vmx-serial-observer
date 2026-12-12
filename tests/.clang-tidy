@@ -1,4 +1,4 @@
-# VMX Serial Observer — GoogleTest unit test clang-tidy overrides
+# VMX Deck — GoogleTest unit test clang-tidy overrides
 # Ignore macro-expanded complexity from GoogleTest EXPECT_*/ASSERT_* macros.
 InheritParentConfig: true
 

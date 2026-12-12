@@ -54,18 +54,18 @@ jobs:
       os: windows-latest
       preset: host-release
       run_tests: true
-      upload_server_artifact: vso-server-windows
+      upload_server_artifact: vmxdeck-server-windows
 
   firmware:
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: windows-latest
-      upload_elf_artifact: vso-client-elf-windows
+      upload_elf_artifact: vmxdeck-client-elf-windows
 
   renode-e2e:
     needs: [ host-release, firmware ]
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: windows-latest
-      server_artifact: vso-server-windows
-      elf_artifact: vso-client-elf-windows
+      server_artifact: vmxdeck-server-windows
+      elf_artifact: vmxdeck-client-elf-windows

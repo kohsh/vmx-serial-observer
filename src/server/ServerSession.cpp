@@ -1,14 +1,14 @@
 /**
  * @file ServerSession.cpp
- * @brief Implementation of `vso::server::ServerSession` state machine and live
+ * @brief Implementation of `vmxdeck::server::ServerSession` state machine and live
  *        client logging.
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server/ServerSession.h>
+#include <vmxdeck/server/ServerSession.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -25,9 +25,9 @@ namespace vso::server
 namespace
 {
 
-const char *statusToString(vsoStatus_t status);
+const char *statusToString(vmxDeckStatus_t status);
 const char *msgTypeToString(uint8_t msgType);
-std::string formatCommandDetail(const vsoMessage_t &msg);
+std::string formatCommandDetail(const vmxDeckMessage_t &msg);
 
 } // namespace
 
@@ -35,14 +35,14 @@ std::string formatCommandDetail(const vsoMessage_t &msg);
 
 ServerSession::ServerSession
 (
-    std::shared_ptr<vso::server_transport::ITransport> pTransport,
-    std::shared_ptr<VmxBridge>                         pBridge,
-    ServerSessionConfig                                config
+    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport,
+    std::shared_ptr<VmxBridge>                             pBridge,
+    ServerSessionConfig                                    config
 )
 : m_pTransport(std::move(pTransport)), m_pBridge(std::move(pBridge)),
   m_config(std::move(config)), m_activePeakPeriod(m_config.defaultPeakPeriod)
 {
-    vsoFrameDecoderInit(&m_decoder);
+    vmxDeckFrameDecoderInit(&m_decoder);
 }
 
 ServerSession::~ServerSession()
@@ -75,16 +75,16 @@ ServerSession::start()
 
     {
         const std::scoped_lock lock(m_rxMutex);
-        vsoFrameDecoderInit(&m_decoder);
+        vmxDeckFrameDecoderInit(&m_decoder);
     }
 
-    m_pBridge->setEventCallback([this](const vsoMessage_t &msg)
+    m_pBridge->setEventCallback([this](const vmxDeckMessage_t &msg)
                                 { onBridgeEvent(msg); });
     m_pBridge->start();
     m_pBridge->setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
 
     m_pTransport->setCallbacks(
-        vso::server_transport::TransportCallbacks{
+        vmxdeck::server_transport::TransportCallbacks{
             .onConnected    = [this] { onTransportConnected(); },
             .onDisconnected = [this](const std::string &reason)
             { onTransportDisconnected(reason); },
@@ -131,8 +131,8 @@ ServerSession::stop()
     {
         if (isSessionConnected() && m_pTransport->isConnected())
         {
-            vsoMessage_t bye{};
-            bye.header.msgType = VSO_MSG_SERVER_GOODBYE;
+            vmxDeckMessage_t bye{};
+            bye.header.msgType = VMXDECK_MSG_SERVER_GOODBYE;
             if (sendMessage(bye))
             {
                 log("TX SERVER_GOODBYE (orderly shutdown)");
@@ -197,7 +197,7 @@ ServerSession::onTransportConnected()
 {
     {
         const std::scoped_lock lock(m_rxMutex);
-        vsoFrameDecoderReset(&m_decoder);
+        vmxDeckFrameDecoderReset(&m_decoder);
     }
     log("Transport link up (" + m_pTransport->endpointDescription() +
         "), awaiting CLIENT_HELLO");
@@ -212,7 +212,7 @@ ServerSession::onTransportDisconnected
 {
     {
         const std::scoped_lock lock(m_rxMutex);
-        vsoFrameDecoderReset(&m_decoder);
+        vmxDeckFrameDecoderReset(&m_decoder);
     }
     transitionToDisconnected("transport disconnected: " + reason);
     reportStatus(SessionStatusKind::LinkDown, 0U, reason);
@@ -233,19 +233,20 @@ ServerSession::onTransportBytes
     // m_rxMutex.
     struct DecodedBuf
     {
-        std::array<uint8_t, VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE> bytes{};
-        size_t                                                      len = 0U;
+        std::array<uint8_t, VMXDECK_HEADER_SIZE + VMXDECK_MAX_PAYLOAD_SIZE>
+               bytes{};
+        size_t len = 0U;
     };
     std::vector<DecodedBuf> packets;
 
     {
         const std::scoped_lock lock(m_rxMutex);
-        vsoFrameDecoderFeed(
+        vmxDeckFrameDecoderFeed(
             &m_decoder, data.data(), data.size(),
             [](const uint8_t *pPkt, size_t pktLen, void *pUserData)
             {
                 auto *pList = static_cast<std::vector<DecodedBuf> *>(pUserData);
-                if (pktLen <= (VSO_HEADER_SIZE + VSO_MAX_PAYLOAD_SIZE))
+                if (pktLen <= (VMXDECK_HEADER_SIZE + VMXDECK_MAX_PAYLOAD_SIZE))
                 {
                     DecodedBuf entry{};
                     std::copy_n(pPkt, pktLen, entry.bytes.data());
@@ -274,9 +275,10 @@ ServerSession::onFrameDecoded
     size_t         packetLen
 )
 {
-    vsoMessage_t      msg{};
-    const vsoStatus_t decodeStatus = vsoDecodePacket(pPacket, packetLen, &msg);
-    if (decodeStatus != VSO_STATUS_OK)
+    vmxDeckMessage_t      msg{};
+    const vmxDeckStatus_t decodeStatus =
+        vmxDeckDecodePacket(pPacket, packetLen, &msg);
+    if (decodeStatus != VMXDECK_STATUS_OK)
     {
         const uint8_t refMsgType = (packetLen >= 2U) ? pPacket[1] : 0U;
         const uint8_t refSeq     = (packetLen >= 4U) ? pPacket[3] : 0U;
@@ -293,7 +295,7 @@ ServerSession::onFrameDecoded
         m_lastClientActivity = now;
     }
 
-    if (msg.header.msgType == VSO_MSG_CLIENT_HELLO)
+    if (msg.header.msgType == VMXDECK_MSG_CLIENT_HELLO)
     {
         handleClientHello(msg);
         return;
@@ -304,25 +306,25 @@ ServerSession::onFrameDecoded
         log(std::string("RX ") + msgTypeToString(msg.header.msgType) +
             " while disconnected -> NACK(ERR_INVALID_STATE)");
         sendAckOrNack(
-            msg.header.seq, msg.header.msgType, VSO_STATUS_ERR_INVALID_STATE
+            msg.header.seq, msg.header.msgType, VMXDECK_STATUS_ERR_INVALID_STATE
         );
         return;
     }
 
     switch (msg.header.msgType)
     {
-        case VSO_MSG_PING:
+        case VMXDECK_MSG_PING:
         {
-            vsoMessage_t pong{};
-            pong.header.msgType            = VSO_MSG_PONG;
+            vmxDeckMessage_t pong{};
+            pong.header.msgType            = VMXDECK_MSG_PONG;
             pong.body.pingPong.timestampMs = msg.body.pingPong.timestampMs;
             sendMessage(pong);
             break;
         }
 
-        case VSO_MSG_PONG: break;
+        case VMXDECK_MSG_PONG: break;
 
-        case VSO_MSG_REQUEST_SNAPSHOT:
+        case VMXDECK_MSG_REQUEST_SNAPSHOT:
         {
             uint32_t snapshotId = 0U;
             {
@@ -335,18 +337,18 @@ ServerSession::onFrameDecoded
             break;
         }
 
-        case VSO_MSG_SET_DEVICE_VOLUME:
-        case VSO_MSG_SET_DEVICE_MUTE:
-        case VSO_MSG_SET_SESSION_VOLUME:
-        case VSO_MSG_SET_SESSION_MUTE:
-        case VSO_MSG_SET_PEAK_PERIOD:
+        case VMXDECK_MSG_SET_DEVICE_VOLUME:
+        case VMXDECK_MSG_SET_DEVICE_MUTE:
+        case VMXDECK_MSG_SET_SESSION_VOLUME:
+        case VMXDECK_MSG_SET_SESSION_MUTE:
+        case VMXDECK_MSG_SET_PEAK_PERIOD:
         {
-            const vsoStatus_t cmdStatus = m_pBridge->executeCommand(msg);
+            const vmxDeckStatus_t cmdStatus = m_pBridge->executeCommand(msg);
             {
                 const std::scoped_lock lock(m_stateMutex);
                 m_commandsHandled++;
-                if ((msg.header.msgType == VSO_MSG_SET_PEAK_PERIOD) &&
-                    (cmdStatus == VSO_STATUS_OK))
+                if ((msg.header.msgType == VMXDECK_MSG_SET_PEAK_PERIOD) &&
+                    (cmdStatus == VMXDECK_STATUS_OK))
                 {
                     m_activePeakPeriod = std::chrono::milliseconds(
                         msg.body.setPeakPeriod.periodMs
@@ -355,7 +357,7 @@ ServerSession::onFrameDecoded
             }
             log(std::string("RX ") + msgTypeToString(msg.header.msgType) +
                 " (" + formatCommandDetail(msg) + ") -> " +
-                (cmdStatus == VSO_STATUS_OK
+                (cmdStatus == VMXDECK_STATUS_OK
                      ? "ACK(OK)"
                      : std::string("NACK(") + statusToString(cmdStatus) + ")"));
             sendAckOrNack(msg.header.seq, msg.header.msgType, cmdStatus);
@@ -367,7 +369,8 @@ ServerSession::onFrameDecoded
                 std::to_string(msg.header.msgType) +
                 " -> NACK(ERR_UNKNOWN_MSG)");
             sendAckOrNack(
-                msg.header.seq, msg.header.msgType, VSO_STATUS_ERR_UNKNOWN_MSG
+                msg.header.seq, msg.header.msgType,
+                VMXDECK_STATUS_ERR_UNKNOWN_MSG
             );
             break;
     }
@@ -376,7 +379,7 @@ ServerSession::onFrameDecoded
 void
 ServerSession::handleClientHello
 (
-    const vsoMessage_t &msg
+    const vmxDeckMessage_t &msg
 )
 {
     const auto now           = std::chrono::steady_clock::now();
@@ -413,10 +416,10 @@ ServerSession::handleClientHello
     m_state.store(SessionState::Connected, std::memory_order_release);
     m_pBridge->setActivePeakSamplingPeriod(activePeriod);
 
-    vsoMessage_t hello{};
-    hello.header.msgType = VSO_MSG_SERVER_HELLO;
+    vmxDeckMessage_t hello{};
+    hello.header.msgType = VMXDECK_MSG_SERVER_HELLO;
     hello.body.serverHello.maxFrameSize =
-        static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
+        static_cast<uint16_t>(VMXDECK_MAX_ENCODED_FRAME_SIZE);
     hello.body.serverHello.activePeakPeriodMs = static_cast<uint16_t>(
         std::min<long long>(activePeriod.count(), 65535LL)
     );
@@ -446,7 +449,7 @@ ServerSession::sendSnapshot
     uint16_t   devCount  = 0U;
     uint16_t   sessCount = 0U;
     if (!messages.empty() &&
-        (messages.front().header.msgType == VSO_MSG_SNAPSHOT_BEGIN))
+        (messages.front().header.msgType == VMXDECK_MSG_SNAPSHOT_BEGIN))
     {
         devCount  = messages.front().body.snapshotBegin.deviceCount;
         sessCount = messages.front().body.snapshotBegin.sessionCount;
@@ -473,15 +476,15 @@ ServerSession::sendSnapshot
 void
 ServerSession::sendAckOrNack
 (
-    uint8_t     refSeq,
-    uint8_t     refMsgType,
-    vsoStatus_t status
+    uint8_t         refSeq,
+    uint8_t         refMsgType,
+    vmxDeckStatus_t status
 )
 {
-    vsoMessage_t reply{};
-    reply.header.msgType      = (status == VSO_STATUS_OK)
-                                    ? static_cast<uint8_t>(VSO_MSG_ACK)
-                                    : static_cast<uint8_t>(VSO_MSG_NACK);
+    vmxDeckMessage_t reply{};
+    reply.header.msgType      = (status == VMXDECK_STATUS_OK)
+                                    ? static_cast<uint8_t>(VMXDECK_MSG_ACK)
+                                    : static_cast<uint8_t>(VMXDECK_MSG_NACK);
     reply.body.ack.refSeq     = refSeq;
     reply.body.ack.refMsgType = refMsgType;
     reply.body.ack.status     = static_cast<uint8_t>(status);
@@ -491,7 +494,7 @@ ServerSession::sendAckOrNack
 void
 ServerSession::onBridgeEvent
 (
-    const vsoMessage_t &msg
+    const vmxDeckMessage_t &msg
 )
 {
     if (m_bStopping.load(std::memory_order_acquire) || !isSessionConnected())
@@ -507,7 +510,7 @@ ServerSession::onBridgeEvent
 bool
 ServerSession::sendMessage
 (
-    vsoMessage_t msg
+    vmxDeckMessage_t msg
 )
 {
     if (!m_pTransport || !m_pTransport->isConnected())
@@ -515,15 +518,15 @@ ServerSession::sendMessage
         return false;
     }
 
-    std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
-    size_t                                          frameLen = 0U;
+    std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
+    size_t                                              frameLen = 0U;
 
     const std::scoped_lock lock(m_txMutex);
-    msg.header.version = VSO_PROTOCOL_VERSION;
+    msg.header.version = VMXDECK_PROTOCOL_VERSION;
     msg.header.seq     = m_txSeq++;
 
-    if (vsoEncodeMessage(&msg, frame.data(), frame.size(), &frameLen) !=
-        VSO_STATUS_OK)
+    if (vmxDeckEncodeMessage(&msg, frame.data(), frame.size(), &frameLen) !=
+        VMXDECK_STATUS_OK)
     {
         return false;
     }
@@ -655,19 +658,19 @@ namespace
 const char *
 statusToString
 (
-    vsoStatus_t status
+    vmxDeckStatus_t status
 )
 {
     switch (status)
     {
-        case VSO_STATUS_OK: return "OK";
-        case VSO_STATUS_ERR_UNKNOWN_MSG: return "ERR_UNKNOWN_MSG";
-        case VSO_STATUS_ERR_BAD_PAYLOAD: return "ERR_BAD_PAYLOAD";
-        case VSO_STATUS_ERR_NOT_FOUND: return "ERR_NOT_FOUND";
-        case VSO_STATUS_ERR_UNSUPPORTED: return "ERR_UNSUPPORTED";
-        case VSO_STATUS_ERR_BACKEND_FAILED: return "ERR_BACKEND_FAILED";
-        case VSO_STATUS_ERR_INVALID_STATE: return "ERR_INVALID_STATE";
-        case VSO_STATUS_ERR_VERSION_MISMATCH: return "ERR_VERSION_MISMATCH";
+        case VMXDECK_STATUS_OK: return "OK";
+        case VMXDECK_STATUS_ERR_UNKNOWN_MSG: return "ERR_UNKNOWN_MSG";
+        case VMXDECK_STATUS_ERR_BAD_PAYLOAD: return "ERR_BAD_PAYLOAD";
+        case VMXDECK_STATUS_ERR_NOT_FOUND: return "ERR_NOT_FOUND";
+        case VMXDECK_STATUS_ERR_UNSUPPORTED: return "ERR_UNSUPPORTED";
+        case VMXDECK_STATUS_ERR_BACKEND_FAILED: return "ERR_BACKEND_FAILED";
+        case VMXDECK_STATUS_ERR_INVALID_STATE: return "ERR_INVALID_STATE";
+        case VMXDECK_STATUS_ERR_VERSION_MISMATCH: return "ERR_VERSION_MISMATCH";
         default: return "ERR_UNKNOWN";
     }
 }
@@ -680,28 +683,28 @@ msgTypeToString
 {
     switch (msgType)
     {
-        case VSO_MSG_CLIENT_HELLO: return "CLIENT_HELLO";
-        case VSO_MSG_SERVER_HELLO: return "SERVER_HELLO";
-        case VSO_MSG_PING: return "PING";
-        case VSO_MSG_PONG: return "PONG";
-        case VSO_MSG_REQUEST_SNAPSHOT: return "REQUEST_SNAPSHOT";
-        case VSO_MSG_SNAPSHOT_BEGIN: return "SNAPSHOT_BEGIN";
-        case VSO_MSG_SNAPSHOT_END: return "SNAPSHOT_END";
-        case VSO_MSG_ACK: return "ACK";
-        case VSO_MSG_NACK: return "NACK";
-        case VSO_MSG_SERVER_GOODBYE: return "SERVER_GOODBYE";
-        case VSO_MSG_DEVICE_ADDED: return "DEVICE_ADDED";
-        case VSO_MSG_DEVICE_REMOVED: return "DEVICE_REMOVED";
-        case VSO_MSG_DEVICE_UPDATED: return "DEVICE_UPDATED";
-        case VSO_MSG_SESSION_ADDED: return "SESSION_ADDED";
-        case VSO_MSG_SESSION_REMOVED: return "SESSION_REMOVED";
-        case VSO_MSG_SESSION_UPDATED: return "SESSION_UPDATED";
-        case VSO_MSG_PEAK_BATCH: return "PEAK_BATCH";
-        case VSO_MSG_SET_DEVICE_VOLUME: return "SET_DEVICE_VOLUME";
-        case VSO_MSG_SET_DEVICE_MUTE: return "SET_DEVICE_MUTE";
-        case VSO_MSG_SET_SESSION_VOLUME: return "SET_SESSION_VOLUME";
-        case VSO_MSG_SET_SESSION_MUTE: return "SET_SESSION_MUTE";
-        case VSO_MSG_SET_PEAK_PERIOD: return "SET_PEAK_PERIOD";
+        case VMXDECK_MSG_CLIENT_HELLO: return "CLIENT_HELLO";
+        case VMXDECK_MSG_SERVER_HELLO: return "SERVER_HELLO";
+        case VMXDECK_MSG_PING: return "PING";
+        case VMXDECK_MSG_PONG: return "PONG";
+        case VMXDECK_MSG_REQUEST_SNAPSHOT: return "REQUEST_SNAPSHOT";
+        case VMXDECK_MSG_SNAPSHOT_BEGIN: return "SNAPSHOT_BEGIN";
+        case VMXDECK_MSG_SNAPSHOT_END: return "SNAPSHOT_END";
+        case VMXDECK_MSG_ACK: return "ACK";
+        case VMXDECK_MSG_NACK: return "NACK";
+        case VMXDECK_MSG_SERVER_GOODBYE: return "SERVER_GOODBYE";
+        case VMXDECK_MSG_DEVICE_ADDED: return "DEVICE_ADDED";
+        case VMXDECK_MSG_DEVICE_REMOVED: return "DEVICE_REMOVED";
+        case VMXDECK_MSG_DEVICE_UPDATED: return "DEVICE_UPDATED";
+        case VMXDECK_MSG_SESSION_ADDED: return "SESSION_ADDED";
+        case VMXDECK_MSG_SESSION_REMOVED: return "SESSION_REMOVED";
+        case VMXDECK_MSG_SESSION_UPDATED: return "SESSION_UPDATED";
+        case VMXDECK_MSG_PEAK_BATCH: return "PEAK_BATCH";
+        case VMXDECK_MSG_SET_DEVICE_VOLUME: return "SET_DEVICE_VOLUME";
+        case VMXDECK_MSG_SET_DEVICE_MUTE: return "SET_DEVICE_MUTE";
+        case VMXDECK_MSG_SET_SESSION_VOLUME: return "SET_SESSION_VOLUME";
+        case VMXDECK_MSG_SET_SESSION_MUTE: return "SET_SESSION_MUTE";
+        case VMXDECK_MSG_SET_PEAK_PERIOD: return "SET_PEAK_PERIOD";
         default: return "UNKNOWN";
     }
 }
@@ -709,17 +712,17 @@ msgTypeToString
 std::string
 formatCommandDetail
 (
-    const vsoMessage_t &msg
+    const vmxDeckMessage_t &msg
 )
 {
     char buf[128]{};
     switch (msg.header.msgType)
     {
-        case VSO_MSG_SET_DEVICE_VOLUME:
-        case VSO_MSG_SET_SESSION_VOLUME:
+        case VMXDECK_MSG_SET_DEVICE_VOLUME:
+        case VMXDECK_MSG_SET_SESSION_VOLUME:
         {
             const float pct =
-                vsoUq115ToFloat(msg.body.setVolume.volume) * 100.0F;
+                vmxDeckUq115ToFloat(msg.body.setVolume.volume) * 100.0F;
             (void)std::snprintf(
                 buf, sizeof(buf), "handle=%u volume=%.1f%% (uq1.15=%u)",
                 msg.body.setVolume.handle, static_cast<double>(pct),
@@ -727,14 +730,14 @@ formatCommandDetail
             );
             return buf;
         }
-        case VSO_MSG_SET_DEVICE_MUTE:
-        case VSO_MSG_SET_SESSION_MUTE:
+        case VMXDECK_MSG_SET_DEVICE_MUTE:
+        case VMXDECK_MSG_SET_SESSION_MUTE:
             (void)std::snprintf(
                 buf, sizeof(buf), "handle=%u muted=%s", msg.body.setMute.handle,
                 (msg.body.setMute.bIsMuted != 0U) ? "true" : "false"
             );
             return buf;
-        case VSO_MSG_SET_PEAK_PERIOD:
+        case VMXDECK_MSG_SET_PEAK_PERIOD:
             (void)std::snprintf(
                 buf, sizeof(buf), "period=%ums", msg.body.setPeakPeriod.periodMs
             );
@@ -745,4 +748,4 @@ formatCommandDetail
 
 } // namespace
 
-} // namespace vso::server
+} // namespace vmxdeck::server

@@ -1,10 +1,10 @@
 /**
  * @file server_test_client/main.cpp
- * @ingroup vso_server_test_client
+ * @ingroup vmxdeck_server_test_client
  * @brief Host mock client CLI entry point wiring
- *        `vso::server_test_client::ClientModel` to
- *        `vso::server_test_client::runInteractive()` or
- *        `vso::server_test_client::runHeadless()`.
+ *        `vmxdeck::server_test_client::ClientModel` to
+ *        `vmxdeck::server_test_client::runInteractive()` or
+ *        `vmxdeck::server_test_client::runHeadless()`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -14,9 +14,9 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
-#include <vso/server_test_client/ClientModel.h>
-#include <vso/server_transport/SerialTransport.h>
-#include <vso/server_transport/TcpClientTransport.h>
+#include <vmxdeck/server_test_client/ClientModel.h>
+#include <vmxdeck/server_transport/SerialTransport.h>
+#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -32,7 +32,7 @@
 namespace
 {
 
-int runClient(const vso::server_test_client::TestClientOptions &opts);
+int runClient(const vmxdeck::server_test_client::TestClientOptions &opts);
 
 } // namespace
 
@@ -52,7 +52,7 @@ main
 {
     try
     {
-        const auto parsed = vso::server_test_client::parseTestClientOptions(
+        const auto parsed = vmxdeck::server_test_client::parseTestClientOptions(
             argc, ppArgv, std::cout, std::cerr
         );
         if (!parsed.options.has_value())
@@ -83,48 +83,50 @@ namespace
 int
 runClient
 (
-    const vso::server_test_client::TestClientOptions &opts
+    const vmxdeck::server_test_client::TestClientOptions &opts
 )
 {
-    std::shared_ptr<vso::server_transport::ITransport>         pTransport;
-    std::shared_ptr<vso::server_transport::TcpClientTransport> pTcpTransport;
+    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport;
+    std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
+        pTcpTransport;
 
     if (!opts.serialPort.empty())
     {
-        vso::server_transport::SerialConfig cfg;
+        vmxdeck::server_transport::SerialConfig cfg;
         cfg.port              = opts.serialPort;
         cfg.baudRate          = opts.baudRate;
         cfg.bAutoReconnect    = !opts.bNoReconnect;
         cfg.reconnectInterval = std::chrono::milliseconds(300);
-        pTransport = std::make_shared<vso::server_transport::SerialTransport>(
-            std::move(cfg)
-        );
+        pTransport =
+            std::make_shared<vmxdeck::server_transport::SerialTransport>(
+                std::move(cfg)
+            );
     }
     else
     {
         pTcpTransport =
-            std::make_shared<vso::server_transport::TcpClientTransport>(
+            std::make_shared<vmxdeck::server_transport::TcpClientTransport>(
                 opts.tcpHost, opts.tcpPort, !opts.bNoReconnect,
                 std::chrono::milliseconds(300)
             );
         pTransport = pTcpTransport;
     }
 
-    vso::server_test_client::ClientModelConfig modelCfg;
+    vmxdeck::server_test_client::ClientModelConfig modelCfg;
     modelCfg.requestedPeakPeriodMs = opts.peakSamplingPeriodMs;
     modelCfg.pingInterval = std::chrono::milliseconds(opts.pingIntervalMs);
     modelCfg.heartbeatTimeout =
         std::chrono::milliseconds(opts.heartbeatTimeoutMs);
     modelCfg.bLogPeakBatches = opts.bLogPeaks;
 
-    vso::server_test_client::ClientModel model(pTransport, modelCfg);
+    vmxdeck::server_test_client::ClientModel model(pTransport, modelCfg);
 
     if (opts.bHeadless)
     {
-        return vso::server_test_client::runHeadless(model, pTcpTransport);
+        return vmxdeck::server_test_client::runHeadless(model, pTcpTransport);
     }
 
-    return vso::server_test_client::runInteractive(model, pTcpTransport);
+    return vmxdeck::server_test_client::runInteractive(model, pTcpTransport);
 }
 
 } // namespace

@@ -1,12 +1,12 @@
 /**
  * @file TcpListener.cpp
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief Multi-client Standalone Asio TCP listener.
  */
 
 /* ==== Application Includes ================================================ */
 #include "TcpConnectionTransport.h"
-#include <vso/server_transport/TcpListener.h>
+#include <vmxdeck/server_transport/TcpListener.h>
 
 /* ==== Library Includes ==================================================== */
 #include <asio.hpp>
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Internal Types ====================================================== */
@@ -280,4 +280,4 @@ TcpListener::Impl::liveLocked()
     return live;
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

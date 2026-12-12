@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/spi.h>
+#include <vmxdeck/client_hal/spi.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -19,11 +19,11 @@
 typedef struct stm32Spi
 {
     /** Must remain first member for container recovery in HAL callback. */
-    SPI_HandleTypeDef   hspi;
-    DMA_HandleTypeDef   hdmaTx;
-    bool                bHasDma;
-    vsoHalSpiTxCpltFn_t txCpltCb;
-    void               *pTxCpltCtx;
+    SPI_HandleTypeDef       hspi;
+    DMA_HandleTypeDef       hdmaTx;
+    bool                    bHasDma;
+    vmxDeckHalSpiTxCpltFn_t txCpltCb;
+    void                   *pTxCpltCtx;
 } stm32Spi_t;
 
 _Static_assert(
@@ -31,23 +31,23 @@ _Static_assert(
     "stm32Spi_t.hspi must be the first struct member"
 );
 _Static_assert(
-    sizeof(stm32Spi_t) <= VSO_HAL_SPI_STORAGE_SIZE,
-    "VSO_HAL_SPI_STORAGE_SIZE is too small"
+    sizeof(stm32Spi_t) <= VMXDECK_HAL_SPI_STORAGE_SIZE,
+    "VMXDECK_HAL_SPI_STORAGE_SIZE is too small"
 );
 _Static_assert(
     _Alignof(stm32Spi_t) <= 8U,
     "stm32Spi_t alignment exceeds storage alignment"
 );
 _Static_assert(
-    (offsetof(vsoHalSpiObj_t, storage) % 8U) == 0U,
-    "vsoHalSpiObj_t.storage must be 8-byte aligned"
+    (offsetof(vmxDeckHalSpiObj_t, storage) % 8U) == 0U,
+    "vmxDeckHalSpiObj_t.storage must be 8-byte aligned"
 );
 
 /* ==== Forward Declarations ================================================ */
 
-static SPI_TypeDef        *s_mapSpi(vsoSpiId_t id);
-static void                s_enableSpiClk(vsoSpiId_t id);
-static uint32_t            s_mapSpiPrescaler(vsoSpiPrescaler_t prescaler);
+static SPI_TypeDef        *s_mapSpi(vmxDeckSpiId_t id);
+static void                s_enableSpiClk(vmxDeckSpiId_t id);
+static uint32_t            s_mapSpiPrescaler(vmxDeckSpiPrescaler_t prescaler);
 static DMA_Stream_TypeDef *s_mapDmaStream(uint8_t controller, uint8_t stream);
 static IRQn_Type           s_mapDmaIrqn(uint8_t controller, uint8_t stream);
 static uint32_t            s_mapDmaChannel(uint8_t ch);
@@ -63,7 +63,7 @@ static void s_spiTxCpltCb(SPI_HandleTypeDef *pHspi);
 
 /* ==== Static Constants ==================================================== */
 
-static const vsoHalSpiOps_t stm32SpiOps = {
+static const vmxDeckHalSpiOps_t stm32SpiOps = {
     .transmit    = s_spiTransmit,
     .transmitDma = s_spiTransmitDma,
 };
@@ -71,10 +71,10 @@ static const vsoHalSpiOps_t stm32SpiOps = {
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalSpiCreate
+vmxDeckHalSpiCreate
 (
-    vsoHalSpiObj_t          *pObj,
-    const vsoHalSpiConfig_t *pCfg
+    vmxDeckHalSpiObj_t          *pObj,
+    const vmxDeckHalSpiConfig_t *pCfg
 )
 {
     if (pObj == NULL || pCfg == NULL)
@@ -94,8 +94,8 @@ vsoHalSpiCreate
     pHw->pTxCpltCtx = pCfg->pTxCpltCtx;
 
     s_enableSpiClk(pCfg->spi);
-    if (!vsoHalGpioConfigureAf(&pCfg->pinSck) ||
-        !vsoHalGpioConfigureAf(&pCfg->pinMosi))
+    if (!vmxDeckHalGpioConfigureAf(&pCfg->pinSck) ||
+        !vmxDeckHalGpioConfigureAf(&pCfg->pinMosi))
     {
         return false;
     }
@@ -165,9 +165,9 @@ vsoHalSpiCreate
 }
 
 void
-vsoHalSpiDmaTxIrqHandler
+vmxDeckHalSpiDmaTxIrqHandler
 (
-    vsoHalSpiObj_t *pObj
+    vmxDeckHalSpiObj_t *pObj
 )
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
@@ -182,9 +182,9 @@ vsoHalSpiDmaTxIrqHandler
 }
 
 void
-vsoHalSpiIrqHandler
+vmxDeckHalSpiIrqHandler
 (
-    vsoHalSpiObj_t *pObj
+    vmxDeckHalSpiObj_t *pObj
 )
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
@@ -220,14 +220,14 @@ s_spiTxCpltCb
 static SPI_TypeDef *
 s_mapSpi
 (
-    vsoSpiId_t id
+    vmxDeckSpiId_t id
 )
 {
     switch (id)
     {
-        case VSO_SPI_1: return SPI1;
-        case VSO_SPI_2: return SPI2;
-        case VSO_SPI_3: return SPI3;
+        case VMXDECK_SPI_1: return SPI1;
+        case VMXDECK_SPI_2: return SPI2;
+        case VMXDECK_SPI_3: return SPI3;
         default: return NULL;
     }
 }
@@ -235,14 +235,14 @@ s_mapSpi
 static void
 s_enableSpiClk
 (
-    vsoSpiId_t id
+    vmxDeckSpiId_t id
 )
 {
     switch (id)
     {
-        case VSO_SPI_1: __HAL_RCC_SPI1_CLK_ENABLE(); break;
-        case VSO_SPI_2: __HAL_RCC_SPI2_CLK_ENABLE(); break;
-        case VSO_SPI_3: __HAL_RCC_SPI3_CLK_ENABLE(); break;
+        case VMXDECK_SPI_1: __HAL_RCC_SPI1_CLK_ENABLE(); break;
+        case VMXDECK_SPI_2: __HAL_RCC_SPI2_CLK_ENABLE(); break;
+        case VMXDECK_SPI_3: __HAL_RCC_SPI3_CLK_ENABLE(); break;
         default: break;
     }
 }
@@ -250,19 +250,19 @@ s_enableSpiClk
 static uint32_t
 s_mapSpiPrescaler
 (
-    vsoSpiPrescaler_t prescaler
+    vmxDeckSpiPrescaler_t prescaler
 )
 {
     switch (prescaler)
     {
-        case VSO_SPI_PRESCALER_2: return SPI_BAUDRATEPRESCALER_2;
-        case VSO_SPI_PRESCALER_4: return SPI_BAUDRATEPRESCALER_4;
-        case VSO_SPI_PRESCALER_8: return SPI_BAUDRATEPRESCALER_8;
-        case VSO_SPI_PRESCALER_16: return SPI_BAUDRATEPRESCALER_16;
-        case VSO_SPI_PRESCALER_32: return SPI_BAUDRATEPRESCALER_32;
-        case VSO_SPI_PRESCALER_64: return SPI_BAUDRATEPRESCALER_64;
-        case VSO_SPI_PRESCALER_128: return SPI_BAUDRATEPRESCALER_128;
-        case VSO_SPI_PRESCALER_256: return SPI_BAUDRATEPRESCALER_256;
+        case VMXDECK_SPI_PRESCALER_2: return SPI_BAUDRATEPRESCALER_2;
+        case VMXDECK_SPI_PRESCALER_4: return SPI_BAUDRATEPRESCALER_4;
+        case VMXDECK_SPI_PRESCALER_8: return SPI_BAUDRATEPRESCALER_8;
+        case VMXDECK_SPI_PRESCALER_16: return SPI_BAUDRATEPRESCALER_16;
+        case VMXDECK_SPI_PRESCALER_32: return SPI_BAUDRATEPRESCALER_32;
+        case VMXDECK_SPI_PRESCALER_64: return SPI_BAUDRATEPRESCALER_64;
+        case VMXDECK_SPI_PRESCALER_128: return SPI_BAUDRATEPRESCALER_128;
+        case VMXDECK_SPI_PRESCALER_256: return SPI_BAUDRATEPRESCALER_256;
         default: return SPI_BAUDRATEPRESCALER_8;
     }
 }

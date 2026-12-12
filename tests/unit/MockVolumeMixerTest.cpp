@@ -1,13 +1,13 @@
 /**
  * @file MockVolumeMixerTest.cpp
- * @brief Unit tests for `vso::mixer_mock::MockVolumeMixer`.
+ * @brief Unit tests for `vmxdeck::mixer_mock::MockVolumeMixer`.
  */
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vmx/AudioDevice.h>
 #include <vmx/AudioSession.h>
-#include <vso/mixer_mock/MockVolumeMixer.h>
+#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -20,7 +20,7 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::mixer_mock::MockVolumeMixer;
+using vmxdeck::mixer_mock::MockVolumeMixer;
 
 /* ==== Internal Types ====================================================== */
 

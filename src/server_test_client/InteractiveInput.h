@@ -1,6 +1,6 @@
 /**
  * @file InteractiveInput.h
- * @ingroup vso_server_test_client
+ * @ingroup vmxdeck_server_test_client
  * @brief Key handling for the interactive `server_test_client`.
  */
 #pragma once
@@ -10,13 +10,13 @@
 
 /* ==== Library Includes ==================================================== */
 #include <ftxui/component/event.hpp>
-#include <vso/server_test_client/ClientModel.h>
-#include <vso/server_transport/TcpClientTransport.h>
+#include <vmxdeck/server_test_client/ClientModel.h>
+#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <memory>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /**
@@ -46,9 +46,9 @@ bool handleNavigationEvent(
 bool handleCommandEvent(
     const ftxui::Event &event,
     ClientModel        &model,
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
                      &pTcpTransport,
     InteractiveState &ui
 );
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

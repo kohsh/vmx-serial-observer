@@ -11,11 +11,11 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/google/googletest.git
   GIT_TAG        v1.17.0
 )
-vso_make_third_party_available(googletest)
+vmxdeck_make_third_party_available(googletest)
 
 # ==== Sources =================================================================
 
-set(vso_unit_test_sources
+set(vmxdeck_unit_test_sources
   unit/CobsTest.cpp
   unit/Crc16Test.cpp
   unit/FrameTest.cpp
@@ -51,33 +51,33 @@ set(vso_unit_test_sources
 # Platform-specific test helpers: tests stay #ifdef-free and query the helper
 # (e.g. PseudoTerminal::isSupported()) to decide at runtime whether to skip.
 if (APPLE)
-  list(APPEND vso_unit_test_sources support/PseudoTerminal_macos.cpp)
+  list(APPEND vmxdeck_unit_test_sources support/PseudoTerminal_macos.cpp)
 else()
-  list(APPEND vso_unit_test_sources support/PseudoTerminal_unsupported.cpp)
+  list(APPEND vmxdeck_unit_test_sources support/PseudoTerminal_unsupported.cpp)
 endif()
 
 if (WIN32)
-  list(APPEND vso_unit_test_sources support/TestSocket_windows.cpp)
+  list(APPEND vmxdeck_unit_test_sources support/TestSocket_windows.cpp)
 else()
-  list(APPEND vso_unit_test_sources support/TestSocket_posix.cpp)
+  list(APPEND vmxdeck_unit_test_sources support/TestSocket_posix.cpp)
 endif()
 
-if (VSO_BUILD_SERVER_TEST_CLIENT)
-  list(APPEND vso_unit_test_sources
+if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
+  list(APPEND vmxdeck_unit_test_sources
     unit/ClientHostTest.cpp
   unit/ClientModelTest.cpp
     unit/TestClientOptionsTest.cpp
   )
 endif()
 
-if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
-  list(APPEND vso_unit_test_sources unit/ClientFrontPanelSimTest.cpp)
+if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
+  list(APPEND vmxdeck_unit_test_sources unit/ClientFrontPanelSimTest.cpp)
 endif()
 
 # ==== Target Definition =======================================================
 
-add_executable(vso_unit_tests
-  ${vso_unit_test_sources}
+add_executable(vmxdeck_unit_tests
+  ${vmxdeck_unit_test_sources}
 )
 
 # ==== Include Directories =====================================================
@@ -85,13 +85,13 @@ add_executable(vso_unit_tests
 # The app libraries keep their headers private next to their sources (see
 # docs/coding_style.md, "Public vs private headers"); tests reach them through
 # these explicit paths. Order matters: both directories contain a LocalTime.h.
-if (VSO_BUILD_SERVER_TEST_CLIENT)
-  target_include_directories(vso_unit_tests
+if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
+  target_include_directories(vmxdeck_unit_tests
     PRIVATE ${PROJECT_SOURCE_DIR}/src/server_test_client
   )
 endif()
 
-target_include_directories(vso_unit_tests
+target_include_directories(vmxdeck_unit_tests
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support
   PRIVATE ${PROJECT_SOURCE_DIR}/src/server
 )
@@ -100,62 +100,62 @@ target_include_directories(vso_unit_tests
 
 # Most dependent first: then CMake puts each static library on the link line
 # once (Apple's linker warns about repeats).
-set(vso_unit_test_libraries
-  vso::app_core
-  vso::local_mixer
-  vso_server_app
-  vso::host_service
-  vso::server_core
-  vso::mixer_host
-  vso::mixer_mock
-  vso::web_client
-  vso::client_core
-  vso::web_assets
-  vso::web_service
-  vso::client_drivers
+set(vmxdeck_unit_test_libraries
+  vmxdeck::app_core
+  vmxdeck::local_mixer
+  vmxdeck_server_app
+  vmxdeck::host_service
+  vmxdeck::server_core
+  vmxdeck::mixer_host
+  vmxdeck::mixer_mock
+  vmxdeck::web_client
+  vmxdeck::client_core
+  vmxdeck::web_assets
+  vmxdeck::web_service
+  vmxdeck::client_drivers
 )
-if (VSO_BUILD_SERVER_TEST_CLIENT)
-  list(APPEND vso_unit_test_libraries
-    vso_server_test_client_app
-    vso::server_test_client
+if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
+  list(APPEND vmxdeck_unit_test_libraries
+    vmxdeck_server_test_client_app
+    vmxdeck::server_test_client
   )
 endif()
-list(APPEND vso_unit_test_libraries
-  vso::server_transport
-  vso::wire_protocol
+list(APPEND vmxdeck_unit_test_libraries
+  vmxdeck::server_transport
+  vmxdeck::wire_protocol
   asio_standalone
 )
-if (VSO_BUILD_CLIENT_FRONT_PANEL_SIM)
-  list(APPEND vso_unit_test_libraries vso::client_front_panel_sim)
+if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
+  list(APPEND vmxdeck_unit_test_libraries vmxdeck::client_front_panel_sim)
 endif()
 
-target_link_libraries(vso_unit_tests
-  PRIVATE ${vso_unit_test_libraries}
+target_link_libraries(vmxdeck_unit_tests
+  PRIVATE ${vmxdeck_unit_test_libraries}
   PRIVATE GTest::gtest_main
   PRIVATE GTest::gmock
 )
 
 if (WIN32)
-  target_link_libraries(vso_unit_tests PRIVATE ws2_32)
+  target_link_libraries(vmxdeck_unit_tests PRIVATE ws2_32)
 endif()
 
 # ==== Compile Features & Options ==============================================
 
 # BASIC: GoogleTest TEST() bodies are free functions without prior
 # declarations.
-target_compile_features(vso_unit_tests PRIVATE cxx_std_20)
-vso_enable_strict_cxx_warnings(vso_unit_tests BASIC)
+target_compile_features(vmxdeck_unit_tests PRIVATE cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_unit_tests BASIC)
 
 # ==== Tests / Install / Custom Commands =======================================
 
-gtest_discover_tests(vso_unit_tests
+gtest_discover_tests(vmxdeck_unit_tests
   PROPERTIES
     LABELS "unit"
     TIMEOUT 30
 )
 
 # Two-process integration tests (server + server_test_client over TCP / PTY).
-if (VSO_BUILD_SERVER_TEST_CLIENT)
+if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   find_package(Python3 COMPONENTS Interpreter)
   if (Python3_FOUND)
     add_test(
@@ -191,11 +191,11 @@ endif()
 # The web mixer page against a real `server --web` (Node 22+ plays the
 # browsers). Skipped (77) when the server was built without the web
 # client's .wasm, i.e. the `web` preset was not built first.
-find_program(VSO_NODE_EXECUTABLE node)
-if (VSO_NODE_EXECUTABLE)
+find_program(VMXDECK_NODE_EXECUTABLE node)
+if (VMXDECK_NODE_EXECUTABLE)
   add_test(
     NAME Integration.WebMixer
-    COMMAND ${VSO_NODE_EXECUTABLE}
+    COMMAND ${VMXDECK_NODE_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_web_mixer.mjs
             $<TARGET_FILE:server>
   )

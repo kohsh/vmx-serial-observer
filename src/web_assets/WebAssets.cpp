@@ -1,17 +1,17 @@
 /**
  * @file WebAssets.cpp
- * @ingroup vso_web_assets
+ * @ingroup vmxdeck_web_assets
  * @brief The web mixer page, embedded in the host binary.
  */
 
 /* ==== Library Includes ==================================================== */
-#include <vso/web_assets/WebAssets.h>
+#include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <array>
 #include <cstddef>
 
-namespace vso::web_assets
+namespace vmxdeck::web_assets
 {
 
 /* ==== Internal Types ====================================================== */
@@ -31,13 +31,13 @@ struct EmbeddedFile
 // kEmbeddedFiles, generated at build time.
 #include "web_assets_data.inc"
 
-constexpr std::string_view kWasmPath = "/vso_web_client.wasm";
+constexpr std::string_view kWasmPath = "/vmxdeck_web_client.wasm";
 
 } // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
-std::optional<vso::web_service::WebAsset>
+std::optional<vmxdeck::web_service::WebAsset>
 findWebAsset
 (
     std::string_view path
@@ -47,7 +47,7 @@ findWebAsset
     {
         if (path == file.pPath)
         {
-            return vso::web_service::WebAsset{
+            return vmxdeck::web_service::WebAsset{
                 .body = std::string_view(
                     reinterpret_cast<const char *>(file.pData), file.size
                 ),
@@ -64,4 +64,4 @@ hasWebClientModule()
     return findWebAsset(kWasmPath).has_value();
 }
 
-} // namespace vso::web_assets
+} // namespace vmxdeck::web_assets

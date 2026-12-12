@@ -1,0 +1,20 @@
+<!--
+  Imported by the C# projects that call the bridge: references
+  VmxDeckBridge.dll and copies Ijwhost.dll (the C++/CLI host shim it needs)
+  next to the output.
+-->
+<Project>
+  <ItemGroup>
+    <Reference Include="VmxDeckBridge">
+      <HintPath>$(VmxDeckBridgeDir)VmxDeckBridge.dll</HintPath>
+    </Reference>
+    <None Include="$(VmxDeckBridgeDir)Ijwhost.dll"
+          Link="Ijwhost.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Visible="false" />
+  </ItemGroup>
+  <Target Name="VmxDeckCheckBridge" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(VmxDeckBridgeDir)VmxDeckBridge.dll')"
+           Text="VmxDeckBridge.dll is missing from $(VmxDeckBridgeDir): run `cmake --preset windows-app` and `cmake --build --preset windows-app` first." />
+  </Target>
+</Project>

@@ -1,12 +1,12 @@
 /**
  * @file WebSocketTransport.h
- * @ingroup vso_web_service
+ * @ingroup vmxdeck_web_service
  * @brief One WebSocket connection as an `ITransport` (private).
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -21,7 +21,7 @@ namespace crow::websocket
 struct connection;
 } // namespace crow::websocket
 
-namespace vso::web_service
+namespace vmxdeck::web_service
 {
 
 /**
@@ -32,7 +32,7 @@ namespace vso::web_service
  * that arrive before `start()` are kept and delivered by it. No callback
  * runs after `stop()` returns, and `onDisconnected` is reported once.
  */
-class WebSocketTransport final : public vso::server_transport::ITransport
+class WebSocketTransport final : public vmxdeck::server_transport::ITransport
 {
   public:
     WebSocketTransport(
@@ -47,8 +47,9 @@ class WebSocketTransport final : public vso::server_transport::ITransport
     WebSocketTransport &operator=(WebSocketTransport &&)      = delete;
 
     // ---- ITransport ----
-    void
-    setCallbacks(vso::server_transport::TransportCallbacks callbacks) override;
+    void setCallbacks(
+        vmxdeck::server_transport::TransportCallbacks callbacks
+    ) override;
     bool                      start() override;
     void                      stop() override;
     bool                      send(std::span<const uint8_t> data) override;
@@ -81,8 +82,8 @@ class WebSocketTransport final : public vso::server_transport::ITransport
 
     /** Held while a callback runs, so stop() waits for it (recursive:
         a callback may stop or disconnect its own transport). */
-    std::recursive_mutex                      m_gateMutex;
-    vso::server_transport::TransportCallbacks m_callbacks;
+    std::recursive_mutex                          m_gateMutex;
+    vmxdeck::server_transport::TransportCallbacks m_callbacks;
     std::vector<uint8_t> m_early; /**< Bytes before start(). */
     bool                 m_bStarted  = false;
     bool                 m_bStopped  = false;
@@ -91,4 +92,4 @@ class WebSocketTransport final : public vso::server_transport::ITransport
     std::atomic<bool> m_bClosed{false};
 };
 
-} // namespace vso::web_service
+} // namespace vmxdeck::web_service

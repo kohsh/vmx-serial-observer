@@ -16,7 +16,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace vso::test_support
+namespace vmxdeck::test_support
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -191,4 +191,4 @@ toNative
 
 } // namespace
 
-} // namespace vso::test_support
+} // namespace vmxdeck::test_support

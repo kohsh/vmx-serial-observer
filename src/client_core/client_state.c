@@ -5,11 +5,11 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/client_core/client_state.h>
+#include <vmxdeck/client_core/client_state.h>
 
 /* ==== Library Includes ==================================================== */
 
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -18,44 +18,48 @@
 /* ==== Forward Declarations ================================================ */
 
 static void s_updatePeakSample(
-    vsoUq115_t *pPeak,
-    vsoUq115_t *pPeakHold,
-    uint16_t   *pHoldAgeMs,
-    vsoUq115_t  newPeak
+    vmxDeckUq115_t *pPeak,
+    vmxDeckUq115_t *pPeakHold,
+    uint16_t       *pHoldAgeMs,
+    vmxDeckUq115_t  newPeak
 );
 static bool s_decayPeakHold(
-    const vsoUq115_t *pPeak,
-    vsoUq115_t       *pPeakHold,
-    uint16_t         *pHoldAgeMs,
-    uint32_t          dtMs
+    const vmxDeckUq115_t *pPeak,
+    vmxDeckUq115_t       *pPeakHold,
+    uint16_t             *pHoldAgeMs,
+    uint32_t              dtMs
 );
-static void s_reconcileSelection(vsoClientState_t *pState);
-static void s_rebuildItemList(vsoClientState_t *pState);
-static void
-s_insertOrUpdateDevice(vsoClientState_t *pState, const vsoDeviceAdded_t *pMsg);
-static void s_removeDevice(vsoClientState_t *pState, uint16_t handle);
+static void s_reconcileSelection(vmxDeckClientState_t *pState);
+static void s_rebuildItemList(vmxDeckClientState_t *pState);
+static void s_insertOrUpdateDevice(
+    vmxDeckClientState_t       *pState,
+    const vmxDeckDeviceAdded_t *pMsg
+);
+static void s_removeDevice(vmxDeckClientState_t *pState, uint16_t handle);
 static void s_insertOrUpdateSession(
-    vsoClientState_t        *pState,
-    const vsoSessionAdded_t *pMsg
+    vmxDeckClientState_t        *pState,
+    const vmxDeckSessionAdded_t *pMsg
 );
-static void s_removeSession(vsoClientState_t *pState, uint16_t handle);
+static void s_removeSession(vmxDeckClientState_t *pState, uint16_t handle);
 static bool s_applyDeviceUpdated(
-    vsoClientState_t         *pState,
-    const vsoDeviceUpdated_t *pUpdate
+    vmxDeckClientState_t         *pState,
+    const vmxDeckDeviceUpdated_t *pUpdate
 );
 static bool s_applySessionUpdated(
-    vsoClientState_t          *pState,
-    const vsoSessionUpdated_t *pUpdate
+    vmxDeckClientState_t          *pState,
+    const vmxDeckSessionUpdated_t *pUpdate
 );
-static bool
-s_applyPeakBatch(vsoClientState_t *pState, const vsoPeakBatch_t *pBatch);
+static bool s_applyPeakBatch(
+    vmxDeckClientState_t     *pState,
+    const vmxDeckPeakBatch_t *pBatch
+);
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoClientStateInit
+vmxDeckClientStateInit
 (
-    vsoClientState_t *pState
+    vmxDeckClientState_t *pState
 )
 {
     if (pState == NULL)
@@ -66,9 +70,9 @@ vsoClientStateInit
 }
 
 void
-vsoClientStateClear
+vmxDeckClientStateClear
 (
-    vsoClientState_t *pState
+    vmxDeckClientState_t *pState
 )
 {
     if (pState == NULL)
@@ -83,10 +87,10 @@ vsoClientStateClear
 }
 
 bool
-vsoClientStateApplyMessage
+vmxDeckClientStateApplyMessage
 (
-    vsoClientState_t   *pState,
-    const vsoMessage_t *pMsg
+    vmxDeckClientState_t   *pState,
+    const vmxDeckMessage_t *pMsg
 )
 {
     if ((pState == NULL) || (pMsg == NULL))
@@ -94,9 +98,9 @@ vsoClientStateApplyMessage
         return false;
     }
 
-    switch ((vsoMsgType_t)pMsg->header.msgType)
+    switch ((vmxDeckMsgType_t)pMsg->header.msgType)
     {
-        case VSO_MSG_SNAPSHOT_BEGIN:
+        case VMXDECK_MSG_SNAPSHOT_BEGIN:
             pState->deviceCount         = 0U;
             pState->sessionCount        = 0U;
             pState->itemCount           = 0U;
@@ -105,7 +109,7 @@ vsoClientStateApplyMessage
             pState->revision++;
             return true;
 
-        case VSO_MSG_SNAPSHOT_END:
+        case VMXDECK_MSG_SNAPSHOT_END:
             if (pState->bSnapshotInProgress &&
                 (pMsg->body.snapshotEnd.snapshotId == pState->activeSnapshotId))
             {
@@ -117,7 +121,7 @@ vsoClientStateApplyMessage
             }
             return false;
 
-        case VSO_MSG_DEVICE_ADDED:
+        case VMXDECK_MSG_DEVICE_ADDED:
             s_insertOrUpdateDevice(pState, &pMsg->body.deviceAdded);
             if (!pState->bSnapshotInProgress)
             {
@@ -126,16 +130,16 @@ vsoClientStateApplyMessage
             pState->revision++;
             return true;
 
-        case VSO_MSG_DEVICE_REMOVED:
+        case VMXDECK_MSG_DEVICE_REMOVED:
             s_removeDevice(pState, pMsg->body.deviceRemoved.deviceHandle);
             s_rebuildItemList(pState);
             pState->revision++;
             return true;
 
-        case VSO_MSG_DEVICE_UPDATED:
+        case VMXDECK_MSG_DEVICE_UPDATED:
             return s_applyDeviceUpdated(pState, &pMsg->body.deviceUpdated);
 
-        case VSO_MSG_SESSION_ADDED:
+        case VMXDECK_MSG_SESSION_ADDED:
             s_insertOrUpdateSession(pState, &pMsg->body.sessionAdded);
             if (!pState->bSnapshotInProgress)
             {
@@ -144,16 +148,16 @@ vsoClientStateApplyMessage
             pState->revision++;
             return true;
 
-        case VSO_MSG_SESSION_REMOVED:
+        case VMXDECK_MSG_SESSION_REMOVED:
             s_removeSession(pState, pMsg->body.sessionRemoved.sessionHandle);
             s_rebuildItemList(pState);
             pState->revision++;
             return true;
 
-        case VSO_MSG_SESSION_UPDATED:
+        case VMXDECK_MSG_SESSION_UPDATED:
             return s_applySessionUpdated(pState, &pMsg->body.sessionUpdated);
 
-        case VSO_MSG_PEAK_BATCH:
+        case VMXDECK_MSG_PEAK_BATCH:
             return s_applyPeakBatch(pState, &pMsg->body.peakBatch);
 
         default: return false;
@@ -161,10 +165,10 @@ vsoClientStateApplyMessage
 }
 
 bool
-vsoClientStateTickPeaks
+vmxDeckClientStateTickPeaks
 (
-    vsoClientState_t *pState,
-    uint32_t          dtMs
+    vmxDeckClientState_t *pState,
+    uint32_t              dtMs
 )
 {
     if ((pState == NULL) || (dtMs == 0U))
@@ -175,7 +179,7 @@ vsoClientStateTickPeaks
     bool bChanged = false;
     for (uint8_t d = 0U; d < pState->deviceCount; ++d)
     {
-        vsoClientDevice_t *pDev = &pState->devices[d];
+        vmxDeckClientDevice_t *pDev = &pState->devices[d];
         if (s_decayPeakHold(
                 &pDev->peak, &pDev->peakHold, &pDev->peakHoldAgeMs, dtMs
             ))
@@ -185,7 +189,7 @@ vsoClientStateTickPeaks
     }
     for (uint8_t s = 0U; s < pState->sessionCount; ++s)
     {
-        vsoClientSession_t *pSess = &pState->sessions[s];
+        vmxDeckClientSession_t *pSess = &pState->sessions[s];
         if (s_decayPeakHold(
                 &pSess->peak, &pSess->peakHold, &pSess->peakHoldAgeMs, dtMs
             ))
@@ -197,10 +201,10 @@ vsoClientStateTickPeaks
 }
 
 bool
-vsoClientStateMoveSelection
+vmxDeckClientStateMoveSelection
 (
-    vsoClientState_t *pState,
-    int32_t           delta
+    vmxDeckClientState_t *pState,
+    int32_t               delta
 )
 {
     if ((pState == NULL) || (pState->itemCount == 0U) || (delta == 0))
@@ -232,10 +236,10 @@ vsoClientStateMoveSelection
 }
 
 bool
-vsoClientStateGetSelected
+vmxDeckClientStateGetSelected
 (
-    const vsoClientState_t *pState,
-    vsoClientItemRef_t     *pOutRef
+    const vmxDeckClientState_t *pState,
+    vmxDeckClientItemRef_t     *pOutRef
 )
 {
     if ((pState == NULL) || (pOutRef == NULL) || !pState->bHasSelection ||
@@ -247,14 +251,14 @@ vsoClientStateGetSelected
     return true;
 }
 
-vsoClientDevice_t *
-vsoClientStateFindDevice
+vmxDeckClientDevice_t *
+vmxDeckClientStateFindDevice
 (
-    vsoClientState_t *pState,
-    uint16_t          handle
+    vmxDeckClientState_t *pState,
+    uint16_t              handle
 )
 {
-    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    if ((pState == NULL) || (handle == VMXDECK_INVALID_HANDLE))
     {
         return NULL;
     }
@@ -268,14 +272,14 @@ vsoClientStateFindDevice
     return NULL;
 }
 
-const vsoClientDevice_t *
-vsoClientStateFindDeviceConst
+const vmxDeckClientDevice_t *
+vmxDeckClientStateFindDeviceConst
 (
-    const vsoClientState_t *pState,
-    uint16_t                handle
+    const vmxDeckClientState_t *pState,
+    uint16_t                    handle
 )
 {
-    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    if ((pState == NULL) || (handle == VMXDECK_INVALID_HANDLE))
     {
         return NULL;
     }
@@ -289,14 +293,14 @@ vsoClientStateFindDeviceConst
     return NULL;
 }
 
-vsoClientSession_t *
-vsoClientStateFindSession
+vmxDeckClientSession_t *
+vmxDeckClientStateFindSession
 (
-    vsoClientState_t *pState,
-    uint16_t          handle
+    vmxDeckClientState_t *pState,
+    uint16_t              handle
 )
 {
-    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    if ((pState == NULL) || (handle == VMXDECK_INVALID_HANDLE))
     {
         return NULL;
     }
@@ -310,14 +314,14 @@ vsoClientStateFindSession
     return NULL;
 }
 
-const vsoClientSession_t *
-vsoClientStateFindSessionConst
+const vmxDeckClientSession_t *
+vmxDeckClientStateFindSessionConst
 (
-    const vsoClientState_t *pState,
-    uint16_t                handle
+    const vmxDeckClientState_t *pState,
+    uint16_t                    handle
 )
 {
-    if ((pState == NULL) || (handle == VSO_INVALID_HANDLE))
+    if ((pState == NULL) || (handle == VMXDECK_INVALID_HANDLE))
     {
         return NULL;
     }
@@ -332,32 +336,33 @@ vsoClientStateFindSessionConst
 }
 
 uint8_t
-vsoUq115ToPercent
+vmxDeckUq115ToPercent
 (
-    vsoUq115_t value
+    vmxDeckUq115_t value
 )
 {
-    uint32_t clamped = (uint32_t)vsoUq115Clamp(value);
-    uint32_t pct =
-        ((clamped * 100U) + ((uint32_t)VSO_UQ1_15_ONE / 2U)) / VSO_UQ1_15_ONE;
+    uint32_t clamped = (uint32_t)vmxDeckUq115Clamp(value);
+    uint32_t pct = ((clamped * 100U) + ((uint32_t)VMXDECK_UQ1_15_ONE / 2U)) /
+                   VMXDECK_UQ1_15_ONE;
     return (pct > 100U) ? 100U : (uint8_t)pct;
 }
 
-vsoUq115_t
-vsoUq115FromPercent
+vmxDeckUq115_t
+vmxDeckUq115FromPercent
 (
     uint8_t percent
 )
 {
     if (percent == 0U)
     {
-        return VSO_UQ1_15_ZERO;
+        return VMXDECK_UQ1_15_ZERO;
     }
     if (percent >= 100U)
     {
-        return VSO_UQ1_15_ONE;
+        return VMXDECK_UQ1_15_ONE;
     }
-    return (vsoUq115_t)((((uint32_t)percent * VSO_UQ1_15_ONE) + 50U) / 100U);
+    return (vmxDeckUq115_t)((((uint32_t)percent * VMXDECK_UQ1_15_ONE) + 50U) /
+                            100U);
 }
 
 /* ==== Static Function Implementations ===================================== */
@@ -365,14 +370,14 @@ vsoUq115FromPercent
 static void
 s_updatePeakSample
 (
-    vsoUq115_t *pPeak,
-    vsoUq115_t *pPeakHold,
-    uint16_t   *pHoldAgeMs,
-    vsoUq115_t  newPeak
+    vmxDeckUq115_t *pPeak,
+    vmxDeckUq115_t *pPeakHold,
+    uint16_t       *pHoldAgeMs,
+    vmxDeckUq115_t  newPeak
 )
 {
-    vsoUq115_t clamped = vsoUq115Clamp(newPeak);
-    *pPeak             = clamped;
+    vmxDeckUq115_t clamped = vmxDeckUq115Clamp(newPeak);
+    *pPeak                 = clamped;
     if (clamped >= *pPeakHold)
     {
         *pPeakHold  = clamped;
@@ -383,10 +388,10 @@ s_updatePeakSample
 static bool
 s_decayPeakHold
 (
-    const vsoUq115_t *pPeak,
-    vsoUq115_t       *pPeakHold,
-    uint16_t         *pHoldAgeMs,
-    uint32_t          dtMs
+    const vmxDeckUq115_t *pPeak,
+    vmxDeckUq115_t       *pPeakHold,
+    uint16_t             *pHoldAgeMs,
+    uint32_t              dtMs
 )
 {
     if (*pPeakHold <= *pPeak)
@@ -401,13 +406,13 @@ s_decayPeakHold
     }
 
     uint32_t age = (uint32_t)(*pHoldAgeMs) + dtMs;
-    if (age < VSO_CLIENT_PEAK_HOLD_MS)
+    if (age < VMXDECK_CLIENT_PEAK_HOLD_MS)
     {
         *pHoldAgeMs = (uint16_t)age;
         return false;
     }
 
-    *pHoldAgeMs = VSO_CLIENT_PEAK_HOLD_MS;
+    *pHoldAgeMs = VMXDECK_CLIENT_PEAK_HOLD_MS;
 
     /* Smooth decay: ~0.75 full-scale per second (24 UQ1.15 units per ms). */
     uint32_t drop = dtMs * 24U;
@@ -416,8 +421,9 @@ s_decayPeakHold
         drop = 1U;
     }
 
-    vsoUq115_t next =
-        (*pPeakHold > drop) ? (vsoUq115_t)((uint32_t)*pPeakHold - drop) : 0U;
+    vmxDeckUq115_t next = (*pPeakHold > drop)
+                              ? (vmxDeckUq115_t)((uint32_t)*pPeakHold - drop)
+                              : 0U;
     if (next < *pPeak)
     {
         next = *pPeak;
@@ -434,14 +440,14 @@ s_decayPeakHold
 static void
 s_reconcileSelection
 (
-    vsoClientState_t *pState
+    vmxDeckClientState_t *pState
 )
 {
     if (pState->itemCount == 0U)
     {
         pState->bHasSelection     = false;
         pState->selectedIndex     = 0U;
-        pState->selectedHandle    = VSO_INVALID_HANDLE;
+        pState->selectedHandle    = VMXDECK_INVALID_HANDLE;
         pState->bSelectedIsDevice = true;
         return;
     }
@@ -479,13 +485,13 @@ s_reconcileSelection
 static void
 s_rebuildItemList
 (
-    vsoClientState_t *pState
+    vmxDeckClientState_t *pState
 )
 {
     pState->itemCount = 0U;
 
-    bool bDevAdded[VSO_CLIENT_MAX_DEVICES];
-    bool bSessAdded[VSO_CLIENT_MAX_SESSIONS];
+    bool bDevAdded[VMXDECK_CLIENT_MAX_DEVICES];
+    bool bSessAdded[VMXDECK_CLIENT_MAX_SESSIONS];
     memset(bDevAdded, 0, sizeof(bDevAdded));
     memset(bSessAdded, 0, sizeof(bSessAdded));
 
@@ -504,12 +510,13 @@ s_rebuildItemList
                 continue;
             }
 
-            if (pState->itemCount < VSO_CLIENT_MAX_ITEMS)
+            if (pState->itemCount < VMXDECK_CLIENT_MAX_ITEMS)
             {
-                vsoClientItemRef_t *pRef = &pState->items[pState->itemCount++];
-                pRef->bIsDevice          = true;
-                pRef->slot               = d;
-                pRef->handle             = pState->devices[d].handle;
+                vmxDeckClientItemRef_t *pRef =
+                    &pState->items[pState->itemCount++];
+                pRef->bIsDevice = true;
+                pRef->slot      = d;
+                pRef->handle    = pState->devices[d].handle;
             }
             bDevAdded[d] = true;
 
@@ -520,9 +527,9 @@ s_rebuildItemList
                 if (!bSessAdded[s] &&
                     (pState->sessions[s].deviceHandle == devH))
                 {
-                    if (pState->itemCount < VSO_CLIENT_MAX_ITEMS)
+                    if (pState->itemCount < VMXDECK_CLIENT_MAX_ITEMS)
                     {
-                        vsoClientItemRef_t *pSref =
+                        vmxDeckClientItemRef_t *pSref =
                             &pState->items[pState->itemCount++];
                         pSref->bIsDevice = false;
                         pSref->slot      = s;
@@ -537,13 +544,13 @@ s_rebuildItemList
     /* Append any orphan sessions whose parent device is not present. */
     for (uint8_t s = 0U; s < pState->sessionCount; ++s)
     {
-        if (!bSessAdded[s] && (pState->itemCount < VSO_CLIENT_MAX_ITEMS))
+        if (!bSessAdded[s] && (pState->itemCount < VMXDECK_CLIENT_MAX_ITEMS))
         {
-            vsoClientItemRef_t *pSref = &pState->items[pState->itemCount++];
-            pSref->bIsDevice          = false;
-            pSref->slot               = s;
-            pSref->handle             = pState->sessions[s].handle;
-            bSessAdded[s]             = true;
+            vmxDeckClientItemRef_t *pSref = &pState->items[pState->itemCount++];
+            pSref->bIsDevice              = false;
+            pSref->slot                   = s;
+            pSref->handle                 = pState->sessions[s].handle;
+            bSessAdded[s]                 = true;
         }
     }
 
@@ -553,15 +560,15 @@ s_rebuildItemList
 static void
 s_insertOrUpdateDevice
 (
-    vsoClientState_t       *pState,
-    const vsoDeviceAdded_t *pMsg
+    vmxDeckClientState_t       *pState,
+    const vmxDeckDeviceAdded_t *pMsg
 )
 {
-    vsoClientDevice_t *pDev =
-        vsoClientStateFindDevice(pState, pMsg->deviceHandle);
+    vmxDeckClientDevice_t *pDev =
+        vmxDeckClientStateFindDevice(pState, pMsg->deviceHandle);
     if (pDev == NULL)
     {
-        if (pState->deviceCount >= VSO_CLIENT_MAX_DEVICES)
+        if (pState->deviceCount >= VMXDECK_CLIENT_MAX_DEVICES)
         {
             return;
         }
@@ -572,16 +579,16 @@ s_insertOrUpdateDevice
     pDev->handle     = pMsg->deviceHandle;
     pDev->state      = pMsg->state;
     pDev->bIsDefault = pMsg->bIsDefault;
-    pDev->volume     = vsoUq115Clamp(pMsg->volume);
+    pDev->volume     = vmxDeckUq115Clamp(pMsg->volume);
     pDev->bIsMuted   = pMsg->bIsMuted;
-    vsoCopyName(pDev->name, &pDev->nameLen, pMsg->name, pMsg->nameLen);
+    vmxDeckCopyName(pDev->name, &pDev->nameLen, pMsg->name, pMsg->nameLen);
 }
 
 static void
 s_removeDevice
 (
-    vsoClientState_t *pState,
-    uint16_t          handle
+    vmxDeckClientState_t *pState,
+    uint16_t              handle
 )
 {
     for (uint8_t i = 0U; i < pState->deviceCount; ++i)
@@ -618,15 +625,15 @@ s_removeDevice
 static void
 s_insertOrUpdateSession
 (
-    vsoClientState_t        *pState,
-    const vsoSessionAdded_t *pMsg
+    vmxDeckClientState_t        *pState,
+    const vmxDeckSessionAdded_t *pMsg
 )
 {
-    vsoClientSession_t *pSess =
-        vsoClientStateFindSession(pState, pMsg->sessionHandle);
+    vmxDeckClientSession_t *pSess =
+        vmxDeckClientStateFindSession(pState, pMsg->sessionHandle);
     if (pSess == NULL)
     {
-        if (pState->sessionCount >= VSO_CLIENT_MAX_SESSIONS)
+        if (pState->sessionCount >= VMXDECK_CLIENT_MAX_SESSIONS)
         {
             return;
         }
@@ -640,16 +647,16 @@ s_insertOrUpdateSession
     pSess->state             = pMsg->state;
     pSess->controlCapability = pMsg->controlCapability;
     pSess->bIsSystemSounds   = pMsg->bIsSystemSounds;
-    pSess->volume            = vsoUq115Clamp(pMsg->volume);
+    pSess->volume            = vmxDeckUq115Clamp(pMsg->volume);
     pSess->bIsMuted          = pMsg->bIsMuted;
-    vsoCopyName(pSess->name, &pSess->nameLen, pMsg->name, pMsg->nameLen);
+    vmxDeckCopyName(pSess->name, &pSess->nameLen, pMsg->name, pMsg->nameLen);
 }
 
 static void
 s_removeSession
 (
-    vsoClientState_t *pState,
-    uint16_t          handle
+    vmxDeckClientState_t *pState,
+    uint16_t              handle
 )
 {
     for (uint8_t i = 0U; i < pState->sessionCount; ++i)
@@ -669,39 +676,39 @@ s_removeSession
 static bool
 s_applyDeviceUpdated
 (
-    vsoClientState_t         *pState,
-    const vsoDeviceUpdated_t *pUpdate
+    vmxDeckClientState_t         *pState,
+    const vmxDeckDeviceUpdated_t *pUpdate
 )
 {
-    vsoClientDevice_t *pDev =
-        vsoClientStateFindDevice(pState, pUpdate->deviceHandle);
+    vmxDeckClientDevice_t *pDev =
+        vmxDeckClientStateFindDevice(pState, pUpdate->deviceHandle);
     if (pDev == NULL)
     {
         return false;
     }
 
     bool bReorder = false;
-    if ((pUpdate->fieldMask & VSO_DEV_FIELD_NAME) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_DEV_FIELD_NAME) != 0U)
     {
-        vsoCopyName(
+        vmxDeckCopyName(
             pDev->name, &pDev->nameLen, pUpdate->name, pUpdate->nameLen
         );
     }
-    if ((pUpdate->fieldMask & VSO_DEV_FIELD_STATE) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_DEV_FIELD_STATE) != 0U)
     {
         pDev->state = pUpdate->state;
     }
-    if (((pUpdate->fieldMask & VSO_DEV_FIELD_DEFAULT) != 0U) &&
+    if (((pUpdate->fieldMask & VMXDECK_DEV_FIELD_DEFAULT) != 0U) &&
         (pDev->bIsDefault != pUpdate->bIsDefault))
     {
         pDev->bIsDefault = pUpdate->bIsDefault;
         bReorder         = true;
     }
-    if ((pUpdate->fieldMask & VSO_DEV_FIELD_VOLUME) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U)
     {
-        pDev->volume = vsoUq115Clamp(pUpdate->volume);
+        pDev->volume = vmxDeckUq115Clamp(pUpdate->volume);
     }
-    if ((pUpdate->fieldMask & VSO_DEV_FIELD_MUTE) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U)
     {
         pDev->bIsMuted = pUpdate->bIsMuted;
     }
@@ -716,36 +723,36 @@ s_applyDeviceUpdated
 static bool
 s_applySessionUpdated
 (
-    vsoClientState_t          *pState,
-    const vsoSessionUpdated_t *pUpdate
+    vmxDeckClientState_t          *pState,
+    const vmxDeckSessionUpdated_t *pUpdate
 )
 {
-    vsoClientSession_t *pSess =
-        vsoClientStateFindSession(pState, pUpdate->sessionHandle);
+    vmxDeckClientSession_t *pSess =
+        vmxDeckClientStateFindSession(pState, pUpdate->sessionHandle);
     if (pSess == NULL)
     {
         return false;
     }
 
-    if ((pUpdate->fieldMask & VSO_SESS_FIELD_NAME) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_NAME) != 0U)
     {
-        vsoCopyName(
+        vmxDeckCopyName(
             pSess->name, &pSess->nameLen, pUpdate->name, pUpdate->nameLen
         );
     }
-    if ((pUpdate->fieldMask & VSO_SESS_FIELD_STATE) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_STATE) != 0U)
     {
         pSess->state = pUpdate->state;
     }
-    if ((pUpdate->fieldMask & VSO_SESS_FIELD_CONTROL_CAPABILITY) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_CONTROL_CAPABILITY) != 0U)
     {
         pSess->controlCapability = pUpdate->controlCapability;
     }
-    if ((pUpdate->fieldMask & VSO_SESS_FIELD_VOLUME) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U)
     {
-        pSess->volume = vsoUq115Clamp(pUpdate->volume);
+        pSess->volume = vmxDeckUq115Clamp(pUpdate->volume);
     }
-    if ((pUpdate->fieldMask & VSO_SESS_FIELD_MUTE) != 0U)
+    if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U)
     {
         pSess->bIsMuted = pUpdate->bIsMuted;
     }
@@ -756,18 +763,18 @@ s_applySessionUpdated
 static bool
 s_applyPeakBatch
 (
-    vsoClientState_t     *pState,
-    const vsoPeakBatch_t *pBatch
+    vmxDeckClientState_t     *pState,
+    const vmxDeckPeakBatch_t *pBatch
 )
 {
     bool bChanged = false;
     for (uint8_t i = 0U; i < pBatch->count; ++i)
     {
-        const vsoPeakEntry_t *pEntry = &pBatch->entries[i];
-        if (pEntry->kind == (uint8_t)VSO_PEAK_TARGET_DEVICE)
+        const vmxDeckPeakEntry_t *pEntry = &pBatch->entries[i];
+        if (pEntry->kind == (uint8_t)VMXDECK_PEAK_TARGET_DEVICE)
         {
-            vsoClientDevice_t *pDev =
-                vsoClientStateFindDevice(pState, pEntry->handle);
+            vmxDeckClientDevice_t *pDev =
+                vmxDeckClientStateFindDevice(pState, pEntry->handle);
             if (pDev != NULL)
             {
                 s_updatePeakSample(
@@ -777,10 +784,10 @@ s_applyPeakBatch
                 bChanged = true;
             }
         }
-        else if (pEntry->kind == (uint8_t)VSO_PEAK_TARGET_SESSION)
+        else if (pEntry->kind == (uint8_t)VMXDECK_PEAK_TARGET_SESSION)
         {
-            vsoClientSession_t *pSess =
-                vsoClientStateFindSession(pState, pEntry->handle);
+            vmxDeckClientSession_t *pSess =
+                vmxDeckClientStateFindSession(pState, pEntry->handle);
             if (pSess != NULL)
             {
                 s_updatePeakSample(

@@ -1,6 +1,6 @@
 /**
  * @file Logging.h
- * @ingroup vso_server
+ * @ingroup vmxdeck_server
  * @brief Timestamped stderr diagnostics for `server` and the vmx log bridge.
  */
 #pragma once
@@ -12,7 +12,7 @@
 #include <mutex>
 #include <string>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /**
@@ -48,4 +48,4 @@ void logServerLine(std::mutex &logMutex, const std::string &line);
  */
 void installVmxLogHandler(std::mutex &logMutex, bool bVerbose);
 
-} // namespace vso::server
+} // namespace vmxdeck::server

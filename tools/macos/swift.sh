@@ -9,11 +9,11 @@
 #
 # An inherited SDKROOT is not a choice: xcrun shims (such as the Command
 # Line Tools' python3) export the default SDK to their children. To pick
-# an SDK yourself, set VSO_SWIFT_SDKROOT.
+# an SDK yourself, set VMXDECK_SWIFT_SDKROOT.
 set -euo pipefail
 
-if [[ -n "${VSO_SWIFT_SDKROOT:-}" ]]; then
-  export SDKROOT="$VSO_SWIFT_SDKROOT"
+if [[ -n "${VMXDECK_SWIFT_SDKROOT:-}" ]]; then
+  export SDKROOT="$VMXDECK_SWIFT_SDKROOT"
 else
   dev_dir="$(xcode-select -p 2>/dev/null || true)"
   plugins="$dev_dir/usr/lib/swift/host/plugins"

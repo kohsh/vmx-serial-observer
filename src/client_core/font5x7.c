@@ -6,7 +6,7 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/client_core/gfx.h>
+#include <vmxdeck/client_core/gfx.h>
 
 /* ==== Internal Constants ================================================== */
 
@@ -115,7 +115,7 @@ static const uint8_t font5x7[95][5] = {
 /* ==== Public Function Implementations ===================================== */
 
 const uint8_t *
-vsoFont5x7Glyph
+vmxDeckFont5x7Glyph
 (
     char ch
 )

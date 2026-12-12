@@ -1,8 +1,8 @@
 /**
  * @file BridgeSocket.h
- * @ingroup vso_client_front_panel_sim
+ * @ingroup vmxdeck_client_front_panel_sim
  * @brief Minimal blocking TCP socket operations used by `RenodeBridgeClient`
- *        (private to `vso::client_front_panel_sim`).
+ *        (private to `vmxdeck::client_front_panel_sim`).
  *
  * CMake compiles `BridgeSocket_posix.cpp` (BSD sockets) or
  * `BridgeSocket_windows.cpp` (Winsock).
@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <string>
 
-namespace vso::client_front_panel_sim::bridge_socket
+namespace vmxdeck::client_front_panel_sim::bridge_socket
 {
 
 /** @brief Platform socket (`int` fd or `SOCKET`) widened to a portable type. */
@@ -61,4 +61,4 @@ void shutdownSocket(SocketHandle sock);
 /** @brief Closes @p sock; ignores `kInvalidSocket`. */
 void closeSocket(SocketHandle sock);
 
-} // namespace vso::client_front_panel_sim::bridge_socket
+} // namespace vmxdeck::client_front_panel_sim::bridge_socket

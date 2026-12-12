@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -317,4 +317,4 @@ enumerateSerialPortsWin32
 
 } // namespace
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

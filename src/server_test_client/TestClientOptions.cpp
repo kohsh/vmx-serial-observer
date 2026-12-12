@@ -14,7 +14,7 @@
 #include <cstdlib>
 #include <ostream>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -66,7 +66,7 @@ parseTestClientOptions
     std::ostream      &err
 )
 {
-    CLI::App          cli{"vmx serial observer server_test_client v1.0"};
+    CLI::App          cli{"VMX Deck server_test_client v1.0"};
     TestClientOptions opts;
     std::string       tcpEndpoint = "127.0.0.1:9000";
 
@@ -127,4 +127,4 @@ parseTestClientOptions
     return {.options = opts, .exitCode = 0};
 }
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

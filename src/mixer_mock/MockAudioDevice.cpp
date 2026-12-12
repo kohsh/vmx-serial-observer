@@ -13,7 +13,7 @@
 #include <cmath>
 #include <utility>
 
-namespace vso::mixer_mock
+namespace vmxdeck::mixer_mock
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -74,4 +74,4 @@ MockAudioDevice::tickPeak
     updatePeakSample(std::clamp(level, 0.0F, 1.0F));
 }
 
-} // namespace vso::mixer_mock
+} // namespace vmxdeck::mixer_mock

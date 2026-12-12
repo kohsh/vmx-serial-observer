@@ -1,8 +1,8 @@
 /**
  * @file TcpConnectionTransport.h
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief One accepted TCP client, handed out by
- *        `vso::server_transport::TcpListener`.
+ *        `vmxdeck::server_transport::TcpListener`.
  */
 #pragma once
 
@@ -10,7 +10,7 @@
 #include "TcpStreamSession.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/ITransport.h>
 
 #include <asio.hpp>
 
@@ -22,7 +22,7 @@
 #include <span>
 #include <string>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /**
@@ -30,7 +30,7 @@ namespace vso::server_transport
  *
  * The listener accepts the client's socket directly onto this transport's own
  * `asio::io_context`, so each connection has its own I/O thread, write queue
- * and flush, exactly like `vso::server_transport::TcpServerTransport`.
+ * and flush, exactly like `vmxdeck::server_transport::TcpServerTransport`.
  * `start()` reports `onConnected` and starts reading; once the link drops,
  * `disconnect()` or `stop()` is called, the transport is closed for good.
  */
@@ -74,4 +74,4 @@ class TcpConnectionTransport final : public ITransport
     std::atomic<bool>  m_bClosed{false};
 };
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

@@ -1,7 +1,7 @@
 /**
  * @file ServerOptionsTest.cpp
  * @brief Unit tests for `server` command-line parsing
- *        (`vso::server::parseServerOptions`).
+ *        (`vmxdeck::server::parseServerOptions`).
  */
 
 /* ==== Application Includes ================================================ */
@@ -23,9 +23,9 @@ namespace
 
 struct ParseOutcome
 {
-    vso::server::ServerOptionsParseResult result;
-    std::string                           out;
-    std::string                           err;
+    vmxdeck::server::ServerOptionsParseResult result;
+    std::string                               out;
+    std::string                               err;
 };
 
 ParseOutcome
@@ -38,7 +38,7 @@ parse
     argv.insert(argv.end(), args.begin(), args.end());
     std::ostringstream out;
     std::ostringstream err;
-    auto               result = vso::server::parseServerOptions(
+    auto               result = vmxdeck::server::parseServerOptions(
         static_cast<int>(argv.size()), argv.data(), out, err
     );
     return {.result = std::move(result), .out = out.str(), .err = err.str()};

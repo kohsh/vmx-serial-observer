@@ -16,7 +16,7 @@
 #include <cstdio>
 #include <ctime>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -103,4 +103,4 @@ installVmxLogHandler
     );
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

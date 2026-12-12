@@ -13,6 +13,6 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>vmx-serial-observer requires System Audio Recording access to monitor peak levels and control per-application volume and mute.</string>
+    <string>vmx-deck requires System Audio Recording access to monitor peak levels and control per-application volume and mute.</string>
 </dict>
 </plist>

@@ -1,8 +1,8 @@
 /**
  * @file DeviceAdapter.h
- * @ingroup vso_local_mixer
+ * @ingroup vmxdeck_local_mixer
  * @brief Forwards one `vmx::AudioDevice`'s changes to
- *        `vso::local_mixer::LocalMixerState`.
+ *        `vmxdeck::local_mixer::LocalMixerState`.
  */
 #pragma once
 
@@ -13,7 +13,7 @@
 #include <memory>
 #include <string>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 class LocalMixerState;
@@ -42,4 +42,4 @@ class DeviceAdapter final : public vmx::AudioDevice::Observer
     std::string                    m_deviceId;
 };
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

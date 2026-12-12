@@ -15,7 +15,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <cctype>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -77,4 +77,4 @@ deassertModemLines
     (void)::EscapeCommFunction(handle, CLRRTS);
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

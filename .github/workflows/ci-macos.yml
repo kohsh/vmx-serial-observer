@@ -38,13 +38,13 @@ jobs:
       os: macos-latest
       preset: host-release
       run_tests: true
-      upload_server_artifact: vso-server-macos
+      upload_server_artifact: vmxdeck-server-macos
 
   firmware:
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: macos-latest
-      upload_elf_artifact: vso-client-elf-macos
+      upload_elf_artifact: vmxdeck-client-elf-macos
 
   # The menu bar app (needs macOS 26 and its SDK): the macos-app preset
   # builds the app SDK, the Swift package and the bundle (signed ad hoc), and
@@ -53,7 +53,7 @@ jobs:
     name: macOS app
     runs-on: macos-26
     env:
-      VSO_SIGN_IDENTITY: "-"
+      VMXDECK_SIGN_IDENTITY: "-"
     steps:
       - uses: actions/checkout@v7
 
@@ -66,14 +66,14 @@ jobs:
       - name: Test (macos-app)
         run: ctest --preset macos-app
 
-      - name: Zip VSO Mixer.app
-        run: ditto -c -k --keepParent "build/macos-app/VSO Mixer.app" build/macos-app/VSO-Mixer-macos.zip
+      - name: Zip VMX Deck.app
+        run: ditto -c -k --keepParent "build/macos-app/VMX Deck.app" build/macos-app/VMX-Deck-macos.zip
 
-      - name: Upload VSO Mixer.app
+      - name: Upload VMX Deck.app
         uses: actions/upload-artifact@v7
         with:
-          name: vso-mixer-macos
-          path: build/macos-app/VSO-Mixer-macos.zip
+          name: vmxdeck-mixer-macos
+          path: build/macos-app/VMX-Deck-macos.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -115,5 +115,5 @@ jobs:
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: macos-latest
-      server_artifact: vso-server-macos
-      elf_artifact: vso-client-elf-macos
+      server_artifact: vmxdeck-server-macos
+      elf_artifact: vmxdeck-client-elf-macos

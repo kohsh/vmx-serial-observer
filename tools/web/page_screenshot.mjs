@@ -33,7 +33,7 @@ for (let i = 0; i < 200 && !url; i++) {
 }
 if (!url) throw new Error(`server printed no web endpoint:\n${output}`);
 
-const profile = mkdtempSync(join(tmpdir(), "vso-shot-"));
+const profile = mkdtempSync(join(tmpdir(), "vmxdeck-shot-"));
 const chrome = spawn(
   chromePath,
   ["--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"],

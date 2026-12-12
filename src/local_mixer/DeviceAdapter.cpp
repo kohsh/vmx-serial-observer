@@ -1,7 +1,7 @@
 /**
  * @file DeviceAdapter.cpp
- * @ingroup vso_local_mixer
- * @brief vmx device observer for `vso::local_mixer::LocalMixerState`.
+ * @ingroup vmxdeck_local_mixer
+ * @brief vmx device observer for `vmxdeck::local_mixer::LocalMixerState`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -13,7 +13,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -151,4 +151,4 @@ DeviceAdapter::onAudioSessionRemoved
     }
 }
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

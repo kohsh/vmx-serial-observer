@@ -8,10 +8,10 @@ FetchContent_Declare(
   GIT_TAG        asio-1-36-0
   GIT_SHALLOW    TRUE
 )
-vso_make_third_party_available(asio)
+vmxdeck_make_third_party_available(asio)
 
 # Header-only Standalone Asio, exposed as an interface target for the
-# implementations that use it: vso_server_transport, vso_web_service (through
+# implementations that use it: vmxdeck_server_transport, vmxdeck_web_service (through
 # Crow) and the tests' socket helpers. None of them exposes it publicly.
 add_library(asio_standalone INTERFACE)
 target_include_directories(asio_standalone
@@ -37,7 +37,7 @@ find_package(Threads REQUIRED)
 
 # ==== Sources =================================================================
 
-set(vso_server_transport_sources
+set(vmxdeck_server_transport_sources
   InMemoryTransport.cpp
   TcpConnectionTransport.cpp
   TcpConnectionTransport.h
@@ -51,62 +51,62 @@ set(vso_server_transport_sources
   SerialEnumerator.h
   SerialPortControl.h
   SerialTransport.cpp
-  include/vso/server_transport/ITransport.h
-  include/vso/server_transport/InMemoryTransport.h
-  include/vso/server_transport/TcpListener.h
-  include/vso/server_transport/TcpServerTransport.h
-  include/vso/server_transport/TcpClientTransport.h
-  include/vso/server_transport/SerialDiscovery.h
-  include/vso/server_transport/SerialPortWatcher.h
-  include/vso/server_transport/SerialTransport.h
+  include/vmxdeck/server_transport/ITransport.h
+  include/vmxdeck/server_transport/InMemoryTransport.h
+  include/vmxdeck/server_transport/TcpListener.h
+  include/vmxdeck/server_transport/TcpServerTransport.h
+  include/vmxdeck/server_transport/TcpClientTransport.h
+  include/vmxdeck/server_transport/SerialDiscovery.h
+  include/vmxdeck/server_transport/SerialPortWatcher.h
+  include/vmxdeck/server_transport/SerialTransport.h
 )
 
 # Platform-specific serial enumeration and port control: CMake picks one source
 # per concern instead of #ifdefs in shared code. The matching system libraries
 # are collected here and linked below.
 if (WIN32)
-  list(APPEND vso_server_transport_sources
+  list(APPEND vmxdeck_server_transport_sources
     SerialEnumerator_windows.cpp
     SerialPortControl_windows.cpp
   )
-  set(vso_server_transport_platform_libs setupapi)
+  set(vmxdeck_server_transport_platform_libs setupapi)
 elseif (APPLE)
-  list(APPEND vso_server_transport_sources
+  list(APPEND vmxdeck_server_transport_sources
     SerialEnumerator_macos.cpp
     SerialPortControl_posix.cpp
   )
-  set(vso_server_transport_platform_libs "-framework IOKit" "-framework CoreFoundation")
+  set(vmxdeck_server_transport_platform_libs "-framework IOKit" "-framework CoreFoundation")
 elseif (UNIX)
-  list(APPEND vso_server_transport_sources
+  list(APPEND vmxdeck_server_transport_sources
     SerialEnumerator_linux.cpp
     SerialPortControl_posix.cpp
   )
-  set(vso_server_transport_platform_libs "")
+  set(vmxdeck_server_transport_platform_libs "")
 else()
-  message(FATAL_ERROR "vso::server_transport: no serial port backend for ${CMAKE_SYSTEM_NAME}")
+  message(FATAL_ERROR "vmxdeck::server_transport: no serial port backend for ${CMAKE_SYSTEM_NAME}")
 endif()
 
 # ==== Target Definition =======================================================
 
-add_library(vso_server_transport STATIC ${vso_server_transport_sources})
-add_library(vso::server_transport ALIAS vso_server_transport)
+add_library(vmxdeck_server_transport STATIC ${vmxdeck_server_transport_sources})
+add_library(vmxdeck::server_transport ALIAS vmxdeck_server_transport)
 
 # ==== Include Directories =====================================================
 
-target_include_directories(vso_server_transport
+target_include_directories(vmxdeck_server_transport
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 # ==== Link Libraries ==========================================================
 
-target_link_libraries(vso_server_transport
+target_link_libraries(vmxdeck_server_transport
   PRIVATE asio_standalone
   PRIVATE Threads::Threads
-  PRIVATE ${vso_server_transport_platform_libs}
+  PRIVATE ${vmxdeck_server_transport_platform_libs}
 )
 
 # ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_server_transport PUBLIC cxx_std_20)
-vso_enable_strict_cxx_warnings(vso_server_transport)
+target_compile_features(vmxdeck_server_transport PUBLIC cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_server_transport)

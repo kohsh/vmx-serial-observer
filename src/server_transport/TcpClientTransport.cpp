@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server_transport/TcpClientTransport.h>
+#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 #include "TcpStreamSession.h"
 
@@ -15,7 +15,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Internal Types ====================================================== */
@@ -321,4 +321,4 @@ TcpClientTransport::Impl::doConnect()
     );
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

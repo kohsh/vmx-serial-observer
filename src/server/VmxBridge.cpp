@@ -1,11 +1,11 @@
 /**
  * @file VmxBridge.cpp
- * @brief `vso::server::VmxBridge` handle registry, delta generation, and
+ * @brief `vmxdeck::server::VmxBridge` handle registry, delta generation, and
  *        command dispatch. Observer adapters live in `VmxBridge*Observer.cpp`.
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server/VmxBridge.h>
+#include <vmxdeck/server/VmxBridge.h>
 
 #include "VmxBridgeDeviceObserver.h"
 #include "VmxBridgeMixerObserver.h"
@@ -13,12 +13,12 @@
 #include "VmxBridgeSessionObserver.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Internal Types ====================================================== */
@@ -35,7 +35,7 @@ thread_local size_t emitDepthOnThread = 0U;
 
 VmxBridge::VmxBridge
 (
-    std::shared_ptr<vso::mixer_host::MixerHost> pHost
+    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost
 )
 : m_pHost(std::move(pHost))
 {
@@ -190,7 +190,7 @@ VmxBridge::setActivePeakSamplingPeriod
     m_peakRequest.update(period);
 }
 
-std::vector<vsoMessage_t>
+std::vector<vmxDeckMessage_t>
 VmxBridge::buildSnapshot
 (
     uint32_t snapshotId
@@ -198,11 +198,11 @@ VmxBridge::buildSnapshot
 {
     const std::scoped_lock lock(m_mutex);
 
-    std::vector<vsoMessage_t> msgs;
+    std::vector<vmxDeckMessage_t> msgs;
     msgs.reserve(2U + m_devicesByHandle.size() + m_sessionsByHandle.size());
 
-    vsoMessage_t begin{};
-    begin.header.msgType                = VSO_MSG_SNAPSHOT_BEGIN;
+    vmxDeckMessage_t begin{};
+    begin.header.msgType                = VMXDECK_MSG_SNAPSHOT_BEGIN;
     begin.body.snapshotBegin.snapshotId = snapshotId;
     begin.body.snapshotBegin.deviceCount =
         static_cast<uint16_t>(m_devicesByHandle.size());
@@ -220,18 +220,18 @@ VmxBridge::buildSnapshot
         msgs.push_back(makeSessionAddedMsg(rec));
     }
 
-    vsoMessage_t end{};
-    end.header.msgType              = VSO_MSG_SNAPSHOT_END;
+    vmxDeckMessage_t end{};
+    end.header.msgType              = VMXDECK_MSG_SNAPSHOT_END;
     end.body.snapshotEnd.snapshotId = snapshotId;
     msgs.push_back(end);
 
     return msgs;
 }
 
-std::vector<vsoMessage_t>
+std::vector<vmxDeckMessage_t>
 VmxBridge::drainPeakBatches()
 {
-    std::map<std::pair<uint8_t, uint16_t>, vsoUq115_t> pending;
+    std::map<std::pair<uint8_t, uint16_t>, vmxDeckUq115_t> pending;
     {
         const std::scoped_lock lock(m_mutex);
         if (m_dirtyPeaks.empty())
@@ -241,17 +241,17 @@ VmxBridge::drainPeakBatches()
         pending.swap(m_dirtyPeaks);
     }
 
-    std::vector<vsoMessage_t> batches;
-    vsoMessage_t              current{};
-    current.header.msgType = VSO_MSG_PEAK_BATCH;
+    std::vector<vmxDeckMessage_t> batches;
+    vmxDeckMessage_t              current{};
+    current.header.msgType = VMXDECK_MSG_PEAK_BATCH;
 
     for (const auto &[key, peak] : pending)
     {
-        if (current.body.peakBatch.count == VSO_MAX_PEAK_BATCH_ENTRIES)
+        if (current.body.peakBatch.count == VMXDECK_MAX_PEAK_BATCH_ENTRIES)
         {
             batches.push_back(current);
             current                = {};
-            current.header.msgType = VSO_MSG_PEAK_BATCH;
+            current.header.msgType = VMXDECK_MSG_PEAK_BATCH;
         }
 
         const uint8_t idx = current.body.peakBatch.count++;
@@ -268,15 +268,15 @@ VmxBridge::drainPeakBatches()
     return batches;
 }
 
-vsoStatus_t
+vmxDeckStatus_t
 VmxBridge::executeCommand
 (
-    const vsoMessage_t &cmd
+    const vmxDeckMessage_t &cmd
 )
 {
     switch (cmd.header.msgType)
     {
-        case VSO_MSG_SET_DEVICE_VOLUME:
+        case VMXDECK_MSG_SET_DEVICE_VOLUME:
         {
             std::shared_ptr<vmx::AudioDevice> pDev;
             {
@@ -290,16 +290,16 @@ VmxBridge::executeCommand
             }
             if (!pDev)
             {
-                return VSO_STATUS_ERR_NOT_FOUND;
+                return VMXDECK_STATUS_ERR_NOT_FOUND;
             }
             return pDev->changeVolume(
-                       vsoUq115ToFloat(cmd.body.setVolume.volume)
+                       vmxDeckUq115ToFloat(cmd.body.setVolume.volume)
                    )
-                       ? VSO_STATUS_OK
-                       : VSO_STATUS_ERR_BACKEND_FAILED;
+                       ? VMXDECK_STATUS_OK
+                       : VMXDECK_STATUS_ERR_BACKEND_FAILED;
         }
 
-        case VSO_MSG_SET_DEVICE_MUTE:
+        case VMXDECK_MSG_SET_DEVICE_MUTE:
         {
             std::shared_ptr<vmx::AudioDevice> pDev;
             {
@@ -312,14 +312,14 @@ VmxBridge::executeCommand
             }
             if (!pDev)
             {
-                return VSO_STATUS_ERR_NOT_FOUND;
+                return VMXDECK_STATUS_ERR_NOT_FOUND;
             }
             return pDev->changeMute(cmd.body.setMute.bIsMuted != 0U)
-                       ? VSO_STATUS_OK
-                       : VSO_STATUS_ERR_BACKEND_FAILED;
+                       ? VMXDECK_STATUS_OK
+                       : VMXDECK_STATUS_ERR_BACKEND_FAILED;
         }
 
-        case VSO_MSG_SET_SESSION_VOLUME:
+        case VMXDECK_MSG_SET_SESSION_VOLUME:
         {
             std::shared_ptr<vmx::AudioSession> pSess;
             {
@@ -333,20 +333,20 @@ VmxBridge::executeCommand
             }
             if (!pSess)
             {
-                return VSO_STATUS_ERR_NOT_FOUND;
+                return VMXDECK_STATUS_ERR_NOT_FOUND;
             }
             if (!pSess->canControlVolume())
             {
-                return VSO_STATUS_ERR_UNSUPPORTED;
+                return VMXDECK_STATUS_ERR_UNSUPPORTED;
             }
             return pSess->changeVolume(
-                       vsoUq115ToFloat(cmd.body.setVolume.volume)
+                       vmxDeckUq115ToFloat(cmd.body.setVolume.volume)
                    )
-                       ? VSO_STATUS_OK
-                       : VSO_STATUS_ERR_BACKEND_FAILED;
+                       ? VMXDECK_STATUS_OK
+                       : VMXDECK_STATUS_ERR_BACKEND_FAILED;
         }
 
-        case VSO_MSG_SET_SESSION_MUTE:
+        case VMXDECK_MSG_SET_SESSION_MUTE:
         {
             std::shared_ptr<vmx::AudioSession> pSess;
             {
@@ -360,30 +360,30 @@ VmxBridge::executeCommand
             }
             if (!pSess)
             {
-                return VSO_STATUS_ERR_NOT_FOUND;
+                return VMXDECK_STATUS_ERR_NOT_FOUND;
             }
             if (!pSess->canControlVolume())
             {
-                return VSO_STATUS_ERR_UNSUPPORTED;
+                return VMXDECK_STATUS_ERR_UNSUPPORTED;
             }
             return pSess->changeMute(cmd.body.setMute.bIsMuted != 0U)
-                       ? VSO_STATUS_OK
-                       : VSO_STATUS_ERR_BACKEND_FAILED;
+                       ? VMXDECK_STATUS_OK
+                       : VMXDECK_STATUS_ERR_BACKEND_FAILED;
         }
 
-        case VSO_MSG_SET_PEAK_PERIOD:
+        case VMXDECK_MSG_SET_PEAK_PERIOD:
         {
             if (!m_pHost)
             {
-                return VSO_STATUS_ERR_BACKEND_FAILED;
+                return VMXDECK_STATUS_ERR_BACKEND_FAILED;
             }
             setActivePeakSamplingPeriod(
                 std::chrono::milliseconds(cmd.body.setPeakPeriod.periodMs)
             );
-            return VSO_STATUS_OK;
+            return VMXDECK_STATUS_OK;
         }
 
-        default: return VSO_STATUS_ERR_UNKNOWN_MSG;
+        default: return VMXDECK_STATUS_ERR_UNKNOWN_MSG;
     }
 }
 
@@ -406,24 +406,24 @@ VmxBridge::allocateHandleLocked()
     for (uint32_t attempts = 0U; attempts < 65535U; ++attempts)
     {
         const uint16_t candidate = m_nextHandle++;
-        if (m_nextHandle == VSO_INVALID_HANDLE)
+        if (m_nextHandle == VMXDECK_INVALID_HANDLE)
         {
             m_nextHandle = 1U;
         }
-        if ((candidate != VSO_INVALID_HANDLE) &&
+        if ((candidate != VMXDECK_INVALID_HANDLE) &&
             !m_devicesByHandle.contains(candidate) &&
             !m_sessionsByHandle.contains(candidate))
         {
             return candidate;
         }
     }
-    return VSO_INVALID_HANDLE;
+    return VMXDECK_INVALID_HANDLE;
 }
 
 void
 VmxBridge::emitEvent
 (
-    const vsoMessage_t &msg
+    const vmxDeckMessage_t &msg
 )
 {
     EventCallback cb;
@@ -466,15 +466,15 @@ VmxBridge::onDeviceAdded
     }
 
     // Read initial properties outside m_mutex to preserve lock ordering.
-    const std::string name       = pDev->getName();
-    const uint8_t     state      = toWireDeviceState(pDev->getState());
-    const uint8_t     bIsDefault = pDev->isDefault() ? 1U : 0U;
-    const vsoUq115_t  volume     = vsoUq115FromFloat(pDev->getVolume());
-    const uint8_t     bIsMuted   = pDev->isMuted() ? 1U : 0U;
+    const std::string    name       = pDev->getName();
+    const uint8_t        state      = toWireDeviceState(pDev->getState());
+    const uint8_t        bIsDefault = pDev->isDefault() ? 1U : 0U;
+    const vmxDeckUq115_t volume     = vmxDeckUq115FromFloat(pDev->getVolume());
+    const uint8_t        bIsMuted   = pDev->isMuted() ? 1U : 0U;
 
-    uint16_t                        deviceHandle = VSO_INVALID_HANDLE;
+    uint16_t                        deviceHandle = VMXDECK_INVALID_HANDLE;
     std::shared_ptr<DeviceObserver> pDevObs;
-    vsoMessage_t                    addedMsg{};
+    vmxDeckMessage_t                addedMsg{};
 
     {
         const std::scoped_lock lock(m_mutex);
@@ -484,7 +484,7 @@ VmxBridge::onDeviceAdded
         }
 
         deviceHandle = allocateHandleLocked();
-        if (deviceHandle == VSO_INVALID_HANDLE)
+        if (deviceHandle == VMXDECK_INVALID_HANDLE)
         {
             return;
         }
@@ -525,7 +525,7 @@ VmxBridge::onDeviceRemoved
     const std::string &deviceId
 )
 {
-    uint16_t                        deviceHandle = VSO_INVALID_HANDLE;
+    uint16_t                        deviceHandle = VMXDECK_INVALID_HANDLE;
     std::weak_ptr<vmx::AudioDevice> pWeakDev;
     std::shared_ptr<DeviceObserver> pDevObs;
     std::vector<uint16_t>           removedSessionHandles;
@@ -553,7 +553,7 @@ VmxBridge::onDeviceRemoved
         }
 
         m_dirtyPeaks.erase(
-            {static_cast<uint8_t>(VSO_PEAK_TARGET_DEVICE), deviceHandle}
+            {static_cast<uint8_t>(VMXDECK_PEAK_TARGET_DEVICE), deviceHandle}
         );
 
         // Cascade removal of all child sessions belonging to this device.
@@ -568,7 +568,8 @@ VmxBridge::onDeviceRemoved
                     {deviceHandle, it->second.sessionId}
                 );
                 m_dirtyPeaks.erase(
-                    {static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION), sessHandle}
+                    {static_cast<uint8_t>(VMXDECK_PEAK_TARGET_SESSION),
+                     sessHandle}
                 );
                 sessObservers.emplace_back(
                     it->second.pWeakSession, std::move(it->second.pObserver)
@@ -596,14 +597,14 @@ VmxBridge::onDeviceRemoved
 
     for (const uint16_t sessHandle : removedSessionHandles)
     {
-        vsoMessage_t msg{};
-        msg.header.msgType                    = VSO_MSG_SESSION_REMOVED;
+        vmxDeckMessage_t msg{};
+        msg.header.msgType                    = VMXDECK_MSG_SESSION_REMOVED;
         msg.body.sessionRemoved.sessionHandle = sessHandle;
         emitEvent(msg);
     }
 
-    vsoMessage_t devMsg{};
-    devMsg.header.msgType                  = VSO_MSG_DEVICE_REMOVED;
+    vmxDeckMessage_t devMsg{};
+    devMsg.header.msgType                  = VMXDECK_MSG_DEVICE_REMOVED;
     devMsg.body.deviceRemoved.deviceHandle = deviceHandle;
     emitEvent(devMsg);
 }
@@ -615,7 +616,7 @@ VmxBridge::onDeviceNameChanged
     const std::string &name
 )
 {
-    vsoMessage_t msg{};
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_devicesByHandle.find(deviceHandle);
@@ -624,10 +625,10 @@ VmxBridge::onDeviceNameChanged
             return;
         }
         it->second.name                     = name;
-        msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
+        msg.header.msgType                  = VMXDECK_MSG_DEVICE_UPDATED;
         msg.body.deviceUpdated.deviceHandle = deviceHandle;
-        msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_NAME;
-        vsoCopyName(
+        msg.body.deviceUpdated.fieldMask    = VMXDECK_DEV_FIELD_NAME;
+        vmxDeckCopyName(
             msg.body.deviceUpdated.name, &msg.body.deviceUpdated.nameLen,
             name.data(), name.size()
         );
@@ -642,8 +643,8 @@ VmxBridge::onDeviceStateChanged
     vmx::AudioDevice::State state
 )
 {
-    const uint8_t wireState = toWireDeviceState(state);
-    vsoMessage_t  msg{};
+    const uint8_t    wireState = toWireDeviceState(state);
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_devicesByHandle.find(deviceHandle);
@@ -652,9 +653,9 @@ VmxBridge::onDeviceStateChanged
             return;
         }
         it->second.state                    = wireState;
-        msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
+        msg.header.msgType                  = VMXDECK_MSG_DEVICE_UPDATED;
         msg.body.deviceUpdated.deviceHandle = deviceHandle;
-        msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_STATE;
+        msg.body.deviceUpdated.fieldMask    = VMXDECK_DEV_FIELD_STATE;
         msg.body.deviceUpdated.state        = wireState;
     }
     emitEvent(msg);
@@ -667,8 +668,8 @@ VmxBridge::onDeviceDefaultChanged
     bool     bIsDefault
 )
 {
-    const uint8_t wireDefault = bIsDefault ? 1U : 0U;
-    vsoMessage_t  msg{};
+    const uint8_t    wireDefault = bIsDefault ? 1U : 0U;
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_devicesByHandle.find(deviceHandle);
@@ -678,9 +679,9 @@ VmxBridge::onDeviceDefaultChanged
             return;
         }
         it->second.bIsDefault               = wireDefault;
-        msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
+        msg.header.msgType                  = VMXDECK_MSG_DEVICE_UPDATED;
         msg.body.deviceUpdated.deviceHandle = deviceHandle;
-        msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_DEFAULT;
+        msg.body.deviceUpdated.fieldMask    = VMXDECK_DEV_FIELD_DEFAULT;
         msg.body.deviceUpdated.bIsDefault   = wireDefault;
     }
     emitEvent(msg);
@@ -693,8 +694,8 @@ VmxBridge::onDeviceVolumeChanged
     float    volume
 )
 {
-    const vsoUq115_t wireVol = vsoUq115FromFloat(volume);
-    vsoMessage_t     msg{};
+    const vmxDeckUq115_t wireVol = vmxDeckUq115FromFloat(volume);
+    vmxDeckMessage_t     msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_devicesByHandle.find(deviceHandle);
@@ -703,9 +704,9 @@ VmxBridge::onDeviceVolumeChanged
             return;
         }
         it->second.volume                   = wireVol;
-        msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
+        msg.header.msgType                  = VMXDECK_MSG_DEVICE_UPDATED;
         msg.body.deviceUpdated.deviceHandle = deviceHandle;
-        msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_VOLUME;
+        msg.body.deviceUpdated.fieldMask    = VMXDECK_DEV_FIELD_VOLUME;
         msg.body.deviceUpdated.volume       = wireVol;
     }
     emitEvent(msg);
@@ -718,8 +719,8 @@ VmxBridge::onDeviceMuteChanged
     bool     bIsMuted
 )
 {
-    const uint8_t wireMuted = bIsMuted ? 1U : 0U;
-    vsoMessage_t  msg{};
+    const uint8_t    wireMuted = bIsMuted ? 1U : 0U;
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_devicesByHandle.find(deviceHandle);
@@ -729,9 +730,9 @@ VmxBridge::onDeviceMuteChanged
             return;
         }
         it->second.bIsMuted                 = wireMuted;
-        msg.header.msgType                  = VSO_MSG_DEVICE_UPDATED;
+        msg.header.msgType                  = VMXDECK_MSG_DEVICE_UPDATED;
         msg.body.deviceUpdated.deviceHandle = deviceHandle;
-        msg.body.deviceUpdated.fieldMask    = VSO_DEV_FIELD_MUTE;
+        msg.body.deviceUpdated.fieldMask    = VMXDECK_DEV_FIELD_MUTE;
         msg.body.deviceUpdated.bIsMuted     = wireMuted;
     }
     emitEvent(msg);
@@ -744,7 +745,7 @@ VmxBridge::onDevicePeakSample
     float    peak
 )
 {
-    const vsoUq115_t       wirePeak = vsoUq115FromFloat(peak);
+    const vmxDeckUq115_t   wirePeak = vmxDeckUq115FromFloat(peak);
     const std::scoped_lock lock(m_mutex);
     const auto             it = m_devicesByHandle.find(deviceHandle);
     if (it == m_devicesByHandle.end())
@@ -754,7 +755,7 @@ VmxBridge::onDevicePeakSample
     if ((it->second.lastPeak != wirePeak) || (wirePeak > 0U))
     {
         it->second.lastPeak          = wirePeak;
-        m_dirtyPeaks[{static_cast<uint8_t>(VSO_PEAK_TARGET_DEVICE),
+        m_dirtyPeaks[{static_cast<uint8_t>(VMXDECK_PEAK_TARGET_DEVICE),
                       deviceHandle}] = wirePeak;
     }
 }
@@ -779,13 +780,13 @@ VmxBridge::onSessionAdded
     const uint8_t     state = toWireSessionState(pSess->getState());
     const uint8_t     capability =
         toWireControlCapability(pSess->getControlCapability());
-    const uint8_t    bIsSystemSounds = pSess->isSystemSounds() ? 1U : 0U;
-    const vsoUq115_t volume          = vsoUq115FromFloat(pSess->getVolume());
-    const uint8_t    bIsMuted        = pSess->isMuted() ? 1U : 0U;
+    const uint8_t        bIsSystemSounds = pSess->isSystemSounds() ? 1U : 0U;
+    const vmxDeckUq115_t volume   = vmxDeckUq115FromFloat(pSess->getVolume());
+    const uint8_t        bIsMuted = pSess->isMuted() ? 1U : 0U;
 
-    uint16_t                         sessionHandle = VSO_INVALID_HANDLE;
+    uint16_t                         sessionHandle = VMXDECK_INVALID_HANDLE;
     std::shared_ptr<SessionObserver> pSessObs;
-    vsoMessage_t                     addedMsg{};
+    vmxDeckMessage_t                 addedMsg{};
 
     {
         const std::scoped_lock lock(m_mutex);
@@ -797,7 +798,7 @@ VmxBridge::onSessionAdded
         }
 
         sessionHandle = allocateHandleLocked();
-        if (sessionHandle == VSO_INVALID_HANDLE)
+        if (sessionHandle == VMXDECK_INVALID_HANDLE)
         {
             return;
         }
@@ -835,7 +836,7 @@ VmxBridge::onSessionRemoved
     const std::string &sessionId
 )
 {
-    uint16_t                         sessionHandle = VSO_INVALID_HANDLE;
+    uint16_t                         sessionHandle = VMXDECK_INVALID_HANDLE;
     std::weak_ptr<vmx::AudioSession> pWeakSess;
     std::shared_ptr<SessionObserver> pSessObs;
 
@@ -859,7 +860,7 @@ VmxBridge::onSessionRemoved
         }
 
         m_dirtyPeaks.erase(
-            {static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION), sessionHandle}
+            {static_cast<uint8_t>(VMXDECK_PEAK_TARGET_SESSION), sessionHandle}
         );
     }
 
@@ -868,8 +869,8 @@ VmxBridge::onSessionRemoved
         pSess->removeObserver(pSessObs);
     }
 
-    vsoMessage_t msg{};
-    msg.header.msgType                    = VSO_MSG_SESSION_REMOVED;
+    vmxDeckMessage_t msg{};
+    msg.header.msgType                    = VMXDECK_MSG_SESSION_REMOVED;
     msg.body.sessionRemoved.sessionHandle = sessionHandle;
     emitEvent(msg);
 }
@@ -881,7 +882,7 @@ VmxBridge::onSessionNameChanged
     const std::string &name
 )
 {
-    vsoMessage_t msg{};
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_sessionsByHandle.find(sessionHandle);
@@ -890,10 +891,10 @@ VmxBridge::onSessionNameChanged
             return;
         }
         it->second.name                       = name;
-        msg.header.msgType                    = VSO_MSG_SESSION_UPDATED;
+        msg.header.msgType                    = VMXDECK_MSG_SESSION_UPDATED;
         msg.body.sessionUpdated.sessionHandle = sessionHandle;
-        msg.body.sessionUpdated.fieldMask     = VSO_SESS_FIELD_NAME;
-        vsoCopyName(
+        msg.body.sessionUpdated.fieldMask     = VMXDECK_SESS_FIELD_NAME;
+        vmxDeckCopyName(
             msg.body.sessionUpdated.name, &msg.body.sessionUpdated.nameLen,
             name.data(), name.size()
         );
@@ -908,8 +909,8 @@ VmxBridge::onSessionStateChanged
     vmx::AudioSession::State state
 )
 {
-    const uint8_t wireState = toWireSessionState(state);
-    vsoMessage_t  msg{};
+    const uint8_t    wireState = toWireSessionState(state);
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_sessionsByHandle.find(sessionHandle);
@@ -918,9 +919,9 @@ VmxBridge::onSessionStateChanged
             return;
         }
         it->second.state                      = wireState;
-        msg.header.msgType                    = VSO_MSG_SESSION_UPDATED;
+        msg.header.msgType                    = VMXDECK_MSG_SESSION_UPDATED;
         msg.body.sessionUpdated.sessionHandle = sessionHandle;
-        msg.body.sessionUpdated.fieldMask     = VSO_SESS_FIELD_STATE;
+        msg.body.sessionUpdated.fieldMask     = VMXDECK_SESS_FIELD_STATE;
         msg.body.sessionUpdated.state         = wireState;
     }
     emitEvent(msg);
@@ -933,8 +934,8 @@ VmxBridge::onSessionControlCapabilityChanged
     vmx::AudioSession::ControlCapability capability
 )
 {
-    const uint8_t wireCap = toWireControlCapability(capability);
-    vsoMessage_t  msg{};
+    const uint8_t    wireCap = toWireControlCapability(capability);
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_sessionsByHandle.find(sessionHandle);
@@ -944,9 +945,10 @@ VmxBridge::onSessionControlCapabilityChanged
             return;
         }
         it->second.controlCapability          = wireCap;
-        msg.header.msgType                    = VSO_MSG_SESSION_UPDATED;
+        msg.header.msgType                    = VMXDECK_MSG_SESSION_UPDATED;
         msg.body.sessionUpdated.sessionHandle = sessionHandle;
-        msg.body.sessionUpdated.fieldMask = VSO_SESS_FIELD_CONTROL_CAPABILITY;
+        msg.body.sessionUpdated.fieldMask =
+            VMXDECK_SESS_FIELD_CONTROL_CAPABILITY;
         msg.body.sessionUpdated.controlCapability = wireCap;
     }
     emitEvent(msg);
@@ -959,8 +961,8 @@ VmxBridge::onSessionVolumeChanged
     float    volume
 )
 {
-    const vsoUq115_t wireVol = vsoUq115FromFloat(volume);
-    vsoMessage_t     msg{};
+    const vmxDeckUq115_t wireVol = vmxDeckUq115FromFloat(volume);
+    vmxDeckMessage_t     msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_sessionsByHandle.find(sessionHandle);
@@ -969,9 +971,9 @@ VmxBridge::onSessionVolumeChanged
             return;
         }
         it->second.volume                     = wireVol;
-        msg.header.msgType                    = VSO_MSG_SESSION_UPDATED;
+        msg.header.msgType                    = VMXDECK_MSG_SESSION_UPDATED;
         msg.body.sessionUpdated.sessionHandle = sessionHandle;
-        msg.body.sessionUpdated.fieldMask     = VSO_SESS_FIELD_VOLUME;
+        msg.body.sessionUpdated.fieldMask     = VMXDECK_SESS_FIELD_VOLUME;
         msg.body.sessionUpdated.volume        = wireVol;
     }
     emitEvent(msg);
@@ -984,8 +986,8 @@ VmxBridge::onSessionMuteChanged
     bool     bIsMuted
 )
 {
-    const uint8_t wireMuted = bIsMuted ? 1U : 0U;
-    vsoMessage_t  msg{};
+    const uint8_t    wireMuted = bIsMuted ? 1U : 0U;
+    vmxDeckMessage_t msg{};
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_sessionsByHandle.find(sessionHandle);
@@ -995,9 +997,9 @@ VmxBridge::onSessionMuteChanged
             return;
         }
         it->second.bIsMuted                   = wireMuted;
-        msg.header.msgType                    = VSO_MSG_SESSION_UPDATED;
+        msg.header.msgType                    = VMXDECK_MSG_SESSION_UPDATED;
         msg.body.sessionUpdated.sessionHandle = sessionHandle;
-        msg.body.sessionUpdated.fieldMask     = VSO_SESS_FIELD_MUTE;
+        msg.body.sessionUpdated.fieldMask     = VMXDECK_SESS_FIELD_MUTE;
         msg.body.sessionUpdated.bIsMuted      = wireMuted;
     }
     emitEvent(msg);
@@ -1010,7 +1012,7 @@ VmxBridge::onSessionPeakSample
     float    peak
 )
 {
-    const vsoUq115_t       wirePeak = vsoUq115FromFloat(peak);
+    const vmxDeckUq115_t   wirePeak = vmxDeckUq115FromFloat(peak);
     const std::scoped_lock lock(m_mutex);
     const auto             it = m_sessionsByHandle.find(sessionHandle);
     if (it == m_sessionsByHandle.end())
@@ -1020,7 +1022,7 @@ VmxBridge::onSessionPeakSample
     if ((it->second.lastPeak != wirePeak) || (wirePeak > 0U))
     {
         it->second.lastPeak           = wirePeak;
-        m_dirtyPeaks[{static_cast<uint8_t>(VSO_PEAK_TARGET_SESSION),
+        m_dirtyPeaks[{static_cast<uint8_t>(VMXDECK_PEAK_TARGET_SESSION),
                       sessionHandle}] = wirePeak;
     }
 }
@@ -1034,15 +1036,15 @@ VmxBridge::toWireDeviceState
     switch (state)
     {
         case vmx::AudioDevice::State::Active:
-            return static_cast<uint8_t>(VSO_DEVICE_STATE_ACTIVE);
+            return static_cast<uint8_t>(VMXDECK_DEVICE_STATE_ACTIVE);
         case vmx::AudioDevice::State::Disabled:
-            return static_cast<uint8_t>(VSO_DEVICE_STATE_DISABLED);
+            return static_cast<uint8_t>(VMXDECK_DEVICE_STATE_DISABLED);
         case vmx::AudioDevice::State::NotPresent:
-            return static_cast<uint8_t>(VSO_DEVICE_STATE_NOT_PRESENT);
+            return static_cast<uint8_t>(VMXDECK_DEVICE_STATE_NOT_PRESENT);
         case vmx::AudioDevice::State::Unplugged:
-            return static_cast<uint8_t>(VSO_DEVICE_STATE_UNPLUGGED);
+            return static_cast<uint8_t>(VMXDECK_DEVICE_STATE_UNPLUGGED);
         case vmx::AudioDevice::State::Unknown:
-        default: return static_cast<uint8_t>(VSO_DEVICE_STATE_UNKNOWN);
+        default: return static_cast<uint8_t>(VMXDECK_DEVICE_STATE_UNKNOWN);
     }
 }
 
@@ -1055,13 +1057,13 @@ VmxBridge::toWireSessionState
     switch (state)
     {
         case vmx::AudioSession::State::Active:
-            return static_cast<uint8_t>(VSO_SESSION_STATE_ACTIVE);
+            return static_cast<uint8_t>(VMXDECK_SESSION_STATE_ACTIVE);
         case vmx::AudioSession::State::Inactive:
-            return static_cast<uint8_t>(VSO_SESSION_STATE_INACTIVE);
+            return static_cast<uint8_t>(VMXDECK_SESSION_STATE_INACTIVE);
         case vmx::AudioSession::State::Expired:
-            return static_cast<uint8_t>(VSO_SESSION_STATE_EXPIRED);
+            return static_cast<uint8_t>(VMXDECK_SESSION_STATE_EXPIRED);
         case vmx::AudioSession::State::Unknown:
-        default: return static_cast<uint8_t>(VSO_SESSION_STATE_UNKNOWN);
+        default: return static_cast<uint8_t>(VMXDECK_SESSION_STATE_UNKNOWN);
     }
 }
 
@@ -1074,42 +1076,42 @@ VmxBridge::toWireControlCapability
     switch (capability)
     {
         case vmx::AudioSession::ControlCapability::Full:
-            return static_cast<uint8_t>(VSO_CONTROL_FULL);
+            return static_cast<uint8_t>(VMXDECK_CONTROL_FULL);
         case vmx::AudioSession::ControlCapability::PendingAuthorization:
-            return static_cast<uint8_t>(VSO_CONTROL_PENDING_AUTH);
+            return static_cast<uint8_t>(VMXDECK_CONTROL_PENDING_AUTH);
         case vmx::AudioSession::ControlCapability::Unsupported:
-        default: return static_cast<uint8_t>(VSO_CONTROL_UNSUPPORTED);
+        default: return static_cast<uint8_t>(VMXDECK_CONTROL_UNSUPPORTED);
     }
 }
 
-vsoMessage_t
+vmxDeckMessage_t
 VmxBridge::makeDeviceAddedMsg
 (
     const DeviceRecord &rec
 )
 {
-    vsoMessage_t msg{};
-    msg.header.msgType                = VSO_MSG_DEVICE_ADDED;
+    vmxDeckMessage_t msg{};
+    msg.header.msgType                = VMXDECK_MSG_DEVICE_ADDED;
     msg.body.deviceAdded.deviceHandle = rec.handle;
     msg.body.deviceAdded.state        = rec.state;
     msg.body.deviceAdded.bIsDefault   = rec.bIsDefault;
     msg.body.deviceAdded.volume       = rec.volume;
     msg.body.deviceAdded.bIsMuted     = rec.bIsMuted;
-    vsoCopyName(
+    vmxDeckCopyName(
         msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen,
         rec.name.data(), rec.name.size()
     );
     return msg;
 }
 
-vsoMessage_t
+vmxDeckMessage_t
 VmxBridge::makeSessionAddedMsg
 (
     const SessionRecord &rec
 )
 {
-    vsoMessage_t msg{};
-    msg.header.msgType                      = VSO_MSG_SESSION_ADDED;
+    vmxDeckMessage_t msg{};
+    msg.header.msgType                      = VMXDECK_MSG_SESSION_ADDED;
     msg.body.sessionAdded.sessionHandle     = rec.handle;
     msg.body.sessionAdded.deviceHandle      = rec.deviceHandle;
     msg.body.sessionAdded.processId         = rec.processId;
@@ -1118,11 +1120,11 @@ VmxBridge::makeSessionAddedMsg
     msg.body.sessionAdded.bIsSystemSounds   = rec.bIsSystemSounds;
     msg.body.sessionAdded.volume            = rec.volume;
     msg.body.sessionAdded.bIsMuted          = rec.bIsMuted;
-    vsoCopyName(
+    vmxDeckCopyName(
         msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
         rec.name.data(), rec.name.size()
     );
     return msg;
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

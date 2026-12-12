@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/quad_timer.h>
+#include <vmxdeck/client_hal/quad_timer.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -22,16 +22,16 @@ typedef struct stm32QuadTimer
 } stm32QuadTimer_t;
 
 _Static_assert(
-    sizeof(stm32QuadTimer_t) <= VSO_HAL_QUAD_TIMER_STORAGE_SIZE,
-    "VSO_HAL_QUAD_TIMER_STORAGE_SIZE is too small"
+    sizeof(stm32QuadTimer_t) <= VMXDECK_HAL_QUAD_TIMER_STORAGE_SIZE,
+    "VMXDECK_HAL_QUAD_TIMER_STORAGE_SIZE is too small"
 );
 _Static_assert(
     _Alignof(stm32QuadTimer_t) <= 8U,
     "stm32QuadTimer_t alignment exceeds storage alignment"
 );
 _Static_assert(
-    (offsetof(vsoHalQuadTimerObj_t, storage) % 8U) == 0U,
-    "vsoHalQuadTimerObj_t.storage must be 8-byte aligned"
+    (offsetof(vmxDeckHalQuadTimerObj_t, storage) % 8U) == 0U,
+    "vmxDeckHalQuadTimerObj_t.storage must be 8-byte aligned"
 );
 
 /* ==== Forward Declarations ================================================ */
@@ -44,7 +44,7 @@ static void         s_quadSetCount(void *pCtx, uint16_t count);
 
 /* ==== Static Constants ==================================================== */
 
-static const vsoHalQuadTimerOps_t stm32QuadTimerOps = {
+static const vmxDeckHalQuadTimerOps_t stm32QuadTimerOps = {
     .start    = s_quadStart,
     .getCount = s_quadGetCount,
     .setCount = s_quadSetCount,
@@ -53,10 +53,10 @@ static const vsoHalQuadTimerOps_t stm32QuadTimerOps = {
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalQuadTimerCreate
+vmxDeckHalQuadTimerCreate
 (
-    vsoHalQuadTimerObj_t          *pObj,
-    const vsoHalQuadTimerConfig_t *pCfg
+    vmxDeckHalQuadTimerObj_t          *pObj,
+    const vmxDeckHalQuadTimerConfig_t *pCfg
 )
 {
     if (pObj == NULL || pCfg == NULL)
@@ -74,8 +74,8 @@ vsoHalQuadTimerCreate
     memset(pHw, 0, sizeof(*pHw));
 
     s_enableQuadTimerClk(pCfg->timerId);
-    if (!vsoHalGpioConfigureAf(&pCfg->pinA) ||
-        !vsoHalGpioConfigureAf(&pCfg->pinB))
+    if (!vmxDeckHalGpioConfigureAf(&pCfg->pinA) ||
+        !vmxDeckHalGpioConfigureAf(&pCfg->pinB))
     {
         return false;
     }

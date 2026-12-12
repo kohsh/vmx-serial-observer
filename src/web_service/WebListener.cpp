@@ -1,6 +1,6 @@
 /**
  * @file WebListener.cpp
- * @ingroup vso_web_service
+ * @ingroup vmxdeck_web_service
  * @brief Serves the web mixer page over HTTP and wire clients over
  *        WebSocket, on Crow.
  */
@@ -8,7 +8,7 @@
 /* ==== Application Includes ================================================ */
 #include "WebSocketTransport.h"
 
-#include <vso/web_service/WebListener.h>
+#include <vmxdeck/web_service/WebListener.h>
 
 /* ==== Library Includes ==================================================== */
 #include <crow.h>
@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace vso::web_service
+namespace vmxdeck::web_service
 {
 
 /* ==== Constants =========================================================== */
@@ -421,4 +421,4 @@ WebListener::Impl::serveAsset
     // Crow ends the response once the catch-all handler returns.
 }
 
-} // namespace vso::web_service
+} // namespace vmxdeck::web_service

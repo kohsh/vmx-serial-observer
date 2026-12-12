@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server_transport/SerialTransport.h>
+#include <vmxdeck/server_transport/SerialTransport.h>
 
 #include "SerialPortControl.h"
 
@@ -22,7 +22,7 @@
 #include <thread>
 #include <vector>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Internal Types ====================================================== */
@@ -628,4 +628,4 @@ SerialTransport::Impl::kickWrite
     pSelf->doWrite();
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

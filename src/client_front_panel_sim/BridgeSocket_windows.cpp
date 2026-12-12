@@ -17,7 +17,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <mutex>
 
-namespace vso::client_front_panel_sim::bridge_socket
+namespace vmxdeck::client_front_panel_sim::bridge_socket
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -177,4 +177,4 @@ toNative
 
 } // namespace
 
-} // namespace vso::client_front_panel_sim::bridge_socket
+} // namespace vmxdeck::client_front_panel_sim::bridge_socket

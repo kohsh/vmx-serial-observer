@@ -16,7 +16,7 @@
 #include <mutex>
 #include <thread>
 
-namespace vso::testing
+namespace vmxdeck::testing
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -425,4 +425,4 @@ headerValue
 
 } // namespace
 
-} // namespace vso::testing
+} // namespace vmxdeck::testing

@@ -1,14 +1,14 @@
-// Smoke test of vso_web_client.wasm through the page's own loader
-// (src/web_client/page/vso-client.mjs), under Node. The full protocol is
+// Smoke test of vmxdeck_web_client.wasm through the page's own loader
+// (src/web_client/page/vmxdeck-client.mjs), under Node. The full protocol is
 // tested on the host (WebClientTest) and end to end against the server.
 //
-// Usage: node web_client_smoke.mjs <vso_web_client.wasm>
+// Usage: node web_client_smoke.mjs <vmxdeck_web_client.wasm>
 
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { LinkState, VsoClient } from "../../src/web_client/page/vso-client.mjs";
+import { LinkState, VmxDeckClient } from "../../src/web_client/page/vmxdeck-client.mjs";
 
-const client = await VsoClient.load(await readFile(process.argv[2]));
+const client = await VmxDeckClient.load(await readFile(process.argv[2]));
 
 assert.equal(client.linkState, LinkState.disconnected);
 assert.deepEqual(client.devices(), []);

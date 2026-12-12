@@ -1,11 +1,11 @@
-# VMX Serial Observer — C11 clang-tidy configuration (Strict profile)
+# VMX Deck — C11 clang-tidy configuration (Strict profile)
 InheritParentConfig: false
 
 # clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling is off:
 # it flags every memset/memcpy/snprintf and asks for the C11 Annex K "_s"
 # functions, which newlib (firmware), glibc and Emscripten don't provide.
 # Bounds are checked by the code itself and by the other checks.
-# WarningsAsErrors: every finding fails `vso.py --run lint` (and CI).
+# WarningsAsErrors: every finding fails `vmxdeck.py --run lint` (and CI).
 Checks: >
   -*,
   bugprone-*,
@@ -29,7 +29,7 @@ CheckOptions:
   # C11 Naming Conventions:
   # - camelCase for variables, parameters, struct fields, and tags
   # - Light Hungarian for booleans (b*), pointers (p*), double pointers (pp*) — valid camelBack
-  # - camelCase + _t suffix for typedefs (e.g. vsoLedDev_t)
+  # - camelCase + _t suffix for typedefs (e.g. vmxDeckLedDev_t)
   # - camelCase for public/external functions (and public static inline header APIs)
   # - s_camelCase for internal static functions (ISO C11 compliant)
   # - UPPER_CASE for enum constants and macros
@@ -37,7 +37,7 @@ CheckOptions:
   readability-identifier-naming.GlobalFunctionPrefix: ''
   readability-identifier-naming.FunctionCase: camelBack
   readability-identifier-naming.FunctionPrefix: 's_'
-  readability-identifier-naming.FunctionIgnoredRegexp: '^vso[A-Z].*'
+  readability-identifier-naming.FunctionIgnoredRegexp: '^vmxDeck[A-Z].*'
   readability-identifier-naming.StructCase: camelBack
   readability-identifier-naming.UnionCase: camelBack
   readability-identifier-naming.EnumCase: camelBack

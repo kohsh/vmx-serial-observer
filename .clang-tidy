@@ -1,10 +1,10 @@
-# VMX Serial Observer — Root clang-tidy configuration (C++20 host & tests, Strict profile)
+# VMX Deck — Root clang-tidy configuration (C++20 host & tests, Strict profile)
 # C11 library subdirectories override this with C11-specific checks & naming rules.
 # clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling is off:
 # it flags every memset/memcpy/snprintf and asks for the C11 Annex K "_s"
 # functions, which newlib (firmware), glibc and Emscripten don't provide.
 # Bounds are checked by the code itself and by the other checks.
-# WarningsAsErrors: every finding fails `vso.py --run lint` (and CI).
+# WarningsAsErrors: every finding fails `vmxdeck.py --run lint` (and CI).
 Checks: >
   -*,
   bugprone-*,

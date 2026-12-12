@@ -6,7 +6,7 @@
 /* ==== Application Includes ================================================ */
 #include "LocalTime.h"
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -22,4 +22,4 @@ toLocalTime
     return tmBuf;
 }
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

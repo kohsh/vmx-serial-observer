@@ -23,18 +23,18 @@ this file to match.
   and no headers leaking across layers. Drivers hold no global state;
   board-specific values live in the board package's config.
 - **Shared contracts have one source of truth.** Wire format and USB identity
-  live in `src/wire_protocol/include/vso/wire_protocol/` and are shared by
+  live in `src/wire_protocol/include/vmxdeck/wire_protocol/` and are shared by
   firmware, server and test client.
 - **`src/` vs `apps/`.** `src/` (and `tests/`) hold the C and C++ code,
   command-line programs included. `apps/` holds the native desktop front ends
   built by their own toolchains (SwiftPM, `dotnet`), which reach the C++ code
-  only through `vso::app_core`; nothing in `src/` depends on `apps/`. A C++
+  only through `vmxdeck::app_core`; nothing in `src/` depends on `apps/`. A C++
   shim used by a single app (the Windows C++/CLI bridge) lives with that app.
   CMake is still the one entry point: the `macos-app` / `windows-app` presets
   drive those toolchains and CTest runs the apps' tests.
   See [`docs/build_architecture.md`](docs/build_architecture.md#repository-layout-src-and-apps).
 - **Public vs private headers.** Public headers live in
-  `include/vso/<lib>/`; private ones sit next to their `.cpp` and are
+  `include/vmxdeck/<lib>/`; private ones sit next to their `.cpp` and are
   included with quotes.
 
 ## Host C++ File Organization
@@ -58,7 +58,7 @@ In short:
 
 Every target-defining `CMakeLists.txt` follows the section layout in
 [`docs/build_architecture.md`](docs/build_architecture.md#cmake-file-layout).
-Use the helpers in `cmake/VsoWarnings.cmake` for warning flags instead of
+Use the helpers in `cmake/VmxDeckWarnings.cmake` for warning flags instead of
 writing flag lists. Every warning is an error (compilers, linkers, CMake,
 clang-tidy, Doxygen, Swift, C#); fix the cause, or add a narrow, explained
 exception. See `docs/build_architecture.md` ("Warnings Are Errors").
@@ -68,14 +68,14 @@ exception. See `docs/build_architecture.md` ("Warnings Are Errors").
 Run all of these and fix anything they report:
 
 ```console
-python3 vso.py --run format && python3 vso.py --run format-check
+python3 vmxdeck.py --run format && python3 vmxdeck.py --run format-check
 cmake --build --preset firmware-debug --parallel
 cmake --build --preset firmware-release --parallel
 cmake --build --preset host-debug --parallel
 ctest --preset host-debug
-python3 vso.py --run e2e     # full-ELF Renode end-to-end (7 checks)
-python3 vso.py --run docs    # Doxygen must build with 0 warnings
-python3 vso.py --run lint    # clang-tidy: any finding fails
+python3 vmxdeck.py --run e2e     # full-ELF Renode end-to-end (7 checks)
+python3 vmxdeck.py --run docs    # Doxygen must build with 0 warnings
+python3 vmxdeck.py --run lint    # clang-tidy: any finding fails
 ```
 
 For threading or memory-sensitive changes, also run `ctest` on the
@@ -94,7 +94,7 @@ For threading or memory-sensitive changes, also run `ctest` on the
   fix any breakage.
 - Keep docs in step with code: Doxygen comments that cross-link the symbols
   they mention, and updates to `docs/*.md` when targets, tests or behaviour
-  change. README demo GIFs are regenerated with `python3 vso.py --run
+  change. README demo GIFs are regenerated with `python3 vmxdeck.py --run
   refresh-media`.
 
 ## Executing a Plan

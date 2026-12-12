@@ -1,6 +1,6 @@
 /**
  * @file WebListenerTest.cpp
- * @brief Unit tests for `vso::web_service::WebListener`.
+ * @brief Unit tests for `vmxdeck::web_service::WebListener`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -9,7 +9,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/web_service/WebListener.h>
+#include <vmxdeck/web_service/WebListener.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -28,14 +28,14 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server_transport::ITransport;
-using vso::testing::EndpointRecorder;
-using vso::testing::httpGet;
-using vso::testing::httpGetKeepAlive;
-using vso::testing::WebSocketTestClient;
-using vso::web_service::WebAsset;
-using vso::web_service::WebListener;
-using vso::web_service::WebListenerConfig;
+using vmxdeck::server_transport::ITransport;
+using vmxdeck::testing::EndpointRecorder;
+using vmxdeck::testing::httpGet;
+using vmxdeck::testing::httpGetKeepAlive;
+using vmxdeck::testing::WebSocketTestClient;
+using vmxdeck::web_service::WebAsset;
+using vmxdeck::web_service::WebListener;
+using vmxdeck::web_service::WebListenerConfig;
 
 /* ==== Internal Types ====================================================== */
 
@@ -140,7 +140,7 @@ testAssets
     if (path == "/index.html")
     {
         return WebAsset{
-            .body        = "<h1>VSO</h1>",
+            .body        = "<h1>VMX Deck</h1>",
             .contentType = "text/html; charset=utf-8",
         };
     }
@@ -189,7 +189,7 @@ TEST(
     const auto index = httpGet(listener.boundPort(), "/");
     EXPECT_EQ(index.status, 200);
     EXPECT_EQ(index.contentType, "text/html; charset=utf-8");
-    EXPECT_EQ(index.body, "<h1>VSO</h1>");
+    EXPECT_EQ(index.body, "<h1>VMX Deck</h1>");
 
     const auto wasm = httpGet(listener.boundPort(), "/app.wasm");
     EXPECT_EQ(wasm.status, 200);
@@ -222,7 +222,7 @@ TEST(
     EXPECT_EQ(responses[1].body.size(), 4U);
     EXPECT_EQ(responses[2].status, 404);
     EXPECT_EQ(responses[3].status, 200);
-    EXPECT_EQ(responses[3].body, "<h1>VSO</h1>");
+    EXPECT_EQ(responses[3].body, "<h1>VMX Deck</h1>");
     listener.stop();
 }
 

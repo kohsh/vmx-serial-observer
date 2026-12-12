@@ -12,7 +12,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <ostream>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -27,7 +27,7 @@ parseServerOptions
 )
 {
     ServerOptions opts;
-    CLI::App      cli{"vmx serial observer host v1.0"};
+    CLI::App      cli{"VMX Deck host v1.0"};
 
     const auto *pTcpOpt = cli.add_option(
         "--tcp", opts.tcpPort,
@@ -37,7 +37,7 @@ parseServerOptions
     const auto *pSerialOpt = cli.add_option(
         "-s,--serial", opts.serialPort,
         "Serve a serial device path (e.g. /dev/cu.usbmodem*, COM3) or 'auto' "
-        "for every VSO device (default when neither --tcp nor --serial is "
+        "for every VMX Deck device (default when neither --tcp nor --serial is "
         "given; may be combined with --tcp)"
     );
 
@@ -82,7 +82,7 @@ parseServerOptions
     );
     cli.add_flag(
         "--list-ports", opts.bListPorts,
-        "List detected serial/USB-C ports and VSO auto-detect scores, "
+        "List detected serial/USB-C ports and VMX Deck auto-detect scores, "
         "then exit"
     );
     cli.add_flag("-v,--verbose", opts.bVerbose, "Include vmx DEBUG logs");
@@ -110,4 +110,4 @@ parseServerOptions
     return {.options = opts, .exitCode = 0};
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

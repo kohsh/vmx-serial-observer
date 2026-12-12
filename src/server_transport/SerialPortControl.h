@@ -1,6 +1,6 @@
 /**
  * @file SerialPortControl.h
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief Private per-platform serial port control used by `SerialTransport`.
  *
  * Exactly one implementation is compiled in, chosen by CMake:
@@ -15,7 +15,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <string>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /**
@@ -42,4 +42,4 @@ void applyPlatformLineSettings(asio::serial_port &serial);
  */
 void deassertModemLines(asio::serial_port &serial);
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

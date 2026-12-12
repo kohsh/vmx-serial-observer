@@ -1,7 +1,7 @@
 # Build directories
 build/
 
-# Local portable tools pulled by vso.py / CI
+# Local portable tools pulled by vmxdeck.py / CI
 .renode-portable/
 .openocd-portable/
 

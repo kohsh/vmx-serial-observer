@@ -1,6 +1,6 @@
 # Script mode (cmake -P): copies the headers (*.h, *.hpp) under each
 # directory in INCLUDE_DIRS ('|'-separated) into DEST, keeping their
-# relative paths, after clearing DEST. Used by vso_app_core_sdk.
+# relative paths, after clearing DEST. Used by vmxdeck_app_core_sdk.
 
 if (NOT DEFINED INCLUDE_DIRS OR NOT DEFINED DEST)
   message(FATAL_ERROR "copy_headers.cmake needs INCLUDE_DIRS and DEST")

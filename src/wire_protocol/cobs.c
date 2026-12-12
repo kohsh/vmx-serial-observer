@@ -6,12 +6,12 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/wire_protocol/cobs.h>
+#include <vmxdeck/wire_protocol/cobs.h>
 
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoCobsEncode
+vmxDeckCobsEncode
 (
     const uint8_t *pIn,
     size_t         inLen,
@@ -79,7 +79,7 @@ vsoCobsEncode
 }
 
 bool
-vsoCobsDecode
+vmxDeckCobsDecode
 (
     const uint8_t *pIn,
     size_t         inLen,

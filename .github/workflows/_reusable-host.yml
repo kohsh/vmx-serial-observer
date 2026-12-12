@@ -88,13 +88,13 @@ jobs:
             New-Item -ItemType Directory -Force $clDir | Out-Null
             Copy-Item $exe "$clDir\cl.exe"
             $clDir = $clDir -replace '\\', '/'
-            Add-Content $env:GITHUB_ENV "VSO_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$clDir;TrackFileAccess=false;UseMultiToolTask=true"
+            Add-Content $env:GITHUB_ENV "VMXDECK_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$clDir;TrackFileAccess=false;UseMultiToolTask=true"
           } else {
             $launcher = $exe -replace '\\', '/'
             Add-Content $env:GITHUB_ENV "CMAKE_C_COMPILER_LAUNCHER=$launcher"
             Add-Content $env:GITHUB_ENV "CMAKE_CXX_COMPILER_LAUNCHER=$launcher"
           }
-          Add-Content $env:GITHUB_ENV "VSO_CONFIGURE_ARGS=$cfgArgs"
+          Add-Content $env:GITHUB_ENV "VMXDECK_CONFIGURE_ARGS=$cfgArgs"
 
       # Runner images roll out gradually, so jobs land on different compiler
       # and SDK versions; objects from one don't match another. Keying the
@@ -170,8 +170,8 @@ jobs:
       - name: Configure (${{ inputs.preset }})
         shell: bash
         run: |
-          args=( $VSO_CONFIGURE_ARGS )
-          if [[ -n "$VSO_VS_GLOBALS" ]]; then args+=( "-DCMAKE_VS_GLOBALS=$VSO_VS_GLOBALS" ); fi
+          args=( $VMXDECK_CONFIGURE_ARGS )
+          if [[ -n "$VMXDECK_VS_GLOBALS" ]]; then args+=( "-DCMAKE_VS_GLOBALS=$VMXDECK_VS_GLOBALS" ); fi
           if [[ -n "${{ inputs.generator }}" ]]; then
             cmake --preset "${{ inputs.preset }}" -G "${{ inputs.generator }}" "${args[@]}"
           else

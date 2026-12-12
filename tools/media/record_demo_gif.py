@@ -49,7 +49,7 @@ def find_free_port() -> int:
 
 def record_cast(server_bin: Path, client_bin: Path, cast_path: Path, tmux_bin: str) -> None:
     port = find_free_port()
-    sock_name = f"vso_demo_{os.getpid()}"
+    sock_name = f"vmxdeck_demo_{os.getpid()}"
     tmux = [tmux_bin, "-L", sock_name]
 
     # Start both panes cleanly after attach so terminal modes are completely initialized.
@@ -222,7 +222,7 @@ def main() -> int:
         record_cast(server_bin, client_bin, cast_path, tmux_bin)
         render_gif(cast_path, out_gif, agg_bin)
     else:
-        with tempfile.TemporaryDirectory(prefix="vso_demo_") as tmp:
+        with tempfile.TemporaryDirectory(prefix="vmxdeck_demo_") as tmp:
             cast_path = Path(tmp) / "demo.cast"
             record_cast(server_bin, client_bin, cast_path, tmux_bin)
             render_gif(cast_path, out_gif, agg_bin)

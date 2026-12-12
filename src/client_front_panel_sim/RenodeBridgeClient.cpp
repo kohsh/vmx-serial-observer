@@ -1,12 +1,12 @@
 /**
  * @file RenodeBridgeClient.cpp
  * @brief Cross-platform loopback TCP bridge client implementation for Renode
- * `VsoFrontPanel`.
- * @ingroup vso_client_front_panel_sim
+ * `VmxDeckFrontPanel`.
+ * @ingroup vmxdeck_client_front_panel_sim
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_front_panel_sim/RenodeBridgeClient.h>
+#include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
 
 #include "BridgeSocket.h"
 
@@ -14,7 +14,7 @@
 #include <chrono>
 #include <cstddef>
 
-namespace vso::client_front_panel_sim
+namespace vmxdeck::client_front_panel_sim
 {
 
 /* ==== Internal Types ====================================================== */
@@ -280,4 +280,4 @@ RenodeBridgeClient::rxLoop()
     }
 }
 
-} // namespace vso::client_front_panel_sim
+} // namespace vmxdeck::client_front_panel_sim

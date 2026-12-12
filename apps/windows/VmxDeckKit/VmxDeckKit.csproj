@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The app's model, independent of WinUI so it can be tested: the mixer and
+    client state kept from VmxDeckCore, the stored settings, launch at login, and
+    the text the flyout shows.
+  -->
+  <Import Project="..\VmxDeckBridge.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>VmxDeck.Kit</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

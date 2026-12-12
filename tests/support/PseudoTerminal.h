@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace vso::test_support
+namespace vmxdeck::test_support
 {
 
 /**
@@ -65,4 +65,4 @@ class PseudoTerminal
     std::string          m_slavePath;
 };
 
-} // namespace vso::test_support
+} // namespace vmxdeck::test_support

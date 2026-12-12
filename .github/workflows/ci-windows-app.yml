@@ -1,6 +1,6 @@
 name: Windows App CI
 
-# The Windows tray app: the C++/CLI bridge (VsoBridge.dll), the C# libraries
+# The Windows tray app: the C++/CLI bridge (VmxDeckBridge.dll), the C# libraries
 # and app, and their tests, then the published app's snapshot smoke test.
 
 on:
@@ -41,8 +41,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The preset builds VsoBridge.dll, then publishes VSO Mixer into
-      # build/windows-app/VsoMixer; its tests are the C# suites and the
+      # The preset builds VmxDeckBridge.dll, then publishes VMX Deck into
+      # build/windows-app/VmxDeckMixer; its tests are the C# suites and the
       # snapshot smoke tests (each window rendered on the mock mixer).
       - name: Configure (windows-app)
         run: cmake --preset windows-app
@@ -57,21 +57,21 @@ jobs:
         if: failure()
         shell: pwsh
         run: |
-          $log = Join-Path $env:TEMP VsoMixer-crash.log
+          $log = Join-Path $env:TEMP VmxDeckMixer-crash.log
           if (Test-Path $log) { Get-Content $log } else { "No crash log at $log" }
 
       - name: Upload the snapshots
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: vso-mixer-windows-snapshots
+          name: vmxdeck-mixer-windows-snapshots
           path: build/windows-app/snapshots/
           if-no-files-found: ignore
 
-      - name: Upload VSO Mixer
+      - name: Upload VMX Deck
         uses: actions/upload-artifact@v7
         with:
-          name: vso-mixer-windows
-          path: build/windows-app/VsoMixer/
+          name: vmxdeck-mixer-windows
+          path: build/windows-app/VmxDeckMixer/
           if-no-files-found: error
           retention-days: 14

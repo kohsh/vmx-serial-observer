@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Canonical C11 & C++20 code formatter for VMX Serial Observer.
+"""Canonical C11 & C++20 code formatter for VMX Deck.
 
 Runs LLVM `clang-format` according to `.clang-format` and, for `.c` / `.cpp` /
 `.mm` source files, places the opening `(` of top-level function definitions on
@@ -271,7 +271,7 @@ def format_text(cf_bin: str, text: str, assume_filename: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Format or check VMX Serial Observer C/C++ files."
+        description="Format or check VMX Deck C/C++ files."
     )
     parser.add_argument(
         "--check",

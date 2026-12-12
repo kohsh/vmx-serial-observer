@@ -1,8 +1,8 @@
 /**
  * @file LocalMixerState.cpp
- * @ingroup vso_local_mixer
+ * @ingroup vmxdeck_local_mixer
  * @brief Model, event queue and vmx bookkeeping behind
- *        `vso::local_mixer::LocalMixerObserver`.
+ *        `vmxdeck::local_mixer::LocalMixerObserver`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -17,7 +17,7 @@
 #include <iterator>
 #include <utility>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 /* ==== Internal Types ====================================================== */
@@ -670,4 +670,4 @@ LocalMixerState::wake()
     m_wakeIdleCv.notify_all();
 }
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

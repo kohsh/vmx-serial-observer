@@ -1,19 +1,19 @@
 /**
  * @file VmxBridgeOwnerLink.h
- * @ingroup vso_server
- * @brief `vso::server::VmxBridge::OwnerLink` (private to `vso::server_core`).
+ * @ingroup vmxdeck_server
+ * @brief `vmxdeck::server::VmxBridge::OwnerLink` (private to `vmxdeck::server_core`).
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server/VmxBridge.h>
+#include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <condition_variable>
 #include <cstddef>
 #include <mutex>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /**
@@ -90,4 +90,4 @@ class VmxBridge::OwnerLink
     size_t m_inFlight = 0U;           /**< call()s running on any thread. */
 };
 
-} // namespace vso::server
+} // namespace vmxdeck::server

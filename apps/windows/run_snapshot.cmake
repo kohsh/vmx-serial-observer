@@ -1,7 +1,7 @@
-# Runs VsoMixer.exe with a snapshot flag and checks it wrote the image: the
+# Runs VmxDeckMixer.exe with a snapshot flag and checks it wrote the image: the
 # Windows.Snapshot.* tests (apps/windows/CMakeLists.txt).
 #
-# cmake -DEXE=<VsoMixer.exe> -DFLAG=<--snapshot|--snapshot-settings>
+# cmake -DEXE=<VmxDeckMixer.exe> -DFLAG=<--snapshot|--snapshot-settings>
 #       -DPNG=<output.png> -P run_snapshot.cmake
 
 if(NOT EXISTS "${EXE}")
@@ -17,16 +17,16 @@ execute_process(
 
 if(NOT result EQUAL 0 OR NOT EXISTS "${PNG}")
   # The app logs unhandled exceptions here (it is a WinExe: no console).
-  set(crash_log "$ENV{TEMP}/VsoMixer-crash.log")
+  set(crash_log "$ENV{TEMP}/VmxDeckMixer-crash.log")
   if(EXISTS "${crash_log}")
     file(READ "${crash_log}" crash)
     message("${crash_log}:\n${crash}")
   endif()
   if(NOT result EQUAL 0)
-    message(FATAL_ERROR "VsoMixer ${FLAG} failed: ${result}")
+    message(FATAL_ERROR "VmxDeckMixer ${FLAG} failed: ${result}")
   endif()
-  message(FATAL_ERROR "VsoMixer ${FLAG} wrote no image at ${PNG}")
+  message(FATAL_ERROR "VmxDeckMixer ${FLAG} wrote no image at ${PNG}")
 endif()
 
 file(SIZE "${PNG}" size)
-message(STATUS "VsoMixer ${FLAG}: ${PNG} (${size} bytes)")
+message(STATUS "VmxDeckMixer ${FLAG}: ${PNG} (${size} bytes)")

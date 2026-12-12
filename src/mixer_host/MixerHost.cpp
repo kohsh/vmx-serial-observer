@@ -1,18 +1,18 @@
 /**
  * @file MixerHost.cpp
- * @ingroup vso_mixer_host
+ * @ingroup vmxdeck_mixer_host
  * @brief Shared mixer ownership and peak rate arbitration.
  */
 
 /* ==== Application Includes ================================================ */
 #include "PeakRateArbiter.h"
-#include <vso/mixer_host/MixerHost.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdexcept>
 #include <utility>
 
-namespace vso::mixer_host
+namespace vmxdeck::mixer_host
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -62,4 +62,4 @@ MixerHost::activePeakPeriod() const
     return m_pArbiter->active();
 }
 
-} // namespace vso::mixer_host
+} // namespace vmxdeck::mixer_host

@@ -8,8 +8,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/format.h>
-#include <vso/wire_protocol/codec.h>
-#include <vso/wire_protocol/vmx_serial_if.h>
+#include <vmxdeck/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -58,7 +58,7 @@ renderHeader
         bgcolor(stateColor(snap.state)) | color(Color::Black);
 
     Elements topRow = {
-        text(" VMX Serial Observer ") | bold | color(Color::White),
+        text(" VMX Deck ") | bold | color(Color::White),
         text(" "),
         badge,
     };
@@ -332,8 +332,8 @@ renderMixerRow
 {
     using namespace ftxui;
 
-    const float        volFloat  = vsoUq115ToFloat(row.volume);
-    const float        peakFloat = vsoUq115ToFloat(row.peak);
+    const float        volFloat  = vmxDeckUq115ToFloat(row.volume);
+    const float        peakFloat = vmxDeckUq115ToFloat(row.peak);
     const unsigned int volPct    = toPercent(row.volume);
     const unsigned int peakPct   = toPercent(row.peak);
 
@@ -349,7 +349,8 @@ renderMixerRow
     {
         const std::string tag = row.bIsSystemSounds ? " [SYS]" : "";
         const std::string cap =
-            (row.controlCapability == VSO_CONTROL_UNSUPPORTED) ? " [RO]" : "";
+            (row.controlCapability == VMXDECK_CONTROL_UNSUPPORTED) ? " [RO]"
+                                                                   : "";
         label = fmt::format(
             "  └─ [SES #{:<2}] {}{}{}", row.handle,
             truncateLabel(row.name, 20U), tag, cap
@@ -361,7 +362,8 @@ renderMixerRow
         (bSelected ? (bold | color(Color::CyanLight)) : color(Color::GrayDark));
 
     auto labelColor = row.bIsDevice ? Color::White : Color::GrayLight;
-    if (!row.bIsDevice && (row.controlCapability == VSO_CONTROL_UNSUPPORTED))
+    if (!row.bIsDevice &&
+        (row.controlCapability == VMXDECK_CONTROL_UNSUPPORTED))
     {
         labelColor = Color::GrayDark;
     }
@@ -413,4 +415,4 @@ renderMixerRow
 
 } // namespace
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

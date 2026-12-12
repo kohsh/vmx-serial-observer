@@ -1,71 +1,71 @@
 # Targets:
-# - vso_web_client (`vso::web_client`): the browser mixer's protocol engine,
-#   `vso::client_core` behind a small C API. Built for the host (unit tests
+# - vmxdeck_web_client (`vmxdeck::web_client`): the browser mixer's protocol engine,
+#   `vmxdeck::client_core` behind a small C API. Built for the host (unit tests
 #   against the real ServerSession) and for the web.
-# - vso_web_client_wasm (web only): vso_web_client.wasm, a standalone
+# - vmxdeck_web_client_wasm (web only): vmxdeck_web_client.wasm, a standalone
 #   WebAssembly module (no Emscripten JavaScript runtime) exporting that API
 #   and its memory, for the page's own small loader.
 
 # ==== Sources =================================================================
 
-set(vso_web_client_sources
+set(vmxdeck_web_client_sources
   web_client.c
-  include/vso/web_client/web_client.h
+  include/vmxdeck/web_client/web_client.h
 )
 
 # The C API the page calls, kept in step with web_client.h.
-set(vso_web_client_exports
-  vsoWebClientCreate vsoWebClientDestroy
-  vsoWebClientLinkUp vsoWebClientLinkDown
-  vsoWebClientRxBuffer vsoWebClientRxCapacity vsoWebClientFeed vsoWebClientTick
-  vsoWebClientTxData vsoWebClientTxSize vsoWebClientTxClear
-  vsoWebClientRevision vsoWebClientLinkState vsoWebClientEpoch
-  vsoWebClientDeviceCount vsoWebClientDeviceHandle vsoWebClientDeviceName
-  vsoWebClientDeviceVolume vsoWebClientDevicePeak vsoWebClientDeviceMuted
-  vsoWebClientDeviceIsDefault
-  vsoWebClientSessionCount vsoWebClientSessionHandle vsoWebClientSessionDevice
-  vsoWebClientSessionName vsoWebClientSessionVolume vsoWebClientSessionPeak
-  vsoWebClientSessionMuted vsoWebClientSessionControllable
-  vsoWebClientSessionIsSystemSounds
-  vsoWebClientSetVolume vsoWebClientSetMute vsoWebClientSetPeakPeriod
+set(vmxdeck_web_client_exports
+  vmxDeckWebClientCreate vmxDeckWebClientDestroy
+  vmxDeckWebClientLinkUp vmxDeckWebClientLinkDown
+  vmxDeckWebClientRxBuffer vmxDeckWebClientRxCapacity vmxDeckWebClientFeed vmxDeckWebClientTick
+  vmxDeckWebClientTxData vmxDeckWebClientTxSize vmxDeckWebClientTxClear
+  vmxDeckWebClientRevision vmxDeckWebClientLinkState vmxDeckWebClientEpoch
+  vmxDeckWebClientDeviceCount vmxDeckWebClientDeviceHandle vmxDeckWebClientDeviceName
+  vmxDeckWebClientDeviceVolume vmxDeckWebClientDevicePeak vmxDeckWebClientDeviceMuted
+  vmxDeckWebClientDeviceIsDefault
+  vmxDeckWebClientSessionCount vmxDeckWebClientSessionHandle vmxDeckWebClientSessionDevice
+  vmxDeckWebClientSessionName vmxDeckWebClientSessionVolume vmxDeckWebClientSessionPeak
+  vmxDeckWebClientSessionMuted vmxDeckWebClientSessionControllable
+  vmxDeckWebClientSessionIsSystemSounds
+  vmxDeckWebClientSetVolume vmxDeckWebClientSetMute vmxDeckWebClientSetPeakPeriod
 )
 
 # ==== Target Definition =======================================================
 
-add_library(vso_web_client STATIC ${vso_web_client_sources})
-add_library(vso::web_client ALIAS vso_web_client)
+add_library(vmxdeck_web_client STATIC ${vmxdeck_web_client_sources})
+add_library(vmxdeck::web_client ALIAS vmxdeck_web_client)
 
-if (VSO_TARGET STREQUAL "web")
-  add_executable(vso_web_client_wasm web_client.c)
-  set_target_properties(vso_web_client_wasm PROPERTIES
-    OUTPUT_NAME vso_web_client
+if (VMXDECK_TARGET STREQUAL "web")
+  add_executable(vmxdeck_web_client_wasm web_client.c)
+  set_target_properties(vmxdeck_web_client_wasm PROPERTIES
+    OUTPUT_NAME vmxdeck_web_client
     SUFFIX      ".wasm"
   )
 endif()
 
 # ==== Include Directories =====================================================
 
-target_include_directories(vso_web_client
+target_include_directories(vmxdeck_web_client
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-if (TARGET vso_web_client_wasm)
-  target_include_directories(vso_web_client_wasm
+if (TARGET vmxdeck_web_client_wasm)
+  target_include_directories(vmxdeck_web_client_wasm
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
   )
 endif()
 
 # ==== Link Libraries ==========================================================
 
-target_link_libraries(vso_web_client
-  PUBLIC vso::client_core
+target_link_libraries(vmxdeck_web_client
+  PUBLIC vmxdeck::client_core
 )
 
-if (TARGET vso_web_client_wasm)
-  target_link_libraries(vso_web_client_wasm PRIVATE vso::client_core)
-  list(TRANSFORM vso_web_client_exports PREPEND "_" OUTPUT_VARIABLE _exports)
+if (TARGET vmxdeck_web_client_wasm)
+  target_link_libraries(vmxdeck_web_client_wasm PRIVATE vmxdeck::client_core)
+  list(TRANSFORM vmxdeck_web_client_exports PREPEND "_" OUTPUT_VARIABLE _exports)
   list(JOIN _exports "," _exports)
-  target_link_options(vso_web_client_wasm PRIVATE
+  target_link_options(vmxdeck_web_client_wasm PRIVATE
     "--no-entry"
     "-sSTANDALONE_WASM=1"
     "-sEXPORTED_FUNCTIONS=${_exports}"
@@ -77,10 +77,10 @@ endif()
 
 # ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_web_client PUBLIC c_std_11)
-vso_enable_strict_c_warnings(vso_web_client)
+target_compile_features(vmxdeck_web_client PUBLIC c_std_11)
+vmxdeck_enable_strict_c_warnings(vmxdeck_web_client)
 
-if (TARGET vso_web_client_wasm)
-  target_compile_features(vso_web_client_wasm PRIVATE c_std_11)
-  vso_enable_strict_c_warnings(vso_web_client_wasm)
+if (TARGET vmxdeck_web_client_wasm)
+  target_compile_features(vmxdeck_web_client_wasm PRIVATE c_std_11)
+  vmxdeck_enable_strict_c_warnings(vmxdeck_web_client_wasm)
 endif()

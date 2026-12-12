@@ -1,17 +1,17 @@
 /**
  * @file TcpStreamSession.h
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief Private connected-socket engine shared by `TcpServerTransport` and
  *        `TcpClientTransport`.
  *
- * Not part of the public `vso::server_transport` interface: only the two TCP
+ * Not part of the public `vmxdeck::server_transport` interface: only the two TCP
  * transport implementation files include it, which keeps Asio out of every
  * public header.
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/ITransport.h>
 
 #include <asio.hpp>
 
@@ -30,7 +30,7 @@
 #include <thread>
 #include <vector>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /**
@@ -166,4 +166,4 @@ class TcpStreamSession
     std::thread        m_ioThread;
 };
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

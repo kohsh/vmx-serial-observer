@@ -7,7 +7,7 @@
 /* ==== Application Includes ================================================ */
 #include "PseudoTerminal.h"
 
-namespace vso::test_support
+namespace vmxdeck::test_support
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -67,4 +67,4 @@ PseudoTerminal::readMaster
 
 // NOLINTEND(readability-convert-member-functions-to-static)
 
-} // namespace vso::test_support
+} // namespace vmxdeck::test_support

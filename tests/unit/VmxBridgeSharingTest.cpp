@@ -1,7 +1,7 @@
 /**
  * @file VmxBridgeSharingTest.cpp
- * @brief Several `vso::server::VmxBridge`s observing one shared
- *        `vso::mixer_host::MixerHost`, as the multi-client host runs them.
+ * @brief Several `vmxdeck::server::VmxBridge`s observing one shared
+ *        `vmxdeck::mixer_host::MixerHost`, as the multi-client host runs them.
  */
 
 /* ==== Application Includes ================================================ */
@@ -9,9 +9,9 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server/VmxBridge.h>
-#include <vso/wire_protocol/vmx_serial_if.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -28,10 +28,10 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::mixer_host::MixerHost;
-using vso::server::VmxBridge;
-using vso::testing::FakeAudioDevice;
-using vso::testing::FakeVolumeMixer;
+using vmxdeck::mixer_host::MixerHost;
+using vmxdeck::server::VmxBridge;
+using vmxdeck::testing::FakeAudioDevice;
+using vmxdeck::testing::FakeVolumeMixer;
 
 /* ==== Internal Types ====================================================== */
 
@@ -44,7 +44,7 @@ class EventSink
     )
     {
         bridge.setEventCallback(
-            [this](const vsoMessage_t &msg)
+            [this](const vmxDeckMessage_t &msg)
             {
                 {
                     const std::scoped_lock lock(m_mutex);
@@ -129,8 +129,8 @@ TEST(
     EXPECT_EQ(first.buildSnapshot(1U).size(), second.buildSnapshot(1U).size());
 
     pSpeakers->emitVolume(0.25F);
-    EXPECT_TRUE(firstSink.waitFor(VSO_MSG_DEVICE_UPDATED));
-    EXPECT_TRUE(secondSink.waitFor(VSO_MSG_DEVICE_UPDATED));
+    EXPECT_TRUE(firstSink.waitFor(VMXDECK_MSG_DEVICE_UPDATED));
+    EXPECT_TRUE(secondSink.waitFor(VMXDECK_MSG_DEVICE_UPDATED));
 
     first.setEventCallback(nullptr);
     second.setEventCallback(nullptr);
@@ -183,15 +183,15 @@ TEST(
     second.start();
     first.setActivePeakSamplingPeriod(40ms);
 
-    vsoMessage_t cmd{};
-    cmd.header.msgType              = VSO_MSG_SET_PEAK_PERIOD;
+    vmxDeckMessage_t cmd{};
+    cmd.header.msgType              = VMXDECK_MSG_SET_PEAK_PERIOD;
     cmd.body.setPeakPeriod.periodMs = 0U;
-    EXPECT_EQ(second.executeCommand(cmd), VSO_STATUS_OK);
+    EXPECT_EQ(second.executeCommand(cmd), VMXDECK_STATUS_OK);
     EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 40ms)
         << "a client asking for no peaks must not stop another's";
 
     cmd.body.setPeakPeriod.periodMs = 10U;
-    EXPECT_EQ(second.executeCommand(cmd), VSO_STATUS_OK);
+    EXPECT_EQ(second.executeCommand(cmd), VMXDECK_STATUS_OK);
     EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 10ms);
 
     first.stop();

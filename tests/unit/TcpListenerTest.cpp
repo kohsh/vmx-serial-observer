@@ -1,6 +1,6 @@
 /**
  * @file TcpListenerTest.cpp
- * @brief Unit tests for `vso::server_transport::TcpListener`.
+ * @brief Unit tests for `vmxdeck::server_transport::TcpListener`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -8,8 +8,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/server_transport/TcpClientTransport.h>
-#include <vso/server_transport/TcpListener.h>
+#include <vmxdeck/server_transport/TcpClientTransport.h>
+#include <vmxdeck/server_transport/TcpListener.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -26,10 +26,10 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server_transport::ITransport;
-using vso::server_transport::TcpClientTransport;
-using vso::server_transport::TcpListener;
-using vso::testing::EndpointRecorder;
+using vmxdeck::server_transport::ITransport;
+using vmxdeck::server_transport::TcpClientTransport;
+using vmxdeck::server_transport::TcpListener;
+using vmxdeck::testing::EndpointRecorder;
 
 /* ==== Internal Types ====================================================== */
 

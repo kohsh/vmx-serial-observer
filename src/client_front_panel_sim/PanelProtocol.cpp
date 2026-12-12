@@ -1,18 +1,18 @@
 /**
  * @file PanelProtocol.cpp
- * @brief Implementation of `VsoFrontPanel` wire framing and streaming RGB565
+ * @brief Implementation of `VmxDeckFrontPanel` wire framing and streaming RGB565
  * parser.
- * @ingroup vso_client_front_panel_sim
+ * @ingroup vmxdeck_client_front_panel_sim
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_front_panel_sim/PanelProtocol.h>
+#include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cstring>
 
-namespace vso::client_front_panel_sim
+namespace vmxdeck::client_front_panel_sim
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -322,4 +322,4 @@ FrameStreamParser::rescanHeaderBytes
     }
 }
 
-} // namespace vso::client_front_panel_sim
+} // namespace vmxdeck::client_front_panel_sim

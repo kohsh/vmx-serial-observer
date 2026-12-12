@@ -1,6 +1,6 @@
 /**
  * @file SerialEnumerator.h
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief Private per-platform serial port enumeration entry point.
  *
  * Exactly one implementation is compiled in, chosen by CMake:
@@ -11,12 +11,12 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server_transport/SerialDiscovery.h>
+#include <vmxdeck/server_transport/SerialDiscovery.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <vector>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /**
@@ -27,4 +27,4 @@ namespace vso::server_transport
  */
 std::vector<SerialPortInfo> enumeratePlatformSerialPorts();
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

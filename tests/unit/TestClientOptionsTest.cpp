@@ -1,8 +1,8 @@
 /**
  * @file TestClientOptionsTest.cpp
  * @brief Unit tests for `server_test_client` command-line parsing
- *        (`vso::server_test_client::parseTestClientOptions`,
- *        `vso::server_test_client::parseHostPort`).
+ *        (`vmxdeck::server_test_client::parseTestClientOptions`,
+ *        `vmxdeck::server_test_client::parseHostPort`).
  */
 
 /* ==== Application Includes ================================================ */
@@ -26,9 +26,9 @@ namespace
 
 struct ParseOutcome
 {
-    vso::server_test_client::TestClientOptionsParseResult result;
-    std::string                                           out;
-    std::string                                           err;
+    vmxdeck::server_test_client::TestClientOptionsParseResult result;
+    std::string                                               out;
+    std::string                                               err;
 };
 
 ParseOutcome
@@ -41,7 +41,7 @@ parse
     argv.insert(argv.end(), args.begin(), args.end());
     std::ostringstream out;
     std::ostringstream err;
-    auto               result = vso::server_test_client::parseTestClientOptions(
+    auto result = vmxdeck::server_test_client::parseTestClientOptions(
         static_cast<int>(argv.size()), argv.data(), out, err
     );
     return {.result = std::move(result), .out = out.str(), .err = err.str()};
@@ -153,7 +153,7 @@ TEST(
     std::string host;
     uint16_t    port = 0U;
     ASSERT_TRUE(
-        vso::server_test_client::parseHostPort("::1:65535", host, port)
+        vmxdeck::server_test_client::parseHostPort("::1:65535", host, port)
     );
     EXPECT_EQ(host, "::1");
     EXPECT_EQ(port, 65535U);

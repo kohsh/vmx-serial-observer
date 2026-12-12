@@ -7,13 +7,13 @@
 #include "MixerRows.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cmath>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -21,10 +21,10 @@ namespace vso::server_test_client
 unsigned int
 toPercent
 (
-    vsoUq115_t raw
+    vmxDeckUq115_t raw
 )
 {
-    const float value = vsoUq115ToFloat(raw);
+    const float value = vmxDeckUq115ToFloat(raw);
     const int   pct   = static_cast<int>(std::lround(value * 100.0F));
     return static_cast<unsigned int>(std::clamp(pct, 0, 100));
 }
@@ -152,4 +152,4 @@ resolveSelection
     return clamped;
 }
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

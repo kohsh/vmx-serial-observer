@@ -36,7 +36,7 @@ CNF
 # macOS's own LibreSSL writes a PKCS#12 the keychain can import.
 /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
   -keyout "$work/key.pem" -out "$work/cert.pem" -config "$work/cert.cnf" 2>/dev/null
-pass="vso-$RANDOM$RANDOM"
+pass="vmxdeck-$RANDOM$RANDOM"
 /usr/bin/openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" \
   -name "$name" -out "$work/identity.p12" -passout "pass:$pass"
 

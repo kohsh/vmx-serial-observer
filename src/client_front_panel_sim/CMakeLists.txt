@@ -1,5 +1,5 @@
 # Targets:
-# - vso_client_front_panel_sim_core (`vso::client_front_panel_sim`): SDL2-free
+# - vmxdeck_client_front_panel_sim_core (`vmxdeck::client_front_panel_sim`): SDL2-free
 #   core library, always built on host so protocol, knob logic, and the
 #   loopback Renode bridge client are unit-tested on every OS/sanitizer preset.
 # - client_front_panel_sim: interactive SDL2 desktop application wrapping it.
@@ -17,20 +17,20 @@ find_package(SDL2 QUIET)
 if(NOT SDL2_FOUND)
   include(FetchContent)
 
-  set(_vso_sdl2_version "2.32.10")
-  set(_vso_fc_ts_args "")
+  set(_vmxdeck_sdl2_version "2.32.10")
+  set(_vmxdeck_fc_ts_args "")
   if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
-    set(_vso_fc_ts_args DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    set(_vmxdeck_fc_ts_args DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
   endif()
 
   if(WIN32)
-    message(STATUS "SDL2 not found locally; fetching prebuilt SDL2 ${_vso_sdl2_version} (VC) via FetchContent.")
+    message(STATUS "SDL2 not found locally; fetching prebuilt SDL2 ${_vmxdeck_sdl2_version} (VC) via FetchContent.")
     FetchContent_Declare(
       sdl2_prebuilt
-      URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vso_sdl2_version}/SDL2-devel-${_vso_sdl2_version}-VC.zip"
-      ${_vso_fc_ts_args}
+      URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vmxdeck_sdl2_version}/SDL2-devel-${_vmxdeck_sdl2_version}-VC.zip"
+      ${_vmxdeck_fc_ts_args}
     )
-    vso_make_third_party_available(sdl2_prebuilt)
+    vmxdeck_make_third_party_available(sdl2_prebuilt)
 
     find_package(SDL2 REQUIRED CONFIG
       PATHS
@@ -39,7 +39,7 @@ if(NOT SDL2_FOUND)
       NO_DEFAULT_PATH
     )
   else()
-    message(STATUS "SDL2 not found locally; fetching and building static SDL2 ${_vso_sdl2_version} via FetchContent.")
+    message(STATUS "SDL2 not found locally; fetching and building static SDL2 ${_vmxdeck_sdl2_version} via FetchContent.")
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     set(SDL_TEST OFF CACHE BOOL "" FORCE)
@@ -62,17 +62,17 @@ if(NOT SDL2_FOUND)
 
     FetchContent_Declare(
       sdl2
-      URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vso_sdl2_version}/SDL2-${_vso_sdl2_version}.tar.gz"
-      ${_vso_fc_ts_args}
+      URL "https://github.com/libsdl-org/SDL/releases/download/release-${_vmxdeck_sdl2_version}/SDL2-${_vmxdeck_sdl2_version}.tar.gz"
+      ${_vmxdeck_fc_ts_args}
     )
-    vso_make_third_party_available(sdl2)
-    vso_silence_third_party_warnings(SDL2-static SDL2main)
+    vmxdeck_make_third_party_available(sdl2)
+    vmxdeck_silence_third_party_warnings(SDL2-static SDL2main)
 
     if(TARGET SDL2-static)
-      get_target_property(_vso_sdl2_inc SDL2-static INTERFACE_INCLUDE_DIRECTORIES)
-      if(_vso_sdl2_inc)
+      get_target_property(_vmxdeck_sdl2_inc SDL2-static INTERFACE_INCLUDE_DIRECTORIES)
+      if(_vmxdeck_sdl2_inc)
         set_target_properties(SDL2-static PROPERTIES
-          INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_vso_sdl2_inc}"
+          INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_vmxdeck_sdl2_inc}"
         )
       endif()
     endif()
@@ -80,40 +80,40 @@ if(NOT SDL2_FOUND)
 endif()
 
 if(TARGET SDL2::SDL2)
-  set(_vso_sdl2_target SDL2::SDL2)
+  set(_vmxdeck_sdl2_target SDL2::SDL2)
 elseif(TARGET SDL2::SDL2-static)
-  set(_vso_sdl2_target SDL2::SDL2-static)
+  set(_vmxdeck_sdl2_target SDL2::SDL2-static)
 else()
   message(FATAL_ERROR "SDL2 target (SDL2::SDL2 or SDL2::SDL2-static) not available.")
 endif()
 
 # ==== Sources =================================================================
 
-set(vso_client_front_panel_sim_core_sources
+set(vmxdeck_client_front_panel_sim_core_sources
   PanelProtocol.cpp
   PanelLayout.cpp
   KnobController.cpp
   RenodeBridgeClient.cpp
-  include/vso/client_front_panel_sim/PanelProtocol.h
-  include/vso/client_front_panel_sim/KnobController.h
-  include/vso/client_front_panel_sim/PanelLayout.h
-  include/vso/client_front_panel_sim/RenodeBridgeClient.h
+  include/vmxdeck/client_front_panel_sim/PanelProtocol.h
+  include/vmxdeck/client_front_panel_sim/KnobController.h
+  include/vmxdeck/client_front_panel_sim/PanelLayout.h
+  include/vmxdeck/client_front_panel_sim/RenodeBridgeClient.h
   BridgeSocket.h
 )
 
 # Platform socket operations for RenodeBridgeClient (no #ifdefs in shared code).
 if(WIN32)
-  list(APPEND vso_client_front_panel_sim_core_sources BridgeSocket_windows.cpp)
+  list(APPEND vmxdeck_client_front_panel_sim_core_sources BridgeSocket_windows.cpp)
 else()
-  list(APPEND vso_client_front_panel_sim_core_sources BridgeSocket_posix.cpp)
+  list(APPEND vmxdeck_client_front_panel_sim_core_sources BridgeSocket_posix.cpp)
 endif()
 
 # ==== Target Definition =======================================================
 
-add_library(vso_client_front_panel_sim_core STATIC
-  ${vso_client_front_panel_sim_core_sources}
+add_library(vmxdeck_client_front_panel_sim_core STATIC
+  ${vmxdeck_client_front_panel_sim_core_sources}
 )
-add_library(vso::client_front_panel_sim ALIAS vso_client_front_panel_sim_core)
+add_library(vmxdeck::client_front_panel_sim ALIAS vmxdeck_client_front_panel_sim_core)
 
 add_executable(client_front_panel_sim
   main.cpp
@@ -121,28 +121,28 @@ add_executable(client_front_panel_sim
 
 # ==== Include Directories =====================================================
 
-target_include_directories(vso_client_front_panel_sim_core
+target_include_directories(vmxdeck_client_front_panel_sim_core
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 # ==== Link Libraries ==========================================================
 
-target_link_libraries(vso_client_front_panel_sim_core
+target_link_libraries(vmxdeck_client_front_panel_sim_core
   PUBLIC
-    vso::board_spec
+    vmxdeck::board_spec
   PRIVATE
     Threads::Threads
 )
 
 if(WIN32)
-  target_link_libraries(vso_client_front_panel_sim_core PRIVATE ws2_32)
+  target_link_libraries(vmxdeck_client_front_panel_sim_core PRIVATE ws2_32)
 endif()
 
 target_link_libraries(client_front_panel_sim
   PRIVATE
-    vso::client_front_panel_sim
-    ${_vso_sdl2_target}
+    vmxdeck::client_front_panel_sim
+    ${_vmxdeck_sdl2_target}
 )
 
 if(TARGET SDL2::SDL2main)
@@ -151,13 +151,13 @@ endif()
 
 # ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_client_front_panel_sim_core PUBLIC cxx_std_20)
-vso_enable_strict_cxx_warnings(vso_client_front_panel_sim_core)
+target_compile_features(vmxdeck_client_front_panel_sim_core PUBLIC cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_client_front_panel_sim_core)
 
 # BASIC: SDL's main() redefinition is a free function without a prior
 # declaration.
 target_compile_features(client_front_panel_sim PRIVATE cxx_std_20)
-vso_enable_strict_cxx_warnings(client_front_panel_sim BASIC)
+vmxdeck_enable_strict_cxx_warnings(client_front_panel_sim BASIC)
 
 # ==== Tests / Install / Custom Commands =======================================
 

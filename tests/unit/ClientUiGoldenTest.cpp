@@ -2,7 +2,7 @@
  * @file ClientUiGoldenTest.cpp
  * @brief Pixel-exact golden hashes of the client_core UI at 320x240.
  *
- * Renders every mode, page and edge case of `vsoUiRender()` into a full
+ * Renders every mode, page and edge case of `vmxDeckUiRender()` into a full
  * framebuffer and compares a 64-bit FNV-1a hash of the pixels against values
  * recorded from the reference 320x240 layout. Any change to what the firmware
  * draws on the Black Pill panel fails this test; a deliberate visual change
@@ -11,8 +11,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/client_core/client_ui.h>
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/client_core/client_ui.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <array>
@@ -31,7 +31,7 @@ constexpr uint16_t kWidth  = 320U;
 constexpr uint16_t kHeight = 240U;
 constexpr uint16_t kStripH = 24U;
 
-constexpr vsoUiDisplaySpec_t kSpec = {
+constexpr vmxDeckUiDisplaySpec_t kSpec = {
     .width       = kWidth,
     .height      = kHeight,
     .stripHeight = kStripH,
@@ -45,11 +45,11 @@ constexpr size_t kStripPixels =
 /** One rendered scenario and its expected framebuffer hash. */
 struct GoldenCase
 {
-    std::string             name;
-    vsoClientApp_t          app;
-    const vsoClientState_t *pState;
-    vsoClientDiag_t         diag;
-    uint64_t                expectedHash;
+    std::string                 name;
+    vmxDeckClientApp_t          app;
+    const vmxDeckClientState_t *pState;
+    vmxDeckClientDiag_t         diag;
+    uint64_t                    expectedHash;
 };
 
 struct FrameCapture
@@ -97,86 +97,86 @@ struct FrameCapture
 void
 addDevice
 (
-    vsoClientState_t *pState,
-    uint16_t          handle,
-    const char       *pName,
-    uint8_t           volumePct,
-    bool              bDefault,
-    bool              bMuted
+    vmxDeckClientState_t *pState,
+    uint16_t              handle,
+    const char           *pName,
+    uint8_t               volumePct,
+    bool                  bDefault,
+    bool                  bMuted
 )
 {
-    vsoMessage_t msg{};
-    msg.header.version                = VSO_PROTOCOL_VERSION;
-    msg.header.msgType                = VSO_MSG_DEVICE_ADDED;
+    vmxDeckMessage_t msg{};
+    msg.header.version                = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType                = VMXDECK_MSG_DEVICE_ADDED;
     msg.body.deviceAdded.deviceHandle = handle;
-    msg.body.deviceAdded.state        = VSO_DEVICE_STATE_ACTIVE;
+    msg.body.deviceAdded.state        = VMXDECK_DEVICE_STATE_ACTIVE;
     msg.body.deviceAdded.bIsDefault   = bDefault ? 1U : 0U;
     msg.body.deviceAdded.bIsMuted     = bMuted ? 1U : 0U;
-    msg.body.deviceAdded.volume       = vsoUq115FromPercent(volumePct);
-    vsoCopyName(
+    msg.body.deviceAdded.volume       = vmxDeckUq115FromPercent(volumePct);
+    vmxDeckCopyName(
         msg.body.deviceAdded.name, &msg.body.deviceAdded.nameLen, pName,
         std::strlen(pName)
     );
-    vsoClientStateApplyMessage(pState, &msg);
+    vmxDeckClientStateApplyMessage(pState, &msg);
 }
 
 void
 addSession
 (
-    vsoClientState_t *pState,
-    uint16_t          handle,
-    uint16_t          deviceHandle,
-    const char       *pName,
-    uint8_t           volumePct,
-    bool              bMuted,
-    bool              bReadonly
+    vmxDeckClientState_t *pState,
+    uint16_t              handle,
+    uint16_t              deviceHandle,
+    const char           *pName,
+    uint8_t               volumePct,
+    bool                  bMuted,
+    bool                  bReadonly
 )
 {
-    vsoMessage_t msg{};
-    msg.header.version                      = VSO_PROTOCOL_VERSION;
-    msg.header.msgType                      = VSO_MSG_SESSION_ADDED;
+    vmxDeckMessage_t msg{};
+    msg.header.version                      = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType                      = VMXDECK_MSG_SESSION_ADDED;
     msg.body.sessionAdded.sessionHandle     = handle;
     msg.body.sessionAdded.deviceHandle      = deviceHandle;
-    msg.body.sessionAdded.state             = VSO_SESSION_STATE_ACTIVE;
+    msg.body.sessionAdded.state             = VMXDECK_SESSION_STATE_ACTIVE;
     msg.body.sessionAdded.controlCapability = static_cast<uint8_t>(
-        bReadonly ? VSO_CONTROL_UNSUPPORTED : VSO_CONTROL_FULL
+        bReadonly ? VMXDECK_CONTROL_UNSUPPORTED : VMXDECK_CONTROL_FULL
     );
     msg.body.sessionAdded.bIsMuted = bMuted ? 1U : 0U;
-    msg.body.sessionAdded.volume   = vsoUq115FromPercent(volumePct);
-    vsoCopyName(
+    msg.body.sessionAdded.volume   = vmxDeckUq115FromPercent(volumePct);
+    vmxDeckCopyName(
         msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen, pName,
         std::strlen(pName)
     );
-    vsoClientStateApplyMessage(pState, &msg);
+    vmxDeckClientStateApplyMessage(pState, &msg);
 }
 
 void
 setPeak
 (
-    vsoClientState_t *pState,
-    uint8_t           kind,
-    uint16_t          handle,
-    uint8_t           peakPct
+    vmxDeckClientState_t *pState,
+    uint8_t               kind,
+    uint16_t              handle,
+    uint8_t               peakPct
 )
 {
-    vsoMessage_t msg{};
-    msg.header.version            = VSO_PROTOCOL_VERSION;
-    msg.header.msgType            = VSO_MSG_PEAK_BATCH;
+    vmxDeckMessage_t msg{};
+    msg.header.version            = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType            = VMXDECK_MSG_PEAK_BATCH;
     msg.body.peakBatch.count      = 1U;
     msg.body.peakBatch.entries[0] = {
         .kind   = kind,
         .handle = handle,
-        .peak   = vsoUq115FromPercent(peakPct),
+        .peak   = vmxDeckUq115FromPercent(peakPct),
     };
-    vsoClientStateApplyMessage(pState, &msg);
+    vmxDeckClientStateApplyMessage(pState, &msg);
 }
 
 /** Nine items: enough to scroll the mixer list and the fader bank. */
-vsoClientState_t
+vmxDeckClientState_t
 makeRichState()
 {
-    vsoClientState_t state{};
-    vsoClientStateInit(&state);
+    vmxDeckClientState_t state{};
+    vmxDeckClientStateInit(&state);
 
     addDevice(&state, 1U, "Studio Monitors", 72U, true, false);
     addSession(&state, 10U, 1U, "Spotify", 64U, false, false);
@@ -190,22 +190,22 @@ makeRichState()
     addSession(&state, 30U, 3U, "VLC", 47U, false, false);
     addSession(&state, 31U, 3U, "Browser", 23U, false, false);
 
-    setPeak(&state, VSO_PEAK_TARGET_DEVICE, 1U, 91U);
-    setPeak(&state, VSO_PEAK_TARGET_SESSION, 10U, 77U);
-    setPeak(&state, VSO_PEAK_TARGET_SESSION, 11U, 12U);
-    setPeak(&state, VSO_PEAK_TARGET_DEVICE, 2U, 40U);
-    setPeak(&state, VSO_PEAK_TARGET_SESSION, 20U, 66U);
-    setPeak(&state, VSO_PEAK_TARGET_SESSION, 31U, 99U);
-    (void)vsoClientStateTickPeaks(&state, 120U);
-    setPeak(&state, VSO_PEAK_TARGET_DEVICE, 1U, 30U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_DEVICE, 1U, 91U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_SESSION, 10U, 77U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_SESSION, 11U, 12U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_DEVICE, 2U, 40U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_SESSION, 20U, 66U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_SESSION, 31U, 99U);
+    (void)vmxDeckClientStateTickPeaks(&state, 120U);
+    setPeak(&state, VMXDECK_PEAK_TARGET_DEVICE, 1U, 30U);
     return state;
 }
 
-vsoClientDiag_t
+vmxDeckClientDiag_t
 makeReadyDiag()
 {
-    vsoClientDiag_t diag{};
-    diag.linkState           = VSO_LINK_READY;
+    vmxDeckClientDiag_t diag{};
+    diag.linkState           = VMXDECK_LINK_READY;
     diag.sessionEpoch        = 7U;
     diag.activePeakPeriodMs  = 40U;
     diag.lastRttMs           = 3U;
@@ -220,14 +220,14 @@ makeReadyDiag()
     return diag;
 }
 
-vsoClientApp_t
+vmxDeckClientApp_t
 makeApp
 (
-    vsoAppMode_t mode
+    vmxDeckAppMode_t mode
 )
 {
-    vsoClientApp_t app{};
-    vsoClientAppInit(&app);
+    vmxDeckClientApp_t app{};
+    vmxDeckClientAppInit(&app);
     app.mode = mode;
     return app;
 }
@@ -241,15 +241,15 @@ renderHash
     std::array<uint16_t, kStripPixels> bufA{};
     std::array<uint16_t, kStripPixels> bufB{};
     FrameCapture                       capture;
-    const vsoUiTarget_t                target{
+    const vmxDeckUiTarget_t            target{
         .display    = kSpec,
         .pStripBufA = bufA.data(),
         .pStripBufB = bufB.data(),
         .pFlushFn   = &FrameCapture::flushFn,
         .pUserData  = &capture,
     };
-    (void)vsoUiRender(
-        &target, &tc.app, tc.pState, &tc.diag, vsoUiAllStripsMask(&kSpec)
+    (void)vmxDeckUiRender(
+        &target, &tc.app, tc.pState, &tc.diag, vmxDeckUiAllStripsMask(&kSpec)
     );
     return capture.hash();
 }
@@ -263,28 +263,28 @@ TEST(
     Reference320x240FramesArePixelExact
 )
 {
-    vsoClientState_t emptyState{};
-    vsoClientStateInit(&emptyState);
+    vmxDeckClientState_t emptyState{};
+    vmxDeckClientStateInit(&emptyState);
 
-    const vsoClientState_t richState = makeRichState();
+    const vmxDeckClientState_t richState = makeRichState();
 
-    vsoClientState_t richSelected = richState;
-    richSelected.bHasSelection    = true;
-    richSelected.selectedIndex    = 6U;
+    vmxDeckClientState_t richSelected = richState;
+    richSelected.bHasSelection        = true;
+    richSelected.selectedIndex        = 6U;
 
-    const vsoClientDiag_t ready = makeReadyDiag();
-    vsoClientDiag_t       disconnected{};
-    disconnected.linkState  = VSO_LINK_DISCONNECTED;
-    vsoClientDiag_t syncing = ready;
-    syncing.linkState       = VSO_LINK_SYNCING;
-    vsoClientDiag_t handshaking{};
-    handshaking.linkState = VSO_LINK_HANDSHAKING;
+    const vmxDeckClientDiag_t ready = makeReadyDiag();
+    vmxDeckClientDiag_t       disconnected{};
+    disconnected.linkState      = VMXDECK_LINK_DISCONNECTED;
+    vmxDeckClientDiag_t syncing = ready;
+    syncing.linkState           = VMXDECK_LINK_SYNCING;
+    vmxDeckClientDiag_t handshaking{};
+    handshaking.linkState = VMXDECK_LINK_HANDSHAKING;
 
     std::vector<GoldenCase> cases;
     const auto add = [&cases](
-                         const std::string &name, const vsoClientApp_t &app,
-                         const vsoClientState_t &state,
-                         const vsoClientDiag_t &diag, uint64_t expected
+                         const std::string &name, const vmxDeckClientApp_t &app,
+                         const vmxDeckClientState_t &state,
+                         const vmxDeckClientDiag_t &diag, uint64_t expected
                      )
     {
         cases.push_back(
@@ -299,53 +299,54 @@ TEST(
     };
 
     // Waiting overlay and empty lists.
-    add("waiting_disconnected", makeApp(VSO_APP_MODE_MIXER_LIST), emptyState,
-        disconnected, 0xdab29697c61ac716ULL);
-    add("waiting_handshaking", makeApp(VSO_APP_MODE_MIXER_LIST), emptyState,
+    add("waiting_disconnected", makeApp(VMXDECK_APP_MODE_MIXER_LIST),
+        emptyState, disconnected, 0xdab29697c61ac716ULL);
+    add("waiting_handshaking", makeApp(VMXDECK_APP_MODE_MIXER_LIST), emptyState,
         handshaking, 0x72af21fe280adcf1ULL);
-    add("mixer_empty_ready", makeApp(VSO_APP_MODE_MIXER_LIST), emptyState,
+    add("mixer_empty_ready", makeApp(VMXDECK_APP_MODE_MIXER_LIST), emptyState,
         ready, 0xff35e532d0341737ULL);
-    add("faders_empty_ready", makeApp(VSO_APP_MODE_FADER_BANK), emptyState,
+    add("faders_empty_ready", makeApp(VMXDECK_APP_MODE_FADER_BANK), emptyState,
         ready, 0x792640eabf5e4b8dULL);
-    add("focus_empty_ready", makeApp(VSO_APP_MODE_FOCUS_VU), emptyState, ready,
-        0x8d5ee71698d365cdULL);
+    add("focus_empty_ready", makeApp(VMXDECK_APP_MODE_FOCUS_VU), emptyState,
+        ready, 0x8d5ee71698d365cdULL);
 
     // Mixer list: top, scrolled, and selection inside the window.
-    add("mixer_top", makeApp(VSO_APP_MODE_MIXER_LIST), richState, ready,
+    add("mixer_top", makeApp(VMXDECK_APP_MODE_MIXER_LIST), richState, ready,
         0x5f21e944d33bf04dULL);
     {
-        vsoClientApp_t app = makeApp(VSO_APP_MODE_MIXER_LIST);
-        app.listScrollTop  = 4U;
+        vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_MIXER_LIST);
+        app.listScrollTop      = 4U;
         add("mixer_scrolled_selected", app, richSelected, syncing,
             0x295e0c14c6d6f371ULL);
     }
 
     // Focus VU on device and session selections.
-    add("focus_default", makeApp(VSO_APP_MODE_FOCUS_VU), richState, ready,
+    add("focus_default", makeApp(VMXDECK_APP_MODE_FOCUS_VU), richState, ready,
         0x586121ba986ff0e9ULL);
-    add("focus_selected", makeApp(VSO_APP_MODE_FOCUS_VU), richSelected, ready,
-        0x8f5dcfe9b379b6e9ULL);
+    add("focus_selected", makeApp(VMXDECK_APP_MODE_FOCUS_VU), richSelected,
+        ready, 0x8f5dcfe9b379b6e9ULL);
 
     // Fader bank: left edge and scrolled with selection.
-    add("faders_left", makeApp(VSO_APP_MODE_FADER_BANK), richState, ready,
+    add("faders_left", makeApp(VMXDECK_APP_MODE_FADER_BANK), richState, ready,
         0xec7cf507ba72d652ULL);
     {
-        vsoClientApp_t app  = makeApp(VSO_APP_MODE_FADER_BANK);
-        app.faderScrollLeft = 4U;
+        vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_FADER_BANK);
+        app.faderScrollLeft    = 4U;
         add("faders_scrolled_selected", app, richSelected, ready,
             0x5a6ecedbfa51d7f2ULL);
     }
 
     // Settings: every cursor row, plus a non-default backlight.
-    constexpr std::array<uint64_t, VSO_SETTING_COUNT> kSettingsHashes = {
+    constexpr std::array<uint64_t, VMXDECK_SETTING_COUNT> kSettingsHashes = {
         0x1806f878b71dd72eULL,
         0x61107416238a612eULL,
         0x526f53acaa723c02ULL,
         0xc4f8fe0ac2fb04f6ULL,
     };
-    for (uint8_t row = 0U; row < static_cast<uint8_t>(VSO_SETTING_COUNT); ++row)
+    for (uint8_t row = 0U; row < static_cast<uint8_t>(VMXDECK_SETTING_COUNT);
+         ++row)
     {
-        vsoClientApp_t app        = makeApp(VSO_APP_MODE_SETTINGS);
+        vmxDeckClientApp_t app    = makeApp(VMXDECK_APP_MODE_SETTINGS);
         app.settingsCursor        = row;
         app.settings.backlightPct = 35U;
         add("settings_row" + std::to_string(row), app, richState, ready,
@@ -354,7 +355,7 @@ TEST(
 
     // Diagnostics: link and system pages.
     {
-        vsoClientApp_t app = makeApp(VSO_APP_MODE_DIAGNOSTICS);
+        vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_DIAGNOSTICS);
         add("diag_link", app, richState, ready, 0x81f48a0d0935f38fULL);
         app.diagScroll = 1U;
         add("diag_system", app, richState, ready, 0x5045d571d5034ff4ULL);
@@ -362,8 +363,8 @@ TEST(
 
     // Display sleep.
     {
-        vsoClientApp_t app   = makeApp(VSO_APP_MODE_FADER_BANK);
-        app.bDisplaySleeping = true;
+        vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_FADER_BANK);
+        app.bDisplaySleeping   = true;
         add("sleeping", app, richState, ready, 0x1100fdb97cd50325ULL);
     }
 
@@ -375,9 +376,15 @@ TEST(
     }
 
     // Peak-only redraw masks of the reference layout.
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_MIXER_LIST, &kSpec), 0x01FEU);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_FOCUS_VU, &kSpec), 0x00C0U);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_FADER_BANK, &kSpec), 0x00FCU);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_SETTINGS, &kSpec), 0U);
-    EXPECT_EQ(vsoUiPeakDirtyMask(VSO_APP_MODE_DIAGNOSTICS, &kSpec), 0U);
+    EXPECT_EQ(
+        vmxDeckUiPeakDirtyMask(VMXDECK_APP_MODE_MIXER_LIST, &kSpec), 0x01FEU
+    );
+    EXPECT_EQ(
+        vmxDeckUiPeakDirtyMask(VMXDECK_APP_MODE_FOCUS_VU, &kSpec), 0x00C0U
+    );
+    EXPECT_EQ(
+        vmxDeckUiPeakDirtyMask(VMXDECK_APP_MODE_FADER_BANK, &kSpec), 0x00FCU
+    );
+    EXPECT_EQ(vmxDeckUiPeakDirtyMask(VMXDECK_APP_MODE_SETTINGS, &kSpec), 0U);
+    EXPECT_EQ(vmxDeckUiPeakDirtyMask(VMXDECK_APP_MODE_DIAGNOSTICS, &kSpec), 0U);
 }

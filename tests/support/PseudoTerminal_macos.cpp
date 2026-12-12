@@ -15,7 +15,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <thread>
 
-namespace vso::test_support
+namespace vmxdeck::test_support
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -121,4 +121,4 @@ PseudoTerminal::readMaster
     return result;
 }
 
-} // namespace vso::test_support
+} // namespace vmxdeck::test_support

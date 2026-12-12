@@ -1,20 +1,20 @@
 /**
  * @file VmxBridgeDeviceObserver.h
- * @ingroup vso_server
- * @brief `vso::server::VmxBridge::DeviceObserver` (private to
- *        `vso::server_core`).
+ * @ingroup vmxdeck_server
+ * @brief `vmxdeck::server::VmxBridge::DeviceObserver` (private to
+ *        `vmxdeck::server_core`).
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server/VmxBridge.h>
+#include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
 #include <memory>
 #include <string>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /**
@@ -51,4 +51,4 @@ class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
     std::string                m_deviceId;
 };
 
-} // namespace vso::server
+} // namespace vmxdeck::server

@@ -35,7 +35,7 @@ MEDIA_TARGETS: dict[str, dict[str, object]] = {
             "src/server/ServerSession.cpp",
             "src/server_test_client/InteractiveRunner.cpp",
             "src/server_test_client/main.cpp",
-            "src/wire_protocol/include/vso/wire_protocol/vmx_serial_if.h",
+            "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h",
         ],
     },
     "workbench": {
@@ -44,7 +44,7 @@ MEDIA_TARGETS: dict[str, dict[str, object]] = {
         "needs_pillow": False,
         "watch": [
             "tools/media/record_workbench_gif.py",
-            "vso.py",
+            "vmxdeck.py",
         ],
     },
     "emulator": {
@@ -57,11 +57,11 @@ MEDIA_TARGETS: dict[str, dict[str, object]] = {
             "src/client/boards/stm32f411ce_blackpill/board_config.c",
             "src/client_core/client_ui.c",
             "src/client_core/client_app.c",
-            "src/client_core/include/vso/client_core/client_ui.h",
-            "src/client_core/include/vso/client_core/client_app.h",
+            "src/client_core/include/vmxdeck/client_core/client_ui.h",
+            "src/client_core/include/vmxdeck/client_core/client_app.h",
             "src/client_front_panel_sim/KnobController.cpp",
-            "sim/renode/VsoFrontPanel.cs",
-            "sim/renode/stm32f411ce_vso.repl",
+            "sim/renode/VmxDeckFrontPanel.cs",
+            "sim/renode/stm32f411ce_vmxdeck.repl",
         ],
     },
 }

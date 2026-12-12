@@ -25,7 +25,7 @@
   <rect width="1520" height="1154" fill="url(#smallGrid)" rx="12"/>
 
   <!-- Header -->
-  <text x="36" y="42" class="title">VMX Serial Observer — STM32F411CE Hardware Wiring Schematic</text>
+  <text x="36" y="42" class="title">VMX Deck — STM32F411CE Hardware Wiring Schematic</text>
   <text x="36" y="64" class="subtitle">WeAct Black Pill (STM32F411CEU6, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + Dual 5-Pin Rotary Encoders + USART1 Host Link</text>
   <line x1="36" y1="80" x2="1484" y2="80" stroke="#30363d" stroke-width="1"/>
 
@@ -218,7 +218,7 @@
     <!-- Authentic Landscape Screen Bezel & UI Preview (Right Half of LCD Card) -->
     <rect x="894" y="216" width="480" height="278" rx="8" fill="#090d13" stroke="#30363d" stroke-width="2"/>
     <rect x="904" y="226" width="460" height="28" rx="3" fill="#16213e"/>
-    <text x="916" y="245" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#38bdf8">VMX SERIAL OBSERVER</text>
+    <text x="916" y="245" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#38bdf8">VMX DECK</text>
     <rect x="1282" y="231" width="72" height="18" rx="4" fill="#065f46"/>
     <text x="1318" y="244" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#6ee7b7">SYNCED</text>
 

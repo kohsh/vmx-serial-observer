@@ -1,6 +1,6 @@
 /**
  * @file VmxBridgeSessionObserver.cpp
- * @brief `vso::server::VmxBridge::SessionObserver` forwarding implementation.
+ * @brief `vmxdeck::server::VmxBridge::SessionObserver` forwarding implementation.
  */
 
 /* ==== Application Includes ================================================ */
@@ -10,7 +10,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -98,4 +98,4 @@ VmxBridge::SessionObserver::onControlCapabilityChange
     );
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

@@ -1,6 +1,6 @@
 /**
  * @file InteractiveView.h
- * @ingroup vso_server_test_client
+ * @ingroup vmxdeck_server_test_client
  * @brief FTXUI panels rendered by the interactive `server_test_client`.
  */
 #pragma once
@@ -10,14 +10,14 @@
 
 /* ==== Library Includes ==================================================== */
 #include <ftxui/dom/elements.hpp>
-#include <vso/server_test_client/ClientModel.h>
+#include <vmxdeck/server_test_client/ClientModel.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstddef>
 #include <string>
 #include <vector>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /** @brief Connection state, endpoint and wire statistics bar. */
@@ -39,4 +39,4 @@ renderProtocolLogPanel(const ClientSnapshot &snap, bool bLogFrozen);
 ftxui::Element
 renderFooter(const std::string &statusMessage, bool bHasTcpTransport);
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

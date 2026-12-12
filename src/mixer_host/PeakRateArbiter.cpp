@@ -1,7 +1,7 @@
 /**
  * @file PeakRateArbiter.cpp
- * @ingroup vso_mixer_host
- * @brief Peak rate arbitration across `vso::mixer_host::PeakRateRequest`s.
+ * @ingroup vmxdeck_mixer_host
+ * @brief Peak rate arbitration across `vmxdeck::mixer_host::PeakRateRequest`s.
  */
 
 /* ==== Application Includes ================================================ */
@@ -10,7 +10,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::mixer_host
+namespace vmxdeck::mixer_host
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -97,4 +97,4 @@ PeakRateArbiter::applyLocked()
     }
 }
 
-} // namespace vso::mixer_host
+} // namespace vmxdeck::mixer_host

@@ -3,7 +3,7 @@
 # "<url path>,<content type>,<file>"; text types get "; charset=utf-8").
 # A file that does not exist is left out, so an optional one (the web
 # client's .wasm) may be missing. OUTPUT is only rewritten when its
-# contents change. Used by vso_web_assets.
+# contents change. Used by vmxdeck_web_assets.
 
 if (NOT DEFINED FILES OR NOT DEFINED OUTPUT)
   message(FATAL_ERROR "embed_files.cmake needs FILES and OUTPUT")

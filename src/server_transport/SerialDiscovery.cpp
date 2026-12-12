@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server_transport/SerialDiscovery.h>
+#include <vmxdeck/server_transport/SerialDiscovery.h>
 
 #include "SerialEnumerator.h"
 
@@ -14,7 +14,7 @@
 #include <cctype>
 #include <cstdio>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -202,4 +202,4 @@ startsWithCaseInsensitive
 
 } // namespace
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

@@ -4,7 +4,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server_transport/TcpServerTransport.h>
+#include <vmxdeck/server_transport/TcpServerTransport.h>
 
 #include "TcpStreamSession.h"
 
@@ -15,7 +15,7 @@
 #include <atomic>
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Internal Types ====================================================== */
@@ -222,4 +222,4 @@ TcpServerTransport::Impl::doAccept()
     );
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

@@ -13,7 +13,7 @@
 #include <string>
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -134,4 +134,4 @@ enumerateSerialPortsLinux
 
 } // namespace
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

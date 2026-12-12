@@ -1,18 +1,18 @@
 /**
  * @file KnobController.cpp
  * @brief Implementation of virtual rotary-knob interaction logic.
- * @ingroup vso_client_front_panel_sim
+ * @ingroup vmxdeck_client_front_panel_sim
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_front_panel_sim/KnobController.h>
-#include <vso/client_front_panel_sim/PanelProtocol.h>
+#include <vmxdeck/client_front_panel_sim/KnobController.h>
+#include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cstdlib>
 
-namespace vso::client_front_panel_sim
+namespace vmxdeck::client_front_panel_sim
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -365,4 +365,4 @@ FrontPanelInputController::handleDrag
     }
 }
 
-} // namespace vso::client_front_panel_sim
+} // namespace vmxdeck::client_front_panel_sim

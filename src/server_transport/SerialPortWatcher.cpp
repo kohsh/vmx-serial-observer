@@ -1,11 +1,11 @@
 /**
  * @file SerialPortWatcher.cpp
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief Polling serial port watcher.
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server_transport/SerialPortWatcher.h>
+#include <vmxdeck/server_transport/SerialPortWatcher.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -15,7 +15,7 @@
 #include <thread>
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Internal Types ====================================================== */
@@ -235,4 +235,4 @@ SerialPortWatcher::Impl::run()
     }
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

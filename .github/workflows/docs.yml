@@ -57,22 +57,22 @@ jobs:
           test -f build/docs/html/build_dependency_graph.svg
           test -f build/docs/html/group__build__architecture.html
           test -f build/docs/html/group__testing__strategy.html
-          test -f build/docs/html/group__vso__wire__protocol.html
-          test -f build/docs/html/group__vso__client__core.html
-          test -f build/docs/html/group__vso__client__state.html
-          test -f build/docs/html/group__vso__client__proto.html
-          test -f build/docs/html/group__vso__client__app.html
-          test -f build/docs/html/group__vso__client__ui.html
-          test -f build/docs/html/group__vso__client__firmware.html
-          test -f build/docs/html/group__vso__client__hal.html
-          test -f build/docs/html/group__vso__client__os.html
-          test -f build/docs/html/group__vso__client__drivers.html
-          test -f build/docs/html/group__vso__client__front__panel__sim.html
-          test -f build/docs/html/group__vso__server__transport.html
-          test -f build/docs/html/group__vso__server.html
-          test -f build/docs/html/group__vso__server__test__client.html
+          test -f build/docs/html/group__vmxdeck__wire__protocol.html
+          test -f build/docs/html/group__vmxdeck__client__core.html
+          test -f build/docs/html/group__vmxdeck__client__state.html
+          test -f build/docs/html/group__vmxdeck__client__proto.html
+          test -f build/docs/html/group__vmxdeck__client__app.html
+          test -f build/docs/html/group__vmxdeck__client__ui.html
+          test -f build/docs/html/group__vmxdeck__client__firmware.html
+          test -f build/docs/html/group__vmxdeck__client__hal.html
+          test -f build/docs/html/group__vmxdeck__client__os.html
+          test -f build/docs/html/group__vmxdeck__client__drivers.html
+          test -f build/docs/html/group__vmxdeck__client__front__panel__sim.html
+          test -f build/docs/html/group__vmxdeck__server__transport.html
+          test -f build/docs/html/group__vmxdeck__server.html
+          test -f build/docs/html/group__vmxdeck__server__test__client.html
           test -f build/docs/html/doxygen-awesome.css
-          test -f build/docs/html/vso-theme.css
+          test -f build/docs/html/vmxdeck-theme.css
           test -f build/docs/html/doxygen-awesome-darkmode-toggle.js
           touch build/docs/html/.nojekyll
 

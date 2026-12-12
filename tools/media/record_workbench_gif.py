@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Record a crisp asciicast v2 session of `vso.py --menu` and render docs/workbench_demo.gif via `agg`.
+Record a crisp asciicast v2 session of `vmxdeck.py --menu` and render docs/workbench_demo.gif via `agg`.
 
-Menu row offsets are computed dynamically from `vso.build_workbench_items()`, so future menu
+Menu row offsets are computed dynamically from `vmxdeck.build_workbench_items()`, so future menu
 additions or reorderings never drift the cursor onto unintended actions.
 """
 
@@ -42,16 +42,16 @@ def find_agg() -> str:
 
 
 def inspect_menu_layout() -> tuple[dict[str, int], dict[str, bool], dict[str, bool]]:
-    """Query vso.py directly for current item indices and Debug/Release enabled states."""
+    """Query vmxdeck.py directly for current item indices and Debug/Release enabled states."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    import vso  # noqa: PLC0415
+    import vmxdeck  # noqa: PLC0415
 
-    statuses = vso.check_all_prereqs()
-    ws_dbg = vso.inspect_workspace("host-debug", "firmware-debug", statuses)
-    ws_rel = vso.inspect_workspace("host-release", "firmware-release", statuses)
-    items_dbg = vso.build_workbench_items(ws_dbg)
-    items_rel = vso.build_workbench_items(ws_rel)
+    statuses = vmxdeck.check_all_prereqs()
+    ws_dbg = vmxdeck.inspect_workspace("host-debug", "firmware-debug", statuses)
+    ws_rel = vmxdeck.inspect_workspace("host-release", "firmware-release", statuses)
+    items_dbg = vmxdeck.build_workbench_items(ws_dbg)
+    items_rel = vmxdeck.build_workbench_items(ws_rel)
 
     idx_map = {it.key: idx for idx, it in enumerate(items_dbg)}
     dbg_enabled = {it.key: it.enabled for it in items_dbg}
@@ -73,7 +73,7 @@ def record_cast(cast_path: Path) -> None:
         "PYTHONUNBUFFERED": "1",
     }
     proc = subprocess.Popen(
-        [sys.executable, str(REPO_ROOT / "vso.py"), "--menu"],
+        [sys.executable, str(REPO_ROOT / "vmxdeck.py"), "--menu"],
         cwd=REPO_ROOT,
         stdin=slave,
         stdout=slave,
@@ -222,7 +222,7 @@ def render_gif(cast_path: Path, gif_path: Path, agg_bin: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Record docs/workbench_demo.gif from live `vso.py --menu`.")
+    parser = argparse.ArgumentParser(description="Record docs/workbench_demo.gif from live `vmxdeck.py --menu`.")
     parser.add_argument("--output", default=str(REPO_ROOT / "docs/workbench_demo.gif"), help="Output GIF path")
     parser.add_argument("--keep-cast", default="", help="Optional path to preserve the intermediate asciicast v2 file")
     args = parser.parse_args()
@@ -236,7 +236,7 @@ def main() -> int:
         record_cast(cast_path)
         render_gif(cast_path, out_gif, agg_bin)
     else:
-        with tempfile.TemporaryDirectory(prefix="vso_workbench_") as tmp:
+        with tempfile.TemporaryDirectory(prefix="vmxdeck_workbench_") as tmp:
             cast_path = Path(tmp) / "workbench.cast"
             record_cast(cast_path)
             render_gif(cast_path, out_gif, agg_bin)

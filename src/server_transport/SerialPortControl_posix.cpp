@@ -14,7 +14,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <cerrno>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -79,4 +79,4 @@ deassertModemLines
     (void)::ioctl(fd, TIOCMBIC, &modemBits);
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <span>
 
-namespace vso::test_support
+namespace vmxdeck::test_support
 {
 
 /** @brief Move-only owner of one TCP socket (listener or connection). */
@@ -55,4 +55,4 @@ class TestSocket
     std::intptr_t m_handle = -1;
 };
 
-} // namespace vso::test_support
+} // namespace vmxdeck::test_support

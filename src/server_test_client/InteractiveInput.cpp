@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -39,7 +39,7 @@ void moveSelection(const ClientModel &model, InteractiveState &ui, int delta);
 void cyclePeakPeriod(ClientModel &model, InteractiveState &ui);
 void toggleLogFreeze(const ClientModel &model, InteractiveState &ui);
 void toggleTcpConnection(
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
                      &pTcpTransport,
     InteractiveState &ui
 );
@@ -113,7 +113,7 @@ handleCommandEvent
 (
     const ftxui::Event &event,
     ClientModel        &model,
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
                      &pTcpTransport,
     InteractiveState &ui
 )
@@ -321,7 +321,7 @@ toggleLogFreeze
 void
 toggleTcpConnection
 (
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
                      &pTcpTransport,
     InteractiveState &ui
 )
@@ -348,4 +348,4 @@ toggleTcpConnection
 
 } // namespace
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

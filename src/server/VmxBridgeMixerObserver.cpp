@@ -1,6 +1,6 @@
 /**
  * @file VmxBridgeMixerObserver.cpp
- * @brief `vso::server::VmxBridge::MixerObserver` forwarding implementation.
+ * @brief `vmxdeck::server::VmxBridge::MixerObserver` forwarding implementation.
  */
 
 /* ==== Application Includes ================================================ */
@@ -10,7 +10,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -46,4 +46,4 @@ VmxBridge::MixerObserver::onAudioDeviceRemoved
                   { owner.onDeviceRemoved(audioDeviceId); });
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

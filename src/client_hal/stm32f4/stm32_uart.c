@@ -4,7 +4,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/uart.h>
+#include <vmxdeck/client_hal/uart.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -17,30 +17,30 @@
 
 typedef struct stm32Uart
 {
-    UART_HandleTypeDef    huart;
-    vsoHalUartRxByteFn_t  rxByteCb;
-    vsoHalUartTxEmptyFn_t txEmptyCb;
-    void                 *pCbCtx;
+    UART_HandleTypeDef        huart;
+    vmxDeckHalUartRxByteFn_t  rxByteCb;
+    vmxDeckHalUartTxEmptyFn_t txEmptyCb;
+    void                     *pCbCtx;
 } stm32Uart_t;
 
 _Static_assert(
-    sizeof(stm32Uart_t) <= VSO_HAL_UART_STORAGE_SIZE,
-    "VSO_HAL_UART_STORAGE_SIZE is too small"
+    sizeof(stm32Uart_t) <= VMXDECK_HAL_UART_STORAGE_SIZE,
+    "VMXDECK_HAL_UART_STORAGE_SIZE is too small"
 );
 _Static_assert(
     _Alignof(stm32Uart_t) <= 8U,
     "stm32Uart_t alignment exceeds storage alignment"
 );
 _Static_assert(
-    (offsetof(vsoHalUartObj_t, storage) % 8U) == 0U,
-    "vsoHalUartObj_t.storage must be 8-byte aligned"
+    (offsetof(vmxDeckHalUartObj_t, storage) % 8U) == 0U,
+    "vmxDeckHalUartObj_t.storage must be 8-byte aligned"
 );
 
 /* ==== Forward Declarations ================================================ */
 
-static USART_TypeDef *s_mapUart(vsoUartId_t id);
-static void           s_enableUartClk(vsoUartId_t id);
-static IRQn_Type      s_mapUartIrqn(vsoUartId_t id);
+static USART_TypeDef *s_mapUart(vmxDeckUartId_t id);
+static void           s_enableUartClk(vmxDeckUartId_t id);
+static IRQn_Type      s_mapUartIrqn(vmxDeckUartId_t id);
 static bool           s_uartEnableRxIrq(void *pCtx);
 static void           s_uartSetTxIrq(void *pCtx, bool bEnable);
 static bool           s_uartTransmitBlocking(
@@ -53,7 +53,7 @@ static void s_uartWriteByteIsr(void *pCtx, uint8_t byte);
 
 /* ==== Static Constants ==================================================== */
 
-static const vsoHalUartOps_t stm32UartOps = {
+static const vmxDeckHalUartOps_t stm32UartOps = {
     .enableRxIrq      = s_uartEnableRxIrq,
     .setTxIrq         = s_uartSetTxIrq,
     .transmitBlocking = s_uartTransmitBlocking,
@@ -63,10 +63,10 @@ static const vsoHalUartOps_t stm32UartOps = {
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalUartCreate
+vmxDeckHalUartCreate
 (
-    vsoHalUartObj_t          *pObj,
-    const vsoHalUartConfig_t *pCfg
+    vmxDeckHalUartObj_t          *pObj,
+    const vmxDeckHalUartConfig_t *pCfg
 )
 {
     if (pObj == NULL || pCfg == NULL)
@@ -87,8 +87,8 @@ vsoHalUartCreate
     pHw->pCbCtx    = pCfg->pCbCtx;
 
     s_enableUartClk(pCfg->uart);
-    if (!vsoHalGpioConfigureAf(&pCfg->pinTx) ||
-        !vsoHalGpioConfigureAf(&pCfg->pinRx))
+    if (!vmxDeckHalGpioConfigureAf(&pCfg->pinTx) ||
+        !vmxDeckHalGpioConfigureAf(&pCfg->pinRx))
     {
         return false;
     }
@@ -117,9 +117,9 @@ vsoHalUartCreate
 }
 
 void
-vsoHalUartIrqHandler
+vmxDeckHalUartIrqHandler
 (
-    vsoHalUartObj_t *pObj
+    vmxDeckHalUartObj_t *pObj
 )
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
@@ -169,14 +169,14 @@ vsoHalUartIrqHandler
 static USART_TypeDef *
 s_mapUart
 (
-    vsoUartId_t id
+    vmxDeckUartId_t id
 )
 {
     switch (id)
     {
-        case VSO_UART_1: return USART1;
-        case VSO_UART_2: return USART2;
-        case VSO_UART_6: return USART6;
+        case VMXDECK_UART_1: return USART1;
+        case VMXDECK_UART_2: return USART2;
+        case VMXDECK_UART_6: return USART6;
         default: return NULL;
     }
 }
@@ -184,14 +184,14 @@ s_mapUart
 static void
 s_enableUartClk
 (
-    vsoUartId_t id
+    vmxDeckUartId_t id
 )
 {
     switch (id)
     {
-        case VSO_UART_1: __HAL_RCC_USART1_CLK_ENABLE(); break;
-        case VSO_UART_2: __HAL_RCC_USART2_CLK_ENABLE(); break;
-        case VSO_UART_6: __HAL_RCC_USART6_CLK_ENABLE(); break;
+        case VMXDECK_UART_1: __HAL_RCC_USART1_CLK_ENABLE(); break;
+        case VMXDECK_UART_2: __HAL_RCC_USART2_CLK_ENABLE(); break;
+        case VMXDECK_UART_6: __HAL_RCC_USART6_CLK_ENABLE(); break;
         default: break;
     }
 }
@@ -199,14 +199,14 @@ s_enableUartClk
 static IRQn_Type
 s_mapUartIrqn
 (
-    vsoUartId_t id
+    vmxDeckUartId_t id
 )
 {
     switch (id)
     {
-        case VSO_UART_1: return USART1_IRQn;
-        case VSO_UART_2: return USART2_IRQn;
-        case VSO_UART_6: return USART6_IRQn;
+        case VMXDECK_UART_1: return USART1_IRQn;
+        case VMXDECK_UART_2: return USART2_IRQn;
+        case VMXDECK_UART_6: return USART6_IRQn;
         default: return USART1_IRQn;
     }
 }

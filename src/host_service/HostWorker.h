@@ -1,6 +1,6 @@
 /**
  * @file HostWorker.h
- * @ingroup vso_host_service
+ * @ingroup vmxdeck_host_service
  * @brief The single thread that creates and destroys a `ClientHost`'s
  *        sources and clients.
  */
@@ -13,7 +13,7 @@
 #include <mutex>
 #include <thread>
 
-namespace vso::host_service
+namespace vmxdeck::host_service
 {
 
 /**
@@ -56,4 +56,4 @@ class HostWorker
     std::thread                       m_thread;
 };
 
-} // namespace vso::host_service
+} // namespace vmxdeck::host_service

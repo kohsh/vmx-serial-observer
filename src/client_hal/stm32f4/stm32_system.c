@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/system.h>
+#include <vmxdeck/client_hal/system.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -21,7 +21,7 @@ static uint32_t s_mapVoltageScale(uint32_t scale);
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalSystemInit
+vmxDeckHalSystemInit
 (
     void
 )
@@ -36,9 +36,9 @@ vsoHalSystemInit
 }
 
 bool
-vsoHalSystemClockInit
+vmxDeckHalSystemClockInit
 (
-    const vsoHalClockConfig_t *pCfg
+    const vmxDeckHalClockConfig_t *pCfg
 )
 {
     if (pCfg == NULL)
@@ -83,7 +83,7 @@ vsoHalSystemClockInit
 }
 
 uint32_t
-vsoHalSystemGetTickMs
+vmxDeckHalSystemGetTickMs
 (
     void
 )
@@ -92,7 +92,7 @@ vsoHalSystemGetTickMs
 }
 
 void
-vsoHalSystemDelayMs
+vmxDeckHalSystemDelayMs
 (
     uint32_t ms
 )
@@ -101,7 +101,7 @@ vsoHalSystemDelayMs
 }
 
 void
-vsoHalSystemHalt
+vmxDeckHalSystemHalt
 (
     void
 )

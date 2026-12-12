@@ -1,6 +1,6 @@
 /**
  * @file task_protocol.c
- * @ingroup vso_client_firmware
+ * @ingroup vmxdeck_client_firmware
  * @brief `ProtocolTask` implementation (zero globals, zero STM32/FreeRTOS
  *        headers).
  */
@@ -16,51 +16,51 @@
 
 /* ==== Forward Declarations ================================================ */
 
-static const char *s_linkStateName(vsoClientLinkState_t state);
-static size_t s_linkRxRead(vsoSystem_t *pSys, uint8_t *pDst, size_t maxLen);
-static bool   s_handleUsbEvents(vsoSystem_t *pSys, uint32_t nowMs);
+static const char *s_linkStateName(vmxDeckClientLinkState_t state);
+static size_t s_linkRxRead(vmxDeckSystem_t *pSys, uint8_t *pDst, size_t maxLen);
+static bool   s_handleUsbEvents(vmxDeckSystem_t *pSys, uint32_t nowMs);
 static void   s_drainRxBytes(
-    vsoSystem_t *pSys,
-    uint8_t     *pRxChunk,
-    size_t       chunkCap,
-    uint32_t     nowMs,
-    bool        *pFullChanged,
-    bool        *pPeakOnly
+    vmxDeckSystem_t *pSys,
+    uint8_t         *pRxChunk,
+    size_t           chunkCap,
+    uint32_t         nowMs,
+    bool            *pFullChanged,
+    bool            *pPeakOnly
 );
 static void s_updateStatusLed(
-    vsoSystem_t         *pSys,
-    vsoClientLinkState_t linkState,
-    uint32_t             nowMs,
-    uint32_t            *pLastLedMs,
-    bool                *pLedBlink
+    vmxDeckSystem_t         *pSys,
+    vmxDeckClientLinkState_t linkState,
+    uint32_t                 nowMs,
+    uint32_t                *pLastLedMs,
+    bool                    *pLedBlink
 );
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoTaskProtocol
+vmxDeckTaskProtocol
 (
     void *pArg
 )
 {
-    vsoSystem_t         *pSys = (vsoSystem_t *)pArg;
-    uint8_t              rxChunk[128];
-    uint32_t             lastLedMs     = 0U;
-    bool                 bLedBlink     = false;
-    vsoClientLinkState_t prevLinkState = VSO_LINK_DISCONNECTED;
-    vsoOsTask_t         *pSelfTask     = vsoOsTaskCurrent(&pSys->os.api);
+    vmxDeckSystem_t         *pSys = (vmxDeckSystem_t *)pArg;
+    uint8_t                  rxChunk[128];
+    uint32_t                 lastLedMs     = 0U;
+    bool                     bLedBlink     = false;
+    vmxDeckClientLinkState_t prevLinkState = VMXDECK_LINK_DISCONNECTED;
+    vmxDeckOsTask_t         *pSelfTask = vmxDeckOsTaskCurrent(&pSys->os.api);
 
     /*
      * Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely
      * notify tasks.
      */
-    bool bUsbOk = vsoSystemStartUsb(pSys, pSelfTask);
-    if (vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
+    bool bUsbOk = vmxDeckSystemStartUsb(pSys, pSelfTask);
+    if (vmxDeckSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
         const char *pBanner =
             (pSys->pBoard != NULL && pSys->pBoard->pBootBanner != NULL)
                 ? pSys->pBoard->pBootBanner
-                : "VSO boot";
+                : "VMX Deck boot";
         const char *pUartLabel =
             (pSys->pBoard != NULL && pSys->pBoard->pDebugUartLabel != NULL)
                 ? pSys->pBoard->pDebugUartLabel
@@ -70,15 +70,15 @@ vsoTaskProtocol
          * Dedicated separation on real hardware: USB-C CDC = production
          * protocol, board debug UART = debug console exclusively.
          */
-        vsoSerialUartSetRxTask(&pSys->devices.serialUart, NULL);
-        vsoSystemDebugLog(
+        vmxDeckSerialUartSetRxTask(&pSys->devices.serialUart, NULL);
+        vmxDeckSystemDebugLog(
             pSys, "%s | prod=USB-C CDC (%s) | debug=%s", pBanner,
             bUsbOk ? "started" : "init-failed", pUartLabel
         );
     }
     else
     {
-        vsoSerialUartSetRxTask(&pSys->devices.serialUart, pSelfTask);
+        vmxDeckSerialUartSetRxTask(&pSys->devices.serialUart, pSelfTask);
     }
 
     for (;;)
@@ -87,8 +87,8 @@ vsoTaskProtocol
          * Wake immediately on USB/UART RX or USB lifecycle ISR notification, or
          * every 25 ms for timers.
          */
-        (void)vsoOsTaskNotifyTake(&pSys->os.api, 25U);
-        uint32_t nowMs = vsoOsNowMs(&pSys->os.api);
+        (void)vmxDeckOsTaskNotifyTake(&pSys->os.api, 25U);
+        uint32_t nowMs = vmxDeckOsNowMs(&pSys->os.api);
 
         bool bPeakOnly    = false;
         bool bFullChanged = false;
@@ -102,18 +102,18 @@ vsoTaskProtocol
          * Advance handshake retry, keepalive PING, link timeout, and volume
          * coalescer.
          */
-        vsoClientLinkState_t linkState  = VSO_LINK_DISCONNECTED;
-        vsoAppMode_t         curMode    = VSO_APP_MODE_MIXER_LIST;
-        uint32_t             epoch      = 0U;
-        uint32_t             reconnects = 0U;
-        size_t               devCount   = 0U;
-        size_t               sessCount  = 0U;
-        if (vsoOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+        vmxDeckClientLinkState_t linkState  = VMXDECK_LINK_DISCONNECTED;
+        vmxDeckAppMode_t         curMode    = VMXDECK_APP_MODE_MIXER_LIST;
+        uint32_t                 epoch      = 0U;
+        uint32_t                 reconnects = 0U;
+        size_t                   devCount   = 0U;
+        size_t                   sessCount  = 0U;
+        if (vmxDeckOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VMXDECK_OS_WAIT_FOREVER
             ))
         {
             uint32_t revBefore = pSys->core.audioState.revision;
-            if (vsoClientProtoTick(&pSys->core.proto, nowMs))
+            if (vmxDeckClientProtoTick(&pSys->core.proto, nowMs))
             {
                 bLinkChanged = true;
             }
@@ -127,12 +127,12 @@ vsoTaskProtocol
             reconnects = pSys->core.proto.diag.reconnects;
             devCount   = pSys->core.audioState.deviceCount;
             sessCount  = pSys->core.audioState.sessionCount;
-            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            vmxDeckOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
 
         if (linkState != prevLinkState)
         {
-            vsoSystemDebugLog(
+            vmxDeckSystemDebugLog(
                 pSys,
                 "Link: %s -> %s (epoch=%lu devs=%u sess=%u reconnects=%lu)",
                 s_linkStateName(prevLinkState), s_linkStateName(linkState),
@@ -141,7 +141,7 @@ vsoTaskProtocol
             );
             prevLinkState = linkState;
             bLinkChanged  = true;
-            if (linkState != VSO_LINK_READY)
+            if (linkState != VMXDECK_LINK_READY)
             {
                 /*
                  * Immediately extinguish solid-ON LED when leaving READY so
@@ -149,18 +149,18 @@ vsoTaskProtocol
                  */
                 bLedBlink = false;
                 lastLedMs = nowMs;
-                vsoSystemSetStatusLed(pSys, false);
+                vmxDeckSystemSetStatusLed(pSys, false);
             }
         }
 
         if (bLinkChanged || bFullChanged)
         {
-            vsoSystemMarkDirtyStrips(pSys, vsoSystemAllStrips(pSys));
+            vmxDeckSystemMarkDirtyStrips(pSys, vmxDeckSystemAllStrips(pSys));
         }
         else if (bPeakOnly)
         {
-            vsoSystemMarkDirtyStrips(
-                pSys, vsoUiPeakDirtyMask(curMode, &pSys->core.display)
+            vmxDeckSystemMarkDirtyStrips(
+                pSys, vmxDeckUiPeakDirtyMask(curMode, &pSys->core.display)
             );
         }
 
@@ -173,15 +173,15 @@ vsoTaskProtocol
 static const char *
 s_linkStateName
 (
-    vsoClientLinkState_t state
+    vmxDeckClientLinkState_t state
 )
 {
     switch (state)
     {
-        case VSO_LINK_DISCONNECTED: return "DISCONNECTED";
-        case VSO_LINK_HANDSHAKING: return "HANDSHAKING";
-        case VSO_LINK_SYNCING: return "SYNCING";
-        case VSO_LINK_READY: return "READY";
+        case VMXDECK_LINK_DISCONNECTED: return "DISCONNECTED";
+        case VMXDECK_LINK_HANDSHAKING: return "HANDSHAKING";
+        case VMXDECK_LINK_SYNCING: return "SYNCING";
+        case VMXDECK_LINK_READY: return "READY";
         default: return "UNKNOWN";
     }
 }
@@ -189,79 +189,79 @@ s_linkStateName
 static size_t
 s_linkRxRead
 (
-    vsoSystem_t *pSys,
-    uint8_t     *pDst,
-    size_t       maxLen
+    vmxDeckSystem_t *pSys,
+    uint8_t         *pDst,
+    size_t           maxLen
 )
 {
-    if (vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
+    if (vmxDeckSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
         /*
          * USB-equipped hardware: debug UART is log-only; never consume protocol
          * bytes from it.
          */
-        return vsoSerialUsbRead(&pSys->devices.serialUsb, pDst, maxLen);
+        return vmxDeckSerialUsbRead(&pSys->devices.serialUsb, pDst, maxLen);
     }
-    return vsoSerialUartRead(&pSys->devices.serialUart, pDst, maxLen);
+    return vmxDeckSerialUartRead(&pSys->devices.serialUart, pDst, maxLen);
 }
 
 static bool
 s_handleUsbEvents
 (
-    vsoSystem_t *pSys,
-    uint32_t     nowMs
+    vmxDeckSystem_t *pSys,
+    uint32_t         nowMs
 )
 {
-    if (!vsoSerialUsbIsPresent(&pSys->devices.serialUsb))
+    if (!vmxDeckSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
         return false;
     }
 
     bool     bLinkChanged = false;
-    uint32_t usbEv        = vsoSerialUsbTakeEvents(&pSys->devices.serialUsb);
+    uint32_t usbEv = vmxDeckSerialUsbTakeEvents(&pSys->devices.serialUsb);
 
-    if ((usbEv & VSO_USB_EVENT_CONFIGURED) != 0U)
+    if ((usbEv & VMXDECK_USB_EVENT_CONFIGURED) != 0U)
     {
-        vsoSystemDebugLog(pSys, "USB-C CDC configured by host");
+        vmxDeckSystemDebugLog(pSys, "USB-C CDC configured by host");
     }
 
-    if ((usbEv & (VSO_USB_EVENT_DTR_DROPPED | VSO_USB_EVENT_DISCONNECTED)) !=
-        0U)
+    if ((usbEv & (VMXDECK_USB_EVENT_DTR_DROPPED |
+                  VMXDECK_USB_EVENT_DISCONNECTED)) != 0U)
     {
-        const char *pCause = ((usbEv & VSO_USB_EVENT_DISCONNECTED) != 0U)
+        const char *pCause = ((usbEv & VMXDECK_USB_EVENT_DISCONNECTED) != 0U)
                                  ? "bus disconnect/suspend"
                                  : "DTR dropped";
-        vsoSystemDebugLog(
+        vmxDeckSystemDebugLog(
             pSys, "USB-C host closed/disconnected (%s) -> immediate link down",
             pCause
         );
-        if (vsoOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+        if (vmxDeckOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VMXDECK_OS_WAIT_FOREVER
             ))
         {
-            if (vsoClientProtoNotifyLinkDown(&pSys->core.proto, nowMs))
+            if (vmxDeckClientProtoNotifyLinkDown(&pSys->core.proto, nowMs))
             {
                 bLinkChanged = true;
             }
-            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            vmxDeckOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
     }
 
-    if ((usbEv & VSO_USB_EVENT_DTR_ASSERTED) != 0U)
+    if ((usbEv & VMXDECK_USB_EVENT_DTR_ASSERTED) != 0U)
     {
-        vsoSystemDebugLog(
+        vmxDeckSystemDebugLog(
             pSys,
             "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO"
         );
-        if (vsoOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+        if (vmxDeckOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VMXDECK_OS_WAIT_FOREVER
             ))
         {
-            if (vsoClientProtoRequestHelloNow(&pSys->core.proto, nowMs))
+            if (vmxDeckClientProtoRequestHelloNow(&pSys->core.proto, nowMs))
             {
                 bLinkChanged = true;
             }
-            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            vmxDeckOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
     }
 
@@ -271,12 +271,12 @@ s_handleUsbEvents
 static void
 s_drainRxBytes
 (
-    vsoSystem_t *pSys,
-    uint8_t     *pRxChunk,
-    size_t       chunkCap,
-    uint32_t     nowMs,
-    bool        *pFullChanged,
-    bool        *pPeakOnly
+    vmxDeckSystem_t *pSys,
+    uint8_t         *pRxChunk,
+    size_t           chunkCap,
+    uint32_t         nowMs,
+    bool            *pFullChanged,
+    bool            *pPeakOnly
 )
 {
     /*
@@ -286,13 +286,13 @@ s_drainRxBytes
     size_t bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
     while (bytesRead > 0U)
     {
-        if (vsoOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, VSO_OS_WAIT_FOREVER
+        if (vmxDeckOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, VMXDECK_OS_WAIT_FOREVER
             ))
         {
-            uint32_t             revBefore = pSys->core.audioState.revision;
-            vsoClientLinkState_t lsBefore  = pSys->core.proto.linkState;
-            if (vsoClientProtoFeedBytes(
+            uint32_t                 revBefore = pSys->core.audioState.revision;
+            vmxDeckClientLinkState_t lsBefore  = pSys->core.proto.linkState;
+            if (vmxDeckClientProtoFeedBytes(
                     &pSys->core.proto, pRxChunk, bytesRead, nowMs
                 ))
             {
@@ -306,7 +306,7 @@ s_drainRxBytes
                     *pPeakOnly = true;
                 }
             }
-            vsoOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            vmxDeckOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
         bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
     }
@@ -315,22 +315,22 @@ s_drainRxBytes
 static void
 s_updateStatusLed
 (
-    vsoSystem_t         *pSys,
-    vsoClientLinkState_t linkState,
-    uint32_t             nowMs,
-    uint32_t            *pLastLedMs,
-    bool                *pLedBlink
+    vmxDeckSystem_t         *pSys,
+    vmxDeckClientLinkState_t linkState,
+    uint32_t                 nowMs,
+    uint32_t                *pLastLedMs,
+    bool                    *pLedBlink
 )
 {
     /* Status LED: solid ON when READY, 2 Hz blink while waiting. */
-    if (linkState == VSO_LINK_READY)
+    if (linkState == VMXDECK_LINK_READY)
     {
-        vsoSystemSetStatusLed(pSys, true);
+        vmxDeckSystemSetStatusLed(pSys, true);
     }
     else if ((nowMs - *pLastLedMs) >= 500U)
     {
         *pLastLedMs = nowMs;
         *pLedBlink  = !(*pLedBlink);
-        vsoSystemSetStatusLed(pSys, *pLedBlink);
+        vmxDeckSystemSetStatusLed(pSys, *pLedBlink);
     }
 }

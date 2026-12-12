@@ -1,6 +1,6 @@
 /**
  * @file ClientHostTest.cpp
- * @brief Unit tests for `vso::host_service::ClientHost`.
+ * @brief Unit tests for `vmxdeck::host_service::ClientHost`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -11,14 +11,14 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/client_core/client_proto.h>
-#include <vso/host_service/ClientHost.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server_transport/ITransport.h>
-#include <vso/server_transport/TcpClientTransport.h>
-#include <vso/web_client/web_client.h>
-#include <vso/wire_protocol/codec.h>
-#include <vso/wire_protocol/usb_identity.h>
+#include <vmxdeck/client_core/client_proto.h>
+#include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/TcpClientTransport.h>
+#include <vmxdeck/web_client/web_client.h>
+#include <vmxdeck/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -43,36 +43,36 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::host_service::ClientHost;
-using vso::host_service::ClientHostConfig;
-using vso::host_service::ClientHostEvent;
-using vso::host_service::ClientHostEventKind;
-using vso::host_service::ClientHostSnapshot;
-using vso::host_service::ClientKind;
-using vso::host_service::ClientState;
-using vso::host_service::SerialSourceState;
-using vso::host_service::TcpSourceConfig;
-using vso::host_service::TcpSourceState;
-using vso::host_service::WebSourceConfig;
-using vso::host_service::WebSourceState;
-using vso::mixer_host::MixerHost;
-using vso::server_transport::ITransport;
-using vso::server_transport::SerialPortInfo;
-using vso::server_transport::TcpClientTransport;
-using vso::server_transport::TransportCallbacks;
-using vso::test_support::PseudoTerminal;
-using vso::testing::FakeAudioDevice;
-using vso::testing::FakeVolumeMixer;
-using vso::testing::httpGet;
-using vso::testing::MockWireClient;
-using vso::testing::WebSocketTestClient;
-using vso::web_service::WebAsset;
+using vmxdeck::host_service::ClientHost;
+using vmxdeck::host_service::ClientHostConfig;
+using vmxdeck::host_service::ClientHostEvent;
+using vmxdeck::host_service::ClientHostEventKind;
+using vmxdeck::host_service::ClientHostSnapshot;
+using vmxdeck::host_service::ClientKind;
+using vmxdeck::host_service::ClientState;
+using vmxdeck::host_service::SerialSourceState;
+using vmxdeck::host_service::TcpSourceConfig;
+using vmxdeck::host_service::TcpSourceState;
+using vmxdeck::host_service::WebSourceConfig;
+using vmxdeck::host_service::WebSourceState;
+using vmxdeck::mixer_host::MixerHost;
+using vmxdeck::server_transport::ITransport;
+using vmxdeck::server_transport::SerialPortInfo;
+using vmxdeck::server_transport::TcpClientTransport;
+using vmxdeck::server_transport::TransportCallbacks;
+using vmxdeck::test_support::PseudoTerminal;
+using vmxdeck::testing::FakeAudioDevice;
+using vmxdeck::testing::FakeVolumeMixer;
+using vmxdeck::testing::httpGet;
+using vmxdeck::testing::MockWireClient;
+using vmxdeck::testing::WebSocketTestClient;
+using vmxdeck::web_service::WebAsset;
 
 /* ==== Internal Types ====================================================== */
 
 /**
  * @brief The device's end of a PTY as an `ITransport`, so a `MockWireClient`
- *        can play a VSO device on the host's serial port.
+ *        can play a VMX Deck device on the host's serial port.
  */
 class PtyMasterTransport final : public ITransport
 {
@@ -222,18 +222,18 @@ class LogLines
 };
 
 /**
- * @brief A browser: the web page's C glue (`vso::web_client`) speaking over
+ * @brief A browser: the web page's C glue (`vmxdeck::web_client`) speaking over
  *        a test WebSocket, pumped by the test thread.
  */
 class Browser
 {
   public:
-    Browser() : m_pClient(vsoWebClientCreate())
+    Browser() : m_pClient(vmxDeckWebClientCreate())
     {
     }
     ~Browser()
     {
-        vsoWebClientDestroy(m_pClient);
+        vmxDeckWebClientDestroy(m_pClient);
     }
 
     Browser(const Browser &)            = delete;
@@ -250,13 +250,13 @@ class Browser
         {
             return false;
         }
-        vsoWebClientLinkUp(m_pClient, nowMs());
+        vmxDeckWebClientLinkUp(m_pClient, nowMs());
         return true;
     }
 
     /** @brief Pumps bytes both ways until @p done holds (or 3 s pass). */
     bool pumpUntil(
-        const std::function<bool(const vsoWebClient_t *)> &done
+        const std::function<bool(const vmxDeckWebClient_t *)> &done
     )
     {
         const auto deadline = std::chrono::steady_clock::now() + 3s;
@@ -278,9 +278,9 @@ class Browser
         float    volume
     )
     {
-        vsoWebClientSetVolume(
-            m_pClient, true, vsoWebClientDeviceHandle(m_pClient, index), volume,
-            nowMs()
+        vmxDeckWebClientSetVolume(
+            m_pClient, true, vmxDeckWebClientDeviceHandle(m_pClient, index),
+            volume, nowMs()
         );
     }
 
@@ -301,25 +301,25 @@ class Browser
         while (m_fed < received.size())
         {
             const size_t chunk = std::min<size_t>(
-                received.size() - m_fed, vsoWebClientRxCapacity()
+                received.size() - m_fed, vmxDeckWebClientRxCapacity()
             );
             std::memcpy(
-                vsoWebClientRxBuffer(m_pClient), &received[m_fed], chunk
+                vmxDeckWebClientRxBuffer(m_pClient), &received[m_fed], chunk
             );
-            (void)vsoWebClientFeed(
+            (void)vmxDeckWebClientFeed(
                 m_pClient, static_cast<uint32_t>(chunk), nowMs()
             );
             m_fed += chunk;
         }
-        (void)vsoWebClientTick(m_pClient, nowMs());
-        const uint32_t size = vsoWebClientTxSize(m_pClient);
+        (void)vmxDeckWebClientTick(m_pClient, nowMs());
+        const uint32_t size = vmxDeckWebClientTxSize(m_pClient);
         if (size > 0U)
         {
-            const uint8_t *pData = vsoWebClientTxData(m_pClient);
+            const uint8_t *pData = vmxDeckWebClientTxData(m_pClient);
             (void)m_socket.sendBinary(
                 std::vector<uint8_t>(pData, pData + size)
             );
-            vsoWebClientTxClear(m_pClient);
+            vmxDeckWebClientTxClear(m_pClient);
         }
     }
 
@@ -333,7 +333,7 @@ class Browser
         );
     }
 
-    vsoWebClient_t                       *m_pClient;
+    vmxDeckWebClient_t                   *m_pClient;
     WebSocketTestClient                   m_socket;
     size_t                                m_fed = 0U;
     std::chrono::steady_clock::time_point m_start =
@@ -351,10 +351,10 @@ size_t countClients(
     ClientKind                kind,
     ClientState               state
 );
-bool           hasMsgType(const std::vector<vsoMessage_t> &msgs, uint8_t type);
-bool           handshake(MockWireClient &client, const ITransport &transport);
-SerialPortInfo vsoPort(const std::string &path);
-uint16_t       portOf(const std::string &endpoint);
+bool hasMsgType(const std::vector<vmxDeckMessage_t> &msgs, uint8_t type);
+bool handshake(MockWireClient &client, const ITransport &transport);
+SerialPortInfo          vmxDeckPort(const std::string &path);
+uint16_t                portOf(const std::string &endpoint);
 std::optional<WebAsset> pageAssets(std::string_view path);
 std::shared_ptr<MixerHost>
 makeMixerHost(std::shared_ptr<FakeAudioDevice> &pDevice);
@@ -398,12 +398,13 @@ countClients
 bool
 hasMsgType
 (
-    const std::vector<vsoMessage_t> &msgs,
-    uint8_t                          type
+    const std::vector<vmxDeckMessage_t> &msgs,
+    uint8_t                              type
 )
 {
     return std::ranges::any_of(
-        msgs, [type](const vsoMessage_t &m) { return m.header.msgType == type; }
+        msgs,
+        [type](const vmxDeckMessage_t &m) { return m.header.msgType == type; }
     );
 }
 
@@ -423,22 +424,24 @@ handshake
         std::this_thread::sleep_for(2ms);
     }
     client.sendHello();
-    return client.waitUntil([](const auto &msgs)
-                            { return hasMsgType(msgs, VSO_MSG_SNAPSHOT_END); });
+    return client.waitUntil(
+        [](const auto &msgs)
+        { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+    );
 }
 
-/** @brief A port that identifies itself as a VSO device. */
+/** @brief A port that identifies itself as a VMX Deck device. */
 SerialPortInfo
-vsoPort
+vmxDeckPort
 (
     const std::string &path
 )
 {
     return {
         .port         = path,
-        .manufacturer = VSO_USB_MANUFACTURER_STR,
-        .product      = VSO_USB_PRODUCT_STR,
-        .serialNumber = "VSO-0001",
+        .manufacturer = VMXDECK_USB_MANUFACTURER_STR,
+        .product      = VMXDECK_USB_PRODUCT_STR,
+        .serialNumber = "VXD-0001",
     };
 }
 
@@ -464,7 +467,7 @@ pageAssets
     if (path == "/index.html")
     {
         return WebAsset{
-            .body        = "<title>VSO</title>",
+            .body        = "<title>VMX Deck</title>",
             .contentType = "text/html; charset=utf-8",
         };
     }
@@ -550,24 +553,24 @@ TEST(
     EXPECT_EQ(snap.clients[0].epoch, 1U);
 
     // A change made by one client is seen by the others.
-    uint16_t deviceHandle = VSO_INVALID_HANDLE;
+    uint16_t deviceHandle = VMXDECK_INVALID_HANDLE;
     for (const auto &m : tcpA.takeMessages())
     {
-        if (m.header.msgType == VSO_MSG_DEVICE_ADDED)
+        if (m.header.msgType == VMXDECK_MSG_DEVICE_ADDED)
         {
             deviceHandle = m.body.deviceAdded.deviceHandle;
         }
     }
     (void)tcpB.takeMessages();
     (void)device.takeMessages();
-    vsoMessage_t cmd{};
-    cmd.header.msgType        = VSO_MSG_SET_DEVICE_VOLUME;
+    vmxDeckMessage_t cmd{};
+    cmd.header.msgType        = VMXDECK_MSG_SET_DEVICE_VOLUME;
     cmd.body.setVolume.handle = deviceHandle;
-    cmd.body.setVolume.volume = vsoUq115FromFloat(0.25F);
+    cmd.body.setVolume.volume = vmxDeckUq115FromFloat(0.25F);
     (void)tcpA.send(cmd);
     const auto sawUpdate = [](const auto &msgs)
     {
-        return hasMsgType(msgs, VSO_MSG_DEVICE_UPDATED);
+        return hasMsgType(msgs, VMXDECK_MSG_DEVICE_UPDATED);
     };
     EXPECT_TRUE(tcpB.waitUntil(sawUpdate));
     EXPECT_TRUE(device.waitUntil(sawUpdate));
@@ -596,7 +599,7 @@ TEST(
 
 TEST(
     ClientHostTest,
-    VsoDevicesAreServedAsTheyArePluggedIn
+    VmxDeckDevicesAreServedAsTheyArePluggedIn
 )
 {
     FakePorts                        ports;
@@ -618,23 +621,28 @@ TEST(
     EXPECT_EQ(snap.serial.endpoint, "serial://auto@115200");
     EXPECT_EQ(snap.tcp.state, TcpSourceState::Off);
     EXPECT_EQ(log.count("ServerSession started on serial://auto@115200"), 1);
-    EXPECT_EQ(log.count("Waiting for VSO USB-C / serial device..."), 1);
+    EXPECT_EQ(log.count("Waiting for VMX Deck USB-C / serial device..."), 1);
 
     // Two devices plugged in (paths that never open: the link stays down).
-    ports.set({vsoPort("/nonexistent/vso-a"), vsoPort("/nonexistent/vso-b")});
+    ports.set(
+        {
+            vmxDeckPort("/nonexistent/vmxdeck-a"),
+            vmxDeckPort("/nonexistent/vmxdeck-b"),
+        }
+    );
     ASSERT_TRUE(
         waitForHost(host, [](const auto &s) { return s.clients.size() == 2U; })
     );
     snap = host.snapshot();
     EXPECT_EQ(snap.clients[0].state, ClientState::WaitingForLink);
     EXPECT_NE(
-        snap.clients[0].deviceDescription.find("sn=VSO-0001"), std::string::npos
+        snap.clients[0].deviceDescription.find("sn=VXD-0001"), std::string::npos
     );
     EXPECT_EQ(snap.serial.state, SerialSourceState::WaitingForDevice);
-    EXPECT_EQ(log.count("Auto-detected VSO device: "), 2);
+    EXPECT_EQ(log.count("Auto-detected VMX Deck device: "), 2);
 
     // Unplugged one at a time; the last one going brings back the waiting line.
-    ports.set({vsoPort("/nonexistent/vso-b")});
+    ports.set({vmxDeckPort("/nonexistent/vmxdeck-b")});
     ASSERT_TRUE(
         waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
     );
@@ -644,7 +652,7 @@ TEST(
     );
     // The worker logs the waiting line just after it removes the last client.
     EXPECT_EQ(
-        log.waitForCount("Waiting for VSO USB-C / serial device...", 2), 2
+        log.waitForCount("Waiting for VMX Deck USB-C / serial device...", 2), 2
     );
 
     const auto events = host.takeEvents();
@@ -799,14 +807,14 @@ TEST(
                s.clients.empty();
     };
 
-    ports.set({vsoPort(pty.slavePath())});
+    ports.set({vmxDeckPort(pty.slavePath())});
     ASSERT_TRUE(waitForHost(host, serving));
     EXPECT_EQ(host.snapshot().clients[0].state, ClientState::LinkUp);
 
     ports.set({});
     ASSERT_TRUE(waitForHost(host, waiting));
 
-    ports.set({vsoPort(pty.slavePath())});
+    ports.set({vmxDeckPort(pty.slavePath())});
     ASSERT_TRUE(waitForHost(host, serving));
     host.stop();
 }
@@ -830,16 +838,16 @@ TEST(
     ASSERT_EQ(web.endpoint.rfind("http://127.0.0.1:", 0), 0U);
     const uint16_t port = portOf(web.endpoint);
 
-    EXPECT_EQ(httpGet(port, "/").body, "<title>VSO</title>");
+    EXPECT_EQ(httpGet(port, "/").body, "<title>VMX Deck</title>");
 
     // A browser handshakes and reads the mixer, like any other client.
     Browser browser;
     ASSERT_TRUE(browser.connect(port));
     ASSERT_TRUE(browser.pumpUntil(
-        [](const vsoWebClient_t *pClient)
+        [](const vmxDeckWebClient_t *pClient)
         {
-            return (vsoWebClientLinkState(pClient) == VSO_LINK_READY) &&
-                   (vsoWebClientDeviceCount(pClient) == 1U);
+            return (vmxDeckWebClientLinkState(pClient) == VMXDECK_LINK_READY) &&
+                   (vmxDeckWebClientDeviceCount(pClient) == 1U);
         }
     ));
     ASSERT_TRUE(waitForHost(
@@ -860,7 +868,8 @@ TEST(
     while ((std::abs(pDevice->getVolume() - 0.25F) > 0.01F) &&
            (std::chrono::steady_clock::now() < deadline))
     {
-        (void)browser.pumpUntil([](const vsoWebClient_t *) { return true; });
+        (void)browser.pumpUntil([](const vmxDeckWebClient_t *)
+                                { return true; });
         std::this_thread::sleep_for(5ms);
     }
     EXPECT_NEAR(pDevice->getVolume(), 0.25F, 0.01F);

@@ -1,6 +1,6 @@
 /**
  * @file LocalMixerObserverTest.cpp
- * @brief Unit tests for `vso::local_mixer::LocalMixerObserver`.
+ * @brief Unit tests for `vmxdeck::local_mixer::LocalMixerObserver`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -8,9 +8,9 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/local_mixer/LocalMixerObserver.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server/VmxBridge.h>
+#include <vmxdeck/local_mixer/LocalMixerObserver.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -30,17 +30,17 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::local_mixer::LocalCommandStatus;
-using vso::local_mixer::LocalControlCapability;
-using vso::local_mixer::LocalMixerEvent;
-using vso::local_mixer::LocalMixerEventKind;
-using vso::local_mixer::LocalMixerObserver;
-using vso::local_mixer::LocalPeak;
-using vso::local_mixer::LocalPeakTarget;
-using vso::mixer_host::MixerHost;
-using vso::testing::FakeAudioDevice;
-using vso::testing::FakeAudioSession;
-using vso::testing::FakeVolumeMixer;
+using vmxdeck::local_mixer::LocalCommandStatus;
+using vmxdeck::local_mixer::LocalControlCapability;
+using vmxdeck::local_mixer::LocalMixerEvent;
+using vmxdeck::local_mixer::LocalMixerEventKind;
+using vmxdeck::local_mixer::LocalMixerObserver;
+using vmxdeck::local_mixer::LocalPeak;
+using vmxdeck::local_mixer::LocalPeakTarget;
+using vmxdeck::mixer_host::MixerHost;
+using vmxdeck::testing::FakeAudioDevice;
+using vmxdeck::testing::FakeAudioSession;
+using vmxdeck::testing::FakeVolumeMixer;
 using Capability = vmx::AudioSession::ControlCapability;
 
 /** @brief A name longer than the wire protocol's name field. */
@@ -506,14 +506,14 @@ TEST(
     RunsBesideAWireBridgeOnTheSameHost
 )
 {
-    const Fixture          f;
-    LocalMixerObserver     observer(f.pHost);
-    vso::server::VmxBridge bridge(f.pHost);
-    std::atomic<int>       bridgeUpdates{0};
+    const Fixture              f;
+    LocalMixerObserver         observer(f.pHost);
+    vmxdeck::server::VmxBridge bridge(f.pHost);
+    std::atomic<int>           bridgeUpdates{0};
     bridge.setEventCallback(
-        [&bridgeUpdates](const vsoMessage_t &msg)
+        [&bridgeUpdates](const vmxDeckMessage_t &msg)
         {
-            if (msg.header.msgType == VSO_MSG_DEVICE_UPDATED)
+            if (msg.header.msgType == VMXDECK_MSG_DEVICE_UPDATED)
             {
                 bridgeUpdates.fetch_add(1);
             }

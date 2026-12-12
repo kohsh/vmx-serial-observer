@@ -1,6 +1,6 @@
 /**
  * @file ClientFrontPanelSimTest.cpp
- * @brief Unit tests for `vso::client_front_panel_sim` protocol, knob input,
+ * @brief Unit tests for `vmxdeck::client_front_panel_sim` protocol, knob input,
  *        and Renode bridge client.
  */
 
@@ -9,10 +9,10 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/client_front_panel_sim/KnobController.h>
-#include <vso/client_front_panel_sim/PanelLayout.h>
-#include <vso/client_front_panel_sim/PanelProtocol.h>
-#include <vso/client_front_panel_sim/RenodeBridgeClient.h>
+#include <vmxdeck/client_front_panel_sim/KnobController.h>
+#include <vmxdeck/client_front_panel_sim/PanelLayout.h>
+#include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
+#include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -30,11 +30,11 @@
 namespace
 {
 
-using namespace vso::client_front_panel_sim;
+using namespace vmxdeck::client_front_panel_sim;
 
 /* ==== Internal Types ====================================================== */
 
-using vso::test_support::TestSocket;
+using vmxdeck::test_support::TestSocket;
 
 struct CapturedFrame
 {
@@ -470,7 +470,7 @@ TEST(
     RenodeBridgeClientLoopbackRoundTrip
 )
 {
-    // Bind an ephemeral loopback TCP server mimicking VsoFrontPanel.cs.
+    // Bind an ephemeral loopback TCP server mimicking VmxDeckFrontPanel.cs.
     uint16_t         port     = 0U;
     const TestSocket listener = TestSocket::listenLoopback(port);
     ASSERT_TRUE(listener.isValid());

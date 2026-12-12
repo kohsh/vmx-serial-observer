@@ -6,7 +6,7 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/client_core/client_app.h>
+#include <vmxdeck/client_core/client_app.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -27,47 +27,49 @@ static const uint8_t  volStepOptions[]    = {1U, 2U, 5U};
 
 static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi);
 static void    s_adjustSelectedVolume(
-    const vsoClientApp_t  *pApp,
-    vsoClientProto_t      *pProto,
-    int32_t                detentDelta,
-    uint32_t               nowMs,
-    vsoClientAppActions_t *pActions
+    const vmxDeckClientApp_t  *pApp,
+    vmxDeckClientProto_t      *pProto,
+    int32_t                    detentDelta,
+    uint32_t                   nowMs,
+    vmxDeckClientAppActions_t *pActions
 );
-static void
-s_toggleSelectedMute(vsoClientProto_t *pProto, vsoClientAppActions_t *pActions);
+static void s_toggleSelectedMute(
+    vmxDeckClientProto_t      *pProto,
+    vmxDeckClientAppActions_t *pActions
+);
 static void s_handleSettingsVolDelta(
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    int32_t                delta,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    int32_t                    delta,
+    vmxDeckClientAppActions_t *pActions
 );
 static void s_handleMixerModeInput(
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    uint32_t               nowMs,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    uint32_t                   nowMs,
+    vmxDeckClientAppActions_t *pActions
 );
 static void s_handleSettingsModeInput(
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    vmxDeckClientAppActions_t *pActions
 );
 static void s_handleDiagModeInput(
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    uint32_t               nowMs,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    uint32_t                   nowMs,
+    vmxDeckClientAppActions_t *pActions
 );
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoClientAppInit
+vmxDeckClientAppInit
 (
-    vsoClientApp_t *pApp
+    vmxDeckClientApp_t *pApp
 )
 {
     if (pApp == NULL)
@@ -75,7 +77,7 @@ vsoClientAppInit
         return;
     }
     memset(pApp, 0, sizeof(*pApp));
-    pApp->mode                   = VSO_APP_MODE_MIXER_LIST;
+    pApp->mode                   = VMXDECK_APP_MODE_MIXER_LIST;
     pApp->settings.peakPeriodIdx = 1U;   /* 50 ms (20 Hz) */
     pApp->settings.volStepIdx    = 1U;   /* 2% per detent */
     pApp->settings.backlightPct  = 100U; /* Full brightness */
@@ -84,11 +86,11 @@ vsoClientAppInit
 }
 
 void
-vsoClientAppSetViewport
+vmxDeckClientAppSetViewport
 (
-    vsoClientApp_t *pApp,
-    uint8_t         listRows,
-    uint8_t         faderCols
+    vmxDeckClientApp_t *pApp,
+    uint8_t             listRows,
+    uint8_t             faderCols
 )
 {
     if (pApp == NULL)
@@ -106,14 +108,14 @@ vsoClientAppSetViewport
 }
 
 uint16_t
-vsoClientAppPeakPeriodMs
+vmxDeckClientAppPeakPeriodMs
 (
-    const vsoClientApp_t *pApp
+    const vmxDeckClientApp_t *pApp
 )
 {
     if (pApp == NULL)
     {
-        return VSO_CLIENT_DEFAULT_PEAK_MS;
+        return VMXDECK_CLIENT_DEFAULT_PEAK_MS;
     }
     uint8_t idx = pApp->settings.peakPeriodIdx;
     if (idx >=
@@ -125,9 +127,9 @@ vsoClientAppPeakPeriodMs
 }
 
 uint8_t
-vsoClientAppVolStepPct
+vmxDeckClientAppVolStepPct
 (
-    const vsoClientApp_t *pApp
+    const vmxDeckClientApp_t *pApp
 )
 {
     if (pApp == NULL)
@@ -143,9 +145,9 @@ vsoClientAppVolStepPct
 }
 
 uint8_t
-vsoClientAppEffectiveBacklight
+vmxDeckClientAppEffectiveBacklight
 (
-    const vsoClientApp_t *pApp
+    const vmxDeckClientApp_t *pApp
 )
 {
     if ((pApp == NULL) || pApp->bDisplaySleeping)
@@ -155,21 +157,23 @@ vsoClientAppEffectiveBacklight
     return pApp->settings.backlightPct;
 }
 
-vsoClientAppActions_t
-vsoClientAppHandleInput
+vmxDeckClientAppActions_t
+vmxDeckClientAppHandleInput
 (
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    uint32_t               nowMs
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    uint32_t                   nowMs
 )
 {
-    vsoClientAppActions_t actions;
+    vmxDeckClientAppActions_t actions;
     memset(&actions, 0, sizeof(actions));
 
-    if ((pApp == NULL) || (pEvent == NULL) || (pEvent->kind == VSO_INPUT_NONE))
+    if ((pApp == NULL) || (pEvent == NULL) ||
+        (pEvent->kind == VMXDECK_INPUT_NONE))
     {
-        actions.effectiveBacklightPct = vsoClientAppEffectiveBacklight(pApp);
+        actions.effectiveBacklightPct =
+            vmxDeckClientAppEffectiveBacklight(pApp);
         return actions;
     }
 
@@ -184,7 +188,7 @@ vsoClientAppHandleInput
         return actions;
     }
 
-    if (pEvent->kind == VSO_INPUT_MODE_LONG_PRESS)
+    if (pEvent->kind == VMXDECK_INPUT_MODE_LONG_PRESS)
     {
         pApp->bDisplaySleeping        = true;
         actions.bUiDirty              = true;
@@ -194,16 +198,16 @@ vsoClientAppHandleInput
         return actions;
     }
 
-    if (pEvent->kind == VSO_INPUT_MODE_PRESS)
+    if (pEvent->kind == VMXDECK_INPUT_MODE_PRESS)
     {
-        pApp->mode          = (vsoAppMode_t)(((uint8_t)pApp->mode + 1U) %
-                                             (uint8_t)VSO_APP_MODE_COUNT);
-        actions.bUiDirty    = true;
-        actions.bFullRedraw = true;
+        pApp->mode       = (vmxDeckAppMode_t)(((uint8_t)pApp->mode + 1U) %
+                                              (uint8_t)VMXDECK_APP_MODE_COUNT);
+        actions.bUiDirty = true;
+        actions.bFullRedraw           = true;
         actions.effectiveBacklightPct = pApp->settings.backlightPct;
         if ((pProto != NULL) && (pProto->pState != NULL))
         {
-            vsoClientAppSyncScroll(pApp, pProto->pState);
+            vmxDeckClientAppSyncScroll(pApp, pProto->pState);
         }
         return actions;
     }
@@ -211,32 +215,32 @@ vsoClientAppHandleInput
     /* Mode-specific handling for NAV_DELTA, VOL_DELTA, and MUTE_PRESS. */
     switch (pApp->mode)
     {
-        case VSO_APP_MODE_MIXER_LIST:
-        case VSO_APP_MODE_FOCUS_VU:
-        case VSO_APP_MODE_FADER_BANK:
+        case VMXDECK_APP_MODE_MIXER_LIST:
+        case VMXDECK_APP_MODE_FOCUS_VU:
+        case VMXDECK_APP_MODE_FADER_BANK:
             s_handleMixerModeInput(pApp, pProto, pEvent, nowMs, &actions);
             break;
 
-        case VSO_APP_MODE_SETTINGS:
+        case VMXDECK_APP_MODE_SETTINGS:
             s_handleSettingsModeInput(pApp, pProto, pEvent, &actions);
             break;
 
-        case VSO_APP_MODE_DIAGNOSTICS:
+        case VMXDECK_APP_MODE_DIAGNOSTICS:
             s_handleDiagModeInput(pApp, pProto, pEvent, nowMs, &actions);
             break;
 
         default: break;
     }
 
-    actions.effectiveBacklightPct = vsoClientAppEffectiveBacklight(pApp);
+    actions.effectiveBacklightPct = vmxDeckClientAppEffectiveBacklight(pApp);
     return actions;
 }
 
 void
-vsoClientAppSyncScroll
+vmxDeckClientAppSyncScroll
 (
-    vsoClientApp_t         *pApp,
-    const vsoClientState_t *pState
+    vmxDeckClientApp_t         *pApp,
+    const vmxDeckClientState_t *pState
 )
 {
     if ((pApp == NULL) || (pState == NULL))
@@ -275,18 +279,18 @@ vsoClientAppSyncScroll
 }
 
 const char *
-vsoAppModeName
+vmxDeckAppModeName
 (
-    vsoAppMode_t mode
+    vmxDeckAppMode_t mode
 )
 {
     switch (mode)
     {
-        case VSO_APP_MODE_MIXER_LIST: return "MIXER";
-        case VSO_APP_MODE_FOCUS_VU: return "FOCUS VU";
-        case VSO_APP_MODE_FADER_BANK: return "FADERS";
-        case VSO_APP_MODE_SETTINGS: return "SETTINGS";
-        case VSO_APP_MODE_DIAGNOSTICS: return "DIAG";
+        case VMXDECK_APP_MODE_MIXER_LIST: return "MIXER";
+        case VMXDECK_APP_MODE_FOCUS_VU: return "FOCUS VU";
+        case VMXDECK_APP_MODE_FADER_BANK: return "FADERS";
+        case VMXDECK_APP_MODE_SETTINGS: return "SETTINGS";
+        case VMXDECK_APP_MODE_DIAGNOSTICS: return "DIAG";
         default: return "UNKNOWN";
     }
 }
@@ -317,11 +321,11 @@ s_clampU8Add
 static void
 s_adjustSelectedVolume
 (
-    const vsoClientApp_t  *pApp,
-    vsoClientProto_t      *pProto,
-    int32_t                detentDelta,
-    uint32_t               nowMs,
-    vsoClientAppActions_t *pActions
+    const vmxDeckClientApp_t  *pApp,
+    vmxDeckClientProto_t      *pProto,
+    int32_t                    detentDelta,
+    uint32_t                   nowMs,
+    vmxDeckClientAppActions_t *pActions
 )
 {
     if ((pProto == NULL) || (pProto->pState == NULL) || (detentDelta == 0))
@@ -329,23 +333,23 @@ s_adjustSelectedVolume
         return;
     }
 
-    vsoClientItemRef_t ref;
-    if (!vsoClientStateGetSelected(pProto->pState, &ref))
+    vmxDeckClientItemRef_t ref;
+    if (!vmxDeckClientStateGetSelected(pProto->pState, &ref))
     {
         return;
     }
 
-    int32_t step = (int32_t)vsoClientAppVolStepPct(pApp) * detentDelta;
+    int32_t step = (int32_t)vmxDeckClientAppVolStepPct(pApp) * detentDelta;
 
     if (ref.bIsDevice)
     {
-        const vsoClientDevice_t *pDev    = &pProto->pState->devices[ref.slot];
-        uint8_t                  curPct  = vsoUq115ToPercent(pDev->volume);
-        uint8_t                  nextPct = s_clampU8Add(curPct, step, 0U, 100U);
-        vsoUq115_t               nextVal = vsoUq115FromPercent(nextPct);
+        const vmxDeckClientDevice_t *pDev = &pProto->pState->devices[ref.slot];
+        uint8_t        curPct             = vmxDeckUq115ToPercent(pDev->volume);
+        uint8_t        nextPct = s_clampU8Add(curPct, step, 0U, 100U);
+        vmxDeckUq115_t nextVal = vmxDeckUq115FromPercent(nextPct);
         if (nextVal != pDev->volume)
         {
-            vsoClientProtoRequestVolume(
+            vmxDeckClientProtoRequestVolume(
                 pProto, true, pDev->handle, nextVal, nowMs
             );
             pActions->bUiDirty = true;
@@ -353,17 +357,18 @@ s_adjustSelectedVolume
     }
     else
     {
-        const vsoClientSession_t *pSess = &pProto->pState->sessions[ref.slot];
-        if (pSess->controlCapability == (uint8_t)VSO_CONTROL_UNSUPPORTED)
+        const vmxDeckClientSession_t *pSess =
+            &pProto->pState->sessions[ref.slot];
+        if (pSess->controlCapability == (uint8_t)VMXDECK_CONTROL_UNSUPPORTED)
         {
             return;
         }
-        uint8_t    curPct  = vsoUq115ToPercent(pSess->volume);
-        uint8_t    nextPct = s_clampU8Add(curPct, step, 0U, 100U);
-        vsoUq115_t nextVal = vsoUq115FromPercent(nextPct);
+        uint8_t        curPct  = vmxDeckUq115ToPercent(pSess->volume);
+        uint8_t        nextPct = s_clampU8Add(curPct, step, 0U, 100U);
+        vmxDeckUq115_t nextVal = vmxDeckUq115FromPercent(nextPct);
         if (nextVal != pSess->volume)
         {
-            vsoClientProtoRequestVolume(
+            vmxDeckClientProtoRequestVolume(
                 pProto, false, pSess->handle, nextVal, nowMs
             );
             pActions->bUiDirty = true;
@@ -374,8 +379,8 @@ s_adjustSelectedVolume
 static void
 s_toggleSelectedMute
 (
-    vsoClientProto_t      *pProto,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientProto_t      *pProto,
+    vmxDeckClientAppActions_t *pActions
 )
 {
     if ((pProto == NULL) || (pProto->pState == NULL))
@@ -383,28 +388,31 @@ s_toggleSelectedMute
         return;
     }
 
-    vsoClientItemRef_t ref;
-    if (!vsoClientStateGetSelected(pProto->pState, &ref))
+    vmxDeckClientItemRef_t ref;
+    if (!vmxDeckClientStateGetSelected(pProto->pState, &ref))
     {
         return;
     }
 
     if (ref.bIsDevice)
     {
-        const vsoClientDevice_t *pDev      = &pProto->pState->devices[ref.slot];
-        bool                     bNextMute = (pDev->bIsMuted == 0U);
-        (void)vsoClientProtoSendMute(pProto, true, pDev->handle, bNextMute);
+        const vmxDeckClientDevice_t *pDev = &pProto->pState->devices[ref.slot];
+        bool                         bNextMute = (pDev->bIsMuted == 0U);
+        (void)vmxDeckClientProtoSendMute(pProto, true, pDev->handle, bNextMute);
         pActions->bUiDirty = true;
     }
     else
     {
-        const vsoClientSession_t *pSess = &pProto->pState->sessions[ref.slot];
-        if (pSess->controlCapability == (uint8_t)VSO_CONTROL_UNSUPPORTED)
+        const vmxDeckClientSession_t *pSess =
+            &pProto->pState->sessions[ref.slot];
+        if (pSess->controlCapability == (uint8_t)VMXDECK_CONTROL_UNSUPPORTED)
         {
             return;
         }
         bool bNextMute = (pSess->bIsMuted == 0U);
-        (void)vsoClientProtoSendMute(pProto, false, pSess->handle, bNextMute);
+        (void)vmxDeckClientProtoSendMute(
+            pProto, false, pSess->handle, bNextMute
+        );
         pActions->bUiDirty = true;
     }
 }
@@ -412,10 +420,10 @@ s_toggleSelectedMute
 static void
 s_handleSettingsVolDelta
 (
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    int32_t                delta,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    int32_t                    delta,
+    vmxDeckClientAppActions_t *pActions
 )
 {
     if (delta == 0)
@@ -425,9 +433,9 @@ s_handleSettingsVolDelta
 
     int32_t dir = (delta > 0) ? 1 : -1;
 
-    switch ((vsoSettingItem_t)pApp->settingsCursor)
+    switch ((vmxDeckSettingItem_t)pApp->settingsCursor)
     {
-        case VSO_SETTING_PEAK_RATE:
+        case VMXDECK_SETTING_PEAK_RATE:
         {
             uint8_t maxIdx = (uint8_t)((sizeof(peakPeriodOptions) /
                                         sizeof(peakPeriodOptions[0])) -
@@ -439,7 +447,7 @@ s_handleSettingsVolDelta
                 pApp->settings.peakPeriodIdx = next;
                 if (pProto != NULL)
                 {
-                    (void)vsoClientProtoSendPeakPeriod(
+                    (void)vmxDeckClientProtoSendPeakPeriod(
                         pProto, peakPeriodOptions[next]
                     );
                 }
@@ -448,7 +456,7 @@ s_handleSettingsVolDelta
             break;
         }
 
-        case VSO_SETTING_VOL_STEP:
+        case VMXDECK_SETTING_VOL_STEP:
         {
             uint8_t maxIdx =
                 (uint8_t)((sizeof(volStepOptions) / sizeof(volStepOptions[0])) -
@@ -463,7 +471,7 @@ s_handleSettingsVolDelta
             break;
         }
 
-        case VSO_SETTING_BACKLIGHT:
+        case VMXDECK_SETTING_BACKLIGHT:
         {
             uint8_t next = s_clampU8Add(
                 pApp->settings.backlightPct, delta * 10, 10U, 100U
@@ -477,7 +485,7 @@ s_handleSettingsVolDelta
             break;
         }
 
-        case VSO_SETTING_RESYNC:
+        case VMXDECK_SETTING_RESYNC:
         default: break;
     }
 }
@@ -485,27 +493,27 @@ s_handleSettingsVolDelta
 static void
 s_handleMixerModeInput
 (
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    uint32_t               nowMs,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    uint32_t                   nowMs,
+    vmxDeckClientAppActions_t *pActions
 )
 {
-    if (pEvent->kind == VSO_INPUT_NAV_DELTA)
+    if (pEvent->kind == VMXDECK_INPUT_NAV_DELTA)
     {
         if ((pProto != NULL) && (pProto->pState != NULL) &&
-            vsoClientStateMoveSelection(pProto->pState, pEvent->delta))
+            vmxDeckClientStateMoveSelection(pProto->pState, pEvent->delta))
         {
-            vsoClientAppSyncScroll(pApp, pProto->pState);
+            vmxDeckClientAppSyncScroll(pApp, pProto->pState);
             pActions->bUiDirty = true;
         }
     }
-    else if (pEvent->kind == VSO_INPUT_VOL_DELTA)
+    else if (pEvent->kind == VMXDECK_INPUT_VOL_DELTA)
     {
         s_adjustSelectedVolume(pApp, pProto, pEvent->delta, nowMs, pActions);
     }
-    else if (pEvent->kind == VSO_INPUT_MUTE_PRESS)
+    else if (pEvent->kind == VMXDECK_INPUT_MUTE_PRESS)
     {
         s_toggleSelectedMute(pProto, pActions);
     }
@@ -514,17 +522,17 @@ s_handleMixerModeInput
 static void
 s_handleSettingsModeInput
 (
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    vmxDeckClientAppActions_t *pActions
 )
 {
-    if (pEvent->kind == VSO_INPUT_NAV_DELTA)
+    if (pEvent->kind == VMXDECK_INPUT_NAV_DELTA)
     {
         uint8_t next = s_clampU8Add(
             pApp->settingsCursor, pEvent->delta, 0U,
-            (uint8_t)(VSO_SETTING_COUNT - 1U)
+            (uint8_t)(VMXDECK_SETTING_COUNT - 1U)
         );
         if (next != pApp->settingsCursor)
         {
@@ -532,15 +540,15 @@ s_handleSettingsModeInput
             pActions->bUiDirty   = true;
         }
     }
-    else if (pEvent->kind == VSO_INPUT_VOL_DELTA)
+    else if (pEvent->kind == VMXDECK_INPUT_VOL_DELTA)
     {
         s_handleSettingsVolDelta(pApp, pProto, pEvent->delta, pActions);
     }
-    else if ((pEvent->kind == VSO_INPUT_MUTE_PRESS) &&
-             (pApp->settingsCursor == (uint8_t)VSO_SETTING_RESYNC) &&
+    else if ((pEvent->kind == VMXDECK_INPUT_MUTE_PRESS) &&
+             (pApp->settingsCursor == (uint8_t)VMXDECK_SETTING_RESYNC) &&
              (pProto != NULL))
     {
-        (void)vsoClientProtoSendSnapshotRequest(pProto);
+        (void)vmxDeckClientProtoSendSnapshotRequest(pProto);
         pActions->bUiDirty = true;
     }
 }
@@ -548,14 +556,14 @@ s_handleSettingsModeInput
 static void
 s_handleDiagModeInput
 (
-    vsoClientApp_t        *pApp,
-    vsoClientProto_t      *pProto,
-    const vsoInputEvent_t *pEvent,
-    uint32_t               nowMs,
-    vsoClientAppActions_t *pActions
+    vmxDeckClientApp_t        *pApp,
+    vmxDeckClientProto_t      *pProto,
+    const vmxDeckInputEvent_t *pEvent,
+    uint32_t                   nowMs,
+    vmxDeckClientAppActions_t *pActions
 )
 {
-    if (pEvent->kind == VSO_INPUT_NAV_DELTA)
+    if (pEvent->kind == VMXDECK_INPUT_NAV_DELTA)
     {
         uint8_t next = s_clampU8Add(pApp->diagScroll, pEvent->delta, 0U, 1U);
         if (next != pApp->diagScroll)
@@ -564,9 +572,9 @@ s_handleDiagModeInput
             pActions->bUiDirty = true;
         }
     }
-    else if ((pEvent->kind == VSO_INPUT_MUTE_PRESS) && (pProto != NULL))
+    else if ((pEvent->kind == VMXDECK_INPUT_MUTE_PRESS) && (pProto != NULL))
     {
-        (void)vsoClientProtoSendPing(pProto, nowMs);
+        (void)vmxDeckClientProtoSendPing(pProto, nowMs);
         pActions->bUiDirty = true;
     }
 }

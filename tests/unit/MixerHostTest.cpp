@@ -1,7 +1,7 @@
 /**
  * @file MixerHostTest.cpp
- * @brief Unit tests for `vso::mixer_host::MixerHost` and
- *        `vso::mixer_host::PeakRateRequest`.
+ * @brief Unit tests for `vmxdeck::mixer_host::MixerHost` and
+ *        `vmxdeck::mixer_host::PeakRateRequest`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -9,8 +9,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/mixer_host/PeakRateRequest.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/mixer_host/PeakRateRequest.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -25,9 +25,9 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::mixer_host::MixerHost;
-using vso::mixer_host::PeakRateRequest;
-using vso::testing::FakeVolumeMixer;
+using vmxdeck::mixer_host::MixerHost;
+using vmxdeck::mixer_host::PeakRateRequest;
+using vmxdeck::testing::FakeVolumeMixer;
 
 } // namespace
 

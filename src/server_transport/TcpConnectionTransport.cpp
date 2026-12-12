@@ -1,8 +1,8 @@
 /**
  * @file TcpConnectionTransport.cpp
- * @ingroup vso_server_transport
+ * @ingroup vmxdeck_server_transport
  * @brief One accepted TCP client, handed out by
- *        `vso::server_transport::TcpListener`.
+ *        `vmxdeck::server_transport::TcpListener`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -11,7 +11,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -181,4 +181,4 @@ TcpConnectionTransport::isClosed() const
     return m_bClosed.load(std::memory_order_acquire);
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

@@ -16,7 +16,7 @@
 #include <string>
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -240,4 +240,4 @@ enumerateSerialPortsApple
 
 } // namespace
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

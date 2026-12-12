@@ -70,18 +70,18 @@ jobs:
             name=$(echo "$dep" | tr '[:lower:]' '[:upper:]')  # macOS bash 3.2: no ${dep^^}
             args="$args -DFETCHCONTENT_SOURCE_DIR_${name}=$deps/$dep-src"
           done
-          echo "VSO_FW_REUSE_ARGS=$args" >> "$GITHUB_ENV"
+          echo "VMXDECK_FW_REUSE_ARGS=$args" >> "$GITHUB_ENV"
 
       - name: Build firmware-release
         shell: bash
         run: |
-          cmake --preset firmware-release $VSO_FW_REUSE_ARGS
+          cmake --preset firmware-release $VMXDECK_FW_REUSE_ARGS
           cmake --build --preset firmware-release --parallel
 
       - name: Build firmware-debug (Ninja)
         shell: bash
         run: |
-          cmake --preset firmware-debug -G Ninja -B build/firmware-debug-ninja $VSO_FW_REUSE_ARGS
+          cmake --preset firmware-debug -G Ninja -B build/firmware-debug-ninja $VMXDECK_FW_REUSE_ARGS
           cmake --build build/firmware-debug-ninja --parallel
 
       - name: Verify STM32F411CE client.elf (every variant)

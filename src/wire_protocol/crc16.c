@@ -6,12 +6,12 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/wire_protocol/crc16.h>
+#include <vmxdeck/wire_protocol/crc16.h>
 
 /* ==== Public Function Implementations ===================================== */
 
 uint16_t
-vsoCrc16Update
+vmxDeckCrc16Update
 (
     uint16_t       crc,
     const uint8_t *pData,
@@ -43,11 +43,11 @@ vsoCrc16Update
 }
 
 uint16_t
-vsoCrc16
+vmxDeckCrc16
 (
     const uint8_t *pData,
     size_t         len
 )
 {
-    return vsoCrc16Update(VSO_CRC16_INIT, pData, len);
+    return vmxDeckCrc16Update(VMXDECK_CRC16_INIT, pData, len);
 }

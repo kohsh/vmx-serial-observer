@@ -1,4 +1,4 @@
-# VMX Serial Observer — clang-format configuration (C11 & C++20)
+# VMX Deck — clang-format configuration (C11 & C++20)
 BasedOnStyle: LLVM
 
 # Indentation & line width

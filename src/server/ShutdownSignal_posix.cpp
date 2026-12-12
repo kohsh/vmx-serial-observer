@@ -10,7 +10,7 @@
 #include <atomic>
 #include <csignal>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -62,4 +62,4 @@ handleSignal
 
 } // namespace
 
-} // namespace vso::server
+} // namespace vmxdeck::server

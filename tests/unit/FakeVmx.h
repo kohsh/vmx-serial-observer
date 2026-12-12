@@ -19,7 +19,7 @@
 #include <string>
 #include <utility>
 
-namespace vso::testing
+namespace vmxdeck::testing
 {
 
 /* ==== Types =============================================================== */
@@ -289,4 +289,4 @@ class FakeVolumeMixer final : public vmx::VolumeMixer
     int                             m_peakSetCount = 0;
 };
 
-} // namespace vso::testing
+} // namespace vmxdeck::testing

@@ -7,10 +7,10 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/server_transport/ITransport.h>
-#include <vso/wire_protocol/codec.h>
-#include <vso/wire_protocol/frame.h>
-#include <vso/wire_protocol/vmx_serial_if.h>
+#include <vmxdeck/server_transport/ITransport.h>
+#include <vmxdeck/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/frame.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <array>
@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace vso::testing
+namespace vmxdeck::testing
 {
 
 /* ==== Types =============================================================== */
@@ -41,13 +41,13 @@ class MockWireClient
 {
   public:
     explicit MockWireClient(
-        std::shared_ptr<vso::server_transport::ITransport> pTransport
+        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
     )
     : m_pTransport(std::move(pTransport))
     {
-        vsoFrameDecoderInit(&m_decoder);
+        vmxDeckFrameDecoderInit(&m_decoder);
         m_pTransport->setCallbacks(
-            vso::server_transport::TransportCallbacks{
+            vmxdeck::server_transport::TransportCallbacks{
                 .onConnected     = [] {},
                 .onDisconnected  = [](const std::string &) {},
                 .onBytesReceived = [this](std::span<const uint8_t> data)
@@ -82,17 +82,17 @@ class MockWireClient
     }
 
     uint8_t send(
-        vsoMessage_t msg
+        vmxDeckMessage_t msg
     )
     {
-        msg.header.version = VSO_PROTOCOL_VERSION;
+        msg.header.version = VMXDECK_PROTOCOL_VERSION;
         msg.header.seq     = m_seq++;
 
-        std::array<uint8_t, VSO_MAX_ENCODED_FRAME_SIZE> frame{};
-        size_t                                          frameLen = 0U;
+        std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
+        size_t                                              frameLen = 0U;
         EXPECT_EQ(
-            vsoEncodeMessage(&msg, frame.data(), frame.size(), &frameLen),
-            VSO_STATUS_OK
+            vmxDeckEncodeMessage(&msg, frame.data(), frame.size(), &frameLen),
+            VMXDECK_STATUS_OK
         );
         EXPECT_TRUE(
             m_pTransport->send(std::span<const uint8_t>(frame.data(), frameLen))
@@ -104,17 +104,17 @@ class MockWireClient
         uint16_t requestedPeakPeriodMs = 0U
     )
     {
-        vsoMessage_t msg{};
-        msg.header.msgType = VSO_MSG_CLIENT_HELLO;
+        vmxDeckMessage_t msg{};
+        msg.header.msgType = VMXDECK_MSG_CLIENT_HELLO;
         msg.body.clientHello.maxFrameSize =
-            static_cast<uint16_t>(VSO_MAX_ENCODED_FRAME_SIZE);
+            static_cast<uint16_t>(VMXDECK_MAX_ENCODED_FRAME_SIZE);
         msg.body.clientHello.requestedPeakPeriodMs = requestedPeakPeriodMs;
         msg.body.clientHello.capabilities          = 0U;
         return send(msg);
     }
 
     bool waitUntil(
-        const std::function<bool(const std::vector<vsoMessage_t> &)> &pred,
+        const std::function<bool(const std::vector<vmxDeckMessage_t> &)> &pred,
         std::chrono::milliseconds timeout = std::chrono::milliseconds(2000)
     )
     {
@@ -124,7 +124,7 @@ class MockWireClient
         );
     }
 
-    std::vector<vsoMessage_t> takeMessages()
+    std::vector<vmxDeckMessage_t> takeMessages()
     {
         const std::scoped_lock lock(m_mutex);
         auto                   out = std::move(m_messages);
@@ -132,7 +132,7 @@ class MockWireClient
         return out;
     }
 
-    [[nodiscard]] std::vector<vsoMessage_t> copyMessages() const
+    [[nodiscard]] std::vector<vmxDeckMessage_t> copyMessages() const
     {
         const std::scoped_lock lock(m_mutex);
         return m_messages;
@@ -144,13 +144,14 @@ class MockWireClient
     )
     {
         const std::scoped_lock lock(m_mutex);
-        vsoFrameDecoderFeed(
+        vmxDeckFrameDecoderFeed(
             &m_decoder, data.data(), data.size(),
             [](const uint8_t *pPkt, size_t pktLen, void *pUserData)
             {
-                auto        *pSelf = static_cast<MockWireClient *>(pUserData);
-                vsoMessage_t decoded{};
-                if (vsoDecodePacket(pPkt, pktLen, &decoded) == VSO_STATUS_OK)
+                auto *pSelf = static_cast<MockWireClient *>(pUserData);
+                vmxDeckMessage_t decoded{};
+                if (vmxDeckDecodePacket(pPkt, pktLen, &decoded) ==
+                    VMXDECK_STATUS_OK)
                 {
                     pSelf->m_messages.push_back(decoded);
                 }
@@ -160,12 +161,12 @@ class MockWireClient
         m_cv.notify_all();
     }
 
-    std::shared_ptr<vso::server_transport::ITransport> m_pTransport;
-    mutable std::mutex                                 m_mutex;
-    std::condition_variable                            m_cv;
-    vsoFrameDecoder_t                                  m_decoder{};
-    std::vector<vsoMessage_t>                          m_messages;
-    uint8_t                                            m_seq = 1U;
+    std::shared_ptr<vmxdeck::server_transport::ITransport> m_pTransport;
+    mutable std::mutex                                     m_mutex;
+    std::condition_variable                                m_cv;
+    vmxDeckFrameDecoder_t                                  m_decoder{};
+    std::vector<vmxDeckMessage_t>                          m_messages;
+    uint8_t                                                m_seq = 1U;
 };
 
-} // namespace vso::testing
+} // namespace vmxdeck::testing

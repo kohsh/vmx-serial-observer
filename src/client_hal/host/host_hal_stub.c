@@ -1,29 +1,29 @@
 /**
  * @file host_hal_stub.c
- * @brief Host-build stub definitions for `vso::client_hal` factory and IRQ
+ * @brief Host-build stub definitions for `vmxdeck::client_hal` factory and IRQ
  *        dispatch symbols.
  *
- * Allows standalone driver libraries (`vso::driver_*`) to own `vsoHal*Obj_t`
- * instances and reference `vsoHal*Create()` / `vsoHal*IrqHandler()` while
- * linking cleanly into host unit tests (where tests inject fake `vsoHal*_t`
+ * Allows standalone driver libraries (`vmxdeck::driver_*`) to own `vmxDeckHal*Obj_t`
+ * instances and reference `vmxDeckHal*Create()` / `vmxDeckHal*IrqHandler()` while
+ * linking cleanly into host unit tests (where tests inject fake `vmxDeckHal*_t`
  * vtables).
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/gpio.h>
-#include <vso/client_hal/pwm.h>
-#include <vso/client_hal/quad_timer.h>
-#include <vso/client_hal/spi.h>
-#include <vso/client_hal/uart.h>
-#include <vso/client_hal/usb_pcd.h>
+#include <vmxdeck/client_hal/gpio.h>
+#include <vmxdeck/client_hal/pwm.h>
+#include <vmxdeck/client_hal/quad_timer.h>
+#include <vmxdeck/client_hal/spi.h>
+#include <vmxdeck/client_hal/uart.h>
+#include <vmxdeck/client_hal/usb_pcd.h>
 
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalGpioCreate
+vmxDeckHalGpioCreate
 (
-    vsoHalGpioObj_t          *pObj,
-    const vsoHalGpioConfig_t *pCfg
+    vmxDeckHalGpioObj_t          *pObj,
+    const vmxDeckHalGpioConfig_t *pCfg
 )
 {
     (void)pObj;
@@ -32,9 +32,9 @@ vsoHalGpioCreate
 }
 
 bool
-vsoHalGpioConfigureAf
+vmxDeckHalGpioConfigureAf
 (
-    const vsoGpioAfPin_t *pAf
+    const vmxDeckGpioAfPin_t *pAf
 )
 {
     (void)pAf;
@@ -42,10 +42,10 @@ vsoHalGpioConfigureAf
 }
 
 bool
-vsoHalPwmCreate
+vmxDeckHalPwmCreate
 (
-    vsoHalPwmObj_t          *pObj,
-    const vsoHalPwmConfig_t *pCfg
+    vmxDeckHalPwmObj_t          *pObj,
+    const vmxDeckHalPwmConfig_t *pCfg
 )
 {
     (void)pObj;
@@ -54,10 +54,10 @@ vsoHalPwmCreate
 }
 
 bool
-vsoHalQuadTimerCreate
+vmxDeckHalQuadTimerCreate
 (
-    vsoHalQuadTimerObj_t          *pObj,
-    const vsoHalQuadTimerConfig_t *pCfg
+    vmxDeckHalQuadTimerObj_t          *pObj,
+    const vmxDeckHalQuadTimerConfig_t *pCfg
 )
 {
     (void)pObj;
@@ -66,10 +66,10 @@ vsoHalQuadTimerCreate
 }
 
 bool
-vsoHalSpiCreate
+vmxDeckHalSpiCreate
 (
-    vsoHalSpiObj_t          *pObj,
-    const vsoHalSpiConfig_t *pCfg
+    vmxDeckHalSpiObj_t          *pObj,
+    const vmxDeckHalSpiConfig_t *pCfg
 )
 {
     (void)pObj;
@@ -78,28 +78,28 @@ vsoHalSpiCreate
 }
 
 void
-vsoHalSpiDmaTxIrqHandler
+vmxDeckHalSpiDmaTxIrqHandler
 (
-    vsoHalSpiObj_t *pObj
+    vmxDeckHalSpiObj_t *pObj
 )
 {
     (void)pObj;
 }
 
 void
-vsoHalSpiIrqHandler
+vmxDeckHalSpiIrqHandler
 (
-    vsoHalSpiObj_t *pObj
+    vmxDeckHalSpiObj_t *pObj
 )
 {
     (void)pObj;
 }
 
 bool
-vsoHalUartCreate
+vmxDeckHalUartCreate
 (
-    vsoHalUartObj_t          *pObj,
-    const vsoHalUartConfig_t *pCfg
+    vmxDeckHalUartObj_t          *pObj,
+    const vmxDeckHalUartConfig_t *pCfg
 )
 {
     (void)pObj;
@@ -108,19 +108,19 @@ vsoHalUartCreate
 }
 
 void
-vsoHalUartIrqHandler
+vmxDeckHalUartIrqHandler
 (
-    vsoHalUartObj_t *pObj
+    vmxDeckHalUartObj_t *pObj
 )
 {
     (void)pObj;
 }
 
 bool
-vsoHalUsbPcdCreate
+vmxDeckHalUsbPcdCreate
 (
-    vsoHalUsbPcdObj_t          *pObj,
-    const vsoHalUsbPcdConfig_t *pCfg
+    vmxDeckHalUsbPcdObj_t          *pObj,
+    const vmxDeckHalUsbPcdConfig_t *pCfg
 )
 {
     (void)pObj;
@@ -129,9 +129,9 @@ vsoHalUsbPcdCreate
 }
 
 void
-vsoHalUsbPcdIrqHandler
+vmxDeckHalUsbPcdIrqHandler
 (
-    vsoHalUsbPcdObj_t *pObj
+    vmxDeckHalUsbPcdObj_t *pObj
 )
 {
     (void)pObj;

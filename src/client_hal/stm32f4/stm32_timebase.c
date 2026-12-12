@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/timebase.h>
+#include <vmxdeck/client_hal/timebase.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -22,8 +22,8 @@ typedef struct stm32Timebase
 } stm32Timebase_t;
 
 _Static_assert(
-    sizeof(stm32Timebase_t) <= VSO_HAL_TIMEBASE_STORAGE_SIZE,
-    "VSO_HAL_TIMEBASE_STORAGE_SIZE is too small"
+    sizeof(stm32Timebase_t) <= VMXDECK_HAL_TIMEBASE_STORAGE_SIZE,
+    "VMXDECK_HAL_TIMEBASE_STORAGE_SIZE is too small"
 );
 _Static_assert(
     _Alignof(stm32Timebase_t) <= 8U,
@@ -32,24 +32,24 @@ _Static_assert(
 
 /* ==== Private Variables ================================================== */
 
-static vsoHalTimebaseObj_t   *s_pTimebaseObj = NULL;
-static vsoHalTimebaseConfig_t s_timebaseCfg  = {0};
+static vmxDeckHalTimebaseObj_t   *s_pTimebaseObj = NULL;
+static vmxDeckHalTimebaseConfig_t s_timebaseCfg  = {0};
 
 /* ==== Forward Declarations ================================================ */
 
 static TIM_TypeDef     *s_mapTimebaseTimer(uint8_t timerId);
 static void             s_enableTimebaseTimerClk(uint8_t timerId);
 static IRQn_Type        s_mapTimebaseTimerIrqn(uint8_t timerId);
-static stm32Timebase_t *s_fromObj(vsoHalTimebaseObj_t *pObj);
+static stm32Timebase_t *s_fromObj(vmxDeckHalTimebaseObj_t *pObj);
 static void             s_timebasePeriodElapsedCb(TIM_HandleTypeDef *pHtim);
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoHalTimebaseBind
+vmxDeckHalTimebaseBind
 (
-    vsoHalTimebaseObj_t          *pObj,
-    const vsoHalTimebaseConfig_t *pCfg
+    vmxDeckHalTimebaseObj_t          *pObj,
+    const vmxDeckHalTimebaseConfig_t *pCfg
 )
 {
     s_pTimebaseObj = pObj;
@@ -59,7 +59,7 @@ vsoHalTimebaseBind
     }
     else
     {
-        s_timebaseCfg = (vsoHalTimebaseConfig_t){0};
+        s_timebaseCfg = (vmxDeckHalTimebaseConfig_t){0};
     }
 }
 
@@ -169,9 +169,9 @@ HAL_ResumeTick
 // NOLINTEND(readability-identifier-naming)
 
 void
-vsoHalTimebaseIrqHandler
+vmxDeckHalTimebaseIrqHandler
 (
-    vsoHalTimebaseObj_t *pObj
+    vmxDeckHalTimebaseObj_t *pObj
 )
 {
     if (pObj == NULL)
@@ -255,7 +255,7 @@ s_mapTimebaseTimerIrqn
 static stm32Timebase_t *
 s_fromObj
 (
-    vsoHalTimebaseObj_t *pObj
+    vmxDeckHalTimebaseObj_t *pObj
 )
 {
     return (stm32Timebase_t *)(void *)pObj->storage;

@@ -1,12 +1,12 @@
 /**
  * @file HostStatusModel.h
- * @ingroup vso_host_service
+ * @ingroup vmxdeck_host_service
  * @brief A `ClientHost`'s sources and clients, with the queue of changes.
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/host_service/ClientHostStatus.h>
+#include <vmxdeck/host_service/ClientHostStatus.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstddef>
@@ -18,7 +18,7 @@
 #include <optional>
 #include <vector>
 
-namespace vso::host_service
+namespace vmxdeck::host_service
 {
 
 /**
@@ -85,4 +85,4 @@ class HostStatusModel
     std::function<void()> m_wake;
 };
 
-} // namespace vso::host_service
+} // namespace vmxdeck::host_service

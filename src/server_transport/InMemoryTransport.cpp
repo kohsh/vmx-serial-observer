@@ -4,13 +4,13 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/server_transport/InMemoryTransport.h>
+#include <vmxdeck/server_transport/InMemoryTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <vector>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Internal Types ====================================================== */
@@ -335,4 +335,4 @@ InMemoryTransport::copyCallbacks() const
     return m_callbacks;
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

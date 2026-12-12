@@ -1,7 +1,7 @@
 // The web mixer page: a WebSocket to the host's /ws, the C wire client (in
 // WebAssembly) behind it, and the DOM drawn from that client's model.
 
-import { LinkState, VsoClient } from "./vso-client.mjs";
+import { LinkState, VmxDeckClient } from "./vmxdeck-client.mjs";
 
 const TICK_MS = 25;
 const PEAK_PERIOD_MS = 50;
@@ -235,13 +235,13 @@ function setPeak(key, peak) {
 
 async function main() {
   try {
-    client = await VsoClient.load("vso_web_client.wasm");
+    client = await VmxDeckClient.load("vmxdeck_web_client.wasm");
   } catch (error) {
     linkEl.dataset.state = "disconnected";
     linkEl.textContent = "Unavailable";
     showNotice(
       "This host was built without the web client module. Build the web " +
-        "preset (python3 vso.py --run web-test), then rebuild the server.",
+        "preset (python3 vmxdeck.py --run web-test), then rebuild the server.",
     );
     console.error(error);
     return;

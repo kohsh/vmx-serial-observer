@@ -1,7 +1,7 @@
 /**
  * @file HostConfig.cpp
- * @ingroup vso_server
- * @brief Maps `server`'s options onto the `vso::host_service::ClientHost` it
+ * @ingroup vmxdeck_server
+ * @brief Maps `server`'s options onto the `vmxdeck::host_service::ClientHost` it
  *        runs.
  */
 
@@ -9,25 +9,25 @@
 #include "HostConfig.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vso/web_assets/WebAssets.h>
+#include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
 #include <utility>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Public Function Implementations ===================================== */
 
-vso::host_service::ClientHostConfig
+vmxdeck::host_service::ClientHostConfig
 makeClientHostConfig
 (
     const ServerOptions                     &opts,
     std::function<void(const std::string &)> logFn
 )
 {
-    vso::host_service::ClientHostConfig cfg;
+    vmxdeck::host_service::ClientHostConfig cfg;
     cfg.serial.bEnabled    = opts.bServeSerial;
     cfg.serial.port        = opts.serialPort;
     cfg.serial.baudRate    = opts.baudRate;
@@ -39,7 +39,7 @@ makeClientHostConfig
     cfg.web.bindHost       = opts.webBindAddr;
     cfg.web.port           = opts.webPort;
     cfg.web.maxConnections = opts.maxClients;
-    cfg.web.assets         = vso::web_assets::findWebAsset;
+    cfg.web.assets         = vmxdeck::web_assets::findWebAsset;
     cfg.defaultPeakPeriod =
         std::chrono::milliseconds(opts.peakSamplingPeriodMs);
     cfg.heartbeatTimeout = std::chrono::milliseconds(opts.heartbeatTimeoutMs);
@@ -47,4 +47,4 @@ makeClientHostConfig
     return cfg;
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

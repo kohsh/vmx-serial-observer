@@ -4,30 +4,30 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/drivers/encoder.h>
+#include <vmxdeck/drivers/encoder.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
 
 /* ==== Forward Declarations ================================================ */
 
-static int16_t s_sampleDetents(vsoEncoderDev_t *pDev);
+static int16_t s_sampleDetents(vmxDeckEncoderDev_t *pDev);
 static void    s_pollButton(
-    vsoEncoderDev_t   *pDev,
-    bool               bRawPressed,
-    uint32_t           dtMs,
-    vsoEncoderEvent_t *pOutEvents,
-    size_t            *pOutCount,
-    size_t             maxEvents
+    vmxDeckEncoderDev_t   *pDev,
+    bool                   bRawPressed,
+    uint32_t               dtMs,
+    vmxDeckEncoderEvent_t *pOutEvents,
+    size_t                *pOutCount,
+    size_t                 maxEvents
 );
 
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoEncoderInit
+vmxDeckEncoderInit
 (
-    vsoEncoderDev_t          *pDev,
-    const vsoEncoderConfig_t *pCfg
+    vmxDeckEncoderDev_t          *pDev,
+    const vmxDeckEncoderConfig_t *pCfg
 )
 {
     if (pDev == NULL || pCfg == NULL)
@@ -43,7 +43,7 @@ vsoEncoderInit
     }
     else if (pCfg->pTimerCfg != NULL)
     {
-        if (!vsoHalQuadTimerCreate(&pDev->timer, pCfg->pTimerCfg))
+        if (!vmxDeckHalQuadTimerCreate(&pDev->timer, pCfg->pTimerCfg))
         {
             return false;
         }
@@ -59,41 +59,42 @@ vsoEncoderInit
     }
     else if (pCfg->pButtonCfg != NULL)
     {
-        if (!vsoHalGpioCreate(&pDev->button, pCfg->pButtonCfg))
+        if (!vmxDeckHalGpioCreate(&pDev->button, pCfg->pButtonCfg))
         {
             return false;
         }
     }
 
-    pDev->countsPerDetent = (pCfg->countsPerDetent > 0)
-                                ? pCfg->countsPerDetent
-                                : VSO_ENC_DEFAULT_COUNTS_PER_DETENT;
-    pDev->debounceMs  = (pCfg->debounceMs > 0U) ? pCfg->debounceMs
-                                                : VSO_BTN_DEFAULT_DEBOUNCE_MS;
-    pDev->longPressMs = (pCfg->longPressMs > 0U)
-                            ? pCfg->longPressMs
-                            : VSO_BTN_DEFAULT_LONG_PRESS_MS;
+    pDev->countsPerDetent  = (pCfg->countsPerDetent > 0)
+                                 ? pCfg->countsPerDetent
+                                 : VMXDECK_ENC_DEFAULT_COUNTS_PER_DETENT;
+    pDev->debounceMs       = (pCfg->debounceMs > 0U)
+                                 ? pCfg->debounceMs
+                                 : VMXDECK_BTN_DEFAULT_DEBOUNCE_MS;
+    pDev->longPressMs      = (pCfg->longPressMs > 0U)
+                                 ? pCfg->longPressMs
+                                 : VMXDECK_BTN_DEFAULT_LONG_PRESS_MS;
     pDev->bButtonActiveLow = pCfg->bButtonActiveLow;
     pDev->bEnableLongPress = pCfg->bEnableLongPress;
 
-    vsoHalQuadTimerSetCount(&pDev->timer.iface, 0U);
-    if (!vsoHalQuadTimerStart(&pDev->timer.iface))
+    vmxDeckHalQuadTimerSetCount(&pDev->timer.iface, 0U);
+    if (!vmxDeckHalQuadTimerStart(&pDev->timer.iface))
     {
         return false;
     }
 
-    pDev->lastCnt      = vsoHalQuadTimerGetCount(&pDev->timer.iface);
+    pDev->lastCnt      = vmxDeckHalQuadTimerGetCount(&pDev->timer.iface);
     pDev->bInitialized = true;
     return true;
 }
 
 size_t
-vsoEncoderPoll
+vmxDeckEncoderPoll
 (
-    vsoEncoderDev_t   *pDev,
-    uint32_t           dtMs,
-    vsoEncoderEvent_t *pOutEvents,
-    size_t             maxEvents
+    vmxDeckEncoderDev_t   *pDev,
+    uint32_t               dtMs,
+    vmxDeckEncoderEvent_t *pOutEvents,
+    size_t                 maxEvents
 )
 {
     if (pDev == NULL || !pDev->bInitialized || pOutEvents == NULL ||
@@ -106,14 +107,14 @@ vsoEncoderPoll
     int16_t detents = s_sampleDetents(pDev);
     if (detents != 0 && count < maxEvents)
     {
-        pOutEvents[count].kind  = VSO_ENCODER_EVENT_ROTATE;
+        pOutEvents[count].kind  = VMXDECK_ENCODER_EVENT_ROTATE;
         pOutEvents[count].delta = detents;
         count++;
     }
 
     if (pDev->button.iface.pOps != NULL)
     {
-        bool bPinHigh    = vsoHalGpioRead(&pDev->button.iface);
+        bool bPinHigh    = vmxDeckHalGpioRead(&pDev->button.iface);
         bool bRawPressed = (bPinHigh != pDev->bButtonActiveLow);
         s_pollButton(pDev, bRawPressed, dtMs, pOutEvents, &count, maxEvents);
     }
@@ -126,10 +127,10 @@ vsoEncoderPoll
 static int16_t
 s_sampleDetents
 (
-    vsoEncoderDev_t *pDev
+    vmxDeckEncoderDev_t *pDev
 )
 {
-    uint16_t now    = vsoHalQuadTimerGetCount(&pDev->timer.iface);
+    uint16_t now    = vmxDeckHalQuadTimerGetCount(&pDev->timer.iface);
     int16_t  delta  = (int16_t)(now - pDev->lastCnt);
     pDev->lastCnt   = now;
     pDev->accum    += (int32_t)delta;
@@ -142,12 +143,12 @@ s_sampleDetents
 static void
 s_pollButton
 (
-    vsoEncoderDev_t   *pDev,
-    bool               bRawPressed,
-    uint32_t           dtMs,
-    vsoEncoderEvent_t *pOutEvents,
-    size_t            *pOutCount,
-    size_t             maxEvents
+    vmxDeckEncoderDev_t   *pDev,
+    bool                   bRawPressed,
+    uint32_t               dtMs,
+    vmxDeckEncoderEvent_t *pOutEvents,
+    size_t                *pOutCount,
+    size_t                 maxEvents
 )
 {
     if (bRawPressed != pDev->bRawPrev)
@@ -174,7 +175,7 @@ s_pollButton
             /* Emit short-press on release if long-press did not fire. */
             if (!pDev->bLongFired && *pOutCount < maxEvents)
             {
-                pOutEvents[*pOutCount].kind  = VSO_ENCODER_EVENT_SHORT_PRESS;
+                pOutEvents[*pOutCount].kind = VMXDECK_ENCODER_EVENT_SHORT_PRESS;
                 pOutEvents[*pOutCount].delta = 0;
                 (*pOutCount)++;
             }
@@ -191,7 +192,7 @@ s_pollButton
             pDev->bLongFired = true;
             if (*pOutCount < maxEvents)
             {
-                pOutEvents[*pOutCount].kind  = VSO_ENCODER_EVENT_LONG_PRESS;
+                pOutEvents[*pOutCount].kind  = VMXDECK_ENCODER_EVENT_LONG_PRESS;
                 pOutEvents[*pOutCount].delta = 0;
                 (*pOutCount)++;
             }

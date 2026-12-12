@@ -1,7 +1,7 @@
 /**
  * @file PeakRateArbiter.h
- * @ingroup vso_mixer_host
- * @brief Shared state behind `vso::mixer_host::MixerHost` peak rate requests.
+ * @ingroup vmxdeck_mixer_host
+ * @brief Shared state behind `vmxdeck::mixer_host::MixerHost` peak rate requests.
  */
 #pragma once
 
@@ -15,7 +15,7 @@
 #include <memory>
 #include <mutex>
 
-namespace vso::mixer_host
+namespace vmxdeck::mixer_host
 {
 
 /**
@@ -53,4 +53,4 @@ class PeakRateArbiter
     std::chrono::milliseconds                     m_active{0};
 };
 
-} // namespace vso::mixer_host
+} // namespace vmxdeck::mixer_host

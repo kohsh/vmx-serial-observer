@@ -1,18 +1,18 @@
 # ==== Options & Cache Variables ===============================================
 
-# VSO_BOARD is declared in the root CMakeLists.txt.
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${VSO_BOARD}/CMakeLists.txt")
-  message(FATAL_ERROR "Unsupported VSO_BOARD '${VSO_BOARD}' (missing src/client/boards/${VSO_BOARD}/CMakeLists.txt)")
+# VMXDECK_BOARD is declared in the root CMakeLists.txt.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${VMXDECK_BOARD}/CMakeLists.txt")
+  message(FATAL_ERROR "Unsupported VMXDECK_BOARD '${VMXDECK_BOARD}' (missing src/client/boards/${VMXDECK_BOARD}/CMakeLists.txt)")
 endif()
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
-# Active board support package (`vso::board`).
-add_subdirectory("boards/${VSO_BOARD}")
+# Active board support package (`vmxdeck::board`).
+add_subdirectory("boards/${VMXDECK_BOARD}")
 
 # ==== Sources =================================================================
 
-set(vso_client_app_sources
+set(vmxdeck_client_app_sources
   main.c
   system_context.c
   tasks/task_protocol.c
@@ -23,7 +23,7 @@ set(vso_client_app_sources
 # ==== Target Definition =======================================================
 
 add_executable(client
-  ${vso_client_app_sources}
+  ${vmxdeck_client_app_sources}
   board.h
   system_context.h
   tasks/task_protocol.h
@@ -41,25 +41,25 @@ target_include_directories(client
 # ==== Link Libraries ==========================================================
 
 # Application links ONLY against portable interfaces, the active board package
-# (`vso::board`), and factory-selected backends (`vso::client_hal`,
-# `vso::client_os`) — zero MCU vendor or RTOS headers leak in.
+# (`vmxdeck::board`), and factory-selected backends (`vmxdeck::client_hal`,
+# `vmxdeck::client_os`) — zero MCU vendor or RTOS headers leak in.
 target_link_libraries(client
   PRIVATE
-    vso::board
-    vso::board_spec
-    vso::wire_protocol
-    vso::client_core
-    vso::client_drivers
-    vso::client_hal
-    vso::client_os
-    vso::client_hal_startup
+    vmxdeck::board
+    vmxdeck::board_spec
+    vmxdeck::wire_protocol
+    vmxdeck::client_core
+    vmxdeck::client_drivers
+    vmxdeck::client_hal
+    vmxdeck::client_os
+    vmxdeck::client_hal_startup
 )
 
 # ==== Compile Features & Options ==============================================
 
 target_compile_features(client PRIVATE c_std_11)
-vso_enable_strict_c_warnings_on_sources(${vso_client_app_sources})
-vso_enable_fatal_link_warnings(client)
+vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})
+vmxdeck_enable_fatal_link_warnings(client)
 
 # ==== Tests / Install / Custom Commands =======================================
 

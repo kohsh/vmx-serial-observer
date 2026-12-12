@@ -1,12 +1,12 @@
 /**
  * @file LocalMixerObserver.cpp
- * @ingroup vso_local_mixer
+ * @ingroup vmxdeck_local_mixer
  * @brief The native app UI's observer of the shared mixer.
  */
 
 /* ==== Application Includes ================================================ */
 #include "LocalMixerState.h"
-#include <vso/local_mixer/LocalMixerObserver.h>
+#include <vmxdeck/local_mixer/LocalMixerObserver.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -28,7 +28,7 @@ bool clampVolume(float &volume);
 
 LocalMixerObserver::LocalMixerObserver
 (
-    std::shared_ptr<vso::mixer_host::MixerHost> pHost
+    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost
 )
 : m_pHost(std::move(pHost))
 {
@@ -234,4 +234,4 @@ clampVolume
 
 } // namespace
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

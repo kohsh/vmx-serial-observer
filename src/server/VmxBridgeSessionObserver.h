@@ -1,20 +1,20 @@
 /**
  * @file VmxBridgeSessionObserver.h
- * @ingroup vso_server
- * @brief `vso::server::VmxBridge::SessionObserver` (private to
- *        `vso::server_core`).
+ * @ingroup vmxdeck_server
+ * @brief `vmxdeck::server::VmxBridge::SessionObserver` (private to
+ *        `vmxdeck::server_core`).
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server/VmxBridge.h>
+#include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
 #include <memory>
 #include <string>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /**
@@ -42,4 +42,4 @@ class VmxBridge::SessionObserver final : public vmx::AudioSession::Observer
     uint16_t                   m_sessionHandle;
 };
 
-} // namespace vso::server
+} // namespace vmxdeck::server

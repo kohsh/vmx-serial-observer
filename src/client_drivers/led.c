@@ -4,7 +4,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/drivers/led.h>
+#include <vmxdeck/drivers/led.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
@@ -12,10 +12,10 @@
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoLedInit
+vmxDeckLedInit
 (
-    vsoLedDev_t          *pDev,
-    const vsoLedConfig_t *pCfg
+    vmxDeckLedDev_t          *pDev,
+    const vmxDeckLedConfig_t *pCfg
 )
 {
     if (pDev == NULL || pCfg == NULL)
@@ -31,7 +31,7 @@ vsoLedInit
     }
     else if (pCfg->pGpioCfg != NULL)
     {
-        if (!vsoHalGpioCreate(&pDev->gpio, pCfg->pGpioCfg))
+        if (!vmxDeckHalGpioCreate(&pDev->gpio, pCfg->pGpioCfg))
         {
             return false;
         }
@@ -43,15 +43,15 @@ vsoLedInit
 
     pDev->bActiveLow   = pCfg->bActiveLow;
     pDev->bInitialized = true;
-    vsoLedSet(pDev, pCfg->bInitialOn);
+    vmxDeckLedSet(pDev, pCfg->bInitialOn);
     return true;
 }
 
 void
-vsoLedSet
+vmxDeckLedSet
 (
-    vsoLedDev_t *pDev,
-    bool         bOn
+    vmxDeckLedDev_t *pDev,
+    bool             bOn
 )
 {
     if (pDev == NULL || !pDev->bInitialized)
@@ -61,13 +61,13 @@ vsoLedSet
 
     pDev->bOn     = bOn;
     bool bPinHigh = (bOn != pDev->bActiveLow);
-    vsoHalGpioWrite(&pDev->gpio.iface, bPinHigh);
+    vmxDeckHalGpioWrite(&pDev->gpio.iface, bPinHigh);
 }
 
 bool
-vsoLedGet
+vmxDeckLedGet
 (
-    const vsoLedDev_t *pDev
+    const vmxDeckLedDev_t *pDev
 )
 {
     return (pDev != NULL) && pDev->bOn;

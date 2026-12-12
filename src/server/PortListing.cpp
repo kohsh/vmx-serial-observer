@@ -1,7 +1,7 @@
 /**
  * @file PortListing.cpp
- * @ingroup vso_server
- * @brief `server --list-ports`: the serial ports and their VSO match scores.
+ * @ingroup vmxdeck_server
+ * @brief `server --list-ports`: the serial ports and their VMX Deck match scores.
  */
 
 /* ==== Application Includes ================================================ */
@@ -9,10 +9,10 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
-#include <vso/host_service/ClientHost.h>
-#include <vso/server_transport/SerialDiscovery.h>
+#include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/server_transport/SerialDiscovery.h>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -20,10 +20,10 @@ namespace vso::server
 void
 listSerialPorts()
 {
-    const auto ports    = vso::server_transport::enumerateSerialPorts();
-    const auto criteria = vso::host_service::vsoDeviceCriteria();
+    const auto ports    = vmxdeck::server_transport::enumerateSerialPorts();
+    const auto criteria = vmxdeck::host_service::vmxDeckDeviceCriteria();
     const auto best =
-        vso::server_transport::findBestSerialPort(ports, criteria);
+        vmxdeck::server_transport::findBestSerialPort(ports, criteria);
     if (ports.empty())
     {
         fmt::print("No serial ports detected.\n");
@@ -32,14 +32,14 @@ listSerialPorts()
     for (const auto &port : ports)
     {
         const int score =
-            vso::server_transport::scoreSerialPort(port, criteria);
+            vmxdeck::server_transport::scoreSerialPort(port, criteria);
         const bool bIsBest = best.has_value() && (best->port == port.port);
         fmt::print(
             "{}  score={:<3}{}\n",
-            vso::server_transport::formatSerialPortInfo(port), score,
+            vmxdeck::server_transport::formatSerialPortInfo(port), score,
             bIsBest ? "  <-- auto-select" : ""
         );
     }
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

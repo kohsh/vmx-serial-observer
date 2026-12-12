@@ -3,7 +3,7 @@
 //   node test_web_mixer.mjs <path to server>
 //
 // Starts the server on a mock mixer, then plays two browsers: it fetches the
-// page, the loader (vso-client.mjs) and the WebAssembly module the server
+// page, the loader (vmxdeck-client.mjs) and the WebAssembly module the server
 // serves, opens /ws with each, and checks that a volume set by one reaches
 // the other through the host, then that the server exits cleanly on SIGINT
 // (POSIX only). Exits 77 (skipped) when this Node has no WebSocket or the
@@ -60,8 +60,8 @@ async function startServer() {
 }
 
 /** One browser: the page's loader and module on a WebSocket. */
-async function openBrowser(VsoClient, wasm, endpoint) {
-  const client = await VsoClient.load(wasm);
+async function openBrowser(VmxDeckClient, wasm, endpoint) {
+  const client = await VmxDeckClient.load(wasm);
   const socket = new WebSocket(endpoint.replace("http://", "ws://") + "/ws");
   socket.binaryType = "arraybuffer";
   const start = performance.now();
@@ -106,9 +106,9 @@ async function main() {
     check((await fetch(`${endpoint}/app.js`)).status === 200, "GET /app.js failed");
     check((await fetch(`${endpoint}/nope`)).status === 404, "a missing file was served");
 
-    const wasmResponse = await fetch(`${endpoint}/vso_web_client.wasm`);
+    const wasmResponse = await fetch(`${endpoint}/vmxdeck_web_client.wasm`);
     if (wasmResponse.status === 404) {
-      console.log("SKIP: the server was built without vso_web_client.wasm");
+      console.log("SKIP: the server was built without vmxdeck_web_client.wasm");
       process.exitCode = SKIP;
       return;
     }
@@ -116,13 +116,13 @@ async function main() {
     const wasm = new Uint8Array(await wasmResponse.arrayBuffer());
 
     // Import the loader exactly as the server serves it.
-    const loaderSource = await (await fetch(`${endpoint}/vso-client.mjs`)).text();
-    const { VsoClient, LinkState } = await import(
+    const loaderSource = await (await fetch(`${endpoint}/vmxdeck-client.mjs`)).text();
+    const { VmxDeckClient, LinkState } = await import(
       `data:text/javascript;charset=utf-8,${encodeURIComponent(loaderSource)}`
     );
 
-    const a = await openBrowser(VsoClient, wasm, endpoint);
-    const b = await openBrowser(VsoClient, wasm, endpoint);
+    const a = await openBrowser(VmxDeckClient, wasm, endpoint);
+    const b = await openBrowser(VmxDeckClient, wasm, endpoint);
     browsers.push(a, b);
     for (const [name, browser] of [["A", a], ["B", b]]) {
       await waitFor(

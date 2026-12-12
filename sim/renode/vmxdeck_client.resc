@@ -1,0 +1,37 @@
+#
+# vmxdeck_client.resc — Boot the real STM32F411CE client.elf inside Renode.
+#
+# Usage:
+#   renode --disable-xwt sim/renode/vmxdeck_client.resc
+#
+# Environment / variable overrides (set before `include`):
+#   $elf      - Path to client.elf (default: build/firmware-debug/src/client/client.elf)
+#   $uartPort - TCP port bridging emulated USART1 (default: 9001, or attach to server)
+#
+
+$elf?=@build/firmware-debug/src/client/client.elf
+$uartPort?=9001
+
+mach create "vmxdeck_stm32f411"
+
+# Compile & load our custom ST7789VW + Encoder + Front-Panel TCP bridge peripheral
+include @sim/renode/VmxDeckFrontPanel.cs
+
+# Load the STM32F411CE Black Pill + GMT020-02 + Encoders hardware description
+machine LoadPlatformDescription @sim/renode/stm32f411ce_vmxdeck.repl
+
+# Silence benign STM32F4 DMA2 stub warnings to keep SPI1 strip flushes fast
+logLevel 3 sysbus.dma2
+logLevel 3 sysbus.flash_controller
+logLevel 3 sysbus.rcc
+logLevel 3 sysbus.timer2
+
+# Expose emulated USART1 (PA9/PA10) on a host TCP socket so `server` (or a bridge) can talk to it
+emulation CreateServerSocketTerminal $uartPort "usart1_sock" false
+connector Connect sysbus.usart1 usart1_sock
+
+# Load the exact ARM Cortex-M4F FreeRTOS firmware ELF
+sysbus LoadELF $elf
+
+# Start emulation immediately
+start

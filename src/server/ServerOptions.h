@@ -1,6 +1,6 @@
 /**
  * @file ServerOptions.h
- * @ingroup vso_server
+ * @ingroup vmxdeck_server
  * @brief `server` command-line options and their parser.
  */
 #pragma once
@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /** @brief Options for one run of `server`. */
@@ -52,7 +52,7 @@ struct ServerOptionsParseResult
  * @brief Parses the `server` command line.
  *
  * `--tcp` and `--serial` may be given together to serve both. With
- * neither, `server` auto-detects VSO devices over serial, as it does for
+ * neither, `server` auto-detects VMX Deck devices over serial, as it does for
  * `--serial auto` (which leaves `ServerOptions::serialPort` empty).
  * `--web` adds the web mixer to either, on its own port (8080 unless one is
  * given after it).
@@ -69,4 +69,4 @@ ServerOptionsParseResult parseServerOptions(
     std::ostream      &err
 );
 
-} // namespace vso::server
+} // namespace vmxdeck::server

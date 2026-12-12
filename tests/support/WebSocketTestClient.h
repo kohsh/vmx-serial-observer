@@ -2,7 +2,7 @@
  * @file WebSocketTestClient.h
  * @brief A minimal WebSocket and HTTP client for host unit tests.
  *
- * Just enough of RFC 6455 to talk to `vso::web_service::WebListener`:
+ * Just enough of RFC 6455 to talk to `vmxdeck::web_service::WebListener`:
  * the upgrade request, masked binary frames out, and server frames in,
  * read on a background thread. Blocking, loopback only.
  */
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace vso::testing
+namespace vmxdeck::testing
 {
 
 /** @brief One HTTP response. */
@@ -75,4 +75,4 @@ class WebSocketTestClient
     std::unique_ptr<Impl> m_pImpl;
 };
 
-} // namespace vso::testing
+} // namespace vmxdeck::testing

@@ -1,0 +1,66 @@
+{
+    "folders": [
+        {
+            "name": "vmx-deck",
+            "path": ".",
+            "folder_exclude_patterns": [
+                ".git",
+                "build"
+            ],
+            "file_exclude_patterns": [
+                "*.sublime-workspace",
+                ".DS_Store"
+            ]
+        },
+        {
+            "name": "deps (firmware)",
+            "path": "build/firmware-debug/_deps/freertos_kernel-src"
+        },
+        {
+            "name": "deps (stm32-cmake)",
+            "path": "build/firmware-debug/_deps/stm32-cmake-src"
+        },
+        {
+            "name": "deps (stm32-cmsis)",
+            "path": "build/firmware-debug/_deps/stm32-cmsis-src"
+        },
+        {
+            "name": "deps (stm32-cmsis-f4)",
+            "path": "build/firmware-debug/_deps/stm32-cmsis-f4-src"
+        },
+        {
+            "name": "deps (stm32-hal-f4)",
+            "path": "build/firmware-debug/_deps/stm32-hal-f4-src"
+        },
+        {
+            "name": "deps (asio)",
+            "path": "build/host-debug/_deps/asio-src"
+        },
+        {
+            "name": "deps (cli11)",
+            "path": "build/host-debug/_deps/cli11-src"
+        },
+        {
+            "name": "deps (fmt)",
+            "path": "build/host-debug/_deps/fmt-src"
+        },
+        {
+            "name": "deps (ftxui)",
+            "path": "build/host-debug/_deps/ftxui-src"
+        },
+        {
+            "name": "deps (googletest)",
+            "path": "build/host-debug/_deps/googletest-src"
+        },
+        {
+            "name": "deps (vmx)",
+            "path": "build/host-debug/_deps/vmx-src"
+        }
+    ],
+    "settings": {
+        "tab_size": 4,
+        "translate_tabs_to_spaces": true,
+        "ensure_newline_at_eof_on_save": true,
+        "trim_trailing_white_space_on_save": "not_on_caret"
+    }
+}

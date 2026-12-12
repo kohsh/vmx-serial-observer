@@ -1,6 +1,6 @@
 /**
  * @file board_config.c
- * @ingroup vso_client_firmware
+ * @ingroup vmxdeck_client_firmware
  * @brief Immutable WeAct STM32F411CEU6 Black Pill board configuration
  *        descriptor.
  *
@@ -27,14 +27,14 @@
 #include "board.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vso/drivers/display_types.h>
+#include <vmxdeck/drivers/display_types.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
 
 /* ==== Static Constants ==================================================== */
 
-static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
+static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
     .pName           = "STM32F411CE",
     .pBootBanner     = "STM32F411CE boot (96 MHz, RTOS)",
     .pDebugUartLabel = "USART1 115200",
@@ -60,33 +60,33 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
     .ledGpio =
         {
-            .port         = VSO_GPIO_PORT_C,
+            .port         = VMXDECK_GPIO_PORT_C,
             .pin          = 13U, /* PC13 onboard LED */
-            .mode         = VSO_GPIO_MODE_OUTPUT_PP,
-            .pull         = VSO_GPIO_PULL_NONE,
-            .speed        = VSO_GPIO_SPEED_LOW,
+            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
+            .pull         = VMXDECK_GPIO_PULL_NONE,
+            .speed        = VMXDECK_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bLedActiveLow = true,
 
     .uart =
         {
-            .uart     = VSO_UART_1,
+            .uart     = VMXDECK_UART_1,
             .baudrate = 115200U,
             .pinTx =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 9U, /* PA9: USART1_TX */
-                    .pull      = VSO_GPIO_PULL_UP,
-                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .pull      = VMXDECK_GPIO_PULL_UP,
+                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
                     .alternate = 7U,
                 },
             .pinRx =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 10U, /* PA10: USART1_RX */
-                    .pull      = VSO_GPIO_PULL_UP,
-                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .pull      = VMXDECK_GPIO_PULL_UP,
+                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
                     .alternate = 7U,
                 },
             .irqPrio   = 6U, /* >= OS max syscall priority (5) */
@@ -101,28 +101,28 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .icFilter = 6U,
             .pinA =
                 {
-                    .port      = VSO_GPIO_PORT_B,
+                    .port      = VMXDECK_GPIO_PORT_B,
                     .pin       = 6U, /* PB6: TIM4_CH1 */
-                    .pull      = VSO_GPIO_PULL_UP,
-                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .pull      = VMXDECK_GPIO_PULL_UP,
+                    .speed     = VMXDECK_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
             .pinB =
                 {
-                    .port      = VSO_GPIO_PORT_B,
+                    .port      = VMXDECK_GPIO_PORT_B,
                     .pin       = 7U, /* PB7: TIM4_CH2 */
-                    .pull      = VSO_GPIO_PULL_UP,
-                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .pull      = VMXDECK_GPIO_PULL_UP,
+                    .speed     = VMXDECK_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
         },
     .encNavButton =
         {
-            .port         = VSO_GPIO_PORT_B,
+            .port         = VMXDECK_GPIO_PORT_B,
             .pin          = 8U, /* PB8: Encoder 1 switch, internal pull-up */
-            .mode         = VSO_GPIO_MODE_INPUT,
-            .pull         = VSO_GPIO_PULL_UP,
-            .speed        = VSO_GPIO_SPEED_LOW,
+            .mode         = VMXDECK_GPIO_MODE_INPUT,
+            .pull         = VMXDECK_GPIO_PULL_UP,
+            .speed        = VMXDECK_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bEncNavActiveLow = true,
@@ -133,49 +133,49 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .icFilter = 6U,
             .pinA =
                 {
-                    .port      = VSO_GPIO_PORT_B,
+                    .port      = VMXDECK_GPIO_PORT_B,
                     .pin       = 4U, /* PB4: TIM3_CH1 */
-                    .pull      = VSO_GPIO_PULL_UP,
-                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .pull      = VMXDECK_GPIO_PULL_UP,
+                    .speed     = VMXDECK_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
             .pinB =
                 {
-                    .port      = VSO_GPIO_PORT_B,
+                    .port      = VMXDECK_GPIO_PORT_B,
                     .pin       = 5U, /* PB5: TIM3_CH2 */
-                    .pull      = VSO_GPIO_PULL_UP,
-                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .pull      = VMXDECK_GPIO_PULL_UP,
+                    .speed     = VMXDECK_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
         },
     .encVolButton =
         {
-            .port         = VSO_GPIO_PORT_B,
+            .port         = VMXDECK_GPIO_PORT_B,
             .pin          = 3U, /* PB3: Encoder 2 switch, internal pull-up */
-            .mode         = VSO_GPIO_MODE_INPUT,
-            .pull         = VSO_GPIO_PULL_UP,
-            .speed        = VSO_GPIO_SPEED_LOW,
+            .mode         = VMXDECK_GPIO_MODE_INPUT,
+            .pull         = VMXDECK_GPIO_PULL_UP,
+            .speed        = VMXDECK_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bEncVolActiveLow = true,
 
     .usbPcd =
         {
-            .usb = VSO_USB_OTG_FS,
+            .usb = VMXDECK_USB_OTG_FS,
             .pinDm =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 11U, /* PA11: OTG_FS_DM */
-                    .pull      = VSO_GPIO_PULL_NONE,
-                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .pull      = VMXDECK_GPIO_PULL_NONE,
+                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
                     .alternate = 10U,
                 },
             .pinDp =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 12U, /* PA12: OTG_FS_DP */
-                    .pull      = VSO_GPIO_PULL_NONE,
-                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .pull      = VMXDECK_GPIO_PULL_NONE,
+                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
                     .alternate = 10U,
                 },
             .irqPrio    = 6U,
@@ -188,15 +188,15 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
     .backlightPwm =
         {
             .timerId   = 2U, /* TIM2_CH2: LCD backlight */
-            .channel   = VSO_PWM_CH_2,
+            .channel   = VMXDECK_PWM_CH_2,
             .prescaler = 47U, /* 96 MHz / (47 + 1) = 2 MHz */
             .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
             .pin =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 1U, /* PA1: TIM2_CH2 */
-                    .pull      = VSO_GPIO_PULL_NONE,
-                    .speed     = VSO_GPIO_SPEED_LOW,
+                    .pull      = VMXDECK_GPIO_PULL_NONE,
+                    .speed     = VMXDECK_GPIO_SPEED_LOW,
                     .alternate = 1U,
                 },
         },
@@ -205,49 +205,49 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
 
     .lcdCs =
         {
-            .port         = VSO_GPIO_PORT_A,
+            .port         = VMXDECK_GPIO_PORT_A,
             .pin          = 2U, /* PA2: LCD CS */
-            .mode         = VSO_GPIO_MODE_OUTPUT_PP,
-            .pull         = VSO_GPIO_PULL_NONE,
-            .speed        = VSO_GPIO_SPEED_HIGH,
+            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
+            .pull         = VMXDECK_GPIO_PULL_NONE,
+            .speed        = VMXDECK_GPIO_SPEED_HIGH,
             .bInitialHigh = true,
         },
     .lcdDc =
         {
-            .port         = VSO_GPIO_PORT_A,
+            .port         = VMXDECK_GPIO_PORT_A,
             .pin          = 3U, /* PA3: LCD DC */
-            .mode         = VSO_GPIO_MODE_OUTPUT_PP,
-            .pull         = VSO_GPIO_PULL_NONE,
-            .speed        = VSO_GPIO_SPEED_HIGH,
+            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
+            .pull         = VMXDECK_GPIO_PULL_NONE,
+            .speed        = VMXDECK_GPIO_SPEED_HIGH,
             .bInitialHigh = true,
         },
     .lcdRst =
         {
-            .port         = VSO_GPIO_PORT_A,
+            .port         = VMXDECK_GPIO_PORT_A,
             .pin          = 4U, /* PA4: LCD RST */
-            .mode         = VSO_GPIO_MODE_OUTPUT_PP,
-            .pull         = VSO_GPIO_PULL_NONE,
-            .speed        = VSO_GPIO_SPEED_HIGH,
+            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
+            .pull         = VMXDECK_GPIO_PULL_NONE,
+            .speed        = VMXDECK_GPIO_SPEED_HIGH,
             .bInitialHigh = true,
         },
     .lcdSpi =
         {
-            .spi       = VSO_SPI_1,
-            .prescaler = VSO_SPI_PRESCALER_4,
+            .spi       = VMXDECK_SPI_1,
+            .prescaler = VMXDECK_SPI_PRESCALER_4,
             .pinSck =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 5U, /* PA5: SPI1_SCK */
-                    .pull      = VSO_GPIO_PULL_NONE,
-                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .pull      = VMXDECK_GPIO_PULL_NONE,
+                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
                     .alternate = 5U,
                 },
             .pinMosi =
                 {
-                    .port      = VSO_GPIO_PORT_A,
+                    .port      = VMXDECK_GPIO_PORT_A,
                     .pin       = 7U, /* PA7: SPI1_MOSI */
-                    .pull      = VSO_GPIO_PULL_NONE,
-                    .speed     = VSO_GPIO_SPEED_VERY_HIGH,
+                    .pull      = VMXDECK_GPIO_PULL_NONE,
+                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
                     .alternate = 5U,
                 },
             .dmaTx =
@@ -262,14 +262,14 @@ static const vsoBoardConfig_t kStm32F411BlackPillConfig = {
             .pTxCpltCtx = NULL,
         },
     /* GMT020-02 is mounted rotated 180 degrees from its natural landscape. */
-    .lcdOrientation = VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
-    .lcdPixelFormat = VSO_DISPLAY_PIXEL_FORMAT_RGB565,
+    .lcdOrientation = VMXDECK_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
+    .lcdPixelFormat = VMXDECK_DISPLAY_PIXEL_FORMAT_RGB565,
 };
 
 /* ==== Public Function Implementations ===================================== */
 
-const vsoBoardConfig_t *
-vsoBoardGetConfig
+const vmxDeckBoardConfig_t *
+vmxDeckBoardGetConfig
 (
     void
 )

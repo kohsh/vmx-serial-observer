@@ -17,7 +17,7 @@
 #include <atomic>
 #include <csignal>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -90,4 +90,4 @@ handleConsoleCtrl
 
 } // namespace
 
-} // namespace vso::server
+} // namespace vmxdeck::server

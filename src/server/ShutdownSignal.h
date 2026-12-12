@@ -1,6 +1,6 @@
 /**
  * @file ShutdownSignal.h
- * @ingroup vso_server
+ * @ingroup vmxdeck_server
  * @brief Process-wide "please shut down" flag raised by OS termination
  *        signals.
  *
@@ -10,7 +10,7 @@
  */
 #pragma once
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /** @brief Clears the flag and installs the platform's termination handlers. */
@@ -22,4 +22,4 @@ void removeShutdownHandlers();
 /** @brief True once a termination signal has been received. Thread-safe. */
 bool isShutdownRequested();
 
-} // namespace vso::server
+} // namespace vmxdeck::server

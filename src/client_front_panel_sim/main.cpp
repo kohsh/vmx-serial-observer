@@ -2,22 +2,22 @@
  * @file client_front_panel_sim/main.cpp
  * @brief Interactive SDL2 Virtual Front-Panel GUI for Renode full-ELF
  * STM32F411CE emulation.
- * @ingroup vso_client_front_panel_sim
+ * @ingroup vmxdeck_client_front_panel_sim
  *
  * Thin SDL2 presentation shell backed by @ref
- * vso::client_front_panel_sim::RenodeBridgeClient and @ref
- * vso::client_front_panel_sim::FrontPanelInputController. Displays the live
+ * vmxdeck::client_front_panel_sim::RenodeBridgeClient and @ref
+ * vmxdeck::client_front_panel_sim::FrontPanelInputController. Displays the live
  * board-sized RGB565 ST7789VW LCD framebuffer (see @ref
- * vso::client_front_panel_sim::computePanelLayout) with simulated TIM2 PWM
+ * vmxdeck::client_front_panel_sim::computePanelLayout) with simulated TIM2 PWM
  * backlight dimming and PC13 LED state, and injects interactive rotary encoder
  * detents and pushbutton press/release events back into the emulated STM32.
  */
 
 /* ==== Library Includes ==================================================== */
 #include <SDL.h>
-#include <vso/client_front_panel_sim/KnobController.h>
-#include <vso/client_front_panel_sim/PanelProtocol.h>
-#include <vso/client_front_panel_sim/RenodeBridgeClient.h>
+#include <vmxdeck/client_front_panel_sim/KnobController.h>
+#include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
+#include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cmath>
@@ -35,16 +35,16 @@
 namespace
 {
 
-using vso::client_front_panel_sim::backlightOverlayAlpha;
-using vso::client_front_panel_sim::computePanelLayout;
-using vso::client_front_panel_sim::FrontPanelInputController;
-using vso::client_front_panel_sim::kLcdHeight;
-using vso::client_front_panel_sim::kLcdWidth;
-using vso::client_front_panel_sim::KnobWidget;
-using vso::client_front_panel_sim::PanelCommand;
-using vso::client_front_panel_sim::PanelLayout;
-using vso::client_front_panel_sim::PanelSnapshot;
-using vso::client_front_panel_sim::RenodeBridgeClient;
+using vmxdeck::client_front_panel_sim::backlightOverlayAlpha;
+using vmxdeck::client_front_panel_sim::computePanelLayout;
+using vmxdeck::client_front_panel_sim::FrontPanelInputController;
+using vmxdeck::client_front_panel_sim::kLcdHeight;
+using vmxdeck::client_front_panel_sim::kLcdWidth;
+using vmxdeck::client_front_panel_sim::KnobWidget;
+using vmxdeck::client_front_panel_sim::PanelCommand;
+using vmxdeck::client_front_panel_sim::PanelLayout;
+using vmxdeck::client_front_panel_sim::PanelSnapshot;
+using vmxdeck::client_front_panel_sim::RenodeBridgeClient;
 
 constexpr int kLcdW = static_cast<int>(kLcdWidth);
 constexpr int kLcdH = static_cast<int>(kLcdHeight);
@@ -503,7 +503,7 @@ handleKeyDown
         case SDLK_F12:
         {
             const PanelSnapshot cur = client.snapshot();
-            saveScreenshotBmp(cur.framebuffer, "vso_lcd_capture.bmp");
+            saveScreenshotBmp(cur.framebuffer, "vmxdeck_lcd_capture.bmp");
             break;
         }
         default: break;
@@ -704,7 +704,7 @@ runApp
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 
     SDL_Window *pWindow = SDL_CreateWindow(
-        "VMX Serial Observer — STM32F411CE Virtual Front Panel (Renode)",
+        "VMX Deck — STM32F411CE Virtual Front Panel (Renode)",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, layout().windowW,
         layout().windowH, SDL_WINDOW_SHOWN
     );

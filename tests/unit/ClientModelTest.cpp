@@ -1,6 +1,6 @@
 /**
  * @file ClientModelTest.cpp
- * @brief End-to-end unit tests for `vso::server_test_client::ClientModel`.
+ * @brief End-to-end unit tests for `vmxdeck::server_test_client::ClientModel`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -8,11 +8,11 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server/ServerSession.h>
-#include <vso/server/VmxBridge.h>
-#include <vso/server_test_client/ClientModel.h>
-#include <vso/server_transport/InMemoryTransport.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server/ServerSession.h>
+#include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/server_test_client/ClientModel.h>
+#include <vmxdeck/server_transport/InMemoryTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -28,18 +28,18 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server::ServerSession;
-using vso::server::ServerSessionConfig;
-using vso::server::VmxBridge;
-using vso::server_test_client::ClientCallbacks;
-using vso::server_test_client::ClientModel;
-using vso::server_test_client::ClientModelConfig;
-using vso::server_test_client::ClientSnapshot;
-using vso::server_test_client::ClientState;
-using vso::server_transport::InMemoryTransport;
-using vso::testing::FakeAudioDevice;
-using vso::testing::FakeAudioSession;
-using vso::testing::FakeVolumeMixer;
+using vmxdeck::server::ServerSession;
+using vmxdeck::server::ServerSessionConfig;
+using vmxdeck::server::VmxBridge;
+using vmxdeck::server_test_client::ClientCallbacks;
+using vmxdeck::server_test_client::ClientModel;
+using vmxdeck::server_test_client::ClientModelConfig;
+using vmxdeck::server_test_client::ClientSnapshot;
+using vmxdeck::server_test_client::ClientState;
+using vmxdeck::server_transport::InMemoryTransport;
+using vmxdeck::testing::FakeAudioDevice;
+using vmxdeck::testing::FakeAudioSession;
+using vmxdeck::testing::FakeVolumeMixer;
 
 /* ==== Internal Types ====================================================== */
 
@@ -132,7 +132,7 @@ verifyInitialSnapshot
     ASSERT_EQ(snap.sessions.size(), 1U);
     EXPECT_EQ(snap.devices[0].name, "Studio Monitors");
     EXPECT_TRUE(snap.devices[0].bIsDefault);
-    EXPECT_EQ(snap.devices[0].volume, vsoUq115FromFloat(0.75F));
+    EXPECT_EQ(snap.devices[0].volume, vmxDeckUq115FromFloat(0.75F));
     EXPECT_EQ(snap.sessions[0].name, "DAW");
     EXPECT_EQ(snap.sessions[0].processId, 8888U);
     EXPECT_EQ(snap.sessions[0].deviceHandle, snap.devices[0].handle);
@@ -161,7 +161,7 @@ verifyCommandsAndPeaks
         [](const ClientSnapshot &s)
         {
             return s.stats.acksReceived >= 2U && !s.devices.empty() &&
-                   s.devices[0].volume == vsoUq115FromFloat(0.25F) &&
+                   s.devices[0].volume == vmxDeckUq115FromFloat(0.25F) &&
                    !s.sessions.empty() && s.sessions[0].bIsMuted;
         }
     ));
@@ -173,8 +173,9 @@ verifyCommandsAndPeaks
         [](const ClientSnapshot &s)
         {
             return s.stats.peakBatchesRx >= 1U && !s.devices.empty() &&
-                   s.devices[0].peak == vsoUq115FromFloat(0.5F) &&
-                   !s.sessions.empty() && s.sessions[0].peak == VSO_UQ1_15_ONE;
+                   s.devices[0].peak == vmxDeckUq115FromFloat(0.5F) &&
+                   !s.sessions.empty() &&
+                   s.sessions[0].peak == VMXDECK_UQ1_15_ONE;
         }
     ));
 
@@ -190,7 +191,7 @@ verifyCommandsAndPeaks
             return s.stats.acksReceived >= (prevAcks + 3U) &&
                    !s.devices.empty() && s.devices[0].bIsMuted &&
                    !s.sessions.empty() &&
-                   s.sessions[0].volume == vsoUq115FromFloat(0.35F);
+                   s.sessions[0].volume == vmxDeckUq115FromFloat(0.35F);
         }
     ));
     ASSERT_TRUE(pMixer->waitPeakSamplingPeriod(100ms));
@@ -239,7 +240,7 @@ verifyRehandshakeAndReconnect
         {
             return s.state == ClientState::Connected &&
                    s.stats.sessionEpoch == 3U && s.devices.size() == 1U &&
-                   s.devices[0].volume == vsoUq115FromFloat(0.25F);
+                   s.devices[0].volume == vmxDeckUq115FromFloat(0.25F);
         }
     ));
 }
@@ -267,7 +268,7 @@ TEST(
     pClientTransport->setMaxReceiveChunkSize(1U);
 
     const auto pBridge = std::make_shared<VmxBridge>(
-        std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
     );
 
     ServerSessionConfig srvCfg;
@@ -299,8 +300,8 @@ TEST(
     ASSERT_TRUE(client.start());
 
     // 1. Handshake + Snapshot mirror
-    uint16_t devHandle  = VSO_INVALID_HANDLE;
-    uint16_t sessHandle = VSO_INVALID_HANDLE;
+    uint16_t devHandle  = VMXDECK_INVALID_HANDLE;
+    uint16_t sessHandle = VMXDECK_INVALID_HANDLE;
     verifyInitialSnapshot(client, waiter, devHandle, sessHandle);
 
     // 2. Client commands + 3. Peak batch propagation

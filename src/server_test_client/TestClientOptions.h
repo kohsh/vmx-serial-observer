@@ -1,6 +1,6 @@
 /**
  * @file TestClientOptions.h
- * @ingroup vso_server_test_client
+ * @ingroup vmxdeck_server_test_client
  * @brief `server_test_client` command-line options and their parser.
  */
 #pragma once
@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /** @brief Parsed `server_test_client` options (defaults match `--help`). */
@@ -65,4 +65,4 @@ TestClientOptionsParseResult parseTestClientOptions(
     std::ostream      &err
 );
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

@@ -55,21 +55,21 @@ jobs:
       os: ubuntu-latest
       preset: host-release
       run_tests: true
-      upload_server_artifact: vso-server-ubuntu
+      upload_server_artifact: vmxdeck-server-ubuntu
 
   firmware:
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: ubuntu-latest
-      upload_elf_artifact: vso-client-elf-ubuntu
+      upload_elf_artifact: vmxdeck-client-elf-ubuntu
 
   renode-e2e:
     needs: [ host-release, firmware ]
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: ubuntu-latest
-      server_artifact: vso-server-ubuntu
-      elf_artifact: vso-client-elf-ubuntu
+      server_artifact: vmxdeck-server-ubuntu
+      elf_artifact: vmxdeck-client-elf-ubuntu
 
   # The web mixer: the C client libraries built to WebAssembly with their
   # tests under Node (web preset), then a host build, which finds Emscripten
@@ -103,7 +103,7 @@ jobs:
       - name: Web mixer against the server
         run: |
           # ON: fail rather than fall back if the inner .wasm build is not set up.
-          cmake --preset host-debug -DVSO_BUILD_WEB_CLIENT=ON
+          cmake --preset host-debug -DVMXDECK_BUILD_WEB_CLIENT=ON
           cmake --build --preset host-debug --parallel --target server
           ctest --preset host-debug -R '^Integration\.WebMixer$' --no-tests=error | tee webmixer.log
           # Skipped means the server was built without the .wasm.
@@ -113,7 +113,7 @@ jobs:
   # pinned to LLVM 23 (the version used locally) through their PyPI wheels.
   # clang-tidy reads a Clang build's compile_commands.json, after a build,
   # so generated sources exist and every flag is one Clang knows. The files
-  # are split across three jobs (VSO_LINT_SHARD); together they lint them all.
+  # are split across three jobs (VMXDECK_LINT_SHARD); together they lint them all.
   code-quality:
     name: ${{ matrix.shard == 1 && 'format-check + ' || '' }}clang-tidy (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
@@ -151,7 +151,7 @@ jobs:
 
       - name: Check formatting
         if: matrix.shard == 1
-        run: python vso.py --run format-check --no-color
+        run: python vmxdeck.py --run format-check --no-color
 
       - name: Build host-debug with Clang (for compile_commands.json)
         env:
@@ -166,5 +166,5 @@ jobs:
 
       - name: clang-tidy
         env:
-          VSO_LINT_SHARD: ${{ matrix.shard }}/3
-        run: python vso.py --run lint --no-color
+          VMXDECK_LINT_SHARD: ${{ matrix.shard }}/3
+        run: python vmxdeck.py --run lint --no-color

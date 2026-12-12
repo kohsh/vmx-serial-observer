@@ -47,7 +47,7 @@ def wait_tcp(host: str, port: int, timeout_s: float = 15.0) -> bool:
 
 
 class TcpBridge:
-    """Bidirectional TCP relay connecting Renode's USART1 socket to the VSO server socket."""
+    """Bidirectional TCP relay connecting Renode's USART1 socket to the VMX Deck server socket."""
 
     def __init__(self, server_host: str, server_port: int, uart_host: str, uart_port: int) -> None:
         self.server_host = server_host
@@ -147,7 +147,7 @@ def main() -> int:
 
         resc_cmd = (
             f'$elf=@{args.elf}; $uartPort={args.uart_port}; '
-            f'include @sim/renode/vso_client.resc'
+            f'include @sim/renode/vmxdeck_client.resc'
         )
         renode_cmd = [renode_bin, "--disable-xwt", "--console", "-e", resc_cmd]
         print(f"[emu] Starting Renode with {args.elf}")
@@ -162,7 +162,7 @@ def main() -> int:
         )
 
         if not wait_tcp("127.0.0.1", args.panel_port, 20.0):
-            print("[emu] ERROR: Renode VsoFrontPanel did not open port", args.panel_port, file=sys.stderr)
+            print("[emu] ERROR: Renode VmxDeckFrontPanel did not open port", args.panel_port, file=sys.stderr)
             return 1
 
         bridge.start()

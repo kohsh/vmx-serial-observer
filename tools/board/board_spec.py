@@ -1,7 +1,7 @@
-"""Read a board package's display geometry from its ``<vso/board/spec.h>``.
+"""Read a board package's display geometry from its ``<vmxdeck/board/spec.h>``.
 
 The firmware and ``client_front_panel_sim`` take the panel size from
-``src/client/boards/<board>/include/vso/board/spec.h``; Python tooling (the
+``src/client/boards/<board>/include/vmxdeck/board/spec.h``; Python tooling (the
 Renode E2E suite, the README GIF recorder) reads the same header here so it
 never carries its own copy of the numbers.
 """
@@ -30,8 +30,8 @@ class DisplaySpec:
 
 
 def read_display_spec(repo: Path, board: str = DEFAULT_BOARD) -> DisplaySpec:
-    """Parse ``VSO_BOARD_DISPLAY_{WIDTH,HEIGHT,STRIP_H}`` for ``board``."""
-    path = repo / "src/client/boards" / board / "include/vso/board/spec.h"
+    """Parse ``VMXDECK_BOARD_DISPLAY_{WIDTH,HEIGHT,STRIP_H}`` for ``board``."""
+    path = repo / "src/client/boards" / board / "include/vmxdeck/board/spec.h"
     text = path.read_text(encoding="utf-8")
 
     def value(name: str) -> int:
@@ -41,7 +41,7 @@ def read_display_spec(repo: Path, board: str = DEFAULT_BOARD) -> DisplaySpec:
         return int(match.group(1))
 
     return DisplaySpec(
-        width=value("VSO_BOARD_DISPLAY_WIDTH"),
-        height=value("VSO_BOARD_DISPLAY_HEIGHT"),
-        strip_height=value("VSO_BOARD_DISPLAY_STRIP_H"),
+        width=value("VMXDECK_BOARD_DISPLAY_WIDTH"),
+        height=value("VMXDECK_BOARD_DISPLAY_HEIGHT"),
+        strip_height=value("VMXDECK_BOARD_DISPLAY_STRIP_H"),
     )

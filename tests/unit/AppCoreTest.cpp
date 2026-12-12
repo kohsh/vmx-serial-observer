@@ -1,13 +1,13 @@
 /**
  * @file AppCoreTest.cpp
- * @brief Unit tests for `vso::app_core::AppCore`.
+ * @brief Unit tests for `vmxdeck::app_core::AppCore`.
  */
 
 /* ==== Library Includes ==================================================== */
 #include "WebSocketTestClient.h"
 
 #include <gtest/gtest.h>
-#include <vso/app_core/AppCore.h>
+#include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -21,13 +21,13 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::app_core::AppCore;
-using vso::app_core::AppSettings;
-using vso::host_service::SerialSourceState;
-using vso::host_service::TcpSourceState;
-using vso::host_service::WebSourceState;
-using vso::local_mixer::LocalCommandStatus;
-using vso::testing::httpGet;
+using vmxdeck::app_core::AppCore;
+using vmxdeck::app_core::AppSettings;
+using vmxdeck::host_service::SerialSourceState;
+using vmxdeck::host_service::TcpSourceState;
+using vmxdeck::host_service::WebSourceState;
+using vmxdeck::local_mixer::LocalCommandStatus;
+using vmxdeck::testing::httpGet;
 
 /* ==== Forward Declarations ================================================ */
 
@@ -193,7 +193,7 @@ TEST(
     );
     const auto page = httpGet(port, "/");
     EXPECT_EQ(page.status, 200) << "the embedded page";
-    EXPECT_NE(page.body.find("VSO Mixer"), std::string::npos);
+    EXPECT_NE(page.body.find("VMX Deck"), std::string::npos);
 
     // Only the web source changes; TCP keeps listening.
     settings.bWebEnabled = false;

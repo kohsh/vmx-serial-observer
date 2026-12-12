@@ -1,18 +1,18 @@
 /**
  * @file WebAssetsTest.cpp
- * @brief Unit tests for `vso::web_assets`, the embedded web mixer page.
+ * @brief Unit tests for `vmxdeck::web_assets`, the embedded web mixer page.
  */
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/web_assets/WebAssets.h>
+#include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string>
 #include <string_view>
 
-using vso::web_assets::findWebAsset;
-using vso::web_assets::hasWebClientModule;
+using vmxdeck::web_assets::findWebAsset;
+using vmxdeck::web_assets::hasWebClientModule;
 
 /* ==== Tests =============================================================== */
 
@@ -27,7 +27,7 @@ TEST(
     EXPECT_TRUE(index->body.starts_with("<!DOCTYPE html>"));
     EXPECT_NE(index->body.find("app.js"), std::string_view::npos);
 
-    for (const char *pPath : {"/app.js", "/vso-client.mjs"})
+    for (const char *pPath : {"/app.js", "/vmxdeck-client.mjs"})
     {
         const auto script = findWebAsset(pPath);
         ASSERT_TRUE(script.has_value()) << pPath;
@@ -48,7 +48,7 @@ TEST(
     TheModuleIsEmbeddedWhenBuilt
 )
 {
-    const auto wasm = findWebAsset("/vso_web_client.wasm");
+    const auto wasm = findWebAsset("/vmxdeck_web_client.wasm");
     EXPECT_EQ(wasm.has_value(), hasWebClientModule());
     if (!wasm)
     {

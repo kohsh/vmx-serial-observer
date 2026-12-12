@@ -4,12 +4,12 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/mixer_mock/MockVolumeMixer.h>
+#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 
 #include "MockAudioDevice.h"
 #include "MockAudioSession.h"
 
-namespace vso::mixer_mock
+namespace vmxdeck::mixer_mock
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -100,4 +100,4 @@ MockVolumeMixer::peakLoop()
     }
 }
 
-} // namespace vso::mixer_mock
+} // namespace vmxdeck::mixer_mock

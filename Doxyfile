@@ -1,6 +1,6 @@
-# Doxyfile for VMX Serial Observer
+# Doxyfile for VMX Deck
 
-PROJECT_NAME           = "VMX Serial Observer"
+PROJECT_NAME           = "VMX Deck"
 PROJECT_BRIEF          = "Cross-platform host audio-mixer serial server, protocol, and client suite"
 OUTPUT_DIRECTORY       = build/docs
 CREATE_SUBDIRS         = NO
@@ -79,7 +79,7 @@ GENERATE_HTML          = YES
 HTML_OUTPUT            = html
 HTML_HEADER            = docs/theme/header.html
 HTML_EXTRA_STYLESHEET  = docs/theme/doxygen-awesome.css \
-                         docs/vso-theme.css
+                         docs/vmxdeck-theme.css
 HTML_EXTRA_FILES       = docs/theme/doxygen-awesome-darkmode-toggle.js
 HTML_COLORSTYLE        = LIGHT
 HTML_COLORSTYLE_HUE    = 209

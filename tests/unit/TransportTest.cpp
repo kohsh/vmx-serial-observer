@@ -1,6 +1,6 @@
 /**
  * @file TransportTest.cpp
- * @brief Unit tests for `vso::server_transport` implementations and serial
+ * @brief Unit tests for `vmxdeck::server_transport` implementations and serial
  *        auto-detection.
  */
 
@@ -10,11 +10,11 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/server_transport/InMemoryTransport.h>
-#include <vso/server_transport/SerialDiscovery.h>
-#include <vso/server_transport/SerialTransport.h>
-#include <vso/server_transport/TcpClientTransport.h>
-#include <vso/server_transport/TcpServerTransport.h>
+#include <vmxdeck/server_transport/InMemoryTransport.h>
+#include <vmxdeck/server_transport/SerialDiscovery.h>
+#include <vmxdeck/server_transport/SerialTransport.h>
+#include <vmxdeck/server_transport/TcpClientTransport.h>
+#include <vmxdeck/server_transport/TcpServerTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -33,12 +33,12 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server_transport::InMemoryTransport;
-using vso::server_transport::SerialConfig;
-using vso::server_transport::SerialTransport;
-using vso::server_transport::TcpClientTransport;
-using vso::server_transport::TcpServerTransport;
-using vso::testing::EndpointRecorder;
+using vmxdeck::server_transport::InMemoryTransport;
+using vmxdeck::server_transport::SerialConfig;
+using vmxdeck::server_transport::SerialTransport;
+using vmxdeck::server_transport::TcpClientTransport;
+using vmxdeck::server_transport::TcpServerTransport;
+using vmxdeck::testing::EndpointRecorder;
 
 } // namespace
 
@@ -221,11 +221,11 @@ TEST(
     SerialTransportOverMacOSPty
 )
 {
-    if (!vso::test_support::PseudoTerminal::isSupported())
+    if (!vmxdeck::test_support::PseudoTerminal::isSupported())
     {
         GTEST_SKIP() << "No pseudo-terminal support on this platform";
     }
-    vso::test_support::PseudoTerminal pty;
+    vmxdeck::test_support::PseudoTerminal pty;
     ASSERT_TRUE(pty.open());
 
     // Close our extra slave fd after SerialTransport opens it.
@@ -270,7 +270,7 @@ TEST(
     SerialDiscoveryScoringAndSelection
 )
 {
-    using namespace vso::server_transport;
+    using namespace vmxdeck::server_transport;
 
     const SerialMatchCriteria criteria{
         .manufacturer = "Acme Instruments",
@@ -394,11 +394,11 @@ TEST(
     SerialTransportDynamicPortResolverHotplug
 )
 {
-    if (!vso::test_support::PseudoTerminal::isSupported())
+    if (!vmxdeck::test_support::PseudoTerminal::isSupported())
     {
         GTEST_SKIP() << "No pseudo-terminal support on this platform";
     }
-    vso::test_support::PseudoTerminal pty;
+    vmxdeck::test_support::PseudoTerminal pty;
     ASSERT_TRUE(pty.open());
 
     // Simulate device absent on first 2 probes, then hot-plugged on probe 3.

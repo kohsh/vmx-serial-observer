@@ -4,7 +4,7 @@ Headless Full-ELF End-to-End Integration Test (Renode + real server --mock-mixer
 
 Boots the exact STM32F411CE FreeRTOS binary (`client.elf`) inside Renode, bridges its
 emulated USART1 to `server --mock-mixer`, drives real encoder detents and pushbutton
-presses over `VsoFrontPanel.cs`, and verifies:
+presses over `VmxDeckFrontPanel.cs`, and verifies:
   1. FreeRTOS boot + ST7789VW SPI1/DMA2 initial render, at the panel size the
      board's spec.h declares (Renode's frame headers must advertise it too)
   2. Handshake (`CLIENT_HELLO` -> `SERVER_HELLO` -> Snapshot) + PC13 LED solid ON
@@ -39,7 +39,7 @@ HEADER_STRIP_BYTES = 0
 
 
 def configure_geometry(repo: Path, board: str) -> None:
-    """Take the panel size from src/client/boards/<board>/include/vso/board/spec.h."""
+    """Take the panel size from src/client/boards/<board>/include/vmxdeck/board/spec.h."""
     global LCD_W, LCD_H, FRAME_BYTES, HEADER_STRIP_BYTES
     spec = read_display_spec(repo, board)
     LCD_W, LCD_H = spec.width, spec.height
@@ -157,7 +157,7 @@ class HeadlessPanelClient:
         self.sock.sendall(struct.pack("<BBBB", ord("B"), btn_id, 1 if pressed else 0, 0))
 
     def press_button(self, btn_id: int, virtual_ms: int = 80) -> None:
-        """Pulse pushbutton for exact MCU virtual time via VsoFrontPanel 'P' command."""
+        """Pulse pushbutton for exact MCU virtual time via VmxDeckFrontPanel 'P' command."""
         units_10ms = max(1, min(255, (virtual_ms + 9) // 10))
         self.sock.sendall(struct.pack("<BBBB", ord("P"), btn_id, units_10ms, 0))
 
@@ -303,7 +303,7 @@ def main() -> int:
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
 
         # 2. Start Renode executing exact client.elf
-        resc = f"$elf=@{elf_path.as_posix()}; $uartPort={uart_port}; include @sim/renode/vso_client.resc"
+        resc = f"$elf=@{elf_path.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=repo,
@@ -325,7 +325,7 @@ def main() -> int:
         frame_ok = panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
         assert panel.size_mismatch is None, (
             f"Renode panel sends {panel.size_mismatch[0]}x{panel.size_mismatch[1]} frames but "
-            f"{args.board}/include/vso/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
+            f"{args.board}/include/vmxdeck/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
         )
         assert frame_ok, "no initial frame"
         _, _, _, fb_wait = panel.snapshot()

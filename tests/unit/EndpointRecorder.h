@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace vso::testing
+namespace vmxdeck::testing
 {
 
 /* ==== Types =============================================================== */
@@ -34,9 +34,9 @@ struct EndpointRecorder
     std::vector<uint8_t>    received;
     size_t                  receiveChunks = 0U;
 
-    vso::server_transport::TransportCallbacks makeCallbacks()
+    vmxdeck::server_transport::TransportCallbacks makeCallbacks()
     {
-        return vso::server_transport::TransportCallbacks{
+        return vmxdeck::server_transport::TransportCallbacks{
             .onConnected =
                 [this]
             {
@@ -117,4 +117,4 @@ struct EndpointRecorder
     }
 };
 
-} // namespace vso::testing
+} // namespace vmxdeck::testing

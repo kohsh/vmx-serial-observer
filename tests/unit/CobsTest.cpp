@@ -5,8 +5,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/wire_protocol/cobs.h>
-#include <vso/wire_protocol/vmx_serial_if.h>
+#include <vmxdeck/wire_protocol/cobs.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -25,10 +25,10 @@ expectRoundTrip
     const std::vector<uint8_t> &input
 )
 {
-    std::vector<uint8_t> encoded(VSO_COBS_MAX_ENCODED_SIZE(input.size()));
+    std::vector<uint8_t> encoded(VMXDECK_COBS_MAX_ENCODED_SIZE(input.size()));
     size_t               encodedLen = 0U;
 
-    ASSERT_TRUE(vsoCobsEncode(
+    ASSERT_TRUE(vmxDeckCobsEncode(
         input.empty() ? nullptr : input.data(), input.size(), encoded.data(),
         encoded.size(), &encodedLen
     ));
@@ -43,7 +43,7 @@ expectRoundTrip
     std::vector<uint8_t> decoded(input.size() + 4U, 0xAAU);
     size_t               decodedLen = 0U;
 
-    ASSERT_TRUE(vsoCobsDecode(
+    ASSERT_TRUE(vmxDeckCobsDecode(
         encoded.data(), encoded.size(), decoded.data(), decoded.size(),
         &decodedLen
     ));
@@ -121,31 +121,33 @@ TEST(
 
     // Empty input
     const uint8_t dummy = 0x01U;
-    EXPECT_FALSE(vsoCobsDecode(&dummy, 0U, out.data(), out.size(), &outLen));
+    EXPECT_FALSE(
+        vmxDeckCobsDecode(&dummy, 0U, out.data(), out.size(), &outLen)
+    );
 
     // Embedded zero byte
     const std::array<uint8_t, 3U> embeddedZero = {0x03U, 0x11U, 0x00U};
-    EXPECT_FALSE(vsoCobsDecode(
+    EXPECT_FALSE(vmxDeckCobsDecode(
         embeddedZero.data(), embeddedZero.size(), out.data(), out.size(),
         &outLen
     ));
 
     // Leading zero code
     const std::array<uint8_t, 2U> leadingZero = {0x00U, 0x11U};
-    EXPECT_FALSE(vsoCobsDecode(
+    EXPECT_FALSE(vmxDeckCobsDecode(
         leadingZero.data(), leadingZero.size(), out.data(), out.size(), &outLen
     ));
 
     // Truncated block (code says 4 bytes follow, only 2 present)
     const std::array<uint8_t, 3U> truncated = {0x05U, 0x11U, 0x22U};
-    EXPECT_FALSE(vsoCobsDecode(
+    EXPECT_FALSE(vmxDeckCobsDecode(
         truncated.data(), truncated.size(), out.data(), out.size(), &outLen
     ));
 
     // Output capacity too small
     const std::array<uint8_t, 4U> valid = {0x04U, 0x11U, 0x22U, 0x33U};
     EXPECT_FALSE(
-        vsoCobsDecode(valid.data(), valid.size(), out.data(), 2U, &outLen)
+        vmxDeckCobsDecode(valid.data(), valid.size(), out.data(), 2U, &outLen)
     );
 }
 
@@ -159,6 +161,6 @@ TEST(
     size_t                        outLen = 0U;
 
     EXPECT_FALSE(
-        vsoCobsEncode(in.data(), in.size(), out.data(), out.size(), &outLen)
+        vmxDeckCobsEncode(in.data(), in.size(), out.data(), out.size(), &outLen)
     );
 }

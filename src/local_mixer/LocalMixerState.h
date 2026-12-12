@@ -1,8 +1,8 @@
 /**
  * @file LocalMixerState.h
- * @ingroup vso_local_mixer
+ * @ingroup vmxdeck_local_mixer
  * @brief Model, event queue and vmx bookkeeping behind
- *        `vso::local_mixer::LocalMixerObserver`.
+ *        `vmxdeck::local_mixer::LocalMixerObserver`.
  */
 #pragma once
 
@@ -10,7 +10,7 @@
 #include <vmx/AudioDevice.h>
 #include <vmx/AudioSession.h>
 #include <vmx/VolumeMixer.h>
-#include <vso/local_mixer/LocalMixerTypes.h>
+#include <vmxdeck/local_mixer/LocalMixerTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <condition_variable>
@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 class DeviceAdapter;
@@ -130,4 +130,4 @@ class LocalMixerState : public std::enable_shared_from_this<LocalMixerState>
     size_t                  m_wakeInFlight = 0U;
 };
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

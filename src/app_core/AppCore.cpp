@@ -1,18 +1,18 @@
 /**
  * @file AppCore.cpp
- * @ingroup vso_app_core
+ * @ingroup vmxdeck_app_core
  * @brief The one object a native host app binds to.
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/app_core/AppCore.h>
+#include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vso/host_service/ClientHost.h>
-#include <vso/local_mixer/LocalMixerObserver.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/mixer_mock/MockVolumeMixer.h>
-#include <vso/web_assets/WebAssets.h>
+#include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/local_mixer/LocalMixerObserver.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
+#include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -20,16 +20,17 @@
 #include <mutex>
 #include <utility>
 
-namespace vso::app_core
+namespace vmxdeck::app_core
 {
 
 /* ==== Forward Declarations ================================================ */
 
 namespace
 {
-vso::host_service::SerialSourceConfig serialConfig(const AppSettings &settings);
-vso::host_service::TcpSourceConfig    tcpConfig(const AppSettings &settings);
-vso::host_service::WebSourceConfig    webConfig(const AppSettings &settings);
+vmxdeck::host_service::SerialSourceConfig
+serialConfig(const AppSettings &settings);
+vmxdeck::host_service::TcpSourceConfig tcpConfig(const AppSettings &settings);
+vmxdeck::host_service::WebSourceConfig webConfig(const AppSettings &settings);
 bool sameSerial(const AppSettings &a, const AppSettings &b);
 bool sameTcp(const AppSettings &a, const AppSettings &b);
 bool sameWeb(const AppSettings &a, const AppSettings &b);
@@ -52,9 +53,9 @@ void         storeError(
 
 struct AppCore::Impl
 {
-    std::shared_ptr<vso::mixer_host::MixerHost> pMixerHost;
-    vso::local_mixer::LocalMixerObserver        observer;
-    vso::host_service::ClientHost               clientHost;
+    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost;
+    vmxdeck::local_mixer::LocalMixerObserver        observer;
+    vmxdeck::host_service::ClientHost               clientHost;
 
     mutable std::mutex mutex; /**< Guards the members below. */
     AppSettings        settings;
@@ -66,7 +67,7 @@ struct AppCore::Impl
     void      *pWakeContext = nullptr;
 
     explicit Impl(
-        const std::shared_ptr<vso::mixer_host::MixerHost> &pHost
+        const std::shared_ptr<vmxdeck::mixer_host::MixerHost> &pHost
     )
     : pMixerHost(pHost), observer(pHost), clientHost(pHost, {})
     {
@@ -140,10 +141,10 @@ AppCore::create
     {
         const auto pHost =
             bMockMixer
-                ? std::make_shared<vso::mixer_host::MixerHost>(
-                      std::make_shared<vso::mixer_mock::MockVolumeMixer>()
+                ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
+                      std::make_shared<vmxdeck::mixer_mock::MockVolumeMixer>()
                   )
-                : vso::mixer_host::MixerHost::createSystem();
+                : vmxdeck::mixer_host::MixerHost::createSystem();
         return AppCore(std::make_shared<Impl>(pHost));
     }
     catch (const std::exception &e)
@@ -356,13 +357,13 @@ AppCore::setWakeHandler
     m_pImpl->pWakeContext = pContext;
 }
 
-vso::local_mixer::LocalMixerSnapshot
+vmxdeck::local_mixer::LocalMixerSnapshot
 AppCore::mixerSnapshot() const noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->observer.snapshot()
-                       : vso::local_mixer::LocalMixerSnapshot{};
+                       : vmxdeck::local_mixer::LocalMixerSnapshot{};
     }
     catch (...)
     {
@@ -370,13 +371,13 @@ AppCore::mixerSnapshot() const noexcept
     }
 }
 
-std::vector<vso::local_mixer::LocalMixerEvent>
+std::vector<vmxdeck::local_mixer::LocalMixerEvent>
 AppCore::takeMixerEvents() noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->observer.takeEvents()
-                       : std::vector<vso::local_mixer::LocalMixerEvent>{};
+                       : std::vector<vmxdeck::local_mixer::LocalMixerEvent>{};
     }
     catch (...)
     {
@@ -384,13 +385,13 @@ AppCore::takeMixerEvents() noexcept
     }
 }
 
-std::vector<vso::local_mixer::LocalPeak>
+std::vector<vmxdeck::local_mixer::LocalPeak>
 AppCore::takePeaks() noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->observer.takePeaks()
-                       : std::vector<vso::local_mixer::LocalPeak>{};
+                       : std::vector<vmxdeck::local_mixer::LocalPeak>{};
     }
     catch (...)
     {
@@ -419,7 +420,7 @@ AppCore::setPeakPeriodMs
     }
 }
 
-vso::local_mixer::LocalCommandStatus
+vmxdeck::local_mixer::LocalCommandStatus
 AppCore::setDeviceVolume
 (
     const std::string &deviceId,
@@ -428,16 +429,17 @@ AppCore::setDeviceVolume
 {
     try
     {
-        return m_pImpl ? m_pImpl->observer.setDeviceVolume(deviceId, volume)
-                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl
+                   ? m_pImpl->observer.setDeviceVolume(deviceId, volume)
+                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
     }
 }
 
-vso::local_mixer::LocalCommandStatus
+vmxdeck::local_mixer::LocalCommandStatus
 AppCore::setDeviceMute
 (
     const std::string &deviceId,
@@ -446,16 +448,17 @@ AppCore::setDeviceMute
 {
     try
     {
-        return m_pImpl ? m_pImpl->observer.setDeviceMute(deviceId, bMuted)
-                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl
+                   ? m_pImpl->observer.setDeviceMute(deviceId, bMuted)
+                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
     }
 }
 
-vso::local_mixer::LocalCommandStatus
+vmxdeck::local_mixer::LocalCommandStatus
 AppCore::setSessionVolume
 (
     const std::string &deviceId,
@@ -465,18 +468,19 @@ AppCore::setSessionVolume
 {
     try
     {
-        return m_pImpl ? m_pImpl->observer.setSessionVolume(
-                             deviceId, sessionId, volume
-                         )
-                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl
+                   ? m_pImpl->observer.setSessionVolume(
+                         deviceId, sessionId, volume
+                     )
+                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
     }
 }
 
-vso::local_mixer::LocalCommandStatus
+vmxdeck::local_mixer::LocalCommandStatus
 AppCore::setSessionMute
 (
     const std::string &deviceId,
@@ -486,24 +490,25 @@ AppCore::setSessionMute
 {
     try
     {
-        return m_pImpl ? m_pImpl->observer.setSessionMute(
-                             deviceId, sessionId, bMuted
-                         )
-                       : vso::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl
+                   ? m_pImpl->observer.setSessionMute(
+                         deviceId, sessionId, bMuted
+                     )
+                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vso::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
     }
 }
 
-vso::host_service::ClientHostSnapshot
+vmxdeck::host_service::ClientHostSnapshot
 AppCore::clientSnapshot() const noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->clientHost.snapshot()
-                       : vso::host_service::ClientHostSnapshot{};
+                       : vmxdeck::host_service::ClientHostSnapshot{};
     }
     catch (...)
     {
@@ -511,13 +516,13 @@ AppCore::clientSnapshot() const noexcept
     }
 }
 
-std::vector<vso::host_service::ClientHostEvent>
+std::vector<vmxdeck::host_service::ClientHostEvent>
 AppCore::takeClientEvents() noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->clientHost.takeEvents()
-                       : std::vector<vso::host_service::ClientHostEvent>{};
+                       : std::vector<vmxdeck::host_service::ClientHostEvent>{};
     }
     catch (...)
     {
@@ -530,20 +535,20 @@ AppCore::takeClientEvents() noexcept
 namespace
 {
 
-vso::host_service::SerialSourceConfig
+vmxdeck::host_service::SerialSourceConfig
 serialConfig
 (
     const AppSettings &settings
 )
 {
-    vso::host_service::SerialSourceConfig cfg;
+    vmxdeck::host_service::SerialSourceConfig cfg;
     cfg.bEnabled = settings.bSerialEnabled;
     cfg.port     = settings.serialPort;
     cfg.baudRate = settings.serialBaudRate;
     return cfg;
 }
 
-vso::host_service::TcpSourceConfig
+vmxdeck::host_service::TcpSourceConfig
 tcpConfig
 (
     const AppSettings &settings
@@ -557,7 +562,7 @@ tcpConfig
     };
 }
 
-vso::host_service::WebSourceConfig
+vmxdeck::host_service::WebSourceConfig
 webConfig
 (
     const AppSettings &settings
@@ -568,7 +573,7 @@ webConfig
         .bindHost       = settings.webBindHost,
         .port           = settings.webPort,
         .maxConnections = settings.maxTcpClients,
-        .assets         = vso::web_assets::findWebAsset,
+        .assets         = vmxdeck::web_assets::findWebAsset,
     };
 }
 
@@ -636,4 +641,4 @@ storeError
 
 } // namespace
 
-} // namespace vso::app_core
+} // namespace vmxdeck::app_core

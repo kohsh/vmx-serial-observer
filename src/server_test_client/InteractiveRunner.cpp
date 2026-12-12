@@ -1,7 +1,7 @@
 /**
  * @file InteractiveRunner.cpp
- * @brief Implementation of `vso::server_test_client::runInteractive()`
- *        rendering live `vso::server_test_client::ClientSnapshot` state.
+ * @brief Implementation of `vmxdeck::server_test_client::runInteractive()`
+ *        rendering live `vmxdeck::server_test_client::ClientSnapshot` state.
  */
 
 /* ==== Application Includes ================================================ */
@@ -24,7 +24,7 @@
 #include <memory>
 #include <utility>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -33,7 +33,7 @@ int
 runInteractive
 (
     ClientModel &model,
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
         &pTcpTransport
 )
 {
@@ -146,4 +146,4 @@ runInteractive
     return ui.bStartFailed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

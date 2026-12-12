@@ -1,16 +1,16 @@
 /**
  * @file PanelLayout.cpp
  * @brief Enclosure window geometry derived from the LCD size.
- * @ingroup vso_client_front_panel_sim
+ * @ingroup vmxdeck_client_front_panel_sim
  */
 
 /* ==== Library Includes ==================================================== */
-#include <vso/client_front_panel_sim/PanelLayout.h>
+#include <vmxdeck/client_front_panel_sim/PanelLayout.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 
-namespace vso::client_front_panel_sim
+namespace vmxdeck::client_front_panel_sim
 {
 
 /* ==== Internal Types ====================================================== */
@@ -57,4 +57,4 @@ computePanelLayout
     return layout;
 }
 
-} // namespace vso::client_front_panel_sim
+} // namespace vmxdeck::client_front_panel_sim

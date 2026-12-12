@@ -1,20 +1,20 @@
 /**
  * @file VmxBridgeMixerObserver.h
- * @ingroup vso_server
- * @brief `vso::server::VmxBridge::MixerObserver` (private to
- *        `vso::server_core`).
+ * @ingroup vmxdeck_server
+ * @brief `vmxdeck::server::VmxBridge::MixerObserver` (private to
+ *        `vmxdeck::server_core`).
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vso/server/VmxBridge.h>
+#include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
 #include <memory>
 #include <string>
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /**
@@ -37,4 +37,4 @@ class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
     std::shared_ptr<OwnerLink> m_pLink; /**< The way back to the bridge. */
 };
 
-} // namespace vso::server
+} // namespace vmxdeck::server

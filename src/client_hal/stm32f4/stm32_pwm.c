@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/pwm.h>
+#include <vmxdeck/client_hal/pwm.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -23,29 +23,29 @@ typedef struct stm32Pwm
 } stm32Pwm_t;
 
 _Static_assert(
-    sizeof(stm32Pwm_t) <= VSO_HAL_PWM_STORAGE_SIZE,
-    "VSO_HAL_PWM_STORAGE_SIZE is too small"
+    sizeof(stm32Pwm_t) <= VMXDECK_HAL_PWM_STORAGE_SIZE,
+    "VMXDECK_HAL_PWM_STORAGE_SIZE is too small"
 );
 _Static_assert(
     _Alignof(stm32Pwm_t) <= 8U,
     "stm32Pwm_t alignment exceeds storage alignment"
 );
 _Static_assert(
-    (offsetof(vsoHalPwmObj_t, storage) % 8U) == 0U,
-    "vsoHalPwmObj_t.storage must be 8-byte aligned"
+    (offsetof(vmxDeckHalPwmObj_t, storage) % 8U) == 0U,
+    "vmxDeckHalPwmObj_t.storage must be 8-byte aligned"
 );
 
 /* ==== Forward Declarations ================================================ */
 
 static TIM_TypeDef *s_mapPwmTimer(uint8_t timerId);
 static void         s_enablePwmTimerClk(uint8_t timerId);
-static uint32_t     s_mapPwmChannel(vsoPwmChannel_t ch);
+static uint32_t     s_mapPwmChannel(vmxDeckPwmChannel_t ch);
 static bool         s_pwmStart(void *pCtx);
 static void         s_pwmSetCompare(void *pCtx, uint32_t cmp);
 
 /* ==== Static Constants ==================================================== */
 
-static const vsoHalPwmOps_t stm32PwmOps = {
+static const vmxDeckHalPwmOps_t stm32PwmOps = {
     .start      = s_pwmStart,
     .setCompare = s_pwmSetCompare,
 };
@@ -53,10 +53,10 @@ static const vsoHalPwmOps_t stm32PwmOps = {
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalPwmCreate
+vmxDeckHalPwmCreate
 (
-    vsoHalPwmObj_t          *pObj,
-    const vsoHalPwmConfig_t *pCfg
+    vmxDeckHalPwmObj_t          *pObj,
+    const vmxDeckHalPwmConfig_t *pCfg
 )
 {
     if (pObj == NULL || pCfg == NULL)
@@ -75,7 +75,7 @@ vsoHalPwmCreate
     pHw->channel = s_mapPwmChannel(pCfg->channel);
 
     s_enablePwmTimerClk(pCfg->timerId);
-    if (!vsoHalGpioConfigureAf(&pCfg->pin))
+    if (!vmxDeckHalGpioConfigureAf(&pCfg->pin))
     {
         return false;
     }
@@ -157,15 +157,15 @@ s_enablePwmTimerClk
 static uint32_t
 s_mapPwmChannel
 (
-    vsoPwmChannel_t ch
+    vmxDeckPwmChannel_t ch
 )
 {
     switch (ch)
     {
-        case VSO_PWM_CH_1: return TIM_CHANNEL_1;
-        case VSO_PWM_CH_2: return TIM_CHANNEL_2;
-        case VSO_PWM_CH_3: return TIM_CHANNEL_3;
-        case VSO_PWM_CH_4: return TIM_CHANNEL_4;
+        case VMXDECK_PWM_CH_1: return TIM_CHANNEL_1;
+        case VMXDECK_PWM_CH_2: return TIM_CHANNEL_2;
+        case VMXDECK_PWM_CH_3: return TIM_CHANNEL_3;
+        case VMXDECK_PWM_CH_4: return TIM_CHANNEL_4;
         default: return TIM_CHANNEL_1;
     }
 }

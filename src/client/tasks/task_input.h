@@ -1,7 +1,7 @@
 /**
  * @file task_input.h
- * @ingroup vso_client_firmware
- * @brief OS `InputTask` entry point (receives `vsoSystem_t *` via `pArg`).
+ * @ingroup vmxdeck_client_firmware
+ * @brief OS `InputTask` entry point (receives `vmxDeckSystem_t *` via `pArg`).
  */
 #pragma once
 
@@ -10,6 +10,6 @@
 /**
  * @brief Polls both rotary encoder devices at 100 Hz and queues semantic input
  *        events.
- * @param pArg Pointer to the root `vsoSystem_t` object tree.
+ * @param pArg Pointer to the root `vmxDeckSystem_t` object tree.
  */
-void vsoTaskInput(void *pArg);
+void vmxDeckTaskInput(void *pArg);

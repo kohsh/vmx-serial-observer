@@ -11,7 +11,7 @@
 #include <memory>
 #include <utility>
 
-namespace vso::server_transport
+namespace vmxdeck::server_transport
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -420,4 +420,4 @@ TcpStreamSession::kickWrite
     pSelf->doWrite();
 }
 
-} // namespace vso::server_transport
+} // namespace vmxdeck::server_transport

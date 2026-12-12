@@ -1,17 +1,17 @@
 /**
  * @file PeakRateRequest.cpp
- * @ingroup vso_mixer_host
+ * @ingroup vmxdeck_mixer_host
  * @brief RAII peak rate request implementation.
  */
 
 /* ==== Application Includes ================================================ */
 #include "PeakRateArbiter.h"
-#include <vso/mixer_host/PeakRateRequest.h>
+#include <vmxdeck/mixer_host/PeakRateRequest.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::mixer_host
+namespace vmxdeck::mixer_host
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -101,4 +101,4 @@ PeakRateRequest::isActive() const
     return (m_id != 0U) && !m_pArbiter.expired();
 }
 
-} // namespace vso::mixer_host
+} // namespace vmxdeck::mixer_host

@@ -5,11 +5,11 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/client_core/client_proto.h>
+#include <vmxdeck/client_core/client_proto.h>
 
 /* ==== Library Includes ==================================================== */
 
-#include <vso/wire_protocol/codec.h>
+#include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -19,37 +19,37 @@
 
 typedef struct rxCtx
 {
-    vsoClientProto_t *pProto;
-    uint32_t          nowMs;
+    vmxDeckClientProto_t *pProto;
+    uint32_t              nowMs;
 } rxCtx_t;
 
 /* ==== Forward Declarations ================================================ */
 
-static bool s_sendMessage(vsoClientProto_t *pProto, vsoMessage_t *pMsg);
-static bool s_sendClientHello(vsoClientProto_t *pProto, uint32_t nowMs);
-static void s_flushPendingVolume(vsoClientProto_t *pProto, uint32_t nowMs);
+static bool s_sendMessage(vmxDeckClientProto_t *pProto, vmxDeckMessage_t *pMsg);
+static bool s_sendClientHello(vmxDeckClientProto_t *pProto, uint32_t nowMs);
+static void s_flushPendingVolume(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static void s_holdVolume(
-    vsoClientProto_t *pProto,
-    bool              bIsDevice,
-    uint16_t          handle,
-    vsoUq115_t        volume,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    bool                  bIsDevice,
+    uint16_t              handle,
+    vmxDeckUq115_t        volume,
+    uint32_t              nowMs
 );
-static void s_releaseVolumeHold(vsoClientProto_t *pProto);
+static void s_releaseVolumeHold(vmxDeckClientProto_t *pProto);
 static void
-s_applyHostVolume(vsoClientProto_t *pProto, const vsoMessage_t *pMsg);
+s_applyHostVolume(vmxDeckClientProto_t *pProto, const vmxDeckMessage_t *pMsg);
 static void
 s_onDecodedFrame(const uint8_t *pPacket, size_t packetLen, void *pUserData);
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoClientProtoInit
+vmxDeckClientProtoInit
 (
-    vsoClientProto_t *pProto,
-    vsoClientState_t *pState,
-    vsoClientTxFn_t   pTxFn,
-    void             *pTxUserData
+    vmxDeckClientProto_t *pProto,
+    vmxDeckClientState_t *pState,
+    vmxDeckClientTxFn_t   pTxFn,
+    void                 *pTxUserData
 )
 {
     if (pProto == NULL)
@@ -57,26 +57,26 @@ vsoClientProtoInit
         return;
     }
     memset(pProto, 0, sizeof(*pProto));
-    vsoFrameDecoderInit(&pProto->decoder);
+    vmxDeckFrameDecoderInit(&pProto->decoder);
 
     pProto->pState                = pState;
     pProto->pTxFn                 = pTxFn;
     pProto->pTxUserData           = pTxUserData;
-    pProto->linkState             = VSO_LINK_DISCONNECTED;
-    pProto->diag.linkState        = VSO_LINK_DISCONNECTED;
-    pProto->requestedPeakPeriodMs = VSO_CLIENT_DEFAULT_PEAK_MS;
+    pProto->linkState             = VMXDECK_LINK_DISCONNECTED;
+    pProto->diag.linkState        = VMXDECK_LINK_DISCONNECTED;
+    pProto->requestedPeakPeriodMs = VMXDECK_CLIENT_DEFAULT_PEAK_MS;
     /* Force immediate CLIENT_HELLO on first tick even at nowMs == 0. */
-    pProto->lastHelloTxMs = (uint32_t)(0U - VSO_CLIENT_HELLO_RETRY_MS);
-    pProto->lastVolTxMs   = (uint32_t)(0U - VSO_CLIENT_VOL_COALESCE_MS);
+    pProto->lastHelloTxMs = (uint32_t)(0U - VMXDECK_CLIENT_HELLO_RETRY_MS);
+    pProto->lastVolTxMs   = (uint32_t)(0U - VMXDECK_CLIENT_VOL_COALESCE_MS);
 }
 
 bool
-vsoClientProtoFeedBytes
+vmxDeckClientProtoFeedBytes
 (
-    vsoClientProto_t *pProto,
-    const uint8_t    *pData,
-    size_t            len,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    const uint8_t        *pData,
+    size_t                len,
+    uint32_t              nowMs
 )
 {
     if ((pProto == NULL) || (pData == NULL) || (len == 0U))
@@ -89,15 +89,17 @@ vsoClientProtoFeedBytes
     ctx.pProto = pProto;
     ctx.nowMs  = nowMs;
 
-    vsoFrameDecoderFeed(&pProto->decoder, pData, len, s_onDecodedFrame, &ctx);
+    vmxDeckFrameDecoderFeed(
+        &pProto->decoder, pData, len, s_onDecodedFrame, &ctx
+    );
     return pProto->bStateDirty;
 }
 
 bool
-vsoClientProtoTick
+vmxDeckClientProtoTick
 (
-    vsoClientProto_t *pProto,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    uint32_t              nowMs
 )
 {
     if (pProto == NULL)
@@ -107,10 +109,10 @@ vsoClientProtoTick
 
     pProto->bStateDirty = false;
 
-    if ((pProto->linkState == VSO_LINK_DISCONNECTED) ||
-        (pProto->linkState == VSO_LINK_HANDSHAKING))
+    if ((pProto->linkState == VMXDECK_LINK_DISCONNECTED) ||
+        (pProto->linkState == VMXDECK_LINK_HANDSHAKING))
     {
-        if ((nowMs - pProto->lastHelloTxMs) >= VSO_CLIENT_HELLO_RETRY_MS)
+        if ((nowMs - pProto->lastHelloTxMs) >= VMXDECK_CLIENT_HELLO_RETRY_MS)
         {
             (void)s_sendClientHello(pProto, nowMs);
         }
@@ -119,42 +121,42 @@ vsoClientProtoTick
 
     /* Connected (SYNCING or READY): check link timeout. */
     if (pProto->bRxSeen &&
-        ((nowMs - pProto->lastRxMs) >= VSO_CLIENT_LINK_TIMEOUT_MS))
+        ((nowMs - pProto->lastRxMs) >= VMXDECK_CLIENT_LINK_TIMEOUT_MS))
     {
-        (void)vsoClientProtoNotifyLinkDown(pProto, nowMs);
+        (void)vmxDeckClientProtoNotifyLinkDown(pProto, nowMs);
         (void)s_sendClientHello(pProto, nowMs);
         return true;
     }
 
     /* Flush any coalesced volume command once throttle window elapses. */
     if (pProto->bVolPending &&
-        ((nowMs - pProto->lastVolTxMs) >= VSO_CLIENT_VOL_COALESCE_MS))
+        ((nowMs - pProto->lastVolTxMs) >= VMXDECK_CLIENT_VOL_COALESCE_MS))
     {
         s_flushPendingVolume(pProto, nowMs);
     }
 
     /* Let the host's value win once the user has stopped changing it. */
     if (pProto->bVolHeld && !pProto->bVolPending &&
-        ((nowMs - pProto->volHeldSinceMs) >= VSO_CLIENT_VOL_HOLD_MS))
+        ((nowMs - pProto->volHeldSinceMs) >= VMXDECK_CLIENT_VOL_HOLD_MS))
     {
         s_releaseVolumeHold(pProto);
     }
 
     /* Periodic keepalive PING when READY. */
-    if ((pProto->linkState == VSO_LINK_READY) &&
-        ((nowMs - pProto->lastPingTxMs) >= VSO_CLIENT_PING_INTERVAL_MS))
+    if ((pProto->linkState == VMXDECK_LINK_READY) &&
+        ((nowMs - pProto->lastPingTxMs) >= VMXDECK_CLIENT_PING_INTERVAL_MS))
     {
-        (void)vsoClientProtoSendPing(pProto, nowMs);
+        (void)vmxDeckClientProtoSendPing(pProto, nowMs);
     }
 
     return pProto->bStateDirty;
 }
 
 bool
-vsoClientProtoNotifyLinkDown
+vmxDeckClientProtoNotifyLinkDown
 (
-    vsoClientProto_t *pProto,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    uint32_t              nowMs
 )
 {
     if (pProto == NULL)
@@ -162,12 +164,12 @@ vsoClientProtoNotifyLinkDown
         return false;
     }
 
-    bool bWasActive = (pProto->linkState == VSO_LINK_SYNCING) ||
-                      (pProto->linkState == VSO_LINK_READY);
-    bool bChanged   = (pProto->linkState != VSO_LINK_DISCONNECTED);
+    bool bWasActive = (pProto->linkState == VMXDECK_LINK_SYNCING) ||
+                      (pProto->linkState == VMXDECK_LINK_READY);
+    bool bChanged   = (pProto->linkState != VMXDECK_LINK_DISCONNECTED);
 
-    pProto->linkState      = VSO_LINK_DISCONNECTED;
-    pProto->diag.linkState = VSO_LINK_DISCONNECTED;
+    pProto->linkState      = VMXDECK_LINK_DISCONNECTED;
+    pProto->diag.linkState = VMXDECK_LINK_DISCONNECTED;
     if (bWasActive)
     {
         pProto->diag.reconnects++;
@@ -177,10 +179,10 @@ vsoClientProtoNotifyLinkDown
     pProto->bRxSeen     = false;
     /* Pace next automatic CLIENT_HELLO retry cleanly from nowMs. */
     pProto->lastHelloTxMs = nowMs;
-    vsoFrameDecoderReset(&pProto->decoder);
+    vmxDeckFrameDecoderReset(&pProto->decoder);
     if (pProto->pState != NULL)
     {
-        vsoClientStateClear(pProto->pState);
+        vmxDeckClientStateClear(pProto->pState);
     }
     if (bChanged)
     {
@@ -190,18 +192,18 @@ vsoClientProtoNotifyLinkDown
 }
 
 bool
-vsoClientProtoRequestHelloNow
+vmxDeckClientProtoRequestHelloNow
 (
-    vsoClientProto_t *pProto,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    uint32_t              nowMs
 )
 {
     if (pProto == NULL)
     {
         return false;
     }
-    if ((pProto->linkState != VSO_LINK_DISCONNECTED) &&
-        (pProto->linkState != VSO_LINK_HANDSHAKING))
+    if ((pProto->linkState != VMXDECK_LINK_DISCONNECTED) &&
+        (pProto->linkState != VMXDECK_LINK_HANDSHAKING))
     {
         return false;
     }
@@ -211,21 +213,21 @@ vsoClientProtoRequestHelloNow
 }
 
 void
-vsoClientProtoRequestVolume
+vmxDeckClientProtoRequestVolume
 (
-    vsoClientProto_t *pProto,
-    bool              bIsDevice,
-    uint16_t          handle,
-    vsoUq115_t        volume,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    bool                  bIsDevice,
+    uint16_t              handle,
+    vmxDeckUq115_t        volume,
+    uint32_t              nowMs
 )
 {
-    if ((pProto == NULL) || (handle == VSO_INVALID_HANDLE))
+    if ((pProto == NULL) || (handle == VMXDECK_INVALID_HANDLE))
     {
         return;
     }
 
-    vsoUq115_t clamped = vsoUq115Clamp(volume);
+    vmxDeckUq115_t clamped = vmxDeckUq115Clamp(volume);
 
     /*
      * Apply optimistically to local mirror so UI responds on the very next
@@ -235,8 +237,8 @@ vsoClientProtoRequestVolume
     {
         if (bIsDevice)
         {
-            vsoClientDevice_t *pDev =
-                vsoClientStateFindDevice(pProto->pState, handle);
+            vmxDeckClientDevice_t *pDev =
+                vmxDeckClientStateFindDevice(pProto->pState, handle);
             if (pDev != NULL)
             {
                 pDev->volume = clamped;
@@ -245,8 +247,8 @@ vsoClientProtoRequestVolume
         }
         else
         {
-            vsoClientSession_t *pSess =
-                vsoClientStateFindSession(pProto->pState, handle);
+            vmxDeckClientSession_t *pSess =
+                vmxDeckClientStateFindSession(pProto->pState, handle);
             if (pSess != NULL)
             {
                 pSess->volume = clamped;
@@ -272,22 +274,22 @@ vsoClientProtoRequestVolume
     pProto->volPendingHandle    = handle;
     pProto->volPendingValue     = clamped;
 
-    if ((nowMs - pProto->lastVolTxMs) >= VSO_CLIENT_VOL_COALESCE_MS)
+    if ((nowMs - pProto->lastVolTxMs) >= VMXDECK_CLIENT_VOL_COALESCE_MS)
     {
         s_flushPendingVolume(pProto, nowMs);
     }
 }
 
 bool
-vsoClientProtoSendMute
+vmxDeckClientProtoSendMute
 (
-    vsoClientProto_t *pProto,
-    bool              bIsDevice,
-    uint16_t          handle,
-    bool              bIsMuted
+    vmxDeckClientProto_t *pProto,
+    bool                  bIsDevice,
+    uint16_t              handle,
+    bool                  bIsMuted
 )
 {
-    if ((pProto == NULL) || (handle == VSO_INVALID_HANDLE))
+    if ((pProto == NULL) || (handle == VMXDECK_INVALID_HANDLE))
     {
         return false;
     }
@@ -297,8 +299,8 @@ vsoClientProtoSendMute
     {
         if (bIsDevice)
         {
-            vsoClientDevice_t *pDev =
-                vsoClientStateFindDevice(pProto->pState, handle);
+            vmxDeckClientDevice_t *pDev =
+                vmxDeckClientStateFindDevice(pProto->pState, handle);
             if (pDev != NULL)
             {
                 pDev->bIsMuted = bIsMuted ? 1U : 0U;
@@ -307,8 +309,8 @@ vsoClientProtoSendMute
         }
         else
         {
-            vsoClientSession_t *pSess =
-                vsoClientStateFindSession(pProto->pState, handle);
+            vmxDeckClientSession_t *pSess =
+                vmxDeckClientStateFindSession(pProto->pState, handle);
             if (pSess != NULL)
             {
                 pSess->bIsMuted = bIsMuted ? 1U : 0U;
@@ -317,26 +319,26 @@ vsoClientProtoSendMute
         }
     }
 
-    if (pProto->linkState != VSO_LINK_READY)
+    if (pProto->linkState != VMXDECK_LINK_READY)
     {
         return false;
     }
 
-    vsoMessage_t msg;
+    vmxDeckMessage_t msg;
     memset(&msg, 0, sizeof(msg));
-    msg.header.msgType        = bIsDevice ? (uint8_t)VSO_MSG_SET_DEVICE_MUTE
-                                          : (uint8_t)VSO_MSG_SET_SESSION_MUTE;
-    msg.header.flags          = VSO_FLAG_ACK_REQUESTED;
-    msg.body.setMute.handle   = handle;
+    msg.header.msgType      = bIsDevice ? (uint8_t)VMXDECK_MSG_SET_DEVICE_MUTE
+                                        : (uint8_t)VMXDECK_MSG_SET_SESSION_MUTE;
+    msg.header.flags        = VMXDECK_FLAG_ACK_REQUESTED;
+    msg.body.setMute.handle = handle;
     msg.body.setMute.bIsMuted = bIsMuted ? 1U : 0U;
     return s_sendMessage(pProto, &msg);
 }
 
 bool
-vsoClientProtoSendPeakPeriod
+vmxDeckClientProtoSendPeakPeriod
 (
-    vsoClientProto_t *pProto,
-    uint16_t          periodMs
+    vmxDeckClientProto_t *pProto,
+    uint16_t              periodMs
 )
 {
     if (pProto == NULL)
@@ -347,42 +349,42 @@ vsoClientProtoSendPeakPeriod
     pProto->requestedPeakPeriodMs   = periodMs;
     pProto->diag.activePeakPeriodMs = periodMs;
 
-    if (pProto->linkState != VSO_LINK_READY)
+    if (pProto->linkState != VMXDECK_LINK_READY)
     {
         return false;
     }
 
-    vsoMessage_t msg;
+    vmxDeckMessage_t msg;
     memset(&msg, 0, sizeof(msg));
-    msg.header.msgType              = (uint8_t)VSO_MSG_SET_PEAK_PERIOD;
-    msg.header.flags                = VSO_FLAG_ACK_REQUESTED;
+    msg.header.msgType              = (uint8_t)VMXDECK_MSG_SET_PEAK_PERIOD;
+    msg.header.flags                = VMXDECK_FLAG_ACK_REQUESTED;
     msg.body.setPeakPeriod.periodMs = periodMs;
     return s_sendMessage(pProto, &msg);
 }
 
 bool
-vsoClientProtoSendSnapshotRequest
+vmxDeckClientProtoSendSnapshotRequest
 (
-    vsoClientProto_t *pProto
+    vmxDeckClientProto_t *pProto
 )
 {
-    if ((pProto == NULL) || (pProto->linkState != VSO_LINK_READY))
+    if ((pProto == NULL) || (pProto->linkState != VMXDECK_LINK_READY))
     {
         return false;
     }
 
-    vsoMessage_t msg;
+    vmxDeckMessage_t msg;
     memset(&msg, 0, sizeof(msg));
-    msg.header.msgType = (uint8_t)VSO_MSG_REQUEST_SNAPSHOT;
-    msg.header.flags   = VSO_FLAG_NONE;
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_REQUEST_SNAPSHOT;
+    msg.header.flags   = VMXDECK_FLAG_NONE;
     return s_sendMessage(pProto, &msg);
 }
 
 bool
-vsoClientProtoSendPing
+vmxDeckClientProtoSendPing
 (
-    vsoClientProto_t *pProto,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    uint32_t              nowMs
 )
 {
     if (pProto == NULL)
@@ -390,20 +392,20 @@ vsoClientProtoSendPing
         return false;
     }
 
-    vsoMessage_t msg;
+    vmxDeckMessage_t msg;
     memset(&msg, 0, sizeof(msg));
-    msg.header.msgType            = (uint8_t)VSO_MSG_PING;
-    msg.header.flags              = VSO_FLAG_NONE;
+    msg.header.msgType            = (uint8_t)VMXDECK_MSG_PING;
+    msg.header.flags              = VMXDECK_FLAG_NONE;
     msg.body.pingPong.timestampMs = nowMs;
     pProto->lastPingTxMs          = nowMs;
     return s_sendMessage(pProto, &msg);
 }
 
 void
-vsoClientProtoGetDiag
+vmxDeckClientProtoGetDiag
 (
-    const vsoClientProto_t *pProto,
-    vsoClientDiag_t        *pOutDiag
+    const vmxDeckClientProto_t *pProto,
+    vmxDeckClientDiag_t        *pOutDiag
 )
 {
     if ((pProto == NULL) || (pOutDiag == NULL))
@@ -424,8 +426,8 @@ vsoClientProtoGetDiag
 static bool
 s_sendMessage
 (
-    vsoClientProto_t *pProto,
-    vsoMessage_t     *pMsg
+    vmxDeckClientProto_t *pProto,
+    vmxDeckMessage_t     *pMsg
 )
 {
     if ((pProto == NULL) || (pProto->pTxFn == NULL))
@@ -433,13 +435,13 @@ s_sendMessage
         return false;
     }
 
-    pMsg->header.version = VSO_PROTOCOL_VERSION;
+    pMsg->header.version = VMXDECK_PROTOCOL_VERSION;
     pMsg->header.seq     = pProto->txSeq++;
 
     size_t frameLen = 0U;
-    if (vsoEncodeMessage(
+    if (vmxDeckEncodeMessage(
             pMsg, pProto->txFrameBuf, sizeof(pProto->txFrameBuf), &frameLen
-        ) != VSO_STATUS_OK)
+        ) != VMXDECK_STATUS_OK)
     {
         return false;
     }
@@ -455,23 +457,24 @@ s_sendMessage
 static bool
 s_sendClientHello
 (
-    vsoClientProto_t *pProto,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    uint32_t              nowMs
 )
 {
-    vsoMessage_t msg;
+    vmxDeckMessage_t msg;
     memset(&msg, 0, sizeof(msg));
-    msg.header.msgType                = (uint8_t)VSO_MSG_CLIENT_HELLO;
-    msg.header.flags                  = VSO_FLAG_NONE;
-    msg.body.clientHello.maxFrameSize = (uint16_t)VSO_MAX_ENCODED_FRAME_SIZE;
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_CLIENT_HELLO;
+    msg.header.flags   = VMXDECK_FLAG_NONE;
+    msg.body.clientHello.maxFrameSize =
+        (uint16_t)VMXDECK_MAX_ENCODED_FRAME_SIZE;
     msg.body.clientHello.requestedPeakPeriodMs = pProto->requestedPeakPeriodMs;
     msg.body.clientHello.capabilities          = 0U;
 
     pProto->lastHelloTxMs = nowMs;
-    if (pProto->linkState == VSO_LINK_DISCONNECTED)
+    if (pProto->linkState == VMXDECK_LINK_DISCONNECTED)
     {
-        pProto->linkState      = VSO_LINK_HANDSHAKING;
-        pProto->diag.linkState = VSO_LINK_HANDSHAKING;
+        pProto->linkState      = VMXDECK_LINK_HANDSHAKING;
+        pProto->diag.linkState = VMXDECK_LINK_HANDSHAKING;
         pProto->bStateDirty    = true;
     }
     return s_sendMessage(pProto, &msg);
@@ -480,8 +483,8 @@ s_sendClientHello
 static void
 s_flushPendingVolume
 (
-    vsoClientProto_t *pProto,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    uint32_t              nowMs
 )
 {
     if (!pProto->bVolPending)
@@ -489,19 +492,19 @@ s_flushPendingVolume
         return;
     }
 
-    vsoMessage_t msg;
+    vmxDeckMessage_t msg;
     memset(&msg, 0, sizeof(msg));
     msg.header.msgType        = pProto->bVolPendingIsDevice
-                                    ? (uint8_t)VSO_MSG_SET_DEVICE_VOLUME
-                                    : (uint8_t)VSO_MSG_SET_SESSION_VOLUME;
-    msg.header.flags          = VSO_FLAG_NONE;
+                                    ? (uint8_t)VMXDECK_MSG_SET_DEVICE_VOLUME
+                                    : (uint8_t)VMXDECK_MSG_SET_SESSION_VOLUME;
+    msg.header.flags          = VMXDECK_FLAG_NONE;
     msg.body.setVolume.handle = pProto->volPendingHandle;
-    msg.body.setVolume.volume = vsoUq115Clamp(pProto->volPendingValue);
+    msg.body.setVolume.volume = vmxDeckUq115Clamp(pProto->volPendingValue);
 
     pProto->bVolPending = false;
     pProto->lastVolTxMs = nowMs;
 
-    if (pProto->linkState == VSO_LINK_READY)
+    if (pProto->linkState == VMXDECK_LINK_READY)
     {
         (void)s_sendMessage(pProto, &msg);
     }
@@ -515,11 +518,11 @@ s_onDecodedFrame
     void          *pUserData
 )
 {
-    rxCtx_t          *pCtx   = (rxCtx_t *)pUserData;
-    vsoClientProto_t *pProto = pCtx->pProto;
+    rxCtx_t              *pCtx   = (rxCtx_t *)pUserData;
+    vmxDeckClientProto_t *pProto = pCtx->pProto;
 
-    vsoMessage_t msg;
-    if (vsoDecodePacket(pPacket, packetLen, &msg) != VSO_STATUS_OK)
+    vmxDeckMessage_t msg;
+    if (vmxDeckDecodePacket(pPacket, packetLen, &msg) != VMXDECK_STATUS_OK)
     {
         pProto->diag.rxDecodeErrors++;
         return;
@@ -528,30 +531,30 @@ s_onDecodedFrame
     pProto->lastRxMs = pCtx->nowMs;
     pProto->bRxSeen  = true;
 
-    switch ((vsoMsgType_t)msg.header.msgType)
+    switch ((vmxDeckMsgType_t)msg.header.msgType)
     {
-        case VSO_MSG_SERVER_HELLO:
+        case VMXDECK_MSG_SERVER_HELLO:
             pProto->diag.sessionEpoch = msg.body.serverHello.sessionEpoch;
             pProto->diag.activePeakPeriodMs =
                 msg.body.serverHello.activePeakPeriodMs;
-            pProto->linkState      = VSO_LINK_SYNCING;
-            pProto->diag.linkState = VSO_LINK_SYNCING;
+            pProto->linkState      = VMXDECK_LINK_SYNCING;
+            pProto->diag.linkState = VMXDECK_LINK_SYNCING;
             pProto->lastPingTxMs   = pCtx->nowMs;
             pProto->bStateDirty    = true;
             break;
 
-        case VSO_MSG_PING:
+        case VMXDECK_MSG_PING:
         {
-            vsoMessage_t pong;
+            vmxDeckMessage_t pong;
             memset(&pong, 0, sizeof(pong));
-            pong.header.msgType            = (uint8_t)VSO_MSG_PONG;
-            pong.header.flags              = VSO_FLAG_NONE;
+            pong.header.msgType            = (uint8_t)VMXDECK_MSG_PONG;
+            pong.header.flags              = VMXDECK_FLAG_NONE;
             pong.body.pingPong.timestampMs = msg.body.pingPong.timestampMs;
             (void)s_sendMessage(pProto, &pong);
             break;
         }
 
-        case VSO_MSG_PONG:
+        case VMXDECK_MSG_PONG:
         {
             uint32_t sent = msg.body.pingPong.timestampMs;
             pProto->diag.lastRttMs =
@@ -559,48 +562,50 @@ s_onDecodedFrame
             break;
         }
 
-        case VSO_MSG_ACK: pProto->diag.acksOk++; break;
+        case VMXDECK_MSG_ACK: pProto->diag.acksOk++; break;
 
-        case VSO_MSG_NACK: pProto->diag.nacks++; break;
+        case VMXDECK_MSG_NACK: pProto->diag.nacks++; break;
 
-        case VSO_MSG_SERVER_GOODBYE:
-            (void)vsoClientProtoNotifyLinkDown(pProto, pCtx->nowMs);
+        case VMXDECK_MSG_SERVER_GOODBYE:
+            (void)vmxDeckClientProtoNotifyLinkDown(pProto, pCtx->nowMs);
             pProto->bStateDirty = true;
             break;
 
-        case VSO_MSG_SNAPSHOT_BEGIN:
+        case VMXDECK_MSG_SNAPSHOT_BEGIN:
             /* A fresh snapshot is the host's whole truth: nothing to hold. */
             pProto->bVolHeld = false;
             if ((pProto->pState != NULL) &&
-                vsoClientStateApplyMessage(pProto->pState, &msg))
+                vmxDeckClientStateApplyMessage(pProto->pState, &msg))
             {
                 pProto->bStateDirty = true;
             }
-            if (pProto->linkState == VSO_LINK_HANDSHAKING)
+            if (pProto->linkState == VMXDECK_LINK_HANDSHAKING)
             {
-                pProto->linkState      = VSO_LINK_SYNCING;
-                pProto->diag.linkState = VSO_LINK_SYNCING;
+                pProto->linkState      = VMXDECK_LINK_SYNCING;
+                pProto->diag.linkState = VMXDECK_LINK_SYNCING;
                 pProto->bStateDirty    = true;
             }
             break;
 
-        case VSO_MSG_SNAPSHOT_END:
+        case VMXDECK_MSG_SNAPSHOT_END:
             if ((pProto->pState != NULL) &&
-                vsoClientStateApplyMessage(pProto->pState, &msg))
+                vmxDeckClientStateApplyMessage(pProto->pState, &msg))
             {
                 pProto->bStateDirty = true;
             }
-            pProto->linkState      = VSO_LINK_READY;
-            pProto->diag.linkState = VSO_LINK_READY;
+            pProto->linkState      = VMXDECK_LINK_READY;
+            pProto->diag.linkState = VMXDECK_LINK_READY;
             pProto->bStateDirty    = true;
             break;
 
-        case VSO_MSG_DEVICE_UPDATED:
-        case VSO_MSG_SESSION_UPDATED: s_applyHostVolume(pProto, &msg); break;
+        case VMXDECK_MSG_DEVICE_UPDATED:
+        case VMXDECK_MSG_SESSION_UPDATED:
+            s_applyHostVolume(pProto, &msg);
+            break;
 
         default:
             if ((pProto->pState != NULL) &&
-                vsoClientStateApplyMessage(pProto->pState, &msg))
+                vmxDeckClientStateApplyMessage(pProto->pState, &msg))
             {
                 pProto->bStateDirty = true;
             }
@@ -611,11 +616,11 @@ s_onDecodedFrame
 static void
 s_holdVolume
 (
-    vsoClientProto_t *pProto,
-    bool              bIsDevice,
-    uint16_t          handle,
-    vsoUq115_t        volume,
-    uint32_t          nowMs
+    vmxDeckClientProto_t *pProto,
+    bool                  bIsDevice,
+    uint16_t              handle,
+    vmxDeckUq115_t        volume,
+    uint32_t              nowMs
 )
 {
     /* A new target: the old one's hold ends, so the host's value shows. */
@@ -638,7 +643,7 @@ s_holdVolume
 static void
 s_releaseVolumeHold
 (
-    vsoClientProto_t *pProto
+    vmxDeckClientProto_t *pProto
 )
 {
     if (!pProto->bVolHeld)
@@ -652,17 +657,18 @@ s_releaseVolumeHold
     }
 
     /* Show the host's last word on the volume, if it differs. */
-    vsoUq115_t *pVolume = NULL;
+    vmxDeckUq115_t *pVolume = NULL;
     if (pProto->bVolHeldIsDevice)
     {
-        vsoClientDevice_t *pDev =
-            vsoClientStateFindDevice(pProto->pState, pProto->volHeldHandle);
+        vmxDeckClientDevice_t *pDev =
+            vmxDeckClientStateFindDevice(pProto->pState, pProto->volHeldHandle);
         pVolume = (pDev != NULL) ? &pDev->volume : NULL;
     }
     else
     {
-        vsoClientSession_t *pSess =
-            vsoClientStateFindSession(pProto->pState, pProto->volHeldHandle);
+        vmxDeckClientSession_t *pSess = vmxDeckClientStateFindSession(
+            pProto->pState, pProto->volHeldHandle
+        );
         pVolume = (pSess != NULL) ? &pSess->volume : NULL;
     }
     if ((pVolume != NULL) && (*pVolume != pProto->volHeldHostValue))
@@ -676,8 +682,8 @@ s_releaseVolumeHold
 static void
 s_applyHostVolume
 (
-    vsoClientProto_t   *pProto,
-    const vsoMessage_t *pMsg
+    vmxDeckClientProto_t   *pProto,
+    const vmxDeckMessage_t *pMsg
 )
 {
     if (pProto->pState == NULL)
@@ -685,30 +691,31 @@ s_applyHostVolume
         return;
     }
 
-    bool bIsDevice = (pMsg->header.msgType == (uint8_t)VSO_MSG_DEVICE_UPDATED);
-    uint16_t   handle  = 0U;
-    bool       bHasVol = false;
-    vsoUq115_t hostVol = 0U;
+    bool bIsDevice =
+        (pMsg->header.msgType == (uint8_t)VMXDECK_MSG_DEVICE_UPDATED);
+    uint16_t       handle  = 0U;
+    bool           bHasVol = false;
+    vmxDeckUq115_t hostVol = 0U;
     if (bIsDevice)
     {
-        handle = pMsg->body.deviceUpdated.deviceHandle;
-        bHasVol =
-            (pMsg->body.deviceUpdated.fieldMask & VSO_DEV_FIELD_VOLUME) != 0U;
-        hostVol = vsoUq115Clamp(pMsg->body.deviceUpdated.volume);
+        handle  = pMsg->body.deviceUpdated.deviceHandle;
+        bHasVol = (pMsg->body.deviceUpdated.fieldMask &
+                   VMXDECK_DEV_FIELD_VOLUME) != 0U;
+        hostVol = vmxDeckUq115Clamp(pMsg->body.deviceUpdated.volume);
     }
     else
     {
-        handle = pMsg->body.sessionUpdated.sessionHandle;
-        bHasVol =
-            (pMsg->body.sessionUpdated.fieldMask & VSO_SESS_FIELD_VOLUME) != 0U;
-        hostVol = vsoUq115Clamp(pMsg->body.sessionUpdated.volume);
+        handle  = pMsg->body.sessionUpdated.sessionHandle;
+        bHasVol = (pMsg->body.sessionUpdated.fieldMask &
+                   VMXDECK_SESS_FIELD_VOLUME) != 0U;
+        hostVol = vmxDeckUq115Clamp(pMsg->body.sessionUpdated.volume);
     }
 
     bool bHeld = bHasVol && pProto->bVolHeld &&
                  (pProto->bVolHeldIsDevice == bIsDevice) &&
                  (pProto->volHeldHandle == handle);
 
-    if (!vsoClientStateApplyMessage(pProto->pState, pMsg))
+    if (!vmxDeckClientStateApplyMessage(pProto->pState, pMsg))
     {
         return;
     }
@@ -735,8 +742,8 @@ s_applyHostVolume
     /* An earlier value, still in flight: keep showing the user's. */
     if (bIsDevice)
     {
-        vsoClientDevice_t *pDev =
-            vsoClientStateFindDevice(pProto->pState, handle);
+        vmxDeckClientDevice_t *pDev =
+            vmxDeckClientStateFindDevice(pProto->pState, handle);
         if (pDev != NULL)
         {
             pDev->volume = pProto->volHeldValue;
@@ -744,8 +751,8 @@ s_applyHostVolume
     }
     else
     {
-        vsoClientSession_t *pSess =
-            vsoClientStateFindSession(pProto->pState, handle);
+        vmxDeckClientSession_t *pSess =
+            vmxDeckClientStateFindSession(pProto->pState, handle);
         if (pSess != NULL)
         {
             pSess->volume = pProto->volHeldValue;

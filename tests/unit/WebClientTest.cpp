@@ -1,7 +1,7 @@
 /**
  * @file WebClientTest.cpp
- * @brief Unit tests for the browser client glue (`vso_web_client`), run on
- *        the host against a real `vso::server::ServerSession`.
+ * @brief Unit tests for the browser client glue (`vmxdeck_web_client`), run on
+ *        the host against a real `vmxdeck::server::ServerSession`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -9,11 +9,11 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server/ServerSession.h>
-#include <vso/server/VmxBridge.h>
-#include <vso/server_transport/InMemoryTransport.h>
-#include <vso/web_client/web_client.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server/ServerSession.h>
+#include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/server_transport/InMemoryTransport.h>
+#include <vmxdeck/web_client/web_client.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -32,14 +32,14 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server::ServerSession;
-using vso::server::ServerSessionConfig;
-using vso::server::VmxBridge;
-using vso::server_transport::InMemoryTransport;
-using vso::server_transport::TransportCallbacks;
-using vso::testing::FakeAudioDevice;
-using vso::testing::FakeAudioSession;
-using vso::testing::FakeVolumeMixer;
+using vmxdeck::server::ServerSession;
+using vmxdeck::server::ServerSessionConfig;
+using vmxdeck::server::VmxBridge;
+using vmxdeck::server_transport::InMemoryTransport;
+using vmxdeck::server_transport::TransportCallbacks;
+using vmxdeck::testing::FakeAudioDevice;
+using vmxdeck::testing::FakeAudioSession;
+using vmxdeck::testing::FakeVolumeMixer;
 
 /* ==== Internal Types ====================================================== */
 
@@ -60,7 +60,7 @@ class WebClientHarness
           std::make_shared<FakeAudioDevice>("Monitors", true, 0.70F, false)
       ),
       pSession(std::make_shared<FakeAudioSession>("DAW", 4444U, 0.50F, false)),
-      m_pClient(vsoWebClientCreate())
+      m_pClient(vmxDeckWebClientCreate())
     {
         pDevice->addFakeSession("daw", pSession);
         pDevice->addFakeSession(
@@ -80,7 +80,7 @@ class WebClientHarness
         m_pServer             = std::make_unique<ServerSession>(
             pServerSide,
             std::make_shared<VmxBridge>(
-                std::make_shared<vso::mixer_host::MixerHost>(pMixer)
+                std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
             ),
             cfg
         );
@@ -105,7 +105,7 @@ class WebClientHarness
     {
         m_pLink->stop();
         m_pServer->stop();
-        vsoWebClientDestroy(m_pClient);
+        vmxDeckWebClientDestroy(m_pClient);
     }
 
     WebClientHarness(const WebClientHarness &)            = delete;
@@ -120,13 +120,13 @@ class WebClientHarness
         {
             return false;
         }
-        vsoWebClientLinkUp(m_pClient, m_clockMs);
+        vmxDeckWebClientLinkUp(m_pClient, m_clockMs);
         flushTx();
         return pumpUntil(
             [this]
             {
-                return (vsoWebClientLinkState(m_pClient) == 3U) &&
-                       (vsoWebClientSessionCount(m_pClient) == 2U);
+                return (vmxDeckWebClientLinkState(m_pClient) == 3U) &&
+                       (vmxDeckWebClientSessionCount(m_pClient) == 2U);
             }
         );
     }
@@ -160,13 +160,15 @@ class WebClientHarness
     /** @brief Sends whatever the client queued. */
     void flushTx()
     {
-        const uint32_t size = vsoWebClientTxSize(m_pClient);
+        const uint32_t size = vmxDeckWebClientTxSize(m_pClient);
         if (size > 0U)
         {
             (void)m_pLink->send(
-                std::span<const uint8_t>(vsoWebClientTxData(m_pClient), size)
+                std::span<const uint8_t>(
+                    vmxDeckWebClientTxData(m_pClient), size
+                )
             );
-            vsoWebClientTxClear(m_pClient);
+            vmxDeckWebClientTxClear(m_pClient);
         }
     }
 
@@ -175,18 +177,18 @@ class WebClientHarness
         const std::vector<uint8_t> &bytes
     )
     {
-        const uint32_t capacity = vsoWebClientRxCapacity();
+        const uint32_t capacity = vmxDeckWebClientRxCapacity();
         for (size_t at = 0U; at < bytes.size(); at += capacity)
         {
             const auto len = static_cast<uint32_t>(
                 std::min<size_t>(capacity, bytes.size() - at)
             );
-            std::memcpy(vsoWebClientRxBuffer(m_pClient), &bytes[at], len);
-            (void)vsoWebClientFeed(m_pClient, len, m_clockMs);
+            std::memcpy(vmxDeckWebClientRxBuffer(m_pClient), &bytes[at], len);
+            (void)vmxDeckWebClientFeed(m_pClient, len, m_clockMs);
         }
     }
 
-    [[nodiscard]] vsoWebClient_t *client() const
+    [[nodiscard]] vmxDeckWebClient_t *client() const
     {
         return m_pClient;
     }
@@ -206,9 +208,9 @@ class WebClientHarness
         const std::string &name
     ) const
     {
-        for (uint32_t i = 0U; i < vsoWebClientSessionCount(m_pClient); ++i)
+        for (uint32_t i = 0U; i < vmxDeckWebClientSessionCount(m_pClient); ++i)
         {
-            if (name == vsoWebClientSessionName(m_pClient, i))
+            if (name == vmxDeckWebClientSessionName(m_pClient, i))
             {
                 return static_cast<int>(i);
             }
@@ -221,7 +223,7 @@ class WebClientHarness
     std::shared_ptr<FakeAudioSession> pSession;
 
   private:
-    vsoWebClient_t                    *m_pClient;
+    vmxDeckWebClient_t                *m_pClient;
     std::shared_ptr<InMemoryTransport> m_pLink;
     std::unique_ptr<ServerSession>     m_pServer;
     std::mutex                         m_rxMutex;
@@ -241,17 +243,17 @@ TEST(
 {
     WebClientHarness h;
     ASSERT_TRUE(h.connect());
-    const vsoWebClient_t *pClient = h.client();
+    const vmxDeckWebClient_t *pClient = h.client();
 
-    EXPECT_GT(vsoWebClientEpoch(pClient), 0U);
-    EXPECT_GT(vsoWebClientRevision(pClient), 0U);
+    EXPECT_GT(vmxDeckWebClientEpoch(pClient), 0U);
+    EXPECT_GT(vmxDeckWebClientRevision(pClient), 0U);
 
-    ASSERT_EQ(vsoWebClientDeviceCount(pClient), 1U);
-    EXPECT_STREQ(vsoWebClientDeviceName(pClient, 0U), "Monitors");
-    EXPECT_NEAR(vsoWebClientDeviceVolume(pClient, 0U), 0.70F, 0.001F);
-    EXPECT_FALSE(vsoWebClientDeviceMuted(pClient, 0U));
-    EXPECT_TRUE(vsoWebClientDeviceIsDefault(pClient, 0U));
-    const uint32_t deviceHandle = vsoWebClientDeviceHandle(pClient, 0U);
+    ASSERT_EQ(vmxDeckWebClientDeviceCount(pClient), 1U);
+    EXPECT_STREQ(vmxDeckWebClientDeviceName(pClient, 0U), "Monitors");
+    EXPECT_NEAR(vmxDeckWebClientDeviceVolume(pClient, 0U), 0.70F, 0.001F);
+    EXPECT_FALSE(vmxDeckWebClientDeviceMuted(pClient, 0U));
+    EXPECT_TRUE(vmxDeckWebClientDeviceIsDefault(pClient, 0U));
+    const uint32_t deviceHandle = vmxDeckWebClientDeviceHandle(pClient, 0U);
     EXPECT_NE(deviceHandle, 0U);
 
     const int daw    = h.sessionIndex("DAW");
@@ -259,13 +261,13 @@ TEST(
     ASSERT_GE(daw, 0);
     ASSERT_GE(locked, 0);
     const auto dawIdx = static_cast<uint32_t>(daw);
-    EXPECT_EQ(vsoWebClientSessionDevice(pClient, dawIdx), deviceHandle);
-    EXPECT_NEAR(vsoWebClientSessionVolume(pClient, dawIdx), 0.50F, 0.001F);
-    EXPECT_TRUE(vsoWebClientSessionControllable(pClient, dawIdx));
-    EXPECT_FALSE(
-        vsoWebClientSessionControllable(pClient, static_cast<uint32_t>(locked))
-    );
-    EXPECT_FALSE(vsoWebClientSessionIsSystemSounds(pClient, dawIdx));
+    EXPECT_EQ(vmxDeckWebClientSessionDevice(pClient, dawIdx), deviceHandle);
+    EXPECT_NEAR(vmxDeckWebClientSessionVolume(pClient, dawIdx), 0.50F, 0.001F);
+    EXPECT_TRUE(vmxDeckWebClientSessionControllable(pClient, dawIdx));
+    EXPECT_FALSE(vmxDeckWebClientSessionControllable(
+        pClient, static_cast<uint32_t>(locked)
+    ));
+    EXPECT_FALSE(vmxDeckWebClientSessionIsSystemSounds(pClient, dawIdx));
 }
 
 TEST(
@@ -275,31 +277,34 @@ TEST(
 {
     WebClientHarness h;
     ASSERT_TRUE(h.connect());
-    vsoWebClient_t *pClient = h.client();
-    const uint32_t  device  = vsoWebClientDeviceHandle(pClient, 0U);
-    const auto      dawIdx  = static_cast<uint32_t>(h.sessionIndex("DAW"));
-    const uint32_t  daw     = vsoWebClientSessionHandle(pClient, dawIdx);
+    vmxDeckWebClient_t *pClient = h.client();
+    const uint32_t      device  = vmxDeckWebClientDeviceHandle(pClient, 0U);
+    const auto          dawIdx  = static_cast<uint32_t>(h.sessionIndex("DAW"));
+    const uint32_t      daw = vmxDeckWebClientSessionHandle(pClient, dawIdx);
 
     // The model changes at once; the mixer follows over the wire.
-    vsoWebClientSetVolume(pClient, true, device, 0.25F, h.now());
-    EXPECT_NEAR(vsoWebClientDeviceVolume(pClient, 0U), 0.25F, 0.001F);
+    vmxDeckWebClientSetVolume(pClient, true, device, 0.25F, h.now());
+    EXPECT_NEAR(vmxDeckWebClientDeviceVolume(pClient, 0U), 0.25F, 0.001F);
     h.flushTx();
     EXPECT_TRUE(h.pumpUntil(
         [&h] { return std::fabs(h.pDevice->getVolume() - 0.25F) < 0.001F; }
     ));
 
-    EXPECT_TRUE(vsoWebClientSetMute(pClient, false, daw, true));
+    EXPECT_TRUE(vmxDeckWebClientSetMute(pClient, false, daw, true));
     h.flushTx();
     EXPECT_TRUE(h.pumpUntil([&h] { return h.pSession->isMuted(); }));
-    EXPECT_TRUE(h.pumpUntil(
-        [pClient, dawIdx] { return vsoWebClientSessionMuted(pClient, dawIdx); }
-    ));
+    EXPECT_TRUE(
+        h.pumpUntil([pClient, dawIdx]
+                    { return vmxDeckWebClientSessionMuted(pClient, dawIdx); })
+    );
 
     // Out-of-range volumes are clamped, NaN reads as 0.
-    vsoWebClientSetVolume(pClient, false, daw, 7.0F, h.now() + 100U);
-    EXPECT_NEAR(vsoWebClientSessionVolume(pClient, dawIdx), 1.0F, 0.001F);
-    vsoWebClientSetVolume(pClient, false, daw, std::nanf(""), h.now() + 200U);
-    EXPECT_NEAR(vsoWebClientSessionVolume(pClient, dawIdx), 0.0F, 0.001F);
+    vmxDeckWebClientSetVolume(pClient, false, daw, 7.0F, h.now() + 100U);
+    EXPECT_NEAR(vmxDeckWebClientSessionVolume(pClient, dawIdx), 1.0F, 0.001F);
+    vmxDeckWebClientSetVolume(
+        pClient, false, daw, std::nanf(""), h.now() + 200U
+    );
+    EXPECT_NEAR(vmxDeckWebClientSessionVolume(pClient, dawIdx), 0.0F, 0.001F);
 }
 
 TEST(
@@ -309,26 +314,26 @@ TEST(
 {
     WebClientHarness h;
     ASSERT_TRUE(h.connect());
-    vsoWebClient_t *pClient = h.client();
+    vmxDeckWebClient_t *pClient = h.client();
 
-    EXPECT_TRUE(vsoWebClientSetPeakPeriod(pClient, 40U));
+    EXPECT_TRUE(vmxDeckWebClientSetPeakPeriod(pClient, 40U));
     h.flushTx();
     ASSERT_TRUE(h.pMixer->waitPeakSamplingPeriod(40ms));
 
     h.pDevice->emitPeak(0.8F);
     EXPECT_TRUE(h.pumpUntil(
-        [pClient] { return vsoWebClientDevicePeak(pClient, 0U) > 0.7F; }
+        [pClient] { return vmxDeckWebClientDevicePeak(pClient, 0U) > 0.7F; }
     ));
 
     // The peak hold decays as the page ticks.
     h.pDevice->emitPeak(0.0F);
-    const float held = vsoWebClientDevicePeak(pClient, 0U);
+    const float held = vmxDeckWebClientDevicePeak(pClient, 0U);
     for (int i = 0; i < 20; ++i)
     {
         h.advance(100U);
-        (void)vsoWebClientTick(pClient, h.now());
+        (void)vmxDeckWebClientTick(pClient, h.now());
     }
-    EXPECT_LT(vsoWebClientDevicePeak(pClient, 0U), held);
+    EXPECT_LT(vmxDeckWebClientDevicePeak(pClient, 0U), held);
 }
 
 TEST(
@@ -338,18 +343,20 @@ TEST(
 {
     WebClientHarness h;
     ASSERT_TRUE(h.connect());
-    vsoWebClient_t *pClient = h.client();
+    vmxDeckWebClient_t *pClient = h.client();
 
-    vsoWebClientLinkDown(pClient, h.now());
-    EXPECT_EQ(vsoWebClientLinkState(pClient), 0U);
-    EXPECT_EQ(vsoWebClientDeviceCount(pClient), 0U);
-    EXPECT_EQ(vsoWebClientTxSize(pClient), 0U);
+    vmxDeckWebClientLinkDown(pClient, h.now());
+    EXPECT_EQ(vmxDeckWebClientLinkState(pClient), 0U);
+    EXPECT_EQ(vmxDeckWebClientDeviceCount(pClient), 0U);
+    EXPECT_EQ(vmxDeckWebClientTxSize(pClient), 0U);
 
-    vsoWebClientLinkUp(pClient, h.now() + 10U);
-    EXPECT_EQ(vsoWebClientLinkState(pClient), 1U) << "handshaking";
-    ASSERT_GT(vsoWebClientTxSize(pClient), 0U);
-    EXPECT_EQ(vsoWebClientTxData(pClient)[vsoWebClientTxSize(pClient) - 1U], 0U)
-        << "a whole COBS frame, ending in its delimiter";
+    vmxDeckWebClientLinkUp(pClient, h.now() + 10U);
+    EXPECT_EQ(vmxDeckWebClientLinkState(pClient), 1U) << "handshaking";
+    ASSERT_GT(vmxDeckWebClientTxSize(pClient), 0U);
+    EXPECT_EQ(
+        vmxDeckWebClientTxData(pClient)[vmxDeckWebClientTxSize(pClient) - 1U],
+        0U
+    ) << "a whole COBS frame, ending in its delimiter";
 }
 
 TEST(
@@ -357,18 +364,22 @@ TEST(
     OutOfRangeReadsAndGarbageAreHarmless
 )
 {
-    vsoWebClient_t *pClient = vsoWebClientCreate();
+    vmxDeckWebClient_t *pClient = vmxDeckWebClientCreate();
     ASSERT_NE(pClient, nullptr);
-    EXPECT_EQ(vsoWebClientDeviceCount(pClient), 0U);
-    EXPECT_EQ(vsoWebClientDeviceHandle(pClient, 3U), 0U);
-    EXPECT_STREQ(vsoWebClientDeviceName(pClient, 3U), "");
-    EXPECT_STREQ(vsoWebClientSessionName(pClient, 99U), "");
-    EXPECT_EQ(vsoWebClientSessionVolume(pClient, 99U), 0.0F);
-    EXPECT_FALSE(vsoWebClientSessionControllable(pClient, 99U));
+    EXPECT_EQ(vmxDeckWebClientDeviceCount(pClient), 0U);
+    EXPECT_EQ(vmxDeckWebClientDeviceHandle(pClient, 3U), 0U);
+    EXPECT_STREQ(vmxDeckWebClientDeviceName(pClient, 3U), "");
+    EXPECT_STREQ(vmxDeckWebClientSessionName(pClient, 99U), "");
+    EXPECT_EQ(vmxDeckWebClientSessionVolume(pClient, 99U), 0.0F);
+    EXPECT_FALSE(vmxDeckWebClientSessionControllable(pClient, 99U));
 
     // Noise, then an oversized length, decode to nothing.
-    std::memset(vsoWebClientRxBuffer(pClient), 0xA5, vsoWebClientRxCapacity());
-    EXPECT_FALSE(vsoWebClientFeed(pClient, vsoWebClientRxCapacity() * 2U, 5U));
-    EXPECT_EQ(vsoWebClientDeviceCount(pClient), 0U);
-    vsoWebClientDestroy(pClient);
+    std::memset(
+        vmxDeckWebClientRxBuffer(pClient), 0xA5, vmxDeckWebClientRxCapacity()
+    );
+    EXPECT_FALSE(
+        vmxDeckWebClientFeed(pClient, vmxDeckWebClientRxCapacity() * 2U, 5U)
+    );
+    EXPECT_EQ(vmxDeckWebClientDeviceCount(pClient), 0U);
+    vmxDeckWebClientDestroy(pClient);
 }

@@ -1,18 +1,18 @@
 # Targets:
-# - vso_server_core (`vso::server_core`): VmxBridge + ServerSession.
-# - vso_server_app: internal building blocks of the `server` executable
+# - vmxdeck_server_core (`vmxdeck::server_core`): VmxBridge + ServerSession.
+# - vmxdeck_server_app: internal building blocks of the `server` executable
 #   (options, logging, shutdown signals, transport factory), a
-#   separate static library so vso_unit_tests can exercise them; its headers
+#   separate static library so vmxdeck_unit_tests can exercise them; its headers
 #   stay private next to the sources.
 # - server: the host daemon executable.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
-# vmx is fetched with the shared host dependencies (cmake/VsoHostDeps.cmake).
+# vmx is fetched with the shared host dependencies (cmake/VmxDeckHostDeps.cmake).
 
 # ==== Sources =================================================================
 
-set(vso_server_core_sources
+set(vmxdeck_server_core_sources
   VmxBridge.cpp
   VmxBridgeDeviceObserver.cpp
   VmxBridgeDeviceObserver.h
@@ -23,12 +23,12 @@ set(vso_server_core_sources
   VmxBridgeSessionObserver.cpp
   VmxBridgeSessionObserver.h
   ServerSession.cpp
-  include/vso/server/VmxBridge.h
-  include/vso/server/ServerSession.h
-  include/vso/server/ServerSessionStats.h
+  include/vmxdeck/server/VmxBridge.h
+  include/vmxdeck/server/ServerSession.h
+  include/vmxdeck/server/ServerSessionStats.h
 )
 
-set(vso_server_app_sources
+set(vmxdeck_server_app_sources
   HostConfig.cpp
   HostConfig.h
   Logging.cpp
@@ -42,12 +42,12 @@ set(vso_server_app_sources
 )
 
 if (WIN32)
-  list(APPEND vso_server_app_sources
+  list(APPEND vmxdeck_server_app_sources
     LocalTime_windows.cpp
     ShutdownSignal_windows.cpp
   )
 else()
-  list(APPEND vso_server_app_sources
+  list(APPEND vmxdeck_server_app_sources
     LocalTime_posix.cpp
     ShutdownSignal_posix.cpp
   )
@@ -55,10 +55,10 @@ endif()
 
 # ==== Target Definition =======================================================
 
-add_library(vso_server_core STATIC ${vso_server_core_sources})
-add_library(vso::server_core ALIAS vso_server_core)
+add_library(vmxdeck_server_core STATIC ${vmxdeck_server_core_sources})
+add_library(vmxdeck::server_core ALIAS vmxdeck_server_core)
 
-add_library(vso_server_app STATIC ${vso_server_app_sources})
+add_library(vmxdeck_server_app STATIC ${vmxdeck_server_app_sources})
 
 add_executable(server
   main.cpp
@@ -66,31 +66,31 @@ add_executable(server
 
 # ==== Include Directories =====================================================
 
-target_include_directories(vso_server_core
+target_include_directories(vmxdeck_server_core
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 # ==== Link Libraries ==========================================================
 
-target_link_libraries(vso_server_core
+target_link_libraries(vmxdeck_server_core
   PUBLIC vmx::core
-  PUBLIC vso::mixer_host
-  PUBLIC vso::wire_protocol
-  PUBLIC vso::server_transport
+  PUBLIC vmxdeck::mixer_host
+  PUBLIC vmxdeck::wire_protocol
+  PUBLIC vmxdeck::server_transport
 )
 
-target_link_libraries(vso_server_app
-  PUBLIC vso::server_core
-  PUBLIC vso::host_service
-  PUBLIC vso::web_assets
-  PUBLIC vso::mixer_mock
+target_link_libraries(vmxdeck_server_app
+  PUBLIC vmxdeck::server_core
+  PUBLIC vmxdeck::host_service
+  PUBLIC vmxdeck::web_assets
+  PUBLIC vmxdeck::mixer_mock
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
 )
 
 target_link_libraries(server
-  PRIVATE vso_server_app
+  PRIVATE vmxdeck_server_app
   PRIVATE fmt::fmt
 )
 
@@ -106,14 +106,14 @@ endif()
 
 # ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_server_core PUBLIC cxx_std_20)
-vso_enable_strict_cxx_warnings(vso_server_core)
+target_compile_features(vmxdeck_server_core PUBLIC cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_server_core)
 
-target_compile_features(vso_server_app PUBLIC cxx_std_20)
-vso_enable_strict_cxx_warnings(vso_server_app)
+target_compile_features(vmxdeck_server_app PUBLIC cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_server_app)
 
 target_compile_features(server PRIVATE cxx_std_20)
-vso_enable_strict_cxx_warnings(server)
+vmxdeck_enable_strict_cxx_warnings(server)
 
 # ==== Tests / Install / Custom Commands =======================================
 

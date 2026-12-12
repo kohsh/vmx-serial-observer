@@ -5,18 +5,18 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vso/client_core/gfx.h>
+#include <vmxdeck/client_core/gfx.h>
 
 /* ==== Public Function Implementations ===================================== */
 
 void
-vsoGfxBeginStrip
+vmxDeckGfxBeginStrip
 (
-    vsoGfx_t *pGfx,
-    uint16_t *pBuf,
-    uint16_t  width,
-    uint16_t  stripY,
-    uint16_t  stripH
+    vmxDeckGfx_t *pGfx,
+    uint16_t     *pBuf,
+    uint16_t      width,
+    uint16_t      stripY,
+    uint16_t      stripH
 )
 {
     pGfx->pBuf   = pBuf;
@@ -26,10 +26,10 @@ vsoGfxBeginStrip
 }
 
 void
-vsoGfxClear
+vmxDeckGfxClear
 (
-    vsoGfx_t *pGfx,
-    uint16_t  color
+    vmxDeckGfx_t *pGfx,
+    uint16_t      color
 )
 {
     if ((pGfx == NULL) || (pGfx->pBuf == NULL))
@@ -44,14 +44,14 @@ vsoGfxClear
 }
 
 void
-vsoGfxFillRect
+vmxDeckGfxFillRect
 (
-    vsoGfx_t *pGfx,
-    int32_t   x,
-    int32_t   y,
-    int32_t   w,
-    int32_t   h,
-    uint16_t  color
+    vmxDeckGfx_t *pGfx,
+    int32_t       x,
+    int32_t       y,
+    int32_t       w,
+    int32_t       h,
+    uint16_t      color
 )
 {
     if ((pGfx == NULL) || (pGfx->pBuf == NULL) || (w <= 0) || (h <= 0))
@@ -101,61 +101,61 @@ vsoGfxFillRect
 }
 
 void
-vsoGfxDrawRect
+vmxDeckGfxDrawRect
 (
-    vsoGfx_t *pGfx,
-    int32_t   x,
-    int32_t   y,
-    int32_t   w,
-    int32_t   h,
-    uint16_t  color
+    vmxDeckGfx_t *pGfx,
+    int32_t       x,
+    int32_t       y,
+    int32_t       w,
+    int32_t       h,
+    uint16_t      color
 )
 {
     if ((w <= 0) || (h <= 0))
     {
         return;
     }
-    vsoGfxFillRect(pGfx, x, y, w, 1, color);
-    vsoGfxFillRect(pGfx, x, y + h - 1, w, 1, color);
+    vmxDeckGfxFillRect(pGfx, x, y, w, 1, color);
+    vmxDeckGfxFillRect(pGfx, x, y + h - 1, w, 1, color);
     if (h > 2)
     {
-        vsoGfxFillRect(pGfx, x, y + 1, 1, h - 2, color);
-        vsoGfxFillRect(pGfx, x + w - 1, y + 1, 1, h - 2, color);
+        vmxDeckGfxFillRect(pGfx, x, y + 1, 1, h - 2, color);
+        vmxDeckGfxFillRect(pGfx, x + w - 1, y + 1, 1, h - 2, color);
     }
 }
 
 void
-vsoGfxFillRoundRect
+vmxDeckGfxFillRoundRect
 (
-    vsoGfx_t *pGfx,
-    int32_t   x,
-    int32_t   y,
-    int32_t   w,
-    int32_t   h,
-    uint16_t  color
+    vmxDeckGfx_t *pGfx,
+    int32_t       x,
+    int32_t       y,
+    int32_t       w,
+    int32_t       h,
+    uint16_t      color
 )
 {
     if ((w <= 4) || (h <= 4))
     {
-        vsoGfxFillRect(pGfx, x, y, w, h, color);
+        vmxDeckGfxFillRect(pGfx, x, y, w, h, color);
         return;
     }
-    vsoGfxFillRect(pGfx, x + 2, y, w - 4, 1, color);
-    vsoGfxFillRect(pGfx, x + 1, y + 1, w - 2, 1, color);
-    vsoGfxFillRect(pGfx, x, y + 2, w, h - 4, color);
-    vsoGfxFillRect(pGfx, x + 1, y + h - 2, w - 2, 1, color);
-    vsoGfxFillRect(pGfx, x + 2, y + h - 1, w - 4, 1, color);
+    vmxDeckGfxFillRect(pGfx, x + 2, y, w - 4, 1, color);
+    vmxDeckGfxFillRect(pGfx, x + 1, y + 1, w - 2, 1, color);
+    vmxDeckGfxFillRect(pGfx, x, y + 2, w, h - 4, color);
+    vmxDeckGfxFillRect(pGfx, x + 1, y + h - 2, w - 2, 1, color);
+    vmxDeckGfxFillRect(pGfx, x + 2, y + h - 1, w - 4, 1, color);
 }
 
 void
-vsoGfxDrawChar
+vmxDeckGfxDrawChar
 (
-    vsoGfx_t *pGfx,
-    int32_t   x,
-    int32_t   y,
-    char      ch,
-    uint16_t  color,
-    uint8_t   scale
+    vmxDeckGfx_t *pGfx,
+    int32_t       x,
+    int32_t       y,
+    char          ch,
+    uint16_t      color,
+    uint8_t       scale
 )
 {
     if ((pGfx == NULL) || (pGfx->pBuf == NULL) || (scale == 0U))
@@ -171,7 +171,7 @@ vsoGfxDrawChar
         return;
     }
 
-    const uint8_t *pCols = vsoFont5x7Glyph(ch);
+    const uint8_t *pCols = vmxDeckFont5x7Glyph(ch);
     for (int32_t c = 0; c < 5; ++c)
     {
         uint8_t bits = pCols[c];
@@ -184,7 +184,7 @@ vsoGfxDrawChar
         {
             if ((bits & (1U << (uint32_t)r)) != 0U)
             {
-                vsoGfxFillRect(
+                vmxDeckGfxFillRect(
                     pGfx, px, y + (r * (int32_t)scale), (int32_t)scale,
                     (int32_t)scale, color
                 );
@@ -194,15 +194,15 @@ vsoGfxDrawChar
 }
 
 int32_t
-vsoGfxDrawText
+vmxDeckGfxDrawText
 (
-    vsoGfx_t   *pGfx,
-    int32_t     x,
-    int32_t     y,
-    const char *pText,
-    size_t      maxChars,
-    uint16_t    color,
-    uint8_t     scale
+    vmxDeckGfx_t *pGfx,
+    int32_t       x,
+    int32_t       y,
+    const char   *pText,
+    size_t        maxChars,
+    uint16_t      color,
+    uint8_t       scale
 )
 {
     if ((pGfx == NULL) || (pText == NULL) || (scale == 0U))
@@ -215,7 +215,7 @@ vsoGfxDrawText
     size_t  i   = 0U;
     while ((pText[i] != '\0') && ((maxChars == 0U) || (i < maxChars)))
     {
-        vsoGfxDrawChar(pGfx, cx, y, pText[i], color, scale);
+        vmxDeckGfxDrawChar(pGfx, cx, y, pText[i], color, scale);
         cx += adv;
         ++i;
     }
@@ -223,16 +223,16 @@ vsoGfxDrawText
 }
 
 void
-vsoGfxDrawVuBarH
+vmxDeckGfxDrawVuBarH
 (
-    vsoGfx_t  *pGfx,
-    int32_t    x,
-    int32_t    y,
-    int32_t    w,
-    int32_t    h,
-    vsoUq115_t peak,
-    vsoUq115_t peakHold,
-    uint16_t   bgColor
+    vmxDeckGfx_t  *pGfx,
+    int32_t        x,
+    int32_t        y,
+    int32_t        w,
+    int32_t        h,
+    vmxDeckUq115_t peak,
+    vmxDeckUq115_t peakHold,
+    uint16_t       bgColor
 )
 {
     if ((pGfx == NULL) || (w <= 0) || (h <= 0))
@@ -240,58 +240,60 @@ vsoGfxDrawVuBarH
         return;
     }
 
-    vsoGfxFillRect(pGfx, x, y, w, h, bgColor);
+    vmxDeckGfxFillRect(pGfx, x, y, w, h, bgColor);
 
-    int32_t fillW    = (int32_t)(((uint32_t)vsoUq115Clamp(peak) * (uint32_t)w) /
-                                 VSO_UQ1_15_ONE);
+    int32_t fillW =
+        (int32_t)(((uint32_t)vmxDeckUq115Clamp(peak) * (uint32_t)w) /
+                  VMXDECK_UQ1_15_ONE);
     int32_t greenEnd = (w * 65) / 100;
     int32_t amberEnd = (w * 88) / 100;
 
     if (fillW > 0)
     {
         int32_t greenW = (fillW < greenEnd) ? fillW : greenEnd;
-        vsoGfxFillRect(pGfx, x, y, greenW, h, VSO_COL_GREEN);
+        vmxDeckGfxFillRect(pGfx, x, y, greenW, h, VMXDECK_COL_GREEN);
 
         if (fillW > greenEnd)
         {
             int32_t amberClamped = (fillW < amberEnd) ? fillW : amberEnd;
-            vsoGfxFillRect(
-                pGfx, x + greenEnd, y, amberClamped - greenEnd, h, VSO_COL_AMBER
+            vmxDeckGfxFillRect(
+                pGfx, x + greenEnd, y, amberClamped - greenEnd, h,
+                VMXDECK_COL_AMBER
             );
         }
         if (fillW > amberEnd)
         {
-            vsoGfxFillRect(
-                pGfx, x + amberEnd, y, fillW - amberEnd, h, VSO_COL_RED
+            vmxDeckGfxFillRect(
+                pGfx, x + amberEnd, y, fillW - amberEnd, h, VMXDECK_COL_RED
             );
         }
     }
 
     /* Peak-hold marker tick. */
     int32_t holdX =
-        (int32_t)(((uint32_t)vsoUq115Clamp(peakHold) * (uint32_t)w) /
-                  VSO_UQ1_15_ONE);
+        (int32_t)(((uint32_t)vmxDeckUq115Clamp(peakHold) * (uint32_t)w) /
+                  VMXDECK_UQ1_15_ONE);
     if (holdX > 1)
     {
         if (holdX > (w - 2))
         {
             holdX = w - 2;
         }
-        vsoGfxFillRect(pGfx, x + holdX, y, 2, h, VSO_COL_WHITE);
+        vmxDeckGfxFillRect(pGfx, x + holdX, y, 2, h, VMXDECK_COL_WHITE);
     }
 }
 
 void
-vsoGfxDrawVuBarV
+vmxDeckGfxDrawVuBarV
 (
-    vsoGfx_t  *pGfx,
-    int32_t    x,
-    int32_t    y,
-    int32_t    w,
-    int32_t    h,
-    vsoUq115_t peak,
-    vsoUq115_t peakHold,
-    uint16_t   bgColor
+    vmxDeckGfx_t  *pGfx,
+    int32_t        x,
+    int32_t        y,
+    int32_t        w,
+    int32_t        h,
+    vmxDeckUq115_t peak,
+    vmxDeckUq115_t peakHold,
+    uint16_t       bgColor
 )
 {
     if ((pGfx == NULL) || (w <= 0) || (h <= 0))
@@ -299,10 +301,11 @@ vsoGfxDrawVuBarV
         return;
     }
 
-    vsoGfxFillRect(pGfx, x, y, w, h, bgColor);
+    vmxDeckGfxFillRect(pGfx, x, y, w, h, bgColor);
 
-    int32_t fillH    = (int32_t)(((uint32_t)vsoUq115Clamp(peak) * (uint32_t)h) /
-                                 VSO_UQ1_15_ONE);
+    int32_t fillH =
+        (int32_t)(((uint32_t)vmxDeckUq115Clamp(peak) * (uint32_t)h) /
+                  VMXDECK_UQ1_15_ONE);
     int32_t greenEnd = (h * 65) / 100;
     int32_t amberEnd = (h * 88) / 100;
     int32_t bottom   = y + h;
@@ -310,33 +313,37 @@ vsoGfxDrawVuBarV
     if (fillH > 0)
     {
         int32_t greenH = (fillH < greenEnd) ? fillH : greenEnd;
-        vsoGfxFillRect(pGfx, x, bottom - greenH, w, greenH, VSO_COL_GREEN);
+        vmxDeckGfxFillRect(
+            pGfx, x, bottom - greenH, w, greenH, VMXDECK_COL_GREEN
+        );
 
         if (fillH > greenEnd)
         {
             int32_t amberClamped = (fillH < amberEnd) ? fillH : amberEnd;
-            vsoGfxFillRect(
+            vmxDeckGfxFillRect(
                 pGfx, x, bottom - amberClamped, w, amberClamped - greenEnd,
-                VSO_COL_AMBER
+                VMXDECK_COL_AMBER
             );
         }
         if (fillH > amberEnd)
         {
-            vsoGfxFillRect(
-                pGfx, x, bottom - fillH, w, fillH - amberEnd, VSO_COL_RED
+            vmxDeckGfxFillRect(
+                pGfx, x, bottom - fillH, w, fillH - amberEnd, VMXDECK_COL_RED
             );
         }
     }
 
     int32_t holdH =
-        (int32_t)(((uint32_t)vsoUq115Clamp(peakHold) * (uint32_t)h) /
-                  VSO_UQ1_15_ONE);
+        (int32_t)(((uint32_t)vmxDeckUq115Clamp(peakHold) * (uint32_t)h) /
+                  VMXDECK_UQ1_15_ONE);
     if (holdH > 1)
     {
         if (holdH > (h - 2))
         {
             holdH = h - 2;
         }
-        vsoGfxFillRect(pGfx, x, bottom - holdH - 2, w, 2, VSO_COL_WHITE);
+        vmxDeckGfxFillRect(
+            pGfx, x, bottom - holdH - 2, w, 2, VMXDECK_COL_WHITE
+        );
     }
 }

@@ -83,7 +83,7 @@ def find_renode(repo: Path) -> str:
         if cand and Path(cand).is_file():
             return cand
     raise FileNotFoundError(
-        "Renode not found. Install it via `python3 vso.py` (Prerequisites [p]) or add `renode` to PATH."
+        "Renode not found. Install it via `python3 vmxdeck.py` (Prerequisites [p]) or add `renode` to PATH."
     )
 
 
@@ -270,7 +270,7 @@ class PanelRecorder:
         self.sock.sendall(struct.pack("<BBbB", ord("E"), enc_id, detents, 0))
 
     def pulse_button(self, btn_id: int, virtual_ms: int = 80) -> None:
-        """Send a deterministic virtual-time button pulse ('P') to Renode VsoFrontPanel."""
+        """Send a deterministic virtual-time button pulse ('P') to Renode VmxDeckFrontPanel."""
         units_10ms = max(1, min(255, (virtual_ms + 9) // 10))
         self.sock.sendall(struct.pack("<BBBB", ord("P"), btn_id, units_10ms, 0))
 
@@ -458,7 +458,7 @@ def main() -> int:
         if not wait_tcp("127.0.0.1", srv_port, 10.0):
             raise RuntimeError("Host server failed to bind TCP port")
 
-        resc = f"$elf=@{elf.as_posix()}; $uartPort={uart_port}; include @sim/renode/vso_client.resc"
+        resc = f"$elf=@{elf.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=REPO_ROOT,
@@ -468,7 +468,7 @@ def main() -> int:
         )
         procs.append(renode)
         if not wait_tcp("127.0.0.1", panel_port, 30.0):
-            raise RuntimeError("Renode VsoFrontPanel bridge failed to bind port 9100")
+            raise RuntimeError("Renode VmxDeckFrontPanel bridge failed to bind port 9100")
 
         rec = PanelRecorder("127.0.0.1", panel_port)
         if not rec.wait_for(

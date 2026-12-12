@@ -1,11 +1,11 @@
 /**
  * @file SerialPortWatcherTest.cpp
- * @brief Unit tests for `vso::server_transport::SerialPortWatcher`.
+ * @brief Unit tests for `vmxdeck::server_transport::SerialPortWatcher`.
  */
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vso/server_transport/SerialPortWatcher.h>
+#include <vmxdeck/server_transport/SerialPortWatcher.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -20,9 +20,9 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vso::server_transport::SerialMatchCriteria;
-using vso::server_transport::SerialPortInfo;
-using vso::server_transport::SerialPortWatcher;
+using vmxdeck::server_transport::SerialMatchCriteria;
+using vmxdeck::server_transport::SerialPortInfo;
+using vmxdeck::server_transport::SerialPortWatcher;
 
 /* ==== Internal Types ====================================================== */
 
@@ -95,15 +95,15 @@ class ReportLog
 
 /* ==== Forward Declarations ================================================ */
 
-SerialPortInfo      vsoPort(const std::string &path);
+SerialPortInfo      vmxDeckPort(const std::string &path);
 SerialPortInfo      otherPort(const std::string &path);
-SerialMatchCriteria vsoCriteria();
+SerialMatchCriteria vmxDeckCriteria();
 
 /* ==== Static Function Implementations ===================================== */
 
-/** @brief A port that identifies itself as a VSO device. */
+/** @brief A port that identifies itself as a VMX Deck device. */
 SerialPortInfo
-vsoPort
+vmxDeckPort
 (
     const std::string &path
 )
@@ -112,9 +112,9 @@ vsoPort
         .port         = path,
         .vid          = 0x1209U,
         .pid          = 0x0001U,
-        .manufacturer = "VMX Serial Observer",
-        .product      = "VSO Audio Controller",
-        .serialNumber = "VSO-" + path,
+        .manufacturer = "VMX Deck",
+        .product      = "VMX Deck Audio Controller",
+        .serialNumber = "VXD-" + path,
     };
 }
 
@@ -134,12 +134,12 @@ otherPort
 }
 
 SerialMatchCriteria
-vsoCriteria()
+vmxDeckCriteria()
 {
     return {
-        .manufacturer = "VMX Serial Observer",
-        .product      = "VSO Audio Controller",
-        .serialPrefix = "VSO-",
+        .manufacturer = "VMX Deck",
+        .product      = "VMX Deck Audio Controller",
+        .serialPrefix = "VXD-",
     };
 }
 
@@ -153,10 +153,10 @@ TEST(
 )
 {
     FakePorts fake;
-    fake.set({vsoPort("/dev/a"), otherPort("/dev/bt")});
+    fake.set({vmxDeckPort("/dev/a"), otherPort("/dev/bt")});
     SerialPortWatcher watcher(
         {
-            .criteria     = vsoCriteria(),
+            .criteria     = vmxDeckCriteria(),
             .fixedPort    = {},
             .pollInterval = 5ms,
             .enumerator   = [&fake] { return fake.list(); },
@@ -170,17 +170,19 @@ TEST(
     EXPECT_EQ(log.waitFor(1U, 0ms), (std::vector<std::string>{"+/dev/a"}))
         << "ports present at start are reported before start() returns";
     ASSERT_EQ(watcher.ports().size(), 1U);
-    EXPECT_EQ(watcher.ports()[0].serialNumber, "VSO-/dev/a");
+    EXPECT_EQ(watcher.ports()[0].serialNumber, "VXD-/dev/a");
 
     // A second device arrives; the first stays.
-    fake.set({vsoPort("/dev/a"), otherPort("/dev/bt"), vsoPort("/dev/b")});
+    fake.set(
+        {vmxDeckPort("/dev/a"), otherPort("/dev/bt"), vmxDeckPort("/dev/b")}
+    );
     EXPECT_EQ(log.waitFor(2U).back(), "+/dev/b");
     EXPECT_EQ(watcher.ports().size(), 2U);
 
     // Unplug and replug.
-    fake.set({vsoPort("/dev/b")});
+    fake.set({vmxDeckPort("/dev/b")});
     EXPECT_EQ(log.waitFor(3U).back(), "-/dev/a");
-    fake.set({vsoPort("/dev/b"), vsoPort("/dev/a")});
+    fake.set({vmxDeckPort("/dev/b"), vmxDeckPort("/dev/a")});
     EXPECT_EQ(log.waitFor(4U).back(), "+/dev/a");
 
     watcher.stop();
@@ -196,10 +198,10 @@ TEST(
 )
 {
     FakePorts fake;
-    fake.set({vsoPort("/dev/a")});
+    fake.set({vmxDeckPort("/dev/a")});
     SerialPortWatcher watcher(
         {
-            .criteria     = vsoCriteria(),
+            .criteria     = vmxDeckCriteria(),
             .fixedPort    = {},
             .pollInterval = 5ms,
             .enumerator   = [&fake] { return fake.list(); },
@@ -250,7 +252,7 @@ TEST(
 {
     SerialPortWatcher watcher(
         {
-            .criteria     = vsoCriteria(),
+            .criteria     = vmxDeckCriteria(),
             .fixedPort    = {},
             .pollInterval = 5ms,
             .enumerator   = []

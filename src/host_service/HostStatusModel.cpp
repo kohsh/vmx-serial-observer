@@ -1,6 +1,6 @@
 /**
  * @file HostStatusModel.cpp
- * @ingroup vso_host_service
+ * @ingroup vmxdeck_host_service
  * @brief A `ClientHost`'s sources and clients, with the queue of changes.
  */
 
@@ -10,7 +10,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::host_service
+namespace vmxdeck::host_service
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -352,4 +352,4 @@ sameTcp
 
 } // namespace
 
-} // namespace vso::host_service
+} // namespace vmxdeck::host_service

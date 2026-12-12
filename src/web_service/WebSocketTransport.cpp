@@ -1,6 +1,6 @@
 /**
  * @file WebSocketTransport.cpp
- * @ingroup vso_web_service
+ * @ingroup vmxdeck_web_service
  * @brief One WebSocket connection as an `ITransport`.
  */
 
@@ -13,7 +13,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vso::web_service
+namespace vmxdeck::web_service
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -42,7 +42,7 @@ WebSocketTransport::~WebSocketTransport()
 void
 WebSocketTransport::setCallbacks
 (
-    vso::server_transport::TransportCallbacks callbacks
+    vmxdeck::server_transport::TransportCallbacks callbacks
 )
 {
     const std::scoped_lock lock(m_gateMutex);
@@ -198,4 +198,4 @@ WebSocketTransport::reportDisconnect
     }
 }
 
-} // namespace vso::web_service
+} // namespace vmxdeck::web_service

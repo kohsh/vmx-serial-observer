@@ -7,23 +7,23 @@
 # ==== Sources =================================================================
 
 # Project-owned sources built with strict warnings; the newlib stubs are not.
-set(vso_board_strict_sources
+set(vmxdeck_board_strict_sources
   board_config.c
   board_irqs.c
 )
 
 # ==== Target Definition =======================================================
 
-add_library(vso_board OBJECT
-  ${vso_board_strict_sources}
+add_library(vmxdeck_board OBJECT
+  ${vmxdeck_board_strict_sources}
   syscalls.c
   sysmem.c
 )
-add_library(vso::board ALIAS vso_board)
+add_library(vmxdeck::board ALIAS vmxdeck_board)
 
 # ==== Include Directories =====================================================
 
-target_include_directories(vso_board
+target_include_directories(vmxdeck_board
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../..
@@ -31,13 +31,13 @@ target_include_directories(vso_board
 
 # ==== Link Libraries ==========================================================
 
-target_link_libraries(vso_board
+target_link_libraries(vmxdeck_board
   PRIVATE
-    vso::client_hal
-    vso::client_drivers
+    vmxdeck::client_hal
+    vmxdeck::client_drivers
 )
 
 # ==== Compile Features & Options ==============================================
 
-target_compile_features(vso_board PRIVATE c_std_11)
-vso_enable_strict_c_warnings_on_sources(${vso_board_strict_sources})
+target_compile_features(vmxdeck_board PRIVATE c_std_11)
+vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_board_strict_sources})

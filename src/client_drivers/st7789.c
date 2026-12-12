@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/drivers/st7789.h>
+#include <vmxdeck/drivers/st7789.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
@@ -38,42 +38,42 @@
 /* ==== Forward Declarations ================================================ */
 
 static bool
-s_orientationToMadctl(vsoDisplayOrientation_t orientation, uint8_t *pOut);
+s_orientationToMadctl(vmxDeckDisplayOrientation_t orientation, uint8_t *pOut);
 static bool
-s_pixelFormatToColmod(vsoDisplayPixelFormat_t pixelFormat, uint8_t *pOut);
+s_pixelFormatToColmod(vmxDeckDisplayPixelFormat_t pixelFormat, uint8_t *pOut);
 static inline uint32_t s_rev16Pair(uint32_t val);
 static void            s_spiTxCpltCb(void *pCtx);
-static inline void     s_csLow(const vsoSt7789Dev_t *pDev);
-static inline void     s_csHigh(const vsoSt7789Dev_t *pDev);
-static inline void     s_dcCmd(const vsoSt7789Dev_t *pDev);
-static inline void     s_dcData(const vsoSt7789Dev_t *pDev);
-static void            s_writeCmdOnly(const vsoSt7789Dev_t *pDev, uint8_t cmd);
-static void            s_writeCmdData(
-    const vsoSt7789Dev_t *pDev,
-    uint8_t               cmd,
-    const uint8_t        *pData,
-    uint16_t              len
+static inline void     s_csLow(const vmxDeckSt7789Dev_t *pDev);
+static inline void     s_csHigh(const vmxDeckSt7789Dev_t *pDev);
+static inline void     s_dcCmd(const vmxDeckSt7789Dev_t *pDev);
+static inline void     s_dcData(const vmxDeckSt7789Dev_t *pDev);
+static void s_writeCmdOnly(const vmxDeckSt7789Dev_t *pDev, uint8_t cmd);
+static void s_writeCmdData(
+    const vmxDeckSt7789Dev_t *pDev,
+    uint8_t                   cmd,
+    const uint8_t            *pData,
+    uint16_t                  len
 );
 static void s_setAddressWindowCsHeld(
-    const vsoSt7789Dev_t *pDev,
-    uint16_t              x0,
-    uint16_t              y0,
-    uint16_t              x1,
-    uint16_t              y1
+    const vmxDeckSt7789Dev_t *pDev,
+    uint16_t                  x0,
+    uint16_t                  y0,
+    uint16_t                  x1,
+    uint16_t                  y1
 );
 static bool s_bindGpio(
-    vsoHalGpioObj_t          *pDst,
-    vsoHalGpio_t              iface,
-    const vsoHalGpioConfig_t *pHwCfg
+    vmxDeckHalGpioObj_t          *pDst,
+    vmxDeckHalGpio_t              iface,
+    const vmxDeckHalGpioConfig_t *pHwCfg
 );
 
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoSt7789Init
+vmxDeckSt7789Init
 (
-    vsoSt7789Dev_t          *pDev,
-    const vsoSt7789Config_t *pCfg
+    vmxDeckSt7789Dev_t          *pDev,
+    const vmxDeckSt7789Config_t *pCfg
 )
 {
     uint8_t madctl = 0U;
@@ -100,10 +100,10 @@ vsoSt7789Init
     }
     else if (pCfg->pSpiCfg != NULL)
     {
-        vsoHalSpiConfig_t spiHw = *pCfg->pSpiCfg;
-        spiHw.txCpltCb          = s_spiTxCpltCb;
-        spiHw.pTxCpltCtx        = pDev;
-        if (!vsoHalSpiCreate(&pDev->spi, &spiHw))
+        vmxDeckHalSpiConfig_t spiHw = *pCfg->pSpiCfg;
+        spiHw.txCpltCb              = s_spiTxCpltCb;
+        spiHw.pTxCpltCtx            = pDev;
+        if (!vmxDeckHalSpiCreate(&pDev->spi, &spiHw))
         {
             return false;
         }
@@ -118,7 +118,7 @@ vsoSt7789Init
     if (pDev->pDmaDoneSem == NULL && pDev->os.pOps != NULL &&
         pDev->os.pOps->semCreateBinary != NULL)
     {
-        pDev->pDmaDoneSem = vsoOsSemCreateBinary(&pDev->os);
+        pDev->pDmaDoneSem = vmxDeckOsSemCreateBinary(&pDev->os);
         if (pDev->pDmaDoneSem == NULL)
         {
             return false;
@@ -130,24 +130,24 @@ vsoSt7789Init
 
     if (pDev->pDmaDoneSem != NULL)
     {
-        vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
+        vmxDeckOsSemGive(&pDev->os, pDev->pDmaDoneSem);
     }
 
     s_csHigh(pDev);
     s_dcData(pDev);
 
     /* Hardware reset pulse. */
-    vsoHalGpioWrite(&pDev->rst.iface, false);
-    vsoOsDelayMs(&pDev->os, 20U);
-    vsoHalGpioWrite(&pDev->rst.iface, true);
-    vsoOsDelayMs(&pDev->os, 120U);
+    vmxDeckHalGpioWrite(&pDev->rst.iface, false);
+    vmxDeckOsDelayMs(&pDev->os, 20U);
+    vmxDeckHalGpioWrite(&pDev->rst.iface, true);
+    vmxDeckOsDelayMs(&pDev->os, 120U);
 
     /* ST7789VW initialization sequence. */
     s_writeCmdOnly(pDev, ST7789_CMD_SWRESET);
-    vsoOsDelayMs(&pDev->os, 120U);
+    vmxDeckOsDelayMs(&pDev->os, 120U);
 
     s_writeCmdOnly(pDev, ST7789_CMD_SLPOUT);
-    vsoOsDelayMs(&pDev->os, 120U);
+    vmxDeckOsDelayMs(&pDev->os, 120U);
 
     s_writeCmdData(pDev, ST7789_CMD_COLMOD, &pDev->colmod, 1U);
     s_writeCmdData(pDev, ST7789_CMD_MADCTL, &pDev->madctl, 1U);
@@ -155,16 +155,16 @@ vsoSt7789Init
     s_writeCmdOnly(pDev, ST7789_CMD_INVON);
     s_writeCmdOnly(pDev, ST7789_CMD_NORON);
     s_writeCmdOnly(pDev, ST7789_CMD_DISPON);
-    vsoOsDelayMs(&pDev->os, 20U);
+    vmxDeckOsDelayMs(&pDev->os, 20U);
 
     pDev->bInitialized = true;
     return true;
 }
 
 void
-vsoSt7789WaitIdle
+vmxDeckSt7789WaitIdle
 (
-    vsoSt7789Dev_t *pDev
+    vmxDeckSt7789Dev_t *pDev
 )
 {
     if (pDev == NULL || !pDev->bInitialized)
@@ -173,23 +173,25 @@ vsoSt7789WaitIdle
     }
 
     if (pDev->bDmaBusy && pDev->pDmaDoneSem != NULL &&
-        vsoOsIsSchedulerRunning(&pDev->os))
+        vmxDeckOsIsSchedulerRunning(&pDev->os))
     {
-        (void)vsoOsSemTake(&pDev->os, pDev->pDmaDoneSem, ST7789_DMA_TIMEOUT_MS);
+        (void)vmxDeckOsSemTake(
+            &pDev->os, pDev->pDmaDoneSem, ST7789_DMA_TIMEOUT_MS
+        );
         pDev->bDmaBusy = false;
-        vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
+        vmxDeckOsSemGive(&pDev->os, pDev->pDmaDoneSem);
     }
 }
 
 void
-vsoSt7789FlushRect
+vmxDeckSt7789FlushRect
 (
-    vsoSt7789Dev_t *pDev,
-    uint16_t        x0,
-    uint16_t        y0,
-    uint16_t        x1,
-    uint16_t        y1,
-    uint16_t       *pPixels
+    vmxDeckSt7789Dev_t *pDev,
+    uint16_t            x0,
+    uint16_t            y0,
+    uint16_t            x1,
+    uint16_t            y1,
+    uint16_t           *pPixels
 )
 {
     if (pDev == NULL || !pDev->bInitialized || pPixels == NULL || x1 < x0 ||
@@ -202,9 +204,11 @@ vsoSt7789FlushRect
     uint32_t byteCount  = pixelCount * 2U;
 
     /* Wait for previous DMA strip to finish before mutating SPI bus state. */
-    if (pDev->pDmaDoneSem != NULL && vsoOsIsSchedulerRunning(&pDev->os))
+    if (pDev->pDmaDoneSem != NULL && vmxDeckOsIsSchedulerRunning(&pDev->os))
     {
-        (void)vsoOsSemTake(&pDev->os, pDev->pDmaDoneSem, ST7789_DMA_TIMEOUT_MS);
+        (void)vmxDeckOsSemTake(
+            &pDev->os, pDev->pDmaDoneSem, ST7789_DMA_TIMEOUT_MS
+        );
     }
 
     /*
@@ -226,41 +230,41 @@ vsoSt7789FlushRect
 
     s_setAddressWindowCsHeld(pDev, x0, y0, x1, y1);
 
-    if (pDev->pDmaDoneSem != NULL && vsoOsIsSchedulerRunning(&pDev->os) &&
+    if (pDev->pDmaDoneSem != NULL && vmxDeckOsIsSchedulerRunning(&pDev->os) &&
         byteCount <= 0xFFFFU)
     {
         pDev->bDmaBusy = true;
-        if (!vsoHalSpiTransmitDma(
+        if (!vmxDeckHalSpiTransmitDma(
                 &pDev->spi.iface, (const uint8_t *)pPixels, (uint16_t)byteCount
             ))
         {
             pDev->bDmaBusy = false;
-            (void)vsoHalSpiTransmit(
+            (void)vmxDeckHalSpiTransmit(
                 &pDev->spi.iface, (const uint8_t *)pPixels, (uint16_t)byteCount,
                 ST7789_DMA_TIMEOUT_MS
             );
             s_csHigh(pDev);
-            vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
+            vmxDeckOsSemGive(&pDev->os, pDev->pDmaDoneSem);
         }
     }
     else
     {
-        (void)vsoHalSpiTransmit(
+        (void)vmxDeckHalSpiTransmit(
             &pDev->spi.iface, (const uint8_t *)pPixels, (uint16_t)byteCount,
             ST7789_DMA_TIMEOUT_MS
         );
         s_csHigh(pDev);
         if (pDev->pDmaDoneSem != NULL)
         {
-            vsoOsSemGive(&pDev->os, pDev->pDmaDoneSem);
+            vmxDeckOsSemGive(&pDev->os, pDev->pDmaDoneSem);
         }
     }
 }
 
 void
-vsoSt7789OnTxCpltIsr
+vmxDeckSt7789OnTxCpltIsr
 (
-    vsoSt7789Dev_t *pDev
+    vmxDeckSt7789Dev_t *pDev
 )
 {
     if (pDev == NULL)
@@ -272,31 +276,31 @@ vsoSt7789OnTxCpltIsr
     pDev->bDmaBusy = false;
     if (pDev->pDmaDoneSem != NULL)
     {
-        vsoOsSemGiveFromIsr(&pDev->os, pDev->pDmaDoneSem);
+        vmxDeckOsSemGiveFromIsr(&pDev->os, pDev->pDmaDoneSem);
     }
 }
 
 void
-vsoSt7789SpiIrqHandler
+vmxDeckSt7789SpiIrqHandler
 (
-    vsoSt7789Dev_t *pDev
+    vmxDeckSt7789Dev_t *pDev
 )
 {
     if (pDev != NULL)
     {
-        vsoHalSpiIrqHandler(&pDev->spi);
+        vmxDeckHalSpiIrqHandler(&pDev->spi);
     }
 }
 
 void
-vsoSt7789DmaTxIrqHandler
+vmxDeckSt7789DmaTxIrqHandler
 (
-    vsoSt7789Dev_t *pDev
+    vmxDeckSt7789Dev_t *pDev
 )
 {
     if (pDev != NULL)
     {
-        vsoHalSpiDmaTxIrqHandler(&pDev->spi);
+        vmxDeckHalSpiDmaTxIrqHandler(&pDev->spi);
     }
 }
 
@@ -317,74 +321,78 @@ s_spiTxCpltCb
     void *pCtx
 )
 {
-    vsoSt7789OnTxCpltIsr((vsoSt7789Dev_t *)pCtx);
+    vmxDeckSt7789OnTxCpltIsr((vmxDeckSt7789Dev_t *)pCtx);
 }
 
 static inline void
 s_csLow
 (
-    const vsoSt7789Dev_t *pDev
+    const vmxDeckSt7789Dev_t *pDev
 )
 {
-    vsoHalGpioWrite(&pDev->cs.iface, false);
+    vmxDeckHalGpioWrite(&pDev->cs.iface, false);
 }
 
 static inline void
 s_csHigh
 (
-    const vsoSt7789Dev_t *pDev
+    const vmxDeckSt7789Dev_t *pDev
 )
 {
-    vsoHalGpioWrite(&pDev->cs.iface, true);
+    vmxDeckHalGpioWrite(&pDev->cs.iface, true);
 }
 
 static inline void
 s_dcCmd
 (
-    const vsoSt7789Dev_t *pDev
+    const vmxDeckSt7789Dev_t *pDev
 )
 {
-    vsoHalGpioWrite(&pDev->dc.iface, false);
+    vmxDeckHalGpioWrite(&pDev->dc.iface, false);
 }
 
 static inline void
 s_dcData
 (
-    const vsoSt7789Dev_t *pDev
+    const vmxDeckSt7789Dev_t *pDev
 )
 {
-    vsoHalGpioWrite(&pDev->dc.iface, true);
+    vmxDeckHalGpioWrite(&pDev->dc.iface, true);
 }
 
 static void
 s_writeCmdOnly
 (
-    const vsoSt7789Dev_t *pDev,
-    uint8_t               cmd
+    const vmxDeckSt7789Dev_t *pDev,
+    uint8_t                   cmd
 )
 {
     s_csLow(pDev);
     s_dcCmd(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS
+    );
     s_csHigh(pDev);
 }
 
 static void
 s_writeCmdData
 (
-    const vsoSt7789Dev_t *pDev,
-    uint8_t               cmd,
-    const uint8_t        *pData,
-    uint16_t              len
+    const vmxDeckSt7789Dev_t *pDev,
+    uint8_t                   cmd,
+    const uint8_t            *pData,
+    uint16_t                  len
 )
 {
     s_csLow(pDev);
     s_dcCmd(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS
+    );
     if (pData != NULL && len > 0U)
     {
         s_dcData(pDev);
-        (void)vsoHalSpiTransmit(
+        (void)vmxDeckHalSpiTransmit(
             &pDev->spi.iface, pData, len, ST7789_TX_TIMEOUT_MS
         );
     }
@@ -394,11 +402,11 @@ s_writeCmdData
 static void
 s_setAddressWindowCsHeld
 (
-    const vsoSt7789Dev_t *pDev,
-    uint16_t              x0,
-    uint16_t              y0,
-    uint16_t              x1,
-    uint16_t              y1
+    const vmxDeckSt7789Dev_t *pDev,
+    uint16_t                  x0,
+    uint16_t                  y0,
+    uint16_t                  x1,
+    uint16_t                  y1
 )
 {
     uint8_t caset[4] = {
@@ -419,19 +427,29 @@ s_setAddressWindowCsHeld
 
     cmd = ST7789_CMD_CASET;
     s_dcCmd(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS
+    );
     s_dcData(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, caset, 4U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, caset, 4U, ST7789_TX_TIMEOUT_MS
+    );
 
     cmd = ST7789_CMD_RASET;
     s_dcCmd(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS
+    );
     s_dcData(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, raset, 4U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, raset, 4U, ST7789_TX_TIMEOUT_MS
+    );
 
     cmd = ST7789_CMD_RAMWR;
     s_dcCmd(pDev);
-    (void)vsoHalSpiTransmit(&pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS);
+    (void)vmxDeckHalSpiTransmit(
+        &pDev->spi.iface, &cmd, 1U, ST7789_TX_TIMEOUT_MS
+    );
 
     s_dcData(pDev);
 }
@@ -439,9 +457,9 @@ s_setAddressWindowCsHeld
 static bool
 s_bindGpio
 (
-    vsoHalGpioObj_t          *pDst,
-    vsoHalGpio_t              iface,
-    const vsoHalGpioConfig_t *pHwCfg
+    vmxDeckHalGpioObj_t          *pDst,
+    vmxDeckHalGpio_t              iface,
+    const vmxDeckHalGpioConfig_t *pHwCfg
 )
 {
     if (iface.pOps != NULL)
@@ -451,7 +469,7 @@ s_bindGpio
     }
     if (pHwCfg != NULL)
     {
-        return vsoHalGpioCreate(pDst, pHwCfg);
+        return vmxDeckHalGpioCreate(pDst, pHwCfg);
     }
     return true; /* Optional control pin */
 }
@@ -459,22 +477,22 @@ s_bindGpio
 static bool
 s_orientationToMadctl
 (
-    vsoDisplayOrientation_t orientation,
-    uint8_t                *pOut
+    vmxDeckDisplayOrientation_t orientation,
+    uint8_t                    *pOut
 )
 {
     switch (orientation)
     {
-        case VSO_DISPLAY_ORIENTATION_PORTRAIT:
+        case VMXDECK_DISPLAY_ORIENTATION_PORTRAIT:
             *pOut = ST7789_MADCTL_PORTRAIT;
             return true;
-        case VSO_DISPLAY_ORIENTATION_LANDSCAPE:
+        case VMXDECK_DISPLAY_ORIENTATION_LANDSCAPE:
             *pOut = ST7789_MADCTL_LANDSCAPE;
             return true;
-        case VSO_DISPLAY_ORIENTATION_PORTRAIT_INVERTED:
+        case VMXDECK_DISPLAY_ORIENTATION_PORTRAIT_INVERTED:
             *pOut = ST7789_MADCTL_PORTRAIT_INVERTED;
             return true;
-        case VSO_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED:
+        case VMXDECK_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED:
             *pOut = ST7789_MADCTL_LANDSCAPE_INVERTED;
             return true;
         default: return false;
@@ -484,11 +502,11 @@ s_orientationToMadctl
 static bool
 s_pixelFormatToColmod
 (
-    vsoDisplayPixelFormat_t pixelFormat,
-    uint8_t                *pOut
+    vmxDeckDisplayPixelFormat_t pixelFormat,
+    uint8_t                    *pOut
 )
 {
-    if (pixelFormat != VSO_DISPLAY_PIXEL_FORMAT_RGB565)
+    if (pixelFormat != VMXDECK_DISPLAY_PIXEL_FORMAT_RGB565)
     {
         return false;
     }

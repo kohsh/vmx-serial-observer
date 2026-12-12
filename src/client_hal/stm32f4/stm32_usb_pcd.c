@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vso/client_hal/usb_pcd.h>
+#include <vmxdeck/client_hal/usb_pcd.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx_hal.h>
@@ -18,32 +18,36 @@
 
 typedef struct stm32UsbPcd
 {
-    PCD_HandleTypeDef    hpcd;
-    vsoHalUsbPcdConfig_t cfg;
-    bool                 bStarted;
+    PCD_HandleTypeDef        hpcd;
+    vmxDeckHalUsbPcdConfig_t cfg;
+    bool                     bStarted;
 } stm32UsbPcd_t;
 
 _Static_assert(
-    sizeof(stm32UsbPcd_t) <= VSO_HAL_USB_PCD_STORAGE_SIZE,
-    "VSO_HAL_USB_PCD_STORAGE_SIZE is too small"
+    sizeof(stm32UsbPcd_t) <= VMXDECK_HAL_USB_PCD_STORAGE_SIZE,
+    "VMXDECK_HAL_USB_PCD_STORAGE_SIZE is too small"
 );
 _Static_assert(
     _Alignof(stm32UsbPcd_t) <= 8U,
     "stm32UsbPcd_t alignment exceeds storage alignment"
 );
 _Static_assert(
-    (offsetof(vsoHalUsbPcdObj_t, storage) % 8U) == 0U,
-    "vsoHalUsbPcdObj_t.storage must be 8-byte aligned"
+    (offsetof(vmxDeckHalUsbPcdObj_t, storage) % 8U) == 0U,
+    "vmxDeckHalUsbPcdObj_t.storage must be 8-byte aligned"
 );
 
 /* ==== Forward Declarations ================================================ */
 
-static uint8_t s_toStm32EpType(vsoUsbEpType_t epType);
+static uint8_t s_toStm32EpType(vmxDeckUsbEpType_t epType);
 static bool    s_usbIsHwPresent(void *pCtx);
 static bool    s_usbStart(void *pCtx);
 static void    s_usbSetAddress(void *pCtx, uint8_t address);
-static void
-s_usbEpOpen(void *pCtx, uint8_t epAddr, uint16_t maxPkt, vsoUsbEpType_t epType);
+static void    s_usbEpOpen(
+    void              *pCtx,
+    uint8_t            epAddr,
+    uint16_t           maxPkt,
+    vmxDeckUsbEpType_t epType
+);
 static void s_usbEpClose(void *pCtx, uint8_t epAddr);
 static void s_usbEpFlush(void *pCtx, uint8_t epAddr);
 static void s_usbEpSetStall(void *pCtx, uint8_t epAddr);
@@ -63,7 +67,7 @@ static void     s_usbDataOutStageCb(PCD_HandleTypeDef *pHpcd, uint8_t epNum);
 
 /* ==== Static Constants ==================================================== */
 
-static const vsoHalUsbPcdOps_t stm32UsbPcdOps = {
+static const vmxDeckHalUsbPcdOps_t stm32UsbPcdOps = {
     .isHwPresent  = s_usbIsHwPresent,
     .start        = s_usbStart,
     .setAddress   = s_usbSetAddress,
@@ -81,13 +85,13 @@ static const vsoHalUsbPcdOps_t stm32UsbPcdOps = {
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vsoHalUsbPcdCreate
+vmxDeckHalUsbPcdCreate
 (
-    vsoHalUsbPcdObj_t          *pObj,
-    const vsoHalUsbPcdConfig_t *pCfg
+    vmxDeckHalUsbPcdObj_t          *pObj,
+    const vmxDeckHalUsbPcdConfig_t *pCfg
 )
 {
-    if (pObj == NULL || pCfg == NULL || pCfg->usb != VSO_USB_OTG_FS)
+    if (pObj == NULL || pCfg == NULL || pCfg->usb != VMXDECK_USB_OTG_FS)
     {
         return false;
     }
@@ -102,9 +106,9 @@ vsoHalUsbPcdCreate
 }
 
 void
-vsoHalUsbPcdIrqHandler
+vmxDeckHalUsbPcdIrqHandler
 (
-    vsoHalUsbPcdObj_t *pObj
+    vmxDeckHalUsbPcdObj_t *pObj
 )
 {
     if (pObj == NULL || pObj->iface.pCtx == NULL)
@@ -211,15 +215,15 @@ s_usbDataOutStageCb
 static uint8_t
 s_toStm32EpType
 (
-    vsoUsbEpType_t epType
+    vmxDeckUsbEpType_t epType
 )
 {
     switch (epType)
     {
-        case VSO_USB_EP_TYPE_CTRL: return EP_TYPE_CTRL;
-        case VSO_USB_EP_TYPE_ISOC: return EP_TYPE_ISOC;
-        case VSO_USB_EP_TYPE_BULK: return EP_TYPE_BULK;
-        case VSO_USB_EP_TYPE_INTR: return EP_TYPE_INTR;
+        case VMXDECK_USB_EP_TYPE_CTRL: return EP_TYPE_CTRL;
+        case VMXDECK_USB_EP_TYPE_ISOC: return EP_TYPE_ISOC;
+        case VMXDECK_USB_EP_TYPE_BULK: return EP_TYPE_BULK;
+        case VMXDECK_USB_EP_TYPE_INTR: return EP_TYPE_INTR;
         default: return EP_TYPE_BULK;
     }
 }
@@ -231,7 +235,7 @@ s_usbIsHwPresent
 )
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
-    if (pHw == NULL || pHw->cfg.usb != VSO_USB_OTG_FS)
+    if (pHw == NULL || pHw->cfg.usb != VMXDECK_USB_OTG_FS)
     {
         return false;
     }
@@ -257,14 +261,14 @@ s_usbStart
 )
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;
-    if (pHw == NULL || pHw->cfg.usb != VSO_USB_OTG_FS)
+    if (pHw == NULL || pHw->cfg.usb != VMXDECK_USB_OTG_FS)
     {
         return false;
     }
 
     __HAL_RCC_USB_OTG_FS_CLK_ENABLE();
-    if (!vsoHalGpioConfigureAf(&pHw->cfg.pinDm) ||
-        !vsoHalGpioConfigureAf(&pHw->cfg.pinDp))
+    if (!vmxDeckHalGpioConfigureAf(&pHw->cfg.pinDm) ||
+        !vmxDeckHalGpioConfigureAf(&pHw->cfg.pinDp))
     {
         return false;
     }
@@ -345,10 +349,10 @@ s_usbSetAddress
 static void
 s_usbEpOpen
 (
-    void          *pCtx,
-    uint8_t        epAddr,
-    uint16_t       maxPkt,
-    vsoUsbEpType_t epType
+    void              *pCtx,
+    uint8_t            epAddr,
+    uint16_t           maxPkt,
+    vmxDeckUsbEpType_t epType
 )
 {
     stm32UsbPcd_t *pHw = (stm32UsbPcd_t *)pCtx;

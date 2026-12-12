@@ -1,6 +1,6 @@
 /**
  * @file HeadlessRunner.cpp
- * @brief Implementation of `vso::server_test_client::runHeadless()` for
+ * @brief Implementation of `vmxdeck::server_test_client::runHeadless()` for
  *        scripted and CI testing.
  */
 
@@ -21,7 +21,7 @@
 #include <sstream>
 #include <string>
 
-namespace vso::server_test_client
+namespace vmxdeck::server_test_client
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -35,7 +35,7 @@ bool processHeadlessCommand(
     const std::string  &cmd,
     std::istringstream &iss,
     ClientModel        &model,
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
                &pTcpTransport,
     std::mutex &outMutex
 );
@@ -48,7 +48,7 @@ int
 runHeadless
 (
     ClientModel &model,
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
         &pTcpTransport
 )
 {
@@ -137,8 +137,8 @@ printList
             "DEVICE handle={} name=\"{}\" state={} default={} "
             "vol={:.4f} muted={} peak={:.4f}\n",
             d.handle, d.name, deviceStateToString(d.state),
-            d.bIsDefault ? 1 : 0, vsoUq115ToFloat(d.volume), d.bIsMuted ? 1 : 0,
-            vsoUq115ToFloat(d.peak)
+            d.bIsDefault ? 1 : 0, vmxDeckUq115ToFloat(d.volume),
+            d.bIsMuted ? 1 : 0, vmxDeckUq115ToFloat(d.peak)
         );
     }
     for (const auto &s : snap.sessions)
@@ -149,8 +149,8 @@ printList
             s.handle, s.deviceHandle, s.processId, s.name,
             sessionStateToString(s.state),
             controlCapabilityToString(s.controlCapability),
-            vsoUq115ToFloat(s.volume), s.bIsMuted ? 1 : 0,
-            vsoUq115ToFloat(s.peak)
+            vmxDeckUq115ToFloat(s.volume), s.bIsMuted ? 1 : 0,
+            vmxDeckUq115ToFloat(s.peak)
         );
     }
     fmt::print("LIST_END\n");
@@ -183,7 +183,7 @@ processHeadlessCommand
     const std::string  &cmd,
     std::istringstream &iss,
     ClientModel        &model,
-    const std::shared_ptr<vso::server_transport::TcpClientTransport>
+    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
                &pTcpTransport,
     std::mutex &outMutex
 )
@@ -285,4 +285,4 @@ processHeadlessCommand
 
 } // namespace
 
-} // namespace vso::server_test_client
+} // namespace vmxdeck::server_test_client

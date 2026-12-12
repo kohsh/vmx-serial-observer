@@ -1,8 +1,8 @@
 /**
  * @file SessionAdapter.h
- * @ingroup vso_local_mixer
+ * @ingroup vmxdeck_local_mixer
  * @brief Forwards one `vmx::AudioSession`'s changes to
- *        `vso::local_mixer::LocalMixerState`.
+ *        `vmxdeck::local_mixer::LocalMixerState`.
  */
 #pragma once
 
@@ -14,7 +14,7 @@
 #include <string>
 #include <utility>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 class LocalMixerState;
@@ -43,4 +43,4 @@ class SessionAdapter final : public vmx::AudioSession::Observer
     std::pair<std::string, std::string> m_key; /**< Device id, session id. */
 };
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

@@ -1,16 +1,16 @@
 /**
  * @file LocalMixerConversions.h
- * @ingroup vso_local_mixer
- * @brief vmx enum to `vso::local_mixer` enum conversions.
+ * @ingroup vmxdeck_local_mixer
+ * @brief vmx enum to `vmxdeck::local_mixer` enum conversions.
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
 #include <vmx/AudioDevice.h>
 #include <vmx/AudioSession.h>
-#include <vso/local_mixer/LocalMixerTypes.h>
+#include <vmxdeck/local_mixer/LocalMixerTypes.h>
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 /** @brief Maps a vmx device state. */
@@ -68,4 +68,4 @@ toLocalControlCapability(
     }
 }
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer

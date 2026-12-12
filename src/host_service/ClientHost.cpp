@@ -1,6 +1,6 @@
 /**
  * @file ClientHost.cpp
- * @ingroup vso_host_service
+ * @ingroup vmxdeck_host_service
  * @brief Serves wire clients over serial, TCP and WebSocket from one shared
  *        mixer.
  */
@@ -8,17 +8,17 @@
 /* ==== Application Includes ================================================ */
 #include "HostStatusModel.h"
 #include "HostWorker.h"
-#include <vso/host_service/ClientHost.h>
+#include <vmxdeck/host_service/ClientHost.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vso/mixer_host/MixerHost.h>
-#include <vso/server/ServerSession.h>
-#include <vso/server/VmxBridge.h>
-#include <vso/server_transport/SerialPortWatcher.h>
-#include <vso/server_transport/SerialTransport.h>
-#include <vso/server_transport/TcpListener.h>
-#include <vso/web_service/WebListener.h>
-#include <vso/wire_protocol/usb_identity.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/server/ServerSession.h>
+#include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/server_transport/SerialPortWatcher.h>
+#include <vmxdeck/server_transport/SerialTransport.h>
+#include <vmxdeck/server_transport/TcpListener.h>
+#include <vmxdeck/web_service/WebListener.h>
+#include <vmxdeck/wire_protocol/usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-namespace vso::host_service
+namespace vmxdeck::host_service
 {
 
 /* ==== Internal Types ====================================================== */
@@ -41,28 +41,28 @@ namespace
 /** @brief One client's session, and the serial port it is pinned to. */
 struct ClientEntry
 {
-    ClientKind                                  kind = ClientKind::Serial;
-    std::string                                 portPath;
-    std::unique_ptr<vso::server::ServerSession> pSession;
+    ClientKind                                      kind = ClientKind::Serial;
+    std::string                                     portPath;
+    std::unique_ptr<vmxdeck::server::ServerSession> pSession;
 };
 
 } // namespace
 
 struct ClientHost::Impl
 {
-    std::shared_ptr<vso::mixer_host::MixerHost>    pMixerHost;
-    ClientHostConfig                               config; // worker-owned
-    const std::function<void(const std::string &)> logFn;
-    HostStatusModel                                model{kMaxQueuedEvents};
-    std::atomic<bool>                              bRunning{false};
+    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost;
+    ClientHostConfig                                config; // worker-owned
+    const std::function<void(const std::string &)>  logFn;
+    HostStatusModel                                 model{kMaxQueuedEvents};
+    std::atomic<bool>                               bRunning{false};
     /** Shared by every session, so epochs never repeat while the host
         lives (a client can tell a new session from an old one). */
     std::atomic<uint32_t> epochCounter{0U};
 
     // Worker-owned.
-    std::unique_ptr<vso::server_transport::SerialPortWatcher> pWatcher;
-    std::unique_ptr<vso::server_transport::TcpListener>       pListener;
-    std::unique_ptr<vso::web_service::WebListener>            pWebListener;
+    std::unique_ptr<vmxdeck::server_transport::SerialPortWatcher> pWatcher;
+    std::unique_ptr<vmxdeck::server_transport::TcpListener>       pListener;
+    std::unique_ptr<vmxdeck::web_service::WebListener>            pWebListener;
     uint64_t serialGeneration = 0U; /**< Bumped when the source stops, so
                                          callbacks still queued are ignored. */
     uint64_t tcpGeneration    = 0U;
@@ -77,8 +77,8 @@ struct ClientHost::Impl
     HostWorker worker;
 
     Impl(
-        std::shared_ptr<vso::mixer_host::MixerHost> pHost,
-        ClientHostConfig                            cfg
+        std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost,
+        ClientHostConfig                                cfg
     )
     : pMixerHost(std::move(pHost)), config(std::move(cfg)),
       logFn(config.logCallback)
@@ -97,22 +97,23 @@ struct ClientHost::Impl
     bool startWeb();
     /** @param bReportOff False when a restart follows (no passing `Off`). */
     void stopWeb(bool bReportOff = true);
-    void onSerialPortAdded(const vso::server_transport::SerialPortInfo &info);
+    void
+    onSerialPortAdded(const vmxdeck::server_transport::SerialPortInfo &info);
     void onSerialPortRemoved(const std::string &path);
     /** @brief Adds a single-use network client (TCP or web). */
     void onNetworkAccepted(
-        ClientKind                                         kind,
-        std::shared_ptr<vso::server_transport::ITransport> pTransport
+        ClientKind                                             kind,
+        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
     );
     void onSessionStatus(
-        uint64_t                                id,
-        const vso::server::ServerSessionStatus &status
+        uint64_t                                    id,
+        const vmxdeck::server::ServerSessionStatus &status
     );
     /** @brief Creates, registers and starts a client's session. */
     void addClient(
-        ClientStatus                                       status,
-        std::string                                        portPath,
-        std::shared_ptr<vso::server_transport::ITransport> pTransport
+        ClientStatus                                           status,
+        std::string                                            portPath,
+        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
     );
     /** @brief Stops and forgets client @p id. */
     void removeClient(uint64_t id);
@@ -125,20 +126,20 @@ struct ClientHost::Impl
 
 /* ==== Public Function Implementations ===================================== */
 
-vso::server_transport::SerialMatchCriteria
-vsoDeviceCriteria()
+vmxdeck::server_transport::SerialMatchCriteria
+vmxDeckDeviceCriteria()
 {
     return {
-        .manufacturer = VSO_USB_MANUFACTURER_STR,
-        .product      = VSO_USB_PRODUCT_STR,
-        .serialPrefix = VSO_USB_SERIAL_PREFIX_STR,
+        .manufacturer = VMXDECK_USB_MANUFACTURER_STR,
+        .product      = VMXDECK_USB_PRODUCT_STR,
+        .serialPrefix = VMXDECK_USB_SERIAL_PREFIX_STR,
     };
 }
 
 ClientHost::ClientHost
 (
-    std::shared_ptr<vso::mixer_host::MixerHost> pMixerHost,
-    ClientHostConfig                            config
+    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost,
+    ClientHostConfig                                config
 )
 {
     if (!pMixerHost)
@@ -337,9 +338,9 @@ ClientHost::Impl::startSerial()
         {.state = SerialSourceState::WaitingForDevice, .endpoint = endpoint}
     );
 
-    pWatcher = std::make_unique<vso::server_transport::SerialPortWatcher>(
-        vso::server_transport::SerialPortWatcherConfig{
-            .criteria     = vsoDeviceCriteria(),
+    pWatcher = std::make_unique<vmxdeck::server_transport::SerialPortWatcher>(
+        vmxdeck::server_transport::SerialPortWatcherConfig{
+            .criteria     = vmxDeckDeviceCriteria(),
             .fixedPort    = cfg.port,
             .pollInterval = cfg.pollInterval,
             .enumerator   = cfg.enumerator,
@@ -349,8 +350,9 @@ ClientHost::Impl::startSerial()
     pWatcher->setCallbacks(
         {
             .onPortAdded =
-                [this,
-                 generation](const vso::server_transport::SerialPortInfo &info)
+                [this, generation](
+                    const vmxdeck::server_transport::SerialPortInfo &info
+                )
             {
                 worker.post(
                     // NOLINTNEXTLINE(bugprone-exception-escape): the worker catches
@@ -364,8 +366,9 @@ ClientHost::Impl::startSerial()
                 );
             },
             .onPortRemoved =
-                [this,
-                 generation](const vso::server_transport::SerialPortInfo &info)
+                [this, generation](
+                    const vmxdeck::server_transport::SerialPortInfo &info
+                )
             {
                 worker.post(
                     [this, generation, path = info.port]
@@ -382,7 +385,7 @@ ClientHost::Impl::startSerial()
     pWatcher->start();
     if (cfg.port.empty() && pWatcher->ports().empty())
     {
-        log("Waiting for VSO USB-C / serial device...");
+        log("Waiting for VMX Deck USB-C / serial device...");
     }
 }
 
@@ -416,8 +419,8 @@ ClientHost::Impl::startTcp()
         );
         return true;
     }
-    pListener = std::make_unique<vso::server_transport::TcpListener>(
-        vso::server_transport::TcpListenerConfig{
+    pListener = std::make_unique<vmxdeck::server_transport::TcpListener>(
+        vmxdeck::server_transport::TcpListenerConfig{
             .bindHost       = cfg.bindHost,
             .port           = cfg.port,
             .maxConnections = cfg.maxConnections,
@@ -426,7 +429,7 @@ ClientHost::Impl::startTcp()
     const uint64_t generation = tcpGeneration;
     pListener->setAcceptHandler(
         [this, generation](
-            std::shared_ptr<vso::server_transport::ITransport> pTransport
+            std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
         )
         {
             worker.post(
@@ -497,8 +500,8 @@ ClientHost::Impl::startWeb()
         );
         return true;
     }
-    pWebListener = std::make_unique<vso::web_service::WebListener>(
-        vso::web_service::WebListenerConfig{
+    pWebListener = std::make_unique<vmxdeck::web_service::WebListener>(
+        vmxdeck::web_service::WebListenerConfig{
             .bindHost       = cfg.bindHost,
             .port           = cfg.port,
             .maxConnections = cfg.maxConnections,
@@ -508,7 +511,7 @@ ClientHost::Impl::startWeb()
     const uint64_t generation = webGeneration;
     pWebListener->setAcceptHandler(
         [this, generation](
-            std::shared_ptr<vso::server_transport::ITransport> pTransport
+            std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
         )
         {
             worker.post(
@@ -575,21 +578,21 @@ ClientHost::Impl::stopWeb
 void
 ClientHost::Impl::onSerialPortAdded
 (
-    const vso::server_transport::SerialPortInfo &info
+    const vmxdeck::server_transport::SerialPortInfo &info
 )
 {
     const bool bAuto = config.serial.port.empty();
     if (bAuto)
     {
-        log("Auto-detected VSO device: " +
-            vso::server_transport::formatSerialPortInfo(info));
+        log("Auto-detected VMX Deck device: " +
+            vmxdeck::server_transport::formatSerialPortInfo(info));
     }
-    vso::server_transport::SerialConfig serialCfg;
+    vmxdeck::server_transport::SerialConfig serialCfg;
     serialCfg.port           = info.port;
     serialCfg.baudRate       = config.serial.baudRate;
     serialCfg.bAutoReconnect = true;
     auto pTransport =
-        std::make_shared<vso::server_transport::SerialTransport>(serialCfg);
+        std::make_shared<vmxdeck::server_transport::SerialTransport>(serialCfg);
 
     ClientStatus status;
     status.kind     = ClientKind::Serial;
@@ -598,7 +601,7 @@ ClientHost::Impl::onSerialPortAdded
     if (bAuto)
     {
         status.deviceDescription =
-            vso::server_transport::formatSerialPortInfo(info);
+            vmxdeck::server_transport::formatSerialPortInfo(info);
     }
     addClient(std::move(status), info.port, std::move(pTransport));
 }
@@ -638,15 +641,15 @@ ClientHost::Impl::onSerialPortRemoved
     }
     if (config.serial.port.empty() && !ids.empty() && !bAnySerialLeft)
     {
-        log("Waiting for VSO USB-C / serial device...");
+        log("Waiting for VMX Deck USB-C / serial device...");
     }
 }
 
 void
 ClientHost::Impl::onNetworkAccepted
 (
-    ClientKind                                         kind,
-    std::shared_ptr<vso::server_transport::ITransport> pTransport
+    ClientKind                                             kind,
+    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
 )
 {
     ClientStatus status;
@@ -659,11 +662,11 @@ ClientHost::Impl::onNetworkAccepted
 void
 ClientHost::Impl::onSessionStatus
 (
-    uint64_t                                id,
-    const vso::server::ServerSessionStatus &status
+    uint64_t                                    id,
+    const vmxdeck::server::ServerSessionStatus &status
 )
 {
-    using vso::server::SessionStatusKind;
+    using vmxdeck::server::SessionStatusKind;
     const auto current = model.client(id);
     if (!current)
     {
@@ -710,15 +713,15 @@ ClientHost::Impl::onSessionStatus
 void
 ClientHost::Impl::addClient
 (
-    ClientStatus                                       status,
-    std::string                                        portPath,
-    std::shared_ptr<vso::server_transport::ITransport> pTransport
+    ClientStatus                                           status,
+    std::string                                            portPath,
+    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
 )
 {
     const uint64_t id = nextClientId++;
     status.id         = id;
 
-    vso::server::ServerSessionConfig sessionCfg;
+    vmxdeck::server::ServerSessionConfig sessionCfg;
     sessionCfg.defaultPeakPeriod = config.defaultPeakPeriod;
     sessionCfg.heartbeatTimeout  = config.heartbeatTimeout;
     sessionCfg.logCallback       = logFn;
@@ -727,16 +730,16 @@ ClientHost::Impl::addClient
         return ++epochCounter;
     };
     sessionCfg.statusCallback =
-        [this, id](const vso::server::ServerSessionStatus &sessionStatus)
+        [this, id](const vmxdeck::server::ServerSessionStatus &sessionStatus)
     {
         worker.post(
             // NOLINTNEXTLINE(bugprone-exception-escape): the worker catches
             [this, id, sessionStatus] { onSessionStatus(id, sessionStatus); }
         );
     };
-    auto pSession = std::make_unique<vso::server::ServerSession>(
+    auto pSession = std::make_unique<vmxdeck::server::ServerSession>(
         std::move(pTransport),
-        std::make_shared<vso::server::VmxBridge>(pMixerHost),
+        std::make_shared<vmxdeck::server::VmxBridge>(pMixerHost),
         std::move(sessionCfg)
     );
 
@@ -773,7 +776,7 @@ ClientHost::Impl::removeClient
     uint64_t id
 )
 {
-    std::unique_ptr<vso::server::ServerSession> pSession;
+    std::unique_ptr<vmxdeck::server::ServerSession> pSession;
     {
         const std::scoped_lock lock(clientsMutex);
         const auto             it = clients.find(id);
@@ -845,4 +848,4 @@ ClientHost::Impl::serialEndpoint() const
            "@" + std::to_string(cfg.baudRate);
 }
 
-} // namespace vso::host_service
+} // namespace vmxdeck::host_service

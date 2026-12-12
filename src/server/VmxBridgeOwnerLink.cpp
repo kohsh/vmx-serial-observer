@@ -1,12 +1,12 @@
 /**
  * @file VmxBridgeOwnerLink.cpp
- * @brief `vso::server::VmxBridge::OwnerLink` implementation.
+ * @brief `vmxdeck::server::VmxBridge::OwnerLink` implementation.
  */
 
 /* ==== Application Includes ================================================ */
 #include "VmxBridgeOwnerLink.h"
 
-namespace vso::server
+namespace vmxdeck::server
 {
 
 /* ==== Private Data ======================================================== */
@@ -66,4 +66,4 @@ VmxBridge::OwnerLink::leave()
     m_idleCv.notify_all();
 }
 
-} // namespace vso::server
+} // namespace vmxdeck::server

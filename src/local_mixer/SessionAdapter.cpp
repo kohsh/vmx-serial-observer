@@ -1,7 +1,7 @@
 /**
  * @file SessionAdapter.cpp
- * @ingroup vso_local_mixer
- * @brief vmx session observer for `vso::local_mixer::LocalMixerState`.
+ * @ingroup vmxdeck_local_mixer
+ * @brief vmx session observer for `vmxdeck::local_mixer::LocalMixerState`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -10,7 +10,7 @@
 #include "LocalMixerConversions.h"
 #include "LocalMixerState.h"
 
-namespace vso::local_mixer
+namespace vmxdeck::local_mixer
 {
 
 /* ==== Public Function Implementations ===================================== */
@@ -123,4 +123,4 @@ SessionAdapter::onControlCapabilityChange
     }
 }
 
-} // namespace vso::local_mixer
+} // namespace vmxdeck::local_mixer
