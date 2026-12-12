@@ -40,6 +40,8 @@ except ModuleNotFoundError:
     )
     raise SystemExit(1)
 
+# Import the shared board_spec module without leaving __pycache__/ in the tree.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(REPO_ROOT / "tools/board"))
 from board_spec import read_display_spec  # noqa: E402
 

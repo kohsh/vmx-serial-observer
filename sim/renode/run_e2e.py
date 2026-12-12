@@ -26,6 +26,8 @@ import threading
 import time
 from pathlib import Path
 
+# Import the shared board_spec module without leaving __pycache__/ in the tree.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/board"))
 from board_spec import DEFAULT_BOARD, read_display_spec  # noqa: E402
 
