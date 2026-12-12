@@ -56,6 +56,9 @@ if(NOT SDL2_FOUND)
     set(SDL_VULKAN OFF CACHE BOOL "" FORCE)
     set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
     set(SDL_DIRECTX OFF CACHE BOOL "" FORCE)
+    # Its ccache block asks for CMake < 3.10, a deprecation warning (an error
+    # with our presets).
+    set(SDL_CCACHE OFF CACHE BOOL "" FORCE)
 
     FetchContent_Declare(
       sdl2

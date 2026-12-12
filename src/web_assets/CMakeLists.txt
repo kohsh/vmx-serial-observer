@@ -104,6 +104,11 @@ if (vso_web_client_inner_toolchain)
       -DVSO_TARGET=web
       -DCMAKE_BUILD_TYPE=Release
       -DVSO_BUILD_TESTS=OFF
+      # Nothing is installed, but naming the prefix keeps CMP0225 quiet.
+      "-DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>"
+      # As in the presets: CMake's own warnings are errors.
+      -Werror=dev
+      -Werror=deprecated
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target vso_web_client_wasm
     BUILD_ALWAYS TRUE
     BUILD_BYPRODUCTS "${_wasm}"

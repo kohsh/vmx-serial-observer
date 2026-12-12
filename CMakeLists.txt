@@ -57,6 +57,9 @@ project(
 if(VSO_TARGET STREQUAL "firmware")
   vso_configure_firmware_target_abi()
 elseif(APPLE)
+  # Objective-C++ sources (the macOS mixer backend) take the C++ flags, so
+  # the sanitizer presets instrument them too.
+  set(CMAKE_OBJCXX_FLAGS_INIT "${CMAKE_CXX_FLAGS}")
   enable_language(OBJC OBJCXX)
 endif()
 

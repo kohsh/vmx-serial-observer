@@ -7,7 +7,15 @@
   },
   "configurePresets": [
     {
+      "name": "vso-base",
+      "hidden": true,
+      "description": "Shared by every preset: CMake's developer and deprecation warnings (ours and those of fetched dependencies) are errors.",
+      "warnings": { "dev": true, "deprecated": true },
+      "errors": { "dev": true, "deprecated": true }
+    },
+    {
       "name": "host-debug",
+      "inherits": "vso-base",
       "displayName": "Host Debug (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-debug",
       "cacheVariables": {
@@ -20,6 +28,7 @@
     },
     {
       "name": "host-release",
+      "inherits": "vso-base",
       "displayName": "Host Release (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-release",
       "cacheVariables": {
@@ -32,6 +41,7 @@
     },
     {
       "name": "host-asan",
+      "inherits": "vso-base",
       "displayName": "Host ASan + UBSan (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-asan",
       "cacheVariables": {
@@ -42,12 +52,12 @@
         "VSO_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
-        "CMAKE_OBJCXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
       }
     },
     {
       "name": "host-tsan",
+      "inherits": "vso-base",
       "displayName": "Host TSan (Server + Test Client + Tests)",
       "binaryDir": "${sourceDir}/build/host-tsan",
       "cacheVariables": {
@@ -58,12 +68,12 @@
         "VSO_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
-        "CMAKE_OBJCXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
       }
     },
     {
       "name": "firmware-debug",
+      "inherits": "vso-base",
       "displayName": "Firmware Debug (STM32F411CE)",
       "binaryDir": "${sourceDir}/build/firmware-debug",
       "cacheVariables": {
@@ -73,6 +83,7 @@
     },
     {
       "name": "firmware-release",
+      "inherits": "vso-base",
       "displayName": "Firmware Release (STM32F411CE)",
       "binaryDir": "${sourceDir}/build/firmware-release",
       "cacheVariables": {
@@ -82,6 +93,7 @@
     },
     {
       "name": "macos-app",
+      "inherits": "vso-base",
       "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VSO Mixer.app)",
       "binaryDir": "${sourceDir}/build/macos-app",
       "condition": {
@@ -101,6 +113,7 @@
     },
     {
       "name": "windows-app",
+      "inherits": "vso-base",
       "displayName": "Windows tray app (VsoBridge.dll, dotnet publish of VSO Mixer)",
       "binaryDir": "${sourceDir}/build/windows-app",
       "condition": {
@@ -119,6 +132,7 @@
     },
     {
       "name": "web",
+      "inherits": "vso-base",
       "displayName": "Web (WebAssembly client glue + wasm unit tests, Emscripten)",
       "binaryDir": "${sourceDir}/build/web",
       "cacheVariables": {
