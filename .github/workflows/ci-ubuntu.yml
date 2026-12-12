@@ -78,8 +78,9 @@ jobs:
       elf_artifact: vso-client-elf-ubuntu
 
   # The web mixer: the C client libraries built to WebAssembly with their
-  # tests under Node, then a host server embedding that .wasm, played
-  # against by Node as two browsers (Integration.WebMixer).
+  # tests under Node (web preset), then a host build, which finds Emscripten
+  # and builds the .wasm it embeds itself, played against by Node as two
+  # browsers (Integration.WebMixer).
   web:
     name: web (Emscripten)
     runs-on: ubuntu-latest
@@ -107,7 +108,8 @@ jobs:
 
       - name: Web mixer against the server
         run: |
-          cmake --preset host-debug
+          # ON: fail rather than fall back if the inner .wasm build is not set up.
+          cmake --preset host-debug -DVSO_BUILD_WEB_CLIENT=ON
           cmake --build --preset host-debug --parallel --target server
           ctest --preset host-debug -R '^Integration\.WebMixer$' --no-tests=error | tee webmixer.log
           # Skipped means the server was built without the .wasm.
