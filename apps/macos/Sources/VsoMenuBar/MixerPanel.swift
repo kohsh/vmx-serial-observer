@@ -67,14 +67,27 @@ struct MixerPanel: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
         } else {
+            // As tall as the list, so every app shows without scrolling, until
+            // the panel would run off the screen; past that it scrolls.
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(sessions) { SessionRow(session: $0) }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: 320)
+            // A scroll view's ideal height is its content's: cap that, then
+            // take it, so the list is min(content, cap) tall in one pass.
+            .frame(maxHeight: Self.maxSessionListHeight)
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// The tallest the session list may grow: the screen's usable height,
+    /// less room for the rest of the panel (header, output device,
+    /// connections, footer) and the menu bar's margins.
+    private static var maxSessionListHeight: CGFloat {
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        return max(160, screen - 320)
     }
 
     private var footer: some View {
