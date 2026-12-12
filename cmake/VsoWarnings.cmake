@@ -67,15 +67,20 @@ endif()
 #   author warnings as errors those turn on, and flag upstream code such as
 #   GoogleTest's include_directories(). Older CMake has no such checks, and
 #   this is plain FetchContent_MakeAvailable() there.
+#
+#   A function runs with the diagnostic settings in force where it was
+#   defined, not where it is called, so setting them around the call would
+#   not reach the add_subdirectory() inside FetchContent_MakeAvailable().
+#   FetchContent is (re)included with the checks off instead, which redefines
+#   its functions under that setting; our own CMake files stay strict.
 macro(vso_make_third_party_available)
   if(COMMAND cmake_diagnostic)
     cmake_diagnostic(PUSH)
     cmake_diagnostic(SET CMD_STRICT IGNORE RECURSE)
-  endif()
-  FetchContent_MakeAvailable(${ARGN})
-  if(COMMAND cmake_diagnostic)
+    include(FetchContent)
     cmake_diagnostic(POP)
   endif()
+  FetchContent_MakeAvailable(${ARGN})
 endmacro()
 
 # vso_silence_third_party_warnings(<target>...)
