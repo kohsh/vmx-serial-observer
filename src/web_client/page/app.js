@@ -22,6 +22,8 @@ let peakEpoch = -1;
 const dragging = new Set();
 /** Channel rows by key, so redraws keep the DOM (and the fader under a finger). */
 const rows = new Map();
+/** Device sections by device handle, kept for the same reason. */
+const sections = new Map();
 
 function showNotice(text) {
   noticeEl.textContent = text;
@@ -161,36 +163,57 @@ function draw() {
 function drawMixer() {
   const devices = client.devices();
   const sessions = client.sessions();
-  const seen = new Set();
-  const sections = [];
+  const seenRows = new Set();
+  const seenSections = new Set();
+  const order = [];
 
   for (const device of devices) {
-    const section = el("section", "device");
-    const heading = el("h2", null, device.name || "Device");
-    if (device.isDefault) heading.append(el("span", "badge", "Default"));
-    section.append(heading);
+    let sec = sections.get(device.handle);
+    if (!sec) {
+      sec = { section: el("section", "device"), heading: el("h2") };
+      sections.set(device.handle, sec);
+    }
+    seenSections.add(device.handle);
+    sec.heading.replaceChildren(device.name || "Device");
+    if (device.isDefault) sec.heading.append(el("span", "badge", "Default"));
 
     const channels = [{ isDevice: true, channel: device }];
     for (const s of sessions) if (s.device === device.handle) channels.push({ isDevice: false, channel: s });
 
+    const children = [sec.heading];
     for (const { isDevice, channel } of channels) {
       const key = `${isDevice ? "d" : "s"}:${channel.handle}`;
-      seen.add(key);
+      seenRows.add(key);
       let r = rows.get(key);
       if (!r) {
         r = makeRow(key, isDevice, channel.handle);
         rows.set(key, r);
       }
       updateRow(r, key, channel, isDevice);
-      section.append(r.row);
+      children.push(r.row);
     }
-    sections.push(section);
+    placeChildren(sec.section, children);
+    order.push(sec.section);
   }
-  for (const key of rows.keys()) if (!seen.has(key)) { rows.delete(key); dragging.delete(key); }
+  for (const key of rows.keys()) if (!seenRows.has(key)) { rows.delete(key); dragging.delete(key); }
+  for (const handle of sections.keys()) if (!seenSections.has(handle)) sections.delete(handle);
 
-  mixerEl.replaceChildren(...sections);
+  placeChildren(mixerEl, order);
   if (client.linkState === LinkState.ready && devices.length === 0) showNotice("The host has no audio devices.");
   else showNotice("");
+}
+
+/**
+ * Makes `parent`'s children exactly `children`, in order, moving a node only
+ * when it is out of place. A node taken out of the page, even briefly, loses
+ * the pointer: a fader under a finger would stop following it mid-drag.
+ */
+function placeChildren(parent, children) {
+  children.forEach((child, i) => {
+    const current = parent.children[i] ?? null;
+    if (current !== child) parent.insertBefore(child, current);
+  });
+  while (parent.children.length > children.length) parent.lastElementChild.remove();
 }
 
 function drawPeaks() {
